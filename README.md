@@ -97,7 +97,7 @@ Request paths in one line each:
 ### Start the stack
 
 ```bash
-git clone https://github.com/<your-org>/voicenow.git
+git clone https://github.com/voice-now/voicenow.git
 cd voicenow
 
 cp .env.example .env        # safe local demo values, explained below

@@ -7,7 +7,7 @@ Models in 5 Minutes_
 · **Tone:** calm, technical, no hype
 
 Everything below is a recording plan, not a claim about production traffic.
-Replace `voice-now` with the final GitHub organization before recording.
+Replace `voice-now` with your fork organization if recording from a fork.
 
 ---
 

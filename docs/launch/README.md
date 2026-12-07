@@ -3,9 +3,9 @@
 Everything needed to publish Voice Now v1.0.0: the checklist, the demo video
 script, and ready-to-edit release copy.
 
-> **Do not push, tag, or publish anything until the repository URL and the
-> hosted demo/video links are final.** Every asset below uses placeholders
-> (`<your-org>`, `<demo-url>`, `<video-url>`) on purpose. Replace them in the
+> **Do not tag or publish the v1.0.0 release until the hosted demo/video
+> links are final.** Every asset below uses placeholders
+> (`<demo-url>`, `<video-url>`, `<release-date>`) on purpose. Replace them in the
 > drafts first, then publish in the order in this file.
 
 ## Assets
