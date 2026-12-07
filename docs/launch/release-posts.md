@@ -4,11 +4,10 @@ Ready-to-edit English drafts. Replace every placeholder before publishing:
 
 | Placeholder | Replace with |
 | --- | --- |
-| `<your-org>` | Final GitHub organization/user |
-| `<repo-url>` | `https://github.com/<your-org>/voicenow` |
+| `<repo-url>` | `https://github.com/voice-now/voicenow` |
 | `<demo-url>` | Hosted demo, if any |
 | `<video-url>` | Demo video URL |
-| `<docs-url>` | `https://github.com/<your-org>/voicenow/tree/main/docs` |
+| `<docs-url>` | `https://github.com/voice-now/voicenow/tree/main/docs` |
 | `<release-date>` | Launch date |
 
 **Voice rules:** write like a maintainer, not a marketer. State what works,

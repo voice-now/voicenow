@@ -56,10 +56,10 @@ dashboard would not work.
 
 ## 2. Deploy the Blueprint
 
-Use the Deploy to Render button for your fork:
+Use the Deploy to Render button (or adjust the repository URL for your fork):
 
 ```
-https://render.com/deploy?repo=https://github.com/<your-org>/voicenow
+https://render.com/deploy?repo=https://github.com/voice-now/voicenow
 ```
 
 Or open **New + → Blueprint**, connect the repository, and keep `render.yaml`

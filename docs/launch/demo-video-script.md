@@ -7,7 +7,7 @@ Models in 5 Minutes_
 · **Tone:** calm, technical, no hype
 
 Everything below is a recording plan, not a claim about production traffic.
-Replace `<your-org>` with the final GitHub organization before recording.
+Replace `voice-now` with the final GitHub organization before recording.
 
 ---
 
@@ -67,7 +67,7 @@ Instagram / TikTok` · `Voice notes end-to-end` · `Human in the loop`
 **Visual:** terminal, large font. Type slowly; cut dead time.
 
 ```bash
-git clone https://github.com/<your-org>/voicenow.git
+git clone https://github.com/voice-now/voicenow.git
 cd voicenow
 cp .env.example .env
 docker compose up -d
@@ -211,7 +211,7 @@ conversation._
 **End card:**
 
 ```
-github.com/<your-org>/voicenow
+github.com/voice-now/voicenow
 Deploy: Render / Railway / Coolify
 Apache-2.0 · self-hosted · no vendor lock-in
 ```

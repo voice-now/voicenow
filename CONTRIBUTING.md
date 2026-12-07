@@ -21,7 +21,7 @@ Requirements: Python 3.13+, [uv](https://docs.astral.sh/uv/), Node.js 24 (the
 dashboard pins `engines.node = 24.x`), Docker with Compose v2.
 
 ```bash
-git clone https://github.com/<your-org>/voicenow.git
+git clone https://github.com/voice-now/voicenow.git
 cd voicenow
 
 uv sync --extra dev          # API + test/lint toolchain

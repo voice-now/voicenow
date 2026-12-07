@@ -161,9 +161,9 @@ stack you want to own.
 | **Railway** | Managed API + dashboard, Supabase Cloud or a Supabase template | [`railway.toml`](railway.toml) + [`deploy/railway/`](deploy/railway) | [docs/deploy/railway.md](docs/deploy/railway.md) |
 | **Render** | Fastest public HTTPS deployment with a Blueprint | [`render.yaml`](render.yaml) | [docs/deploy/render.md](docs/deploy/render.md) |
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/<your-org>/voicenow)
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/voice-now/voicenow)
 
-Replace `<your-org>` with your GitHub organization before publishing a fork.
+Publishing from a fork? Replace `voice-now` in the button URL with your GitHub organization.
 The API and dashboard images honour a platform-assigned `$PORT`, so Render,
 Railway and Coolify can inject their own port without changing the Compose
 defaults. See the [deployment overview](docs/deploy/README.md) for a side-by-side
