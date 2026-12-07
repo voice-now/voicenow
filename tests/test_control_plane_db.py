@@ -147,3 +147,10 @@ def test_port_prefers_supabase_env_then_postgres(monkeypatch):
     assert db_module.connection_params()["port"] == 6543
     monkeypatch.delenv("SUPABASE_DB_PORT")
     assert db_module.connection_params()["port"] == 7777
+
+
+def test_json_cells_are_serialized_as_json_text():
+    # psycopg returns json/jsonb columns as Python objects; the transport must
+    # render them as JSON text (like psql -A) so callers can json.loads() them.
+    row = db_module._format_row(({"tenant_id": "t1"}, [1, 2], None))
+    assert row == '{"tenant_id":"t1"}|[1,2]|'

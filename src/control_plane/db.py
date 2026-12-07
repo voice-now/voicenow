@@ -21,6 +21,7 @@ stderr: callers may propagate them into HTTP responses and logs.
 
 from __future__ import annotations
 
+import json
 import math
 import os
 from typing import Any
@@ -165,8 +166,19 @@ def _classify(exc: BaseException) -> DatabaseError:
 
 
 def _cells(values: tuple[Any, ...]) -> list[str]:
-    """Text cells for one row; ``None`` renders as an empty cell (psql -A)."""
-    return ["" if value is None else str(value) for value in values]
+    """Text cells for one row; ``None`` renders as an empty cell (psql -A).
+
+    psycopg decodes ``json``/``jsonb`` columns into Python objects, while psql
+    prints them as JSON text. Serialize them back so callers that parse the
+    payload with ``json.loads`` behave the same on both transports.
+    """
+    return ["" if value is None else _cell_text(value) for value in values]
+
+
+def _cell_text(value: Any) -> str:
+    if isinstance(value, (dict, list)):
+        return json.dumps(value, separators=(",", ":"), ensure_ascii=False)
+    return str(value)
 
 
 def _format_row(values: tuple[Any, ...]) -> str:
