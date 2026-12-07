@@ -4,8 +4,16 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Check, Volume2 } from 'lucide-react';
-import { Modal } from 'antd';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { toast } from 'sonner';
+import { ProviderStatusPanel } from '@/components/integrations/provider-status-panel';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
@@ -366,6 +374,7 @@ export default function AgentConfigPage() {
 
   return (
     <div className="space-y-4">
+    <ProviderStatusPanel />
     <div className="studio-split--wide">
       <section className="panel min-w-0">
         <div className="panel-head" data-testid="config-header">
@@ -727,40 +736,46 @@ export default function AgentConfigPage() {
         </div>
       </div>
 
-      <Modal
+      <Dialog
         open={applyOpen}
-        onCancel={() => {
-          if (applyTemplateMut.isPending) return;
+        onOpenChange={(open) => {
+          if (open || applyTemplateMut.isPending) return;
           setApplyOpen(false);
           setApplyErr('');
         }}
-        title={c.template.applyConfirmTitle}
-        okText={c.template.applyConfirmOk}
-        cancelText={c.template.applyConfirmCancel}
-        okButtonProps={{ loading: applyTemplateMut.isPending, danger: true, className: 'min-h-11' }}
-        cancelButtonProps={{ className: 'min-h-11', disabled: applyTemplateMut.isPending }}
-        onOk={() => applyTemplateMut.mutate()}
-        destroyOnHidden
       >
-        <p className="text-sm text-muted-foreground">{c.template.applyConfirmBody}</p>
-        <p className="mt-2 text-sm font-medium">
-          {t.common.agentTemplate[applyTemplateId as keyof typeof t.common.agentTemplate]}
-        </p>
-        {applyErr ? <p role="alert" className="mt-3 text-sm text-destructive">{applyErr}</p> : null}
-      </Modal>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{c.template.applyConfirmTitle}</DialogTitle>
+            <DialogDescription className="sr-only">{c.template.applyConfirmBody}</DialogDescription>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">{c.template.applyConfirmBody}</p>
+          <p className="mt-2 text-sm font-medium">
+            {t.common.agentTemplate[applyTemplateId as keyof typeof t.common.agentTemplate]}
+          </p>
+          {applyErr ? <p role="alert" className="mt-3 text-sm text-destructive">{applyErr}</p> : null}
+          <DialogFooter className="gap-2">
+            <Button variant="outline" className="min-h-11" disabled={applyTemplateMut.isPending} onClick={() => { setApplyOpen(false); setApplyErr(''); }}>
+              {c.template.applyConfirmCancel}
+            </Button>
+            <Button variant="destructive" className="min-h-11" loading={applyTemplateMut.isPending} onClick={() => applyTemplateMut.mutate()}>
+              {c.template.applyConfirmOk}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
-      <Modal
-        open={instructionsOpen}
-        onCancel={() => setInstructionsOpen(false)}
-        title={c.footer.instructionsTitle}
-        footer={null}
-        width={720}
-        destroyOnHidden
-      >
-        <pre className="max-h-[60vh] overflow-auto whitespace-pre-wrap rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--muted))] p-3 text-[12px] leading-relaxed">
-          {instructionsText}
-        </pre>
-      </Modal>
+      <Dialog open={instructionsOpen} onOpenChange={setInstructionsOpen}>
+        <DialogContent className="sm:max-w-[720px]">
+          <DialogHeader>
+            <DialogTitle>{c.footer.instructionsTitle}</DialogTitle>
+            <DialogDescription className="sr-only">{c.footer.instructionsTitle}</DialogDescription>
+          </DialogHeader>
+          <pre className="max-h-[60vh] overflow-auto whitespace-pre-wrap rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--muted))] p-3 text-[12px] leading-relaxed">
+            {instructionsText}
+          </pre>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

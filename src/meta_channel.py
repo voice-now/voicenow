@@ -35,8 +35,20 @@ REQUIRED_PERMISSIONS = ("whatsapp_business_management", "whatsapp_business_messa
 
 
 def meta_enabled() -> bool:
-    """Tech Provider sudah disetujui → onboarding resmi boleh jalan."""
+    """Tech Provider sudah disetujui → Managed Cloud onboarding resmi boleh jalan."""
     return os.environ.get("META_TECH_PROVIDER_APPROVED") == "1"
+
+
+def byo_enabled() -> bool:
+    """Self-hosted BYO Meta app onboarding.
+
+    The open-source deployment does not need Meta Tech Provider approval: the
+    operator owns the Meta app, WABA and System User token. This stays enabled
+    by default and can be switched off explicitly with ``META_BYO_ENABLED=0``
+    for managed deployments that only allow the Tech Provider flow.
+    """
+    value = os.environ.get("META_BYO_ENABLED", "1").strip().lower()
+    return value not in ("0", "false", "no", "off")
 
 
 def coexistence_enabled() -> bool:
@@ -64,10 +76,20 @@ def query(sql: str) -> str:
 
 
 def _cipher() -> Fernet:
+    """Fernet cipher for access tokens, with an actionable configuration error."""
+    key = os.environ.get("META_TOKEN_ENCRYPTION_KEY", "").strip()
+    if not key:
+        raise HTTPException(
+            503,
+            "META_TOKEN_ENCRYPTION_KEY is not set; cannot store Meta credentials securely",
+        )
     try:
-        return Fernet(os.environ["META_TOKEN_ENCRYPTION_KEY"].encode())
-    except (KeyError, ValueError) as exc:
-        raise HTTPException(503, "official credential storage unavailable") from exc
+        return Fernet(key.encode())
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(
+            503,
+            "META_TOKEN_ENCRYPTION_KEY is invalid; expected a 32-byte url-safe Base64 Fernet key",
+        ) from exc
 
 
 def credential_storage_ready() -> bool:
@@ -93,6 +115,7 @@ def public_status(tenant_id: str) -> dict[str, Any]:
         'phone_suffix',right(phone_number_id,4),
         'phone_number_id',phone_number_id,
         'waba_id',waba_id,
+        'app_id',to_jsonb(meta_channels)->>'app_id',
         'onboarding_mode',to_jsonb(meta_channels)->>'onboarding_mode',
         'active',(SELECT coalesce(bool_or(b.status='active'),false) FROM public.channel_bindings b
                   WHERE b.tenant_id=meta_channels.tenant_id AND b.channel='whatsapp'),
@@ -116,7 +139,8 @@ def public_status(tenant_id: str) -> dict[str, Any]:
         # A coexistence number keeps calls on the WhatsApp Business app, so the
         # Cloud API calling capability belongs to the standard path only.
         "calling": (mode == "standard") if mode else None,
-        "enabled": meta_enabled(),
+        "enabled": meta_enabled() or byo_enabled(),
+        "byo_enabled": byo_enabled(),
         "official": True,
         "credentials_ready": credential_storage_ready(),
         # Kompatibilitas UI lama: sistem sekarang 100% official, tidak ada QR.
@@ -251,6 +275,111 @@ def save_binding(
     return public_status(tid)
 
 
+def _numeric_id(value: Any, field: str) -> str:
+    text = str(value or "").strip()
+    if not re.fullmatch(r"[0-9]{1,32}", text):
+        raise HTTPException(422, f"invalid {field}")
+    return text
+
+
+def save_byo_binding(
+    tenant_id: str,
+    *,
+    app_id: str,
+    waba_id: str,
+    phone_number_id: str,
+    access_token: str,
+    verify_token: str | None = None,
+    mode: str | None = "standard",
+) -> dict[str, Any]:
+    """Save a self-hosted (BYO Meta app) binding without Tech Provider approval.
+
+    The System User access token is encrypted with the same Fernet key used by
+    :func:`save_binding`; ``app_id`` and the webhook ``verify_token`` are stored
+    as non-secret metadata so the wizard can show readiness. The plain token is
+    never written to the database, logs, or the response.
+    """
+    if not byo_enabled():
+        raise HTTPException(409, "self-hosted Meta onboarding is disabled")
+    app = _numeric_id(app_id, "app_id")
+    waba = _numeric_id(waba_id, "waba_id")
+    phone = _numeric_id(phone_number_id, "phone_number_id")
+    token = access_token.strip() if isinstance(access_token, str) else ""
+    if not token or len(token) > 4096:
+        raise HTTPException(422, "invalid access_token")
+    if verify_token is not None:
+        if (
+            not isinstance(verify_token, str)
+            or not verify_token.strip()
+            or len(verify_token) > 256
+            or any(ord(char) < 32 for char in verify_token)
+        ):
+            raise HTTPException(422, "invalid verify_token")
+        verify_token = verify_token.strip()
+    selected_mode = mode or "standard"
+    if selected_mode not in MODES:
+        raise HTTPException(422, "invalid official onboarding mode")
+
+    tid = tenant_uuid(tenant_id)
+    encrypted = _cipher().encrypt(token.encode()).decode()
+    try:
+        result = query(
+            f"""WITH upserted AS (
+          INSERT INTO public.meta_channels AS c
+            (tenant_id,waba_id,phone_number_id,encrypted_token,app_id,verify_token,
+             onboarding_mode,onboarding_source)
+          VALUES ('{tid}','{waba}','{phone}',{literal(encrypted)},{literal(app)},
+                  {literal(verify_token)},{literal(selected_mode)},'byo')
+          ON CONFLICT (tenant_id) DO UPDATE SET
+            waba_id=excluded.waba_id,
+            phone_number_id=excluded.phone_number_id,
+            encrypted_token=excluded.encrypted_token,
+            app_id=excluded.app_id,
+            verify_token=excluded.verify_token,
+            onboarding_mode=excluded.onboarding_mode,
+            onboarding_source='byo',
+            updated_at=now()
+          RETURNING tenant_id) SELECT tenant_id FROM upserted"""
+        )
+    except HTTPException:
+        if query(
+            f"SELECT 1 FROM public.meta_channels WHERE phone_number_id='{phone}' AND tenant_id<>'{tid}'"
+        ):
+            raise HTTPException(409, "phone already bound to another business") from None
+        raise
+    if not result:
+        raise HTTPException(409, "official channel binding not saved")
+    _register_binding(tid, waba_id=waba, phone_number_id=phone, mode=selected_mode)
+    return public_status(tid)
+
+
+def byo_metadata(tenant_id: str) -> dict[str, Any] | None:
+    """Non-secret BYO Meta configuration (no access token) for the owner UI."""
+    tid = tenant_uuid(tenant_id)
+    raw = query(
+        "SELECT coalesce(json_build_object("
+        "'waba_id',waba_id,'phone_number_id',phone_number_id,"
+        "'app_id',to_jsonb(meta_channels)->>'app_id',"
+        "'verify_token',to_jsonb(meta_channels)->>'verify_token',"
+        "'source',to_jsonb(meta_channels)->>'onboarding_source',"
+        "'mode'," + _mode_of("meta_channels") + ")::text,'null') "
+        f"FROM public.meta_channels WHERE tenant_id='{tid}'"
+    )
+    if not raw or raw == "null":
+        return None
+    row = json.loads(raw)
+    if not isinstance(row, dict) or not row.get("phone_number_id"):
+        return None
+    return {
+        "app_id": row.get("app_id"),
+        "waba_id": str(row.get("waba_id") or ""),
+        "phone_number_id": str(row.get("phone_number_id") or ""),
+        "verify_token": row.get("verify_token"),
+        "source": row.get("source") or "tech_provider",
+        "mode": row.get("mode") or "standard",
+    }
+
+
 def channel_credentials(tenant_id: str) -> tuple[str, str, str]:
     """(waba_id, phone_number_id, token) terdekripsi untuk adapter Graph API.
 
@@ -295,6 +424,8 @@ __all__ = [
     "REQUIRED_PERMISSIONS",
     "binding_for_tenant",
     "binding_mode",
+    "byo_enabled",
+    "byo_metadata",
     "capability_evidence_sql",
     "channel_credentials",
     "coexistence_enabled",
@@ -305,6 +436,7 @@ __all__ = [
     "public_status",
     "query",
     "save_binding",
+    "save_byo_binding",
     "tenant_for_phone_number_id",
     "tenant_uuid",
 ]

@@ -5,7 +5,9 @@
 // mengirim semua panggilan API ke API repo utama (kode berbeda!) tanpa sadar.
 // dev.sh mengekspor DEV_API_PORT = nilai --port.
 const API_PORT = process.env.DEV_API_PORT || '3000';
-const API_ORIGIN = `http://127.0.0.1:${API_PORT}`;
+// Self-hosted deployments can point the Next.js proxy at an internal service
+// (docker compose, sidecar) instead of loopback.
+const API_ORIGIN = process.env.API_INTERNAL_URL || `http://127.0.0.1:${API_PORT}`;
 
 // DEV-TAILNET: origin tambahan untuk dev server (mis. IP LAN atau tailnet) agar
 // Next 16 tidak memblokir /_next dan HMR saat diakses dari perangkat lain.
@@ -17,6 +19,8 @@ const extraDevOrigins = (process.env.DEV_ALLOWED_ORIGINS || '')
   .filter(Boolean);
 
 module.exports = {
+  // Self-hosted image layout expected by the Dockerfile / reverse proxies.
+  output: 'standalone',
   // DEV-ORIGINS: izinkan akses dev lewat 127.0.0.1 maupun localhost.
   // Tanpa ini Next 16 memblokir /_next/hmr sebagai cross-origin dan React
   // tidak hydrate (halaman macet di loading). Hanya berlaku di dev server.
@@ -44,19 +48,6 @@ module.exports = {
       { source: '/tickets/:id', destination: '/operations?view=list&ticket=:id', permanent: false },
       { source: '/languages', destination: '/language', permanent: true },
       { source: '/languages/:path*', destination: '/language', permanent: true },
-      // DEMO-FIX-404 (redirect layer 1): slug use-case tak dikenal → kanonik
-      // (sinonim) atau indeks /use-case. Lapisan kedua ada di [slug]/page.tsx
-      // (permanentRedirect) dan di agent-side src/tools.py (sinonim + reject).
-      { source: '/use-case/scafe', destination: '/use-case/restoran', permanent: true },
-      { source: '/use-case/kafe', destination: '/use-case/restoran', permanent: true },
-      { source: '/use-case/cafe', destination: '/use-case/restoran', permanent: true },
-      { source: '/use-case/hotel', destination: '/use-case/hospitality', permanent: true },
-      { source: '/use-case/villa', destination: '/use-case/hospitality', permanent: true },
-      { source: '/use-case/homestay', destination: '/use-case/hospitality', permanent: true },
-      { source: '/use-case/spa', destination: '/use-case/klinik', permanent: true },
-      { source: '/use-case/toko', destination: '/use-case/retail', permanent: true },
-      { source: '/use-case/property', destination: '/use-case/properti', permanent: true },
-      { source: '/use-case/kurir', destination: '/use-case/logistik', permanent: true },
     ];
   },
 };

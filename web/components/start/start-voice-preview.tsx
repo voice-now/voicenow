@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Button } from 'antd';
+import { Button } from '@/components/ui/button';
 import { Phone } from 'lucide-react';
 import { OrbCallCard } from '@/components/vn/orb-call-card';
 import { useCallCtx } from '@/components/marketing/call-session-provider';
@@ -106,12 +106,13 @@ export function StartVoicePreview({
           onHangup={() => void check(false)}
         />
       ) : mayPublish ? (
-        <Button size="large" loading={busy} type="primary" onClick={() => void publishPreview()}>
+        <Button size="lg" loading={busy} onClick={() => void publishPreview()}>
           {copy.previewCallPublish}
         </Button>
       ) : (
-        <Button size="large" loading={busy} icon={<Phone size={16} aria-hidden />}
+        <Button size="lg" variant="outline" loading={busy}
           onClick={() => void check(true)}>
+          <Phone size={16} aria-hidden />
           {copy.previewCallAction}
         </Button>
       )}

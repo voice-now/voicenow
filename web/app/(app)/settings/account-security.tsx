@@ -5,8 +5,17 @@ import { useRouter } from 'next/navigation';
 import type { User } from '@supabase/supabase-js';
 import { KeyRound, LogOut, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
-import { Button, Input, Modal } from 'antd';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { FieldError, focusFirstField } from '@/components/ui/field-error';
 import { SectionHead } from '@/components/vn/section-head';
 import { apiFetch } from '@/lib/api';
@@ -221,7 +230,7 @@ function PasswordForm({ email }: { email: string }) {
         );
       })}
       {formError ? <p role="alert" className="text-sm text-destructive">{formError}</p> : null}
-      <Button type="primary" htmlType="submit" className="min-h-11" loading={busy}>{busy ? p.submitting : p.submit}</Button>
+      <Button type="submit" className="min-h-11" loading={busy}>{busy ? p.submitting : p.submit}</Button>
     </form>
   );
 }
@@ -261,25 +270,31 @@ function SignOutEverywhere() {
       <Button className="min-h-11" onClick={() => setOpen(true)} data-testid="sign-out-all">
         {so.button}
       </Button>
-      <Modal
+      <Dialog
         open={open}
-        onCancel={() => {
-          if (busy) return;
+        onOpenChange={(next) => {
+          if (next || busy) return;
           setOpen(false);
           setError('');
         }}
-        title={so.dialogTitle}
-        width={520}
-        okText={so.confirm}
-        cancelText={t.common.actions.cancel}
-        okButtonProps={{ danger: true, loading: busy, className: 'min-h-11' }}
-        cancelButtonProps={{ disabled: busy, className: 'min-h-11' }}
-        onOk={() => void confirm()}
-        destroyOnHidden
       >
-        <p className="text-sm text-[hsl(var(--muted-foreground))]">{so.dialogDesc}</p>
-        {error ? <p role="alert" className="mt-3 text-sm text-[hsl(var(--destructive))]">{error}</p> : null}
-      </Modal>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{so.dialogTitle}</DialogTitle>
+            <DialogDescription className="sr-only">{so.dialogDesc}</DialogDescription>
+          </DialogHeader>
+          <p className="text-sm text-[hsl(var(--muted-foreground))]">{so.dialogDesc}</p>
+          {error ? <p role="alert" className="mt-3 text-sm text-[hsl(var(--destructive))]">{error}</p> : null}
+          <DialogFooter className="gap-2">
+            <Button variant="outline" className="min-h-11" disabled={busy} onClick={() => { setOpen(false); setError(''); }}>
+              {t.common.actions.cancel}
+            </Button>
+            <Button variant="destructive" className="min-h-11" loading={busy} onClick={() => void confirm()}>
+              {so.confirm}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

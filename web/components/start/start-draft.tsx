@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Button } from 'antd';
+import { Button } from '@/components/ui/button';
 import { getSupabase } from '@/lib/supabase';
 import { useT } from '@/lib/i18n/use-t';
 import { hasCompletedStart, loadMyTenant, type StartTenant } from '@/lib/start/tenant';
@@ -58,7 +58,7 @@ export function StartDraftNotice({ status, retry }: { status: DraftState['status
       <p role={status === 'failed' ? 'alert' : 'status'}>
         {status === 'loading' ? copy.loadingDraft : status === 'failed' ? copy.draftUnavailable : copy.draftMissing}
       </p>
-      {status === 'failed' && <Button onClick={retry}>{copy.retry}</Button>}
+      {status === 'failed' && <Button variant="outline" onClick={retry}>{copy.retry}</Button>}
       {status === 'ready' && <Link href="/start" className="inline-flex min-h-11 items-center font-semibold text-primary hover:underline">
         {t.onboarding.connect.startSetup}
       </Link>}

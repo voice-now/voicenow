@@ -1,6 +1,8 @@
 'use client';
 
-import { Button, Input } from 'antd';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -69,7 +71,7 @@ export function MessageTemplates({ onUse, managementOnly = false }: { onUse: (te
       <div className="space-y-2" data-testid="custom-quick-actions">
         <p className="text-xs font-medium">{en ? 'Your quick actions' : 'Aksi cepat Anda'}</p>
         <div className="flex flex-wrap gap-2">
-          {templates.data.map((item) => <Button key={item.id} size="small" type="default" className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => onUse(item.body)}>{item.name}</Button>)}
+          {templates.data.map((item) => <Button key={item.id} size="sm" variant="outline" className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => onUse(item.body)}>{item.name}</Button>)}
         </div>
         <p className="text-xs text-muted-foreground">{en ? 'Selecting an action fills the draft. Review it before sending.' : 'Pilih aksi untuk mengisi draf. Tinjau sebelum mengirim.'}</p>
       </div>
@@ -88,12 +90,12 @@ export function MessageTemplates({ onUse, managementOnly = false }: { onUse: (te
             <p className="font-medium break-words">{item.name}</p>
             <p className="mt-1 whitespace-pre-wrap break-words text-muted-foreground">{item.body}</p>
             <div className="mt-2 flex flex-wrap gap-2">
-              {!managementOnly && <Button size="small" type="default" onClick={() => onUse(item.body)}>{en ? 'Use in draft' : 'Gunakan di draf'}</Button>}
-              <Button size="small" type="default" onClick={() => { setEditing(item.id); setName(item.name); setBody(item.body); setConfirmDelete(null); }}>{en ? 'Edit' : 'Edit'}</Button>
+              {!managementOnly && <Button size="sm" variant="outline" onClick={() => onUse(item.body)}>{en ? 'Use in draft' : 'Gunakan di draf'}</Button>}
+              <Button size="sm" variant="outline" onClick={() => { setEditing(item.id); setName(item.name); setBody(item.body); setConfirmDelete(null); }}>{en ? 'Edit' : 'Edit'}</Button>
               {confirmDelete === item.id ? <>
-                <Button size="small" danger disabled={busy} onClick={() => remove.mutate(item.id)}>{en ? 'Confirm delete' : 'Ya, hapus'}</Button>
-                <Button size="small" type="default" onClick={() => setConfirmDelete(null)}>{en ? 'Cancel' : 'Batal'}</Button>
-              </> : <Button size="small" type="default" onClick={() => setConfirmDelete(item.id)}>{en ? 'Delete' : 'Hapus'}</Button>}
+                <Button size="sm" variant="destructive" disabled={busy} onClick={() => remove.mutate(item.id)}>{en ? 'Confirm delete' : 'Ya, hapus'}</Button>
+                <Button size="sm" variant="outline" onClick={() => setConfirmDelete(null)}>{en ? 'Cancel' : 'Batal'}</Button>
+              </> : <Button size="sm" variant="outline" onClick={() => setConfirmDelete(item.id)}>{en ? 'Delete' : 'Hapus'}</Button>}
             </div>
           </li>)}
         </ul>
@@ -103,10 +105,10 @@ export function MessageTemplates({ onUse, managementOnly = false }: { onUse: (te
         <label className="block text-xs" htmlFor="template-name">{en ? 'Name' : 'Nama'}</label>
         <Input id="template-name" value={name} onChange={(event) => setName(event.target.value)} maxLength={120} required />
         <label className="block text-xs" htmlFor="template-body">{en ? 'Message' : 'Isi pesan'}</label>
-        <Input.TextArea id="template-body" value={body} onChange={(event) => setBody(event.target.value)} maxLength={1000} required rows={3} />
+        <Textarea id="template-body" value={body} onChange={(event) => setBody(event.target.value)} maxLength={1000} required rows={3} />
         <div className="flex gap-2">
-          <Button htmlType="submit" size="small" disabled={busy || !name.trim() || !body.trim()}>{save.isPending ? (en ? 'Saving…' : 'Menyimpan…') : (en ? 'Save template' : 'Simpan template')}</Button>
-          {editing !== null && <Button size="small" type="default" onClick={() => { setEditing(null); setName(''); setBody(''); }}>{en ? 'Cancel' : 'Batal'}</Button>}
+          <Button type="submit" size="sm" disabled={busy || !name.trim() || !body.trim()}>{save.isPending ? (en ? 'Saving…' : 'Menyimpan…') : (en ? 'Save template' : 'Simpan template')}</Button>
+          {editing !== null && <Button size="sm" variant="outline" onClick={() => { setEditing(null); setName(''); setBody(''); }}>{en ? 'Cancel' : 'Batal'}</Button>}
         </div>
       </form>
     </details>

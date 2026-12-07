@@ -3,7 +3,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { Modal, Skeleton } from 'antd';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Inbox as InboxIcon, PhoneCall } from 'lucide-react';
 import { EmptyState } from '@/components/ui/empty-state';
 import {
@@ -376,28 +384,34 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <Modal
+      <Dialog
         open={pauseOpen}
-        onCancel={() => {
-          if (patchSettings.isPending) return;
+        onOpenChange={(open) => {
+          if (open || patchSettings.isPending) return;
           setPauseOpen(false);
           setPauseError('');
         }}
-        title={v3.pauseTitle}
-        width={480}
-        okText={v3.pause}
-        cancelText={t.common.actions.cancel}
-        okButtonProps={{ loading: patchSettings.isPending, className: 'min-h-11' }}
-        cancelButtonProps={{ className: 'min-h-11', disabled: patchSettings.isPending }}
-        onOk={() => setPaused(true)}
-        destroyOnHidden
       >
-        <p className="text-sm text-muted-foreground">{v3.pauseDesc}</p>
-        <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed">
-          {v3.pauseEffects.map((line) => <li key={line}>{line}</li>)}
-        </ul>
-        {pauseError ? <p role="alert" className="mt-3 text-sm text-[hsl(var(--destructive))]">{pauseError}</p> : null}
-      </Modal>
+        <DialogContent className="sm:max-w-[480px]">
+          <DialogHeader>
+            <DialogTitle>{v3.pauseTitle}</DialogTitle>
+            <DialogDescription className="sr-only">{v3.pauseDesc}</DialogDescription>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">{v3.pauseDesc}</p>
+          <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed">
+            {v3.pauseEffects.map((line) => <li key={line}>{line}</li>)}
+          </ul>
+          {pauseError ? <p role="alert" className="mt-3 text-sm text-[hsl(var(--destructive))]">{pauseError}</p> : null}
+          <DialogFooter className="gap-2">
+            <Button variant="outline" className="min-h-11" disabled={patchSettings.isPending} onClick={() => { setPauseOpen(false); setPauseError(''); }}>
+              {t.common.actions.cancel}
+            </Button>
+            <Button className="min-h-11" loading={patchSettings.isPending} onClick={() => setPaused(true)}>
+              {v3.pause}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <TicketDrawer ticket={openTicket} onClose={() => setOpenTicket(null)} />
 

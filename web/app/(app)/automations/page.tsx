@@ -28,15 +28,15 @@ import type { AutomationAudience, AutomationStatus } from '@/lib/flow/types';
  */
 
 const STATUS_LABEL: Record<AutomationStatus, string> = {
-  draft: 'Draf',
-  active: 'Aktif',
-  off: 'Nonaktif',
+  draft: 'Draft',
+  active: 'Active',
+  off: 'Off',
 };
 
 const AUDIENCE_LABEL: Record<AutomationAudience, string> = {
-  customer: 'Ke pelanggan',
-  team: 'Ke tim Anda',
-  system: 'Ke sistem lain',
+  customer: 'To customers',
+  team: 'To your team',
+  system: 'To other systems',
 };
 
 export default function OtomasiPage() {
@@ -92,10 +92,10 @@ export default function OtomasiPage() {
     try {
       if (next) {
         await activateAutomation(item.id);
-        toast.success('Otomasi aktif. Ia berjalan pada pemicunya mulai sekarang.');
+        toast.success('Automation is active. It runs on its trigger from now on.');
       } else {
         await deactivateAutomation(item.id);
-        toast.success('Otomasi nonaktif. Pengaturannya tetap tersimpan.');
+        toast.success('Automation is off. Its settings are still saved.');
       }
       await load();
     } catch (e) {
@@ -113,8 +113,8 @@ export default function OtomasiPage() {
       const created = await createAutomation(template.id);
       toast.success(
         created.audience === 'customer'
-          ? 'Draf otomasi dibuat. Otomasi ke pelanggan mulai sebagai draf; periksa lalu aktifkan.'
-          : 'Draf otomasi dibuat. Lengkapi lalu aktifkan.',
+          ? 'Automation draft created. Customer-facing automations start as drafts; review it, then turn it on.'
+          : 'Automation draft created. Fill it in, then turn it on.',
       );
       window.location.href = `/automations/${created.id}`;
     } catch (e) {
@@ -171,14 +171,14 @@ export default function OtomasiPage() {
                 onClick={() => void load()}
                 className="btn btn--sm"
               >
-                <RefreshCw className="size-3.5" aria-hidden /> Muat ulang
+                <RefreshCw className="size-3.5" aria-hidden /> Reload
               </button>
               <button
                 type="button"
                 onClick={() => setGalleryOpen((open) => !open)}
                 className="btn btn--sm"
               >
-                <Sparkles className="size-3.5" aria-hidden /> Pakai template
+                <Sparkles className="size-3.5" aria-hidden /> Use a template
               </button>
               <button
                 type="button"
@@ -191,7 +191,7 @@ export default function OtomasiPage() {
                 ) : (
                   <Plus className="size-3.5" aria-hidden />
                 )}
-                Otomasi baru
+                New automation
               </button>
             </div>
           </div>
@@ -205,7 +205,7 @@ export default function OtomasiPage() {
           {galleryOpen ? (
             <div className="border-b border-[hsl(var(--hairline))] bg-[hsl(var(--panel-alt))] p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold">Galeri template</h3>
+                <h3 className="text-sm font-semibold">Template gallery</h3>
                 <button
                   type="button"
                   onClick={() => setGalleryOpen(false)}
@@ -214,7 +214,7 @@ export default function OtomasiPage() {
                   {en ? 'Close' : 'Tutup'}
                 </button>
               </div>
-              <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Kategori template">
+              <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Template categories">
                 {categories.map((cat) => (
                   <button
                     key={cat.id}
@@ -247,11 +247,11 @@ export default function OtomasiPage() {
                         disabled={busy === template.id}
                         className="btn btn--primary btn--sm shrink-0"
                       >
-                        {busy === template.id ? 'Menyiapkan…' : 'Pakai template'}
+                        {busy === template.id ? 'Preparing…' : 'Use template'}
                       </button>
                     </div>
                     <details>
-                      <summary className="cursor-pointer text-xs text-muted-foreground">Cara kerjanya</summary>
+                      <summary className="cursor-pointer text-xs text-muted-foreground">How it works</summary>
                       <ol className="mt-1.5 list-decimal space-y-1 pl-4 text-xs text-muted-foreground">
                         {template.how_it_works.map((line, index) => (
                           <li key={index}>{line}</li>
@@ -267,24 +267,24 @@ export default function OtomasiPage() {
           <div className="panel-body">
             {items.length === 0 ? (
               <div className="empty-state">
-                <h3 className="empty-state__title">Belum ada otomasi.</h3>
+                <h3 className="empty-state__title">No automations yet.</h3>
                 <p className="empty-state__desc">
-                  Pakai satu template untuk melihat contoh yang langsung berguna, misalnya ringkasan
-                  panggilan ke email Anda. Otomasi yang mengirim pesan ke pelanggan selalu mulai sebagai
-                  draf.
+                  Start from a template to see an example that is useful right away, such as a call
+                  summary sent to your email. Automations that message customers always start as
+                  drafts.
                 </p>
                 <button
                   type="button"
                   onClick={() => setGalleryOpen(true)}
                   className="btn btn--primary btn--sm"
                 >
-                  <Sparkles className="size-3.5" aria-hidden /> Lihat galeri template
+                  <Sparkles className="size-3.5" aria-hidden /> View template gallery
                 </button>
               </div>
             ) : (
               <div>
                 {items.map((item) => {
-                  const name = (item.live.name || item.draft.name || 'Otomasi tanpa nama') as string;
+                  const name = (item.live.name || item.draft.name || 'Untitled automation') as string;
                   const steps = (item.live.steps || item.draft.steps || []) as unknown[];
                   const waitingCustomerReview = item.status === 'draft' && item.audience === 'customer';
                   return (
@@ -300,25 +300,25 @@ export default function OtomasiPage() {
                           </span>
                         </div>
                         <div className="list-row__meta flex flex-wrap items-center gap-x-3 gap-y-1">
-                          <span>{steps.length} langkah</span>
-                          <span>{item.runs_7d} kali dalam 7 hari</span>
-                          {item.dirty ? <span>ada perubahan belum diterbitkan</span> : null}
+                          <span>{steps.length} steps</span>
+                          <span>{item.runs_7d} runs in 7 days</span>
+                          {item.dirty ? <span>unpublished changes</span> : null}
                           {waitingCustomerReview ? (
                             <span className="inline-flex items-center gap-1 text-[hsl(var(--warning))]">
-                              <AlertTriangle className="size-3.5" aria-hidden /> belum berjalan
+                              <AlertTriangle className="size-3.5" aria-hidden /> not running yet
                             </span>
                           ) : null}
                         </div>
                       </div>
                       <div className="list-row__aside">
                         <Link className="btn btn--quiet btn--sm" href={`/automations/${item.id}`}>
-                          Buka
+                          Open
                         </Link>
                         <Switch
                           checked={item.status === 'active'}
                           disabled={busy === item.id}
                           onCheckedChange={(checked) => void toggle(item, checked)}
-                          aria-label={item.status === 'active' ? `Nonaktifkan ${name}` : `Aktifkan ${name}`}
+                          aria-label={item.status === 'active' ? `Turn off ${name}` : `Turn on ${name}`}
                         />
                       </div>
                     </div>

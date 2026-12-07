@@ -31,24 +31,24 @@ import type { FlowPayload, UjiResult, UjiTurn } from '@/lib/flow/types';
  */
 
 const STOP_LABEL: Record<string, string> = {
-  declined: 'Pelanggan menolak menjawab',
-  human_request: 'Pelanggan minta bicara dengan orang',
-  over_limit: 'Data melewati batas',
-  wrap_up: 'Percakapan ditutup',
-  already_captured: 'Permintaan sudah dicatat',
+  declined: 'Customer declined to answer',
+  human_request: 'Customer asked for a human',
+  over_limit: 'Data exceeded the limit',
+  wrap_up: 'Conversation closed',
+  already_captured: 'Request already captured',
 };
 
 function TurnTrace({ turn }: { turn: UjiTurn }) {
   const items: { label: string; value: string }[] = [];
-  if (turn.need_name) items.push({ label: 'Kebutuhan dipilih', value: turn.need_name });
-  for (const read of turn.read ?? []) items.push({ label: 'Data terbaca', value: read });
+  if (turn.need_name) items.push({ label: 'Need selected', value: turn.need_name });
+  for (const read of turn.read ?? []) items.push({ label: 'Data read', value: read });
   if (turn.asked_label) {
-    items.push({ label: 'Ditanyakan', value: `${turn.asked_label} — “${turn.question ?? ''}”` });
+    items.push({ label: 'Asked', value: `${turn.asked_label} — “${turn.question ?? ''}”` });
   }
   if (turn.stopped) {
-    items.push({ label: 'Aturan berhenti', value: STOP_LABEL[turn.stopped] ?? turn.stopped });
+    items.push({ label: 'Stop rule', value: STOP_LABEL[turn.stopped] ?? turn.stopped });
   }
-  if (turn.next_question) items.push({ label: 'Berikutnya', value: `“${turn.next_question}”` });
+  if (turn.next_question) items.push({ label: 'Next', value: `“${turn.next_question}”` });
   if (!items.length) return null;
   return (
     <ul className="mt-1 flex flex-col gap-1">
@@ -142,8 +142,8 @@ export default function UjiAgenPage() {
     return (
       <Card>
         <CardContent className="flex flex-col items-start gap-3 p-6">
-          <p className="text-sm text-muted-foreground">{error || 'Alur belum bisa dimuat.'}</p>
-          <Button variant="outline" onClick={() => void load()}>Muat ulang</Button>
+          <p className="text-sm text-muted-foreground">{error || 'The flow could not be loaded yet.'}</p>
+          <Button variant="outline" onClick={() => void load()}>Reload</Button>
         </CardContent>
       </Card>
     );
@@ -161,8 +161,8 @@ export default function UjiAgenPage() {
 
   return (
     <div className="flex min-h-0 flex-col gap-3 xl:h-[calc(100dvh-104px)] xl:overflow-hidden" data-testid="uji-workspace">
-      <h2 className="sr-only">Uji agen</h2>
-      <div className="flex shrink-0 flex-wrap items-center gap-1.5" role="group" aria-label="Tampilan halaman uji">
+      <h2 className="sr-only">Test agent</h2>
+      <div className="flex shrink-0 flex-wrap items-center gap-1.5" role="group" aria-label="Test page view">
         <button
           type="button"
           aria-pressed={view === 'uji'}
@@ -171,7 +171,7 @@ export default function UjiAgenPage() {
             ? 'inline-flex min-h-9 items-center gap-1.5 rounded-[10px] border border-[hsl(var(--primary))] bg-[hsl(var(--accent))] px-2.5 text-xs font-semibold text-[hsl(var(--accent-foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2'
             : 'inline-flex min-h-9 items-center gap-1.5 rounded-[10px] border border-[hsl(var(--border))] px-2.5 text-xs text-muted-foreground hover:bg-[hsl(var(--secondary))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2'}
         >
-          Uji percakapan
+          Conversation test
         </button>
         <button
           type="button"
@@ -181,30 +181,30 @@ export default function UjiAgenPage() {
             ? 'inline-flex min-h-9 items-center gap-1.5 rounded-[10px] border border-[hsl(var(--primary))] bg-[hsl(var(--accent))] px-2.5 text-xs font-semibold text-[hsl(var(--accent-foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2'
             : 'inline-flex min-h-9 items-center gap-1.5 rounded-[10px] border border-[hsl(var(--border))] px-2.5 text-xs text-muted-foreground hover:bg-[hsl(var(--secondary))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2'}
         >
-          Uji otomatis
+          Automated test
         </button>
       </div>
       {view === 'uji' ? (
       <>
-      {mobilePane ? <button type="button" aria-label="Tutup panel" className="fixed inset-0 z-40 bg-black/30 xl:hidden" onClick={() => setMobilePane(null)} /> : null}
+      {mobilePane ? <button type="button" aria-label="Close panel" className="fixed inset-0 z-40 bg-black/30 xl:hidden" onClick={() => setMobilePane(null)} /> : null}
       <Workspace className="min-h-0 flex-1">
         <Pane
-          label="Pengaturan uji"
+          label="Test settings"
           testId="uji-settings-pane"
           className={mobilePane === 'settings' ? 'fixed inset-x-3 bottom-3 top-3 z-50 flex xl:static xl:inset-auto xl:z-auto' : 'hidden xl:flex'}
         >
           <PaneHeader
-            title="Pengaturan"
-            meta={mode === 'call' ? 'Panggilan' : 'Chat'}
-            actions={<Button variant="ghost" size="icon" aria-label="Tutup pengaturan" className="xl:hidden" onClick={() => setMobilePane(null)}><X className="h-4 w-4" /></Button>}
+            title="Settings"
+            meta={mode === 'call' ? 'Call' : 'Chat'}
+            actions={<Button variant="ghost" size="icon" aria-label="Close settings" className="xl:hidden" onClick={() => setMobilePane(null)}><X className="h-4 w-4" /></Button>}
           />
           <PaneBody className="space-y-4 p-3">
             <div className="space-y-1.5">
-              <p className="px-1 text-xs font-semibold text-[hsl(var(--muted-foreground))]">Mode uji</p>
+              <p className="px-1 text-xs font-semibold text-[hsl(var(--muted-foreground))]">Test mode</p>
               <div className="flex gap-1">
                 {[
                   { key: 'chat' as const, label: 'Chat', icon: MessageSquare },
-                  { key: 'call' as const, label: 'Panggilan', icon: Phone },
+                  { key: 'call' as const, label: 'Call', icon: Phone },
                 ].map((item) => {
                   const ModeIcon = item.icon;
                   const active = mode === item.key;
@@ -226,13 +226,13 @@ export default function UjiAgenPage() {
             </div>
 
             <div className="space-y-1.5 border-t border-[hsl(var(--border))] pt-4">
-              <p className="px-1 text-xs font-semibold text-[hsl(var(--muted-foreground))]">Versi yang diuji</p>
-              <p className="rounded-lg bg-[hsl(var(--secondary))] px-3 py-2 text-xs text-[hsl(var(--muted-foreground))]">Draf alur saat ini</p>
+              <p className="px-1 text-xs font-semibold text-[hsl(var(--muted-foreground))]">Version under test</p>
+              <p className="rounded-lg bg-[hsl(var(--secondary))] px-3 py-2 text-xs text-[hsl(var(--muted-foreground))]">Current flow draft</p>
             </div>
 
             {mode === 'chat' ? (
               <div className="space-y-1.5 border-t border-[hsl(var(--border))] pt-4">
-                <p className="px-1 text-xs font-semibold text-[hsl(var(--muted-foreground))]">Contoh ucapan</p>
+                <p className="px-1 text-xs font-semibold text-[hsl(var(--muted-foreground))]">Example utterances</p>
                 {suggestions.length ? (
                   <div className="flex flex-col gap-1">
                     {suggestions.map((text) => (
@@ -241,28 +241,28 @@ export default function UjiAgenPage() {
                       </button>
                     ))}
                   </div>
-                ) : <p className="px-1 text-xs text-muted-foreground">Belum ada contoh ucapan.</p>}
+                ) : <p className="px-1 text-xs text-muted-foreground">No example utterances yet.</p>}
               </div>
             ) : null}
 
             {errors.length > 0 ? (
               <div className="border-t border-[hsl(var(--border))] pt-4 text-xs text-[hsl(var(--muted-foreground))]">
-                <p>{errors.length} masalah pada draf.</p>
-                <Link className="mt-1 inline-block underline" href="/agents/alur">Periksa alur</Link>
+                <p>Problems in the draft: {errors.length}</p>
+                <Link className="mt-1 inline-block underline" href="/agents/alur">Review flow</Link>
               </div>
             ) : null}
           </PaneBody>
         </Pane>
 
-        <Pane label={mode === 'call' ? 'Simulasi panggilan' : 'Percakapan simulasi'} testId="uji-transcript-pane" className={mobilePane ? 'hidden xl:flex' : undefined}>
+        <Pane label={mode === 'call' ? 'Call simulation' : 'Simulated conversation'} testId="uji-transcript-pane" className={mobilePane ? 'hidden xl:flex' : undefined}>
           <PaneHeader
-            title={mode === 'call' ? 'Simulasi panggilan' : 'Percakapan simulasi'}
+            title={mode === 'call' ? 'Call simulation' : 'Simulated conversation'}
             actions={
               <div className="flex items-center gap-1">
-                <Button variant="ghost" size="icon" aria-label="Buka pengaturan" className="xl:hidden" onClick={() => setMobilePane('settings')}><SlidersHorizontal className="h-4 w-4" /></Button>
-                <Button variant="ghost" size="icon" aria-label="Buka rincian" className="xl:hidden" onClick={() => setMobilePane('inspector')}><PanelRight className="h-4 w-4" /></Button>
+                <Button variant="ghost" size="icon" aria-label="Open settings" className="xl:hidden" onClick={() => setMobilePane('settings')}><SlidersHorizontal className="h-4 w-4" /></Button>
+                <Button variant="ghost" size="icon" aria-label="Open details" className="xl:hidden" onClick={() => setMobilePane('inspector')}><PanelRight className="h-4 w-4" /></Button>
                 <Button variant="outline" size="sm" onClick={restart} disabled={!utterances.length && !draft}>
-                  <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Mulai ulang
+                  <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Restart
                 </Button>
               </div>
             }
@@ -271,42 +271,42 @@ export default function UjiAgenPage() {
             {mode === 'call' ? (
               <>
                 <p className="text-xs leading-relaxed text-muted-foreground" data-testid="uji-call-evidence">
-                  Uji suara memakai agen bisnis draf yang telah disetujui dan diterbitkan. Tersedia hingga tiga sesi browser dengan durasi maksimal 90 detik per sesi.
+                  Voice testing uses the business agent from the approved and published draft. Up to three browser sessions are available, with a maximum of 90 seconds per session.
                 </p>
-                <OrbCallCard testId="uji-orb-call" startParams={{ preview: { persona_id: null } }} idleHint="Tekan untuk mencoba suara agen di browser." />
+                <OrbCallCard testId="uji-orb-call" startParams={{ preview: { persona_id: null } }} idleHint="Press to try the agent voice in your browser." />
               </>
             ) : (
               <>
                 <p className="text-xs leading-relaxed text-muted-foreground" data-testid="uji-evidence">
-                  Keputusan di layar ini berasal dari kode runtime yang juga dipakai panggilan sungguhan. Tidak ada suara di sini; ucapan diketik.
+                  Decisions on this screen come from the same runtime code used by real calls. There is no audio here; utterances are typed.
                 </p>
                 {!started ? (
                   <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[hsl(var(--border))] p-6 text-center">
                     <MessageSquare className="h-5 w-5 text-[hsl(var(--primary))]" aria-hidden />
-                    <p className="text-sm text-[hsl(var(--muted-foreground))]">Pilih contoh ucapan atau tulis sendiri untuk mulai.</p>
-                    <Button size="sm" variant="outline" onClick={() => void run(['Halo, saya mau tanya.'])} disabled={sending}>Mulai</Button>
+                    <p className="text-sm text-[hsl(var(--muted-foreground))]">Pick an example utterance or type your own to start.</p>
+                    <Button size="sm" variant="outline" onClick={() => void run(['Hello, I would like to ask something.'])} disabled={sending}>Start</Button>
                   </div>
                 ) : null}
                 {result ? (
                   <div className="flex flex-col gap-2" aria-live="polite">
                     <p className="vn-utter vn-utter--agent">
-                      <span className="vn-utter__who">Agen</span>
+                      <span className="vn-utter__who">Agent</span>
                       <span>{result.greeting}</span>
                     </p>
                     {(result.turns ?? []).map((turn, index) => (
                       <div key={index} className="flex flex-col gap-1">
                         <p className="vn-utter vn-utter--customer">
-                          <span className="vn-utter__who">Pelanggan</span>
+                          <span className="vn-utter__who">Customer</span>
                           <span>{turn.caller}</span>
                         </p>
                         {turn.question ? (
                           <p className="vn-utter vn-utter--agent">
-                            <span className="vn-utter__who">Agen</span>
+                            <span className="vn-utter__who">Agent</span>
                             <span>{turn.question}</span>
                           </p>
                         ) : null}
                         <details open={index === (result.turns.length ?? 0) - 1}>
-                          <summary className="cursor-pointer text-xs text-muted-foreground">Jejak keputusan</summary>
+                          <summary className="cursor-pointer text-xs text-muted-foreground">Decision trace</summary>
                           <TurnTrace turn={turn} />
                         </details>
                       </div>
@@ -324,12 +324,12 @@ export default function UjiAgenPage() {
                     value={draft}
                     onChange={(event) => setDraft(event.target.value)}
                     onKeyDown={(event) => { if (event.key === 'Enter') send(); }}
-                    placeholder={started ? 'Tulis ucapan pelanggan' : 'Pilih contoh di kiri dulu'}
+                    placeholder={started ? 'Type the customer utterance' : 'Pick an example on the left first'}
                     disabled={!started || sending}
-                    aria-label="Ucapan pelanggan"
+                    aria-label="Customer utterance"
                   />
                   <Button onClick={send} disabled={!started || sending || !draft.trim()}>
-                    {sending ? <Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" /> : <Send className="mr-2 h-4 w-4" />} Kirim
+                    {sending ? <Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" /> : <Send className="mr-2 h-4 w-4" />} Send
                   </Button>
                 </div>
                 {error ? <p className="text-sm text-destructive">{error}</p> : null}
@@ -339,32 +339,32 @@ export default function UjiAgenPage() {
         </Pane>
 
         <Pane
-          label="Yang diuji"
+          label="Under test"
           testId="uji-inspector-pane"
           className={mobilePane === 'inspector' ? 'fixed inset-x-3 bottom-3 top-3 z-50 flex xl:static xl:inset-auto xl:z-auto' : 'hidden xl:flex'}
         >
           <PaneHeader
-            title="Yang diuji"
-            meta={mode === 'call' ? 'Panggilan' : 'Chat'}
-            actions={<Button variant="ghost" size="icon" aria-label="Tutup rincian" className="xl:hidden" onClick={() => setMobilePane(null)}><X className="h-4 w-4" /></Button>}
+            title="Under test"
+            meta={mode === 'call' ? 'Call' : 'Chat'}
+            actions={<Button variant="ghost" size="icon" aria-label="Close details" className="xl:hidden" onClick={() => setMobilePane(null)}><X className="h-4 w-4" /></Button>}
           />
           <PaneBody className="space-y-3 p-4">
             <div className="space-y-2 text-sm">
-              <p className="text-muted-foreground">Sapaan: “{result?.greeting || '—'}”</p>
-              <p className="text-muted-foreground">{needs.length} kebutuhan aktif{result?.vertical_label ? ' · ' + result.vertical_label : ''}.</p>
+              <p className="text-muted-foreground">Greeting: “{result?.greeting || '—'}”</p>
+              <p className="text-muted-foreground">Active needs: {needs.length}{result?.vertical_label ? ' · ' + result.vertical_label : ''}.</p>
               <p className="text-xs leading-relaxed text-muted-foreground">
-                {payload.dirty ? 'Alur ini masih draf; panggilan pelanggan memakai versi terbit.' : 'Draf sama dengan versi terbit.'}
+                {payload.dirty ? 'This flow is still a draft; customer calls use the published version.' : 'The draft matches the published version.'}
               </p>
             </div>
-            {result && result.asked.length > 0 ? <p className="text-xs text-muted-foreground" data-testid="uji-asked">Sudah ditanyakan: {result.asked.length} data, tidak akan diulang.</p> : null}
+            {result && result.asked.length > 0 ? <p className="text-xs text-muted-foreground" data-testid="uji-asked">Already asked: {result.asked.length} items, will not be repeated.</p> : null}
             <div className="space-y-1.5 border-t border-[hsl(var(--border))] pt-3">
               {payload.checks.map((check, index) => (
                 <p key={index} className="text-xs leading-relaxed text-muted-foreground">
-                  {check.level === 'error' ? 'Masalah' : 'Catatan'}: {check.text}
+                  {check.level === 'error' ? 'Issue' : 'Note'}: {check.text}
                 </p>
               ))}
             </div>
-            <Link className="inline-block text-sm underline" href="/agents/alur">Kembali ke Alur agen</Link>
+            <Link className="inline-block text-sm underline" href="/agents/alur">Back to Agent flow</Link>
           </PaneBody>
         </Pane>
       </Workspace>

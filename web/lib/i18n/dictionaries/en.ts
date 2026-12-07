@@ -1,8 +1,229 @@
-import { creditsToMinutes, creditsToReplies, PLANS_D24, TOPUPS_D24, TRIAL_D24 } from '@/lib/d24';
-import type { Dictionary } from './id';
+export type PricingTier = {
+  code: 'starter' | 'pro' | 'business' | 'enterprise';
+  tier: string;
+  badge: string;
+  price: number | null;
+  annualPrice: number | null;
+  credits: number | null;
+  minutes: number | null;
+  usage: string;
+  features: string[];
+  soon: string[];
+  note: string | null;
+  cta: string;
+  highlight: boolean;
+  trialBadge: string | null;
+  trialNote: string | null;
+  founding: { monthly: number; annual: number } | null;
+};
+
+export type PricingSection = {
+  title: string;
+  subtitle: string;
+  display: {
+    launchUpdates: string;
+    trial: string;
+    choose: string;
+    minutes: string;
+    orReplies: string;
+    first: { monthly: string; annual: string };
+    renewal: { monthly: string; annual: string };
+    periodPrice: { monthly: string; annual: string };
+    trialAtLaunch: string;
+    privacy: string;
+    highlights: Record<'starter' | 'pro' | 'business' | 'enterprise', string[]>;
+  };
+  tiers: PricingTier[];
+  soonLabel: string;
+  customPrice: string;
+  salesUrl: string;
+  topup: string;
+  topups: { code: 's' | 'm' | 'l'; price: number; credits: number; minutes: number }[];
+  perMonth: string;
+  perMonthSuffix: string;
+  cycle: {
+    label: string;
+    monthly: string;
+    annual: string;
+    annualBadge: string;
+    perYearBilled: string;
+    billedMonthly: string;
+    save: string;
+    perYearSuffix: string;
+    annualNote: string;
+  };
+  anchor: string;
+  promo: {
+    name: string;
+    title: string;
+    titleOpen: string;
+    slots: string;
+    example: string;
+    line: string;
+    cta: string;
+    note: string;
+  };
+  agreeNotePrefix: string;
+  agreeNoteTerms: string;
+  agreeNoteJoiner: string;
+  agreeNoteRefund: string;
+};
+
+/** Neutral, English-first OSS pricing copy. No currency or commercial credit references. */
+const pricing: PricingSection = {
+  title: 'Open source, self-hosted, bring your own keys',
+  subtitle:
+    'Voice Now is Apache-2.0. Run it on your own infrastructure and connect the AI, speech, and Meta services you already trust.',
+  display: {
+    launchUpdates: 'Release notes',
+    trial: 'Apache-2.0 · self-hosted · no vendor lock-in',
+    choose: 'Get started with {plan}',
+    minutes: 'Bring your own speech provider',
+    orReplies: 'or run a local model',
+    first: { monthly: 'Monthly', annual: 'Yearly' },
+    renewal: { monthly: 'Monthly renewal', annual: 'Yearly renewal' },
+    periodPrice: { monthly: 'Monthly price', annual: 'Yearly price' },
+    trialAtLaunch: 'Apache-2.0 · self-hosted · no credit card',
+    privacy: 'Privacy Policy',
+    highlights: {
+      starter: ['Self-hosted deployment', 'Bring your own LLM keys', 'WhatsApp Cloud API with your own Meta app'],
+      pro: ['Everything in Community', 'Guided Meta onboarding wizard', 'Provider status dashboard'],
+      business: ['Everything in Team', 'Multi-tenant control plane', 'Workflow and booking modules'],
+      enterprise: ['Everything in Business', 'Custom deployment support', 'Commercial support options'],
+    },
+  },
+  tiers: [
+    {
+      code: 'starter',
+      tier: 'Community',
+      badge: 'Open source',
+      price: null,
+      annualPrice: null,
+      credits: null,
+      minutes: null,
+      usage: 'Self-hosted, Apache-2.0, bring your own keys',
+      features: [
+        'AI voice receptionist and inbox',
+        'WhatsApp Cloud API with your own Meta app',
+        'Knowledge base, tickets, and staff hand-off',
+        'Community support',
+      ],
+      soon: [],
+      note: null,
+      cta: 'Get started',
+      highlight: false,
+      trialBadge: null,
+      trialNote: null,
+      founding: null,
+    },
+    {
+      code: 'pro',
+      tier: 'Team',
+      badge: 'Recommended',
+      price: null,
+      annualPrice: null,
+      credits: null,
+      minutes: null,
+      usage: 'For small teams running their own deployment',
+      features: [
+        'Everything in Community',
+        'Guided Meta Business onboarding wizard',
+        'Model and speech provider status dashboard',
+        'Booking and workflow modules',
+      ],
+      soon: [],
+      note: null,
+      cta: 'Get started',
+      highlight: true,
+      trialBadge: null,
+      trialNote: null,
+      founding: null,
+    },
+    {
+      code: 'business',
+      tier: 'Business',
+      badge: 'Multi-team',
+      price: null,
+      annualPrice: null,
+      credits: null,
+      minutes: null,
+      usage: 'Multi-tenant deployments and advanced operations',
+      features: [
+        'Everything in Team',
+        'Multi-tenant control plane',
+        'Audit log and usage exports',
+        'Custom knowledge and automation workflows',
+      ],
+      soon: [],
+      note: null,
+      cta: 'Get started',
+      highlight: false,
+      trialBadge: null,
+      trialNote: null,
+      founding: null,
+    },
+    {
+      code: 'enterprise',
+      tier: 'Enterprise',
+      badge: 'Tailored',
+      price: null,
+      annualPrice: null,
+      credits: null,
+      minutes: null,
+      usage: 'Custom deployment, support, and compliance review',
+      features: [
+        'Everything in Business',
+        'Deployment and architecture review',
+        'Priority support options',
+        'Custom service-level agreement',
+      ],
+      soon: [],
+      note: null,
+      cta: 'Contact the maintainers',
+      highlight: false,
+      trialBadge: null,
+      trialNote: null,
+      founding: null,
+    },
+  ],
+  soonLabel: 'Coming soon',
+  customPrice: 'Contact the maintainers',
+  salesUrl: 'https://github.com',
+  topup: 'There are no credit top-ups: you pay your own infrastructure and AI providers directly.',
+  topups: [],
+  perMonth: '/mo',
+  perMonthSuffix: ' per month',
+  cycle: {
+    label: 'Billing cycle',
+    monthly: 'Monthly',
+    annual: 'Yearly',
+    annualBadge: 'Self-hosted',
+    perYearBilled: 'billed {price}/year',
+    billedMonthly: 'billed monthly',
+    save: 'Save {amount} a year',
+    perYearSuffix: '/year',
+    annualNote: 'Voice Now itself has no license fee.',
+  },
+  anchor:
+    'Voice Now has no per-seat license. You own the deployment and pay only for the infrastructure and providers you choose.',
+  promo: {
+    name: 'Community',
+    title: 'Open source for everyone',
+    titleOpen: 'Open source for everyone',
+    slots: '',
+    example: '',
+    line: '',
+    cta: 'Get started',
+    note: '',
+  },
+  agreeNotePrefix: 'By deploying, you agree to the',
+  agreeNoteTerms: 'Apache-2.0 License',
+  agreeNoteJoiner: 'and the',
+  agreeNoteRefund: 'documentation',
+};
 
 export const enDict = {
-  meta: { lang: 'en' as const },
+  meta: { lang: 'en' },
   navbar: {
     beranda: 'Home',
     booking: 'Booking Engine',
@@ -13,34 +234,34 @@ export const enDict = {
     faq: 'FAQ',
     login: 'Sign in',
     dashboard: 'Dashboard',
-    cta: 'Try 7 days free',
-    ctaMobile: 'Try free for 7 days',
+    cta: 'Get started',
+    ctaMobile: 'Get started',
     menuTitle: 'Menu',
-    footnote: 'No credit card · 300-credit trial',
+    footnote: 'Open source · self-hosted · bring your own keys',
   },
   hero: {
-    title: 'Save up to Rp 10.3 million every month.',
-    highlight: 'Rp 10.3 million',
-    desc: 'Answer calls and chats around the clock. Your team gets the requests that need their attention.',
-    ctaPrimary: 'Try Free for 7 Days',
-    subNote: 'No credit card required',
+    title: 'Your AI receptionist, hosted on your own infrastructure.',
+    highlight: 'your own infrastructure',
+    desc: 'Answer calls and WhatsApp chats with an assistant you run yourself. Bring your own model, speech, and Meta Business credentials.',
+    ctaPrimary: 'Get started',
+    subNote: 'Apache-2.0 · self-hosted',
     ctaDemo: 'Talk to the demo',
-    ctaTrial: 'Try free for 7 days',
-    ctaTrialNote: 'no credit card',
-    demoOffline: 'The live demo is switched off for the moment. You can still try the agent through the 7-day trial.',
-    note: 'Three shifts at the 2026 Badung minimum wage ({minimum} each), less the monthly Pro plan ({plan}), come to {saving} in estimated monthly savings.',
-    noteLabel: 'Staffing cost example',
-    calculationLabel: 'How we calculate',
+    ctaTrial: 'Deploy Voice Now',
+    ctaTrialNote: 'self-hosted',
+    demoOffline: 'The live demo is currently unavailable. You can still deploy your own assistant.',
+    note: 'Voice Now runs on your own server. Customer conversations, provider keys, and Meta credentials stay under your control.',
+    noteLabel: 'Self-hosted by design',
+    calculationLabel: 'How it works',
   },
   calc: {
-    title: 'Estimate the cost of missed calls',
-    missed: 'Orders lost per week',
-    value: 'Value of 1 order',
+    title: 'What missed conversations cost your team',
+    missed: 'Missed conversations per week',
+    value: 'Value of one conversation',
     lost: 'Estimated missed revenue',
-    perMonth: 'every month',
-    save: 'With Voice Now, you save up to',
-    saveNote: 'After the Voice Now Pro fee of {price}/month.',
-    notWorth: 'This is still below the Voice Now Pro fee ({price}/month).',
+    perMonth: 'per month',
+    save: 'With Voice Now, you keep up to',
+    saveNote: 'After your own hosting and provider costs.',
+    notWorth: 'This is a rough estimate; your hosting costs may vary.',
   },
   ticket: {
     title: 'Summary for your team',
@@ -62,12 +283,12 @@ export const enDict = {
     title: 'One receptionist, three jobs',
     call: {
       title: 'Picks up calls',
-      label: 'Every plan',
+      label: 'Built in',
       points: ['Answers opening hours, prices, location', 'Notes bookings for your team', 'Connects to your team when needed'],
     },
     chat: {
       title: 'Replies to chats',
-      label: 'Pro & Business plans',
+      label: 'WhatsApp Cloud API',
       points: ['Replies to chats any time', 'Asks for booking details one by one', 'Hands over to your team when needed'],
       customer: 'Hi, can I book a table for 4 on Saturday night?',
       reply: "I can note that down for you. What time would you like?",
@@ -75,7 +296,7 @@ export const enDict = {
     },
     booking: {
       title: 'Create bookings',
-      label: 'Included with Pro and Business',
+      label: 'Optional booking module',
       points: ['Separates info questions, staff handoffs, and bookings', 'Checks live seat or unit capacity', 'Auto-confirms by your venue rules'],
       sampleTitle: 'Your venue rules',
       sampleDetail: 'Tables for 1 to 4 auto-confirmed by AI; groups of 5+ routed to staff.',
@@ -140,153 +361,7 @@ export const enDict = {
     ],
     ctaAll: 'See all business examples',
   },
-  pricing: {
-    title: 'Plans and pricing',
-    subtitle:
-      '7-day trial: 300 credits, up to 15 minutes of calls or 300 AI chat replies. No credit card.',
-    display: {
-      launchUpdates: 'Launch updates',
-      trial: '{credits} credits when you connect WhatsApp · no card',
-      choose: 'Choose {plan}',
-      minutes: 'Up to {minutes} call minutes',
-      orReplies: 'or {replies} AI replies per cycle',
-      first: { monthly: 'First month', annual: 'First year' },
-      renewal: { monthly: 'Monthly renewal', annual: 'Yearly renewal' },
-      periodPrice: { monthly: 'Monthly price', annual: 'Yearly price' },
-      trialAtLaunch: 'Trial at launch · {days} days from WhatsApp connection · {credits} credits · no card',
-      privacy: 'Privacy Policy',
-      highlights: {
-        starter: ['1 WhatsApp Business number', '2 concurrent calls'],
-        pro: ['Booking and data collection', '3 concurrent calls'],
-        business: ['Multi-location Booking', '5 concurrent calls'],
-        enterprise: ['Custom service-level agreement'],
-      },
-    },
-    tiers: [
-      {
-        code: 'starter',
-        tier: 'Starter',
-        badge: 'Start',
-        price: PLANS_D24.starter.monthly,
-        annualPrice: PLANS_D24.starter.annual,
-        credits: PLANS_D24.starter.credits,
-        minutes: creditsToMinutes(PLANS_D24.starter.credits),
-        usage: 'Up to 75 minutes of calls or 1,500 AI chat replies, mixed freely',
-        features: [
-          'AI Voice + AI Inbox on 1 WhatsApp Cloud API number',
-          'Up to 5 knowledge base documents/URLs',
-          'Tickets & hand-off to staff',
-          '2 concurrent calls',
-          'No FOUNDING — the promo is for Pro & Business only',
-        ],
-        soon: [],
-        note: null,
-        cta: 'Choose Starter',
-        highlight: false,
-        trialBadge: null,
-        trialNote: null,
-        founding: null,
-      },
-      {
-        code: 'pro',
-        tier: 'Pro',
-        badge: 'Pro',
-        price: PLANS_D24.pro.monthly,
-        annualPrice: PLANS_D24.pro.annual,
-        credits: PLANS_D24.pro.credits,
-        minutes: creditsToMinutes(PLANS_D24.pro.credits),
-        usage: 'Up to 275 minutes of calls or 5,500 AI chat replies, mixed freely',
-        features: [
-          'Everything in Starter',
-          'WhatsApp Business calling and chat',
-          'VoiceNow Booking',
-          'Up to 20 knowledge base documents/URLs',
-          'Analytics & Data Collection',
-          'Workflow templates',
-          '3 concurrent calls',
-        ],
-        soon: [],
-        note: null,
-        cta: 'Try free for 7 days',
-        highlight: true,
-        trialBadge: 'FOUNDING −50%',
-        trialNote: '300-credit trial · 7 days · no card',
-        founding: { monthly: 499500, annual: 5994000 },
-      },
-      {
-        code: 'business',
-        tier: 'Business',
-        badge: 'High volume',
-        price: PLANS_D24.business.monthly,
-        annualPrice: PLANS_D24.business.annual,
-        credits: PLANS_D24.business.credits,
-        minutes: creditsToMinutes(PLANS_D24.business.credits),
-        usage: 'Up to 1,000 minutes of calls or 20,000 AI chat replies, mixed freely',
-        features: [
-          'Everything in Pro',
-          'WhatsApp Business calling and chat',
-          'VoiceNow Booking + multi-branch',
-          'Instant Voice Cloning (brand voice)',
-          'Webhook/API/CRM & advanced knowledge base',
-          '5 concurrent calls',
-        ],
-        soon: [],
-        note: null,
-        cta: 'Choose Business',
-        highlight: false,
-        trialBadge: 'FOUNDING −50%',
-        trialNote: null,
-        founding: { monthly: 1499500, annual: 17994000 },
-      },
-      {
-        code: 'enterprise',
-        tier: 'Enterprise',
-        badge: 'Tailored',
-        price: null,
-        annualPrice: null,
-        credits: null,
-        minutes: null,
-        usage: 'Credit quota, channels and SLA sized to your needs',
-        features: [
-          'Everything in Business',
-          'Custom credit quota',
-          'Channels & concurrency sized to your needs',
-          'Priority support and SLA',
-        ],
-        soon: [],
-        note: null,
-        cta: 'Contact sales',
-        highlight: false,
-        trialBadge: null,
-        trialNote: null,
-        founding: null,
-      },
-    ],
-    soonLabel: 'Coming soon',
-    customPrice: 'Custom pricing',
-    salesUrl: 'https://wa.me/6289676949700?text=' + encodeURIComponent("Hi Voice Now team, I'm interested in the Enterprise plan."),
-    topup:
-      'Top-ups valid 90 days, no FOUNDING: Rp150,000 → 800 credits (40 call minutes), Rp500,000 → 3,000 credits (150 minutes), Rp1,000,000 → 6,500 credits (325 minutes).',
-    topups: TOPUPS_D24.map(p => ({ ...p, minutes: creditsToMinutes(p.credits) })),
-    perMonth: '/mo',
-    perMonthSuffix: ' per month',
-    cycle: { label: 'Billing cycle', monthly: 'Monthly', annual: 'Yearly', annualBadge: '2 months free', perYearBilled: 'billed {price}/year', billedMonthly: 'billed monthly', save: 'Save {amount} a year', perYearSuffix: '/year', annualNote: '12 quota cycles of 30 days — pay for 10 months.' },
-    anchor: 'For comparison: 3 shifts of 24-hour reception cover in Badung = 3 × Rp3,791,002 (2026 minimum wage). Pro is Rp999,000/month — Rp10.3 million saved per month.',
-    promo: {
-      name: 'Founding Partner',
-      title: '{pct}% off for the first {total} businesses',
-      titleOpen: '{pct}% off the {plans} plans',
-      slots: '{n} spots left',
-      example: '{plan} yearly',
-      line: '{code} −{pct}%: {price} first payment',
-      cta: 'See pricing',
-      note: 'Pro & Business only, first payment only, 10 spots, and never stacked with the yearly promo (non-stacking). Not valid for Starter or top-ups.',
-    },
-    agreeNotePrefix: 'By making a payment, you agree to the',
-    agreeNoteTerms: 'Terms & Conditions',
-    agreeNoteJoiner: 'and',
-    agreeNoteRefund: 'Refund Policy',
-  },
+  pricing,
   faq: {
     title: 'Frequently asked questions',
     items: [
@@ -296,11 +371,11 @@ export const enDict = {
       },
       {
         q: 'Can it reply to chats too?',
-        a: 'Yes. All paid plans, including Starter, include AI Inbox. Group chats, statuses and broadcasts are never opened, and you can take over any conversation at any time.',
+        a: 'Yes. AI Inbox is part of the core. Group chats, statuses and broadcasts are never opened, and you can take over any conversation at any time.',
       },
       {
         q: 'How do I connect it to my WhatsApp?',
-        a: 'Open Meta Embedded Signup from the dashboard, select your WhatsApp business account and number, then review and grant the required permissions. Call and chat availability depends on your number’s eligibility with Meta and your plan.',
+        a: 'Use the guided setup wizard to connect your own Meta Business portfolio: App ID, WABA ID, Phone Number ID, and a System User token. The wizard verifies the number and the webhook before you go live.',
       },
       {
         q: 'Are calls recorded?',
@@ -311,29 +386,29 @@ export const enDict = {
         a: 'Meta can still review or restrict numbers on the WhatsApp Business Platform. Voice Now handles incoming conversations without sending bulk messages. Our team can help you check your account status and choose a recovery step.',
       },
       {
-        q: 'How much does it cost?',
-        a: 'Starter is Rp399,000/month (1,500 credits — up to 75 call minutes or 1,500 chat replies), Pro Rp999,000 (5,500 credits, including Booking and Data Collection), Business Rp2,999,000 (20,000 credits, including voice cloning and multi-branch). One credit works for calls or chat, mixed freely. Pay yearly and get 12 months for the price of 10, and every plan has a free 7-day trial with 300 credits and no credit card.',
+        q: 'How much does it cost to run?',
+        a: 'Voice Now is Apache-2.0 and free to self-host. You pay only for your own infrastructure and the AI, speech, and Meta services you choose. Bring your own API keys; there is no vendor lock-in and no per-seat license.',
       },
       {
         q: 'Can it create bookings directly?',
-        a: 'Yes. With the Voice Now Booking add-on (free during Beta), AI checks live seat or unit capacity, confirms eligible bookings automatically, and routes larger groups to your staff.',
+        a: 'Yes. The optional Booking module lets the AI check live seat or unit capacity, confirm eligible bookings automatically, and route larger groups to your staff.',
       },
     ] as const,
   },
   cta: {
-    title: 'Try Voice Now',
-    landingTitle: "Don't miss your next customer",
-    desc: 'Try it free for 7 days, no credit card required.',
-    primary: 'Try Free for 7 Days',
-    secondary: 'Try the demo first',
+    title: 'Run your own AI receptionist',
+    landingTitle: 'Run your own AI receptionist',
+    desc: 'Self-host Voice Now with your own model and Meta Business credentials.',
+    primary: 'Get started',
+    secondary: 'See the setup guide',
   },
   footer: {
-    brandDesc: 'AI receptionist for customer calls and chats through the WhatsApp Business Platform.',
+    brandDesc: 'Open-source AI receptionist for calls and chats through the WhatsApp Business Platform.',
     cols: [
       {
         h: 'Product',
         ls: [
-          ['Try free for 7 days', '/signup'],
+          ['Get started', '/signup'],
           ['Voice Now Booking', '/booking'],
           ['Dashboard', '/dashboard'],
           ['Languages', '/language'],
@@ -361,7 +436,7 @@ export const enDict = {
       },
     ] as const,
     copyright: 'Voice Now',
-    tagline: 'For businesses whose customers reach them on WhatsApp',
+    tagline: 'Self-hosted AI for businesses that talk to customers on WhatsApp',
   },
   useCase: {
     eyebrow: 'Use cases',
@@ -498,40 +573,36 @@ export const enDict = {
     },
   },
   pricingPage: {
-    title: 'Voice Now pricing',
-    subtitle: 'Compare plans for your WhatsApp calls and chats.',
-    demoLabel: 'Ask the demo agent about plans',
-    compareTitle: 'Plan comparison',
-    featureLabel: 'What you get',
-    calcTitle: 'Estimate call costs',
-    calcDesc: 'Regular monthly prices and top-ups.',
-    calcLabel: 'Call minutes per month',
-    calcUnit: 'minutes',
-    calcPlanLabel: 'Plan',
-    calcMonthlyLabel: 'Monthly cost',
-    calcTopupLabel: 'Top-up',
-    calcTopupNone: 'No top-up needed',
-    faqTitle: 'Billing questions',
+    title: 'Deployment options',
+    subtitle: 'Everything you need to run Voice Now yourself.',
+    demoLabel: 'Ask the demo agent',
+    compareTitle: 'What is included',
+    featureLabel: 'Capabilities',
+    calcTitle: 'Run the numbers for your stack',
+    calcDesc: 'Voice Now has no license fee; you pay your infrastructure and AI providers directly.',
+    calcLabel: 'Conversations per month',
+    calcUnit: 'conversations',
+    calcPlanLabel: 'Deployment',
+    calcMonthlyLabel: 'Estimated cost',
+    calcTopupLabel: 'Providers',
+    calcTopupNone: 'Bring your own',
+    faqTitle: 'Deployment questions',
     faq: [
       {
-        q: 'When does AI pause?',
-        a: 'AI pauses when credits run out or the trial ends. Your team can still reply from the Inbox.',
+        q: 'Do I need a commercial license?',
+        a: 'No. Voice Now is Apache-2.0. You can run, modify, and self-host it for your business.',
       },
       {
-        q: 'When do unused plan credits expire?',
-        a: 'When the next quota cycle starts.',
+        q: 'Which AI providers can I use?',
+        a: 'Any OpenAI-compatible LLM endpoint, local models through Ollama, Anthropic, Gemini, and local speech pipelines such as Faster-Whisper, Kokoro, or Piper.',
       },
       {
-        q: 'How does the free trial work?',
-        a: `Once per WhatsApp number. Up to ${creditsToMinutes(TRIAL_D24.credits)} call minutes or ${creditsToReplies(TRIAL_D24.credits)} AI replies. No automatic charge.`,
+        q: 'Do I need Meta Tech Provider approval?',
+        a: 'No. The self-hosted wizard uses your own Meta app, WABA, phone number, and System User token. Tech Provider approval is only required for a managed multi-tenant cloud offering.',
       },
       {
-        q: 'Can I use my credits for both calls and AI replies?',
-        a: 'Both use the same plan balance.',
-      },
-      {
-        q: 'Can I change plans partway through?',
-        a: 'Your new plan starts when payment is received, without proration or carryover. Contact our team if more than 31 days remain.',
+        q: 'How do I get support?',
+        a: 'Open an issue in the repository or use the community channels listed in the README. Commercial support is available from the maintainers.',
       },
     ],
   },
@@ -692,6 +763,8 @@ export const enDict = {
     closingTitle: 'Ready to turn incoming calls into filled tables?',
     closingDesc: 'Start your 7-day free Voice Now trial and enable the Booking Engine.',
   },
-} satisfies Dictionary;
+};
+
+export type Dictionary = typeof enDict;
 
 export default enDict;

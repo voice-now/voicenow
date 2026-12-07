@@ -2,8 +2,9 @@
 
 import { useMemo, useRef, useState } from 'react';
 import { History } from 'lucide-react';
-import { Button, Skeleton } from 'antd';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { SectionHead } from '@/components/vn/section-head';
@@ -128,7 +129,7 @@ export default function ActivityPage() {
 
           {log.isPending ? (
             <div className="space-y-2" aria-hidden="true">
-              {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} active paragraph={{ rows: 1 }} />)}
+              {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-9 w-full" />)}
             </div>
           ) : failedFirstPage ? (
             <ErrorState message={apiErrorMessage(log.error, t.common.httpError)} onRetry={() => log.refetch()} />

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { MessageSquareText } from 'lucide-react';
 import { toast } from 'sonner';
-import { Button } from 'antd';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { SectionHead } from '@/components/vn/section-head';
 import { ApiError, apiFetch } from '@/lib/api';
@@ -295,7 +295,7 @@ export function InboxConsent() {
           : notice.isPending ? <p role="status" className="text-sm text-muted-foreground">{en ? 'Loading notice…' : 'Memuat pemberitahuan…'}</p>
           : notice.isError || !data ? <div className="space-y-3 text-sm">
               <p role="alert" className="text-destructive">{en ? 'The notice and consent status could not be verified. You cannot give consent until the notice is available.' : 'Pemberitahuan dan status persetujuan tidak dapat diperiksa. Persetujuan baru tidak dapat diberikan sampai pemberitahuan tersedia.'}</p>
-              <Button type="default" className="min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" disabled={pending || notice.isFetching} onClick={() => void notice.refetch()}>{en ? 'Retry notice' : 'Coba muat pemberitahuan'}</Button>
+              <Button variant="outline" className="min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" disabled={pending || notice.isFetching} onClick={() => void notice.refetch()}>{en ? 'Retry notice' : 'Coba muat pemberitahuan'}</Button>
               <p className="text-muted-foreground">{en ? 'You can still request withdrawal if your account can be verified. Your current consent status is unknown.' : 'Anda tetap dapat meminta pencabutan jika akun dapat diverifikasi. Status persetujuan saat ini tidak diketahui.'}</p>
               {result && <p role="status" className={result === 'revoked' ? '' : 'text-destructive'}>
                 {result === 'revoked' ? (en ? 'Withdrawal was recorded. Consent status is still unavailable.' : 'Pencabutan tercatat. Status persetujuan masih tidak dapat diperiksa.')
@@ -306,14 +306,14 @@ export function InboxConsent() {
               {revokeState.isPending ? <p role="status" className="text-muted-foreground">{en ? 'Checking whether withdrawal is available…' : 'Memeriksa apakah pencabutan tersedia…'}</p>
                 : revokeState.isError || !revokeState.data ? <div className="space-y-2">
                     <p role="alert" className="text-destructive">{en ? 'The account and current revision could not be verified. Withdrawal is unavailable for now.' : 'Akun dan status terkini belum dapat diverifikasi. Pencabutan belum tersedia saat ini.'}</p>
-                    <Button type="default" className="min-h-11" disabled={pending || revokeState.isFetching} onClick={() => void revokeState.refetch()}>{en ? 'Retry withdrawal check' : 'Coba periksa pencabutan lagi'}</Button>
+                    <Button variant="outline" className="min-h-11" disabled={pending || revokeState.isFetching} onClick={() => void revokeState.refetch()}>{en ? 'Retry withdrawal check' : 'Coba periksa pencabutan lagi'}</Button>
                   </div>
                 : fallbackConfirm?.owner === identity.id && fallbackConfirm.tenant === revokeState.data.tenant_id && fallbackConfirm.revision === revokeState.data.revision
                   ? <div className="flex flex-wrap gap-2"><p className="w-full">{en ? 'Request withdrawal even though the current consent status is unknown?' : 'Minta pencabutan meskipun status persetujuan saat ini tidak diketahui?'}</p>
-                      <Button danger className="min-h-11" disabled={pending || notice.isFetching || revokeState.isFetching} onClick={() => void revokeWithoutNotice()}>{pending ? (en ? 'Saving…' : 'Menyimpan…') : (en ? 'Yes, request withdrawal' : 'Ya, minta pencabutan')}</Button>
-                      <Button type="default" className="min-h-11" disabled={pending} onClick={() => setFallbackConfirm(null)}>{en ? 'Cancel' : 'Batal'}</Button>
+                      <Button variant="destructive" className="min-h-11" disabled={pending || notice.isFetching || revokeState.isFetching} onClick={() => void revokeWithoutNotice()}>{pending ? (en ? 'Saving…' : 'Menyimpan…') : (en ? 'Yes, request withdrawal' : 'Ya, minta pencabutan')}</Button>
+                      <Button variant="outline" className="min-h-11" disabled={pending} onClick={() => setFallbackConfirm(null)}>{en ? 'Cancel' : 'Batal'}</Button>
                     </div>
-                  : <Button type="default" className="min-h-11" disabled={pending || notice.isFetching || revokeState.isFetching}
+                  : <Button variant="outline" className="min-h-11" disabled={pending || notice.isFetching || revokeState.isFetching}
                       onClick={() => setFallbackConfirm({ owner: identity.id, tenant: revokeState.data!.tenant_id, revision: revokeState.data!.revision })}>{en ? 'Request withdrawal' : 'Minta pencabutan'}</Button>}
             </div>
           : <div className="space-y-4">
@@ -342,15 +342,15 @@ export function InboxConsent() {
                       ? { owner: identity.id, tenant: data.tenant_id, revision: data.revision, version: data.version, text: data.text } : null)} />
                   <span>{en ? 'I have read and agree to the notice above.' : 'Saya telah membaca dan menyetujui pemberitahuan di atas.'}</span>
                 </label>
-                <Button type="primary" className="min-h-11" disabled={busy || !checked} onClick={() => void change('accept')}>
+                <Button className="min-h-11" disabled={busy || !checked} onClick={() => void change('accept')}>
                   {pending ? (en ? 'Saving…' : 'Menyimpan…') : (en ? 'Record consent' : 'Catat persetujuan')}
                 </Button>
                 {!checked && <p className="text-xs text-muted-foreground">{en ? 'Tick the box after reading to record consent.' : 'Centang kotak setelah membaca untuk mencatat persetujuan.'}</p>}
               </div>) : <div className="space-y-2">
-                {!revokeConfirmed ? <Button type="default" className="min-h-11" disabled={busy} onClick={() => identity && setConfirmRevoke({ owner: identity.id, tenant: data.tenant_id, revision: data.revision, version: data.version, text: data.text })}>{en ? 'Withdraw consent' : 'Cabut persetujuan'}</Button>
+                {!revokeConfirmed ? <Button variant="outline" className="min-h-11" disabled={busy} onClick={() => identity && setConfirmRevoke({ owner: identity.id, tenant: data.tenant_id, revision: data.revision, version: data.version, text: data.text })}>{en ? 'Withdraw consent' : 'Cabut persetujuan'}</Button>
                   : <div className="flex flex-wrap items-center gap-2"><p className="w-full text-sm">{en ? 'Withdraw your consent for WhatsApp Inbox AI?' : 'Cabut persetujuan WhatsApp Inbox AI?'}</p>
-                    <Button danger className="min-h-11" disabled={busy} onClick={() => void change('revoke')}>{pending ? (en ? 'Saving…' : 'Menyimpan…') : (en ? 'Yes, withdraw' : 'Ya, cabut')}</Button>
-                    <Button type="default" className="min-h-11" disabled={busy} onClick={() => setConfirmRevoke(null)}>{en ? 'Cancel' : 'Batal'}</Button>
+                    <Button variant="destructive" className="min-h-11" disabled={busy} onClick={() => void change('revoke')}>{pending ? (en ? 'Saving…' : 'Menyimpan…') : (en ? 'Yes, withdraw' : 'Ya, cabut')}</Button>
+                    <Button variant="outline" className="min-h-11" disabled={busy} onClick={() => setConfirmRevoke(null)}>{en ? 'Cancel' : 'Batal'}</Button>
                   </div>}
               </div>}
             </div>}

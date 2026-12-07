@@ -2,7 +2,7 @@
  * Cermin bertipe dari token yang dipakai JavaScript.
  *
  * `globals.css` tetap pemilik nilai warna (kanal HSL). Berkas ini menyalin
- * nilai console ke hex karena antd butuh warna konkret, bukan `var()`.
+ * nilai console ke hex karena kanvas/SVG butuh warna konkret, bukan `var()`.
  * Salinan itu tidak boleh menyimpang: `web/tests/design-tokens-parity.test.mjs`
  * membandingkan keduanya dan gagal bila berbeda.
  *
@@ -48,7 +48,7 @@ export const CONSOLE_TRIPLETS = {
 
 /** Peran tambahan console yang juga dibutuhkan JavaScript (topbar, grafik,
  *  gelembung pesan keluar, catatan internal, chrome sidebar gelap). Sumbernya
- *  blok `.vn-console` di globals.css; di sini hanya salinan hex untuk kanvas/SVG/antd. */
+ *  blok `.vn-console` di globals.css; di sini hanya salinan hex untuk kanvas/SVG. */
 export const CONSOLE_EXTRA = {
   hairline: '#e2eaec',
   hover: '#dfeaed',

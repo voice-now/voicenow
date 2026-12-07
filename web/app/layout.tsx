@@ -6,7 +6,6 @@ import { Providers } from '@/components/providers';
 import { LocaleProvider } from '@/lib/i18n/locale-context';
 import { chosenLocale, resolveServerLocale } from '@/lib/i18n/server-locale';
 import { SHARE_DEFAULTS } from '@/lib/seo';
-import { getPrelaunch } from '@/lib/prelaunch-server';
 import { siteUrl } from '@/lib/site-url';
 import { PrelaunchStateProvider } from '@/components/prelaunch-state';
 import { CallSessionProvider } from '@/components/marketing/call-session-provider';
@@ -65,14 +64,13 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  // Bahasa UI: cookie vn_locale → Accept-Language → id (lib/i18n/server-locale.ts).
+  // UI language: vn_locale cookie → Accept-Language → en (lib/i18n/server-locale.ts).
   const [locale, choice] = await Promise.all([resolveServerLocale(), chosenLocale()]);
-  const admissionClosed = await getPrelaunch();
   return (
     <html lang={locale} className={`${rubik.variable} ${instrument.variable} ${mono.variable} ${jakarta.variable} ${bricolage.variable}`}>
       <body className="min-h-screen font-sans antialiased">
         <Providers>
-          <LocaleProvider initial={locale} initialChoice={choice}><PrelaunchStateProvider initial={admissionClosed}>
+          <LocaleProvider initial={locale} initialChoice={choice}><PrelaunchStateProvider>
             {/* DEMO-V2: satu sesi panggilan demo untuk marketing + daftar (lihat provider). */}
             <CallSessionProvider>{children}</CallSessionProvider>
           </PrelaunchStateProvider></LocaleProvider>

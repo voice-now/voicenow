@@ -2,8 +2,9 @@
 
 import type { ComponentType } from 'react';
 import Link from 'next/link';
-import { Skeleton } from 'antd';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Camera, MessageCircle, MessagesSquare, Mic } from 'lucide-react';
+import { GuidedMetaWizard } from '@/components/integrations/guided-meta-wizard';
 import { MetaSignup, useMetaSignupStatus } from '@/components/integrations/meta-signup';
 import { WebhookSettings } from '@/components/integrations/webhook-settings';
 import { ErrorState } from '@/components/ui/error-state';
@@ -83,8 +84,8 @@ export function SettingsChannelsSection({ layout = 'settings' }: { layout?: 'set
   if (isPending) {
     return (
       <div className="space-y-4">
-        <Skeleton active paragraph={{ rows: 2 }} />
-        <Skeleton active paragraph={{ rows: 2 }} />
+        <Skeleton className="h-14 w-full" />
+        <Skeleton className="h-14 w-full" />
       </div>
     );
   }
@@ -177,6 +178,8 @@ export function SettingsChannelsSection({ layout = 'settings' }: { layout?: 'set
     </div>
   );
 
+  const metaWizard = <GuidedMetaWizard compact />;
+
   const webhookBlock = (
     <div className="border-t border-[hsl(var(--hairline))] pt-4">
       <WebhookSettings embedded />
@@ -194,6 +197,7 @@ export function SettingsChannelsSection({ layout = 'settings' }: { layout?: 'set
             </div>
           </div>
           {channelList}
+          {metaWizard}
           {routingFlow}
           {webhookBlock}
         </section>
@@ -224,6 +228,7 @@ export function SettingsChannelsSection({ layout = 'settings' }: { layout?: 'set
   return (
     <div className="space-y-4">
       {channelList}
+      {metaWizard}
       {routingFlow}
       {webhookBlock}
       <div className="well flex flex-wrap items-center justify-between gap-3">

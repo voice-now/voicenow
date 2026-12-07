@@ -2,11 +2,10 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useT } from '@/lib/i18n/use-t';
 import { getSupabase } from '@/lib/supabase';
 import { fetchTeamSelf } from '@/lib/team';
 import { StaffConsole } from './staff-console';
-import { Drawer } from 'antd';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { AppSidebar } from '@/components/app-shell/app-sidebar';
 import { AppHeader } from '@/components/app-shell/app-header';
 import { MobileTabBar } from '@/components/app-shell/mobile-tab-bar';
@@ -25,11 +24,11 @@ const SHELL_BREAKPOINT = '(min-width: 901px)';
  *   konten maksimal 1320 dengan gutter 20. Kolom utama yang menggulir
  *   (`.vn-main`), bukan dokumen; satu-satunya `sticky` adalah topbar pada
  *   ≤900px.
- * - ≤900px: rail pindah ke `Drawer` dari kiri; navigasi utama pindah ke
- *   `MobileTabBar` (64 + safe area). Drawer menutup lewat backdrop dan Escape,
+ * - ≤900px: rail pindah ke sheet dari kiri; navigasi utama pindah ke
+ *   `MobileTabBar` (64 + safe area). Sheet menutup lewat backdrop dan Escape,
  *   dan fokus kembali ke tombol menu setelah tertutup.
  *
- * Ambang dijalankan CSS, bukan `Grid.useBreakpoint()` antd (lg = 992), supaya
+ * Ambang dijalankan CSS, bukan breakpoint grid (lg = 992), supaya
  * hanya ada satu ambang dan tidak ada kedipan rail desktop saat hidrasi.
  *
  * Perilaku yang dipertahankan:
@@ -38,14 +37,12 @@ const SHELL_BREAKPOINT = '(min-width: 901px)';
  * - AuthGate, TrialBanner, SupportWidget tetap dipasang di tempatnya.
  */
 export function ConsoleShell({ children }: { children: React.ReactNode }) {
-  const { locale } = useT();
-  const en = locale === 'en';
   const team = useQuery({ queryKey: ['team-self'], queryFn: fetchTeamSelf, retry: false, refetchOnWindowFocus: true });
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
 
-  // Drawer adalah navigasi ≤900px. Bila viewport melewati ambang itu saat drawer
+  // Sheet adalah navigasi ≤900px. Bila viewport melewati ambang itu saat drawer
   // terbuka, tutup supaya overlay tidak menutupi rail desktop.
   useEffect(() => {
     const mq = window.matchMedia(SHELL_BREAKPOINT);
@@ -54,17 +51,17 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
     return () => mq.removeEventListener('change', closeOnDesktop);
   }, []);
 
-  if (team.isPending) return <p role="status" className="p-5">{en ? 'Checking workspace access…' : 'Memeriksa akses ruang kerja…'}</p>;
+  if (team.isPending) return <p role="status" className="p-5">{'Checking workspace access…'}</p>;
   if (team.isError) return <div className="mx-auto max-w-md space-y-4 p-6">
-    <p role="alert">{en ? 'Workspace access could not be verified.' : 'Akses ruang kerja belum dapat diverifikasi.'}</p>
-    <button className="min-h-11 underline" onClick={() => void team.refetch()}>{en ? 'Try again' : 'Coba lagi'}</button>
+    <p role="alert">{'Workspace access could not be verified.'}</p>
+    <button className="min-h-11 underline" onClick={() => void team.refetch()}>{'Try again'}</button>
     <button className="ml-4 min-h-11 underline" onClick={async () => {
       if (!(await getSupabase().auth.signOut()).error) window.location.assign('/login');
-    }}>{en ? 'Sign out' : 'Keluar'}</button>
+    }}>{'Sign out'}</button>
   </div>;
   if (!team.data?.actor) return <div className="mx-auto max-w-md space-y-3 p-6">
-    <p>{en?'This account has no active business access.':'Akun ini belum memiliki akses ke ruang kerja bisnis.'}</p>
-    <a className="inline-flex min-h-11 items-center underline" href="/team-access">{en?'Check invitations':'Periksa undangan'}</a>
+    <p>{'This account has no active business access.'}</p>
+    <a className="inline-flex min-h-11 items-center underline" href="/team-access">{'Check invitations'}</a>
   </div>;
   if (team.data.actor.role === 'staff') return <StaffConsole>{children}</StaffConsole>;
   return (
@@ -74,26 +71,26 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
         onToggleCollapse={() => setCollapsed((value) => !value)}
       />
 
-      <Drawer
-        placement="left"
-        size={280}
-        open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-        closable={false}
-        styles={{ body: { padding: 0 } }}
-        rootClassName="vn-drawer-side"
-        afterOpenChange={(open) => {
-          // Escape/backdrop menutup drawer; fokus kembali ke pemicu keyboard.
-          if (!open) menuButtonRef.current?.focus();
-        }}
-        title={null}
-      >
-        <AppSidebar
-          collapsed={false}
-          showCollapseToggle={false}
-          onNavigate={() => setDrawerOpen(false)}
-        />
-      </Drawer>
+      <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
+        <SheetContent
+          side="left"
+          className="vn-drawer-side w-[280px] p-0 sm:max-w-[280px]"
+          onCloseAutoFocus={(event) => {
+            // Escape/backdrop menutup drawer; fokus kembali ke pemicu keyboard.
+            event.preventDefault();
+            menuButtonRef.current?.focus();
+          }}
+        >
+          <SheetHeader className="sr-only">
+            <SheetTitle>Navigation</SheetTitle>
+          </SheetHeader>
+          <AppSidebar
+            collapsed={false}
+            showCollapseToggle={false}
+            onNavigate={() => setDrawerOpen(false)}
+          />
+        </SheetContent>
+      </Sheet>
 
       <div className="vn-shell-main">
         <AppHeader onOpenDrawer={() => setDrawerOpen(true)} menuButtonRef={menuButtonRef} />

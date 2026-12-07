@@ -1,5 +1,5 @@
 // Token parity: `globals.css` adalah sumber nilai warna; `lib/design/tokens.ts`
-// menyalinnya ke hex untuk antd. Salinan itu harus setia.
+// menyalinnya ke hex untuk kanvas/SVG. Salinan itu harus setia.
 // Run: node --test web/tests/design-tokens-parity.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

@@ -61,36 +61,36 @@ import type { FieldType, Flow, FlowField, FlowPayload, FlowNeed, FlowTemplate, N
 type PathKey = string; // `need:<id>` atau `default:<id>`
 
 const DEFAULT_PATHS = [
-  { id: 'faq', title: 'Pertanyaan umum', opening: 'Jam buka sampai jam berapa?' },
-  { id: 'human', title: 'Minta bicara dengan orang', opening: 'Saya mau bicara dengan orang.' },
-  { id: 'closed', title: 'Di luar jam layanan', opening: 'Saya mau reservasi meja untuk empat orang besok malam.' },
-  { id: 'silence', title: 'Pelanggan diam', opening: '(pelanggan tidak bersuara setelah sapaan)' },
-  { id: 'spam', title: 'Panggilan penawaran', opening: 'Saya mau menawarkan promo pinjaman untuk usaha Anda.' },
+  { id: 'faq', title: 'General questions', opening: 'What time do you open?' },
+  { id: 'human', title: 'Ask to speak to a person', opening: 'I want to speak to a person.' },
+  { id: 'closed', title: 'Outside business hours', opening: 'I want to book a table for four people tomorrow night.' },
+  { id: 'silence', title: 'Customer is silent', opening: '(customer says nothing after the greeting)' },
+  { id: 'spam', title: 'Sales call', opening: 'I want to offer a loan promotion for your business.' },
 ] as const;
 
 const LOCKED_ROWS = [
-  { id: 'human', title: 'Minta bicara dengan orang', desc: 'Agen tidak menahan pelanggan. Namanya dicatat dan permintaannya diteruskan ke staf.' },
-  { id: 'noPromise', title: 'Tanpa janji ketersediaan atau harga', desc: 'Agen tidak memastikan slot, stok, atau harga yang tidak ada di Pengetahuan. Tim Anda yang mengonfirmasi.' },
-  { id: 'privacy', title: 'Data sensitif', desc: 'Agen tidak pernah meminta nomor kartu, kode OTP, atau kata sandi.' },
+  { id: 'human', title: 'Ask to speak to a person', desc: 'The agent does not hold the customer back. Their name is recorded and the request is forwarded to staff.' },
+  { id: 'noPromise', title: 'No promises on availability or price', desc: 'The agent does not confirm slots, stock, or prices that are not in Knowledge. Your team confirms.' },
+  { id: 'privacy', title: 'Sensitive data', desc: 'The agent never asks for card numbers, OTP codes, or passwords.' },
 ];
 const LOCKED_IDS = new Set(LOCKED_ROWS.map((row) => row.id));
 const DEFAULT_IDS = new Set<string>(DEFAULT_PATHS.map((path) => path.id));
 
 const SCENARIOS = [
-  { id: 'open', label: 'Dalam jam layanan' },
-  { id: 'closed', label: 'Di luar jam layanan' },
-  { id: 'faq', label: 'Pertanyaan umum' },
-  { id: 'human', label: 'Minta bicara dengan orang' },
-  { id: 'silence', label: 'Pelanggan diam' },
-  { id: 'spam', label: 'Panggilan penawaran' },
+  { id: 'open', label: 'Within business hours' },
+  { id: 'closed', label: 'Outside business hours' },
+  { id: 'faq', label: 'General questions' },
+  { id: 'human', label: 'Ask to speak to a person' },
+  { id: 'silence', label: 'Customer is silent' },
+  { id: 'spam', label: 'Sales call' },
 ] as const;
 type Scenario = (typeof SCENARIOS)[number]['id'];
 
 const ACTION_LABEL: Record<NeedAction, string> = {
-  capture: 'Catat permintaan',
-  handoff: 'Teruskan ke staf',
-  link: 'Kirim tautan',
-  answer: 'Jawab saja',
+  capture: 'Capture the request',
+  handoff: 'Forward to staff',
+  link: 'Send a link',
+  answer: 'Just answer',
 };
 
 function clone<T>(value: T): T {
@@ -129,7 +129,7 @@ export default function AlurAgenPage() {
       setTemplateChoice(data.draft.template);
       const firstOn = data.draft.needs.find((n) => n.on) || data.draft.needs[0];
       setSelected(firstOn ? `need:${firstOn.id}` : 'default:faq');
-      setOpening(firstOn?.when[0] || 'Jam buka sampai jam berapa?');
+      setOpening(firstOn?.when[0] || 'What time do you open?');
     } catch (e) {
       setError(apiErrorMessage(e, t.common.httpError));
     } finally {
@@ -185,7 +185,7 @@ export default function AlurAgenPage() {
     const draft = (agentQ.data?.draft ?? {}) as Record<string, unknown>;
     const published = (agentQ.data?.published ?? {}) as Record<string, unknown>;
     const hit = findPersona(personasQ.data?.personas ?? [], effectivePersonaId(draft, published));
-    return hit ? personaDisplay(hit).short : 'agen';
+    return hit ? personaDisplay(hit).short : 'agent';
   }, [agentQ.data, personasQ.data]);
   const ownGreeting = String(((agentQ.data?.draft ?? {}) as Record<string, unknown>).greeting || '');
 
@@ -202,7 +202,7 @@ export default function AlurAgenPage() {
   }, [businessHoursText]);
 
   const journeyCtx = useMemo(() => {
-    const tenant = { name: payload?.context.name || 'Bisnis Anda', greeting: ownGreeting, hours: hoursForSample };
+    const tenant = { name: payload?.context.name || 'Your business', greeting: ownGreeting, hours: hoursForSample };
     return { tenant, automations, personaName };
   }, [payload, automations, hoursForSample, personaName, ownGreeting]);
 
@@ -211,7 +211,7 @@ export default function AlurAgenPage() {
     const closed = selectedDefault === 'closed';
     const ctx = {
       tenant: {
-        name: payload?.context.name || 'Bisnis Anda',
+        name: payload?.context.name || 'Your business',
         greeting: ownGreeting,
         // Jam nyata dari Pengetahuan; bila belum diisi, contoh memakai 10.00–22.00
         // dan halaman menyatakannya (lihat `hoursNote`).
@@ -223,12 +223,12 @@ export default function AlurAgenPage() {
     };
     const openingText =
       selectedDefault
-        ? DEFAULT_PATHS.find((p) => p.id === selectedDefault)?.opening || 'Halo'
-        : opening || selectedNeed?.when[0] || 'Halo';
+        ? DEFAULT_PATHS.find((p) => p.id === selectedDefault)?.opening || 'Hello'
+        : opening || selectedNeed?.when[0] || 'Hello';
     if (selectedDefault === 'silence') {
       return {
         opening: openingText, turns: [], need: null, phrase: null, fields: [],
-        human: false, end: null, text: 'Agen menanyakan sekali apakah pelanggan masih di sana, lalu menutup dengan sopan.',
+        human: false, end: null, text: 'The agent asks once whether the customer is still there, then closes politely.',
         closed: false, trace: [],
       };
     }
@@ -238,21 +238,21 @@ export default function AlurAgenPage() {
   const stageList: Stage[] = useMemo(() => {
     if (!activeJourney || !flow) return [];
     const ctx = {
-      tenant: { name: payload?.context.name || 'Bisnis Anda', greeting: ownGreeting, hours: hoursForSample },
+      tenant: { name: payload?.context.name || 'Your business', greeting: ownGreeting, hours: hoursForSample },
       personaName,
       automations,
     };
     if (selectedDefault === 'silence') {
       return [
-        { n: 1, title: 'Menyapa', lines: [{ who: 'agent', text: greetingOf(ctx.tenant, personaName) }] },
-        { n: 2, title: 'Mengenali kebutuhan', lines: [], skipped: 'Tidak ada ucapan pelanggan yang dikenali.' },
-        { n: 3, title: 'Menanyakan data', lines: [], skipped: 'Tidak ada data yang ditanyakan.' },
+        { n: 1, title: 'Greeting', lines: [{ who: 'agent', text: greetingOf(ctx.tenant, personaName) }] },
+        { n: 2, title: 'Recognizing the need', lines: [], skipped: 'No customer speech was recognized.' },
+        { n: 3, title: 'Asking for details', lines: [], skipped: 'No details were asked.' },
         {
-          n: 4, title: 'Menindaklanjuti',
-          lines: [{ who: 'agent', text: 'Apakah masih di sana?' }, { who: 'agent', text: 'Baik, saya tutup. Terima kasih sudah menghubungi kami.' }],
-          outcome: 'Tidak ada yang dicatat.',
+          n: 4, title: 'Following up',
+          lines: [{ who: 'agent', text: 'Are you still there?' }, { who: 'agent', text: 'Okay, I will close the call. Thank you for contacting us.' }],
+          outcome: 'Nothing was recorded.',
         },
-        { n: 5, title: 'Setelah panggilan', lines: [], skipped: 'Panggilan ditutup tanpa tindak lanjut.' },
+        { n: 5, title: 'After the call', lines: [], skipped: 'The call was closed without follow-up.' },
       ];
     }
     return buildStages(activeJourney, ctx);
@@ -261,27 +261,27 @@ export default function AlurAgenPage() {
   const activeStage = stageList[Math.min(activeStep, stageList.length) - 1] ?? stageList[0] ?? null;
   const diagramSteps = stageList.map((stage) => {
     const summary = stage.skipped
-      ? 'Dilewati: ' + stage.skipped
+      ? 'Skipped: ' + stage.skipped
       : stage.n === 2
-        ? selectedNeed?.name || 'Ikuti aturan umum.'
+        ? selectedNeed?.name || 'Follows the general rules.'
         : stage.n === 3
-          ? (selectedNeed?.fields.length ? selectedNeed.fields.length + ' data ditanyakan.' : 'Tidak ada data tambahan.')
+          ? (selectedNeed?.fields.length ? selectedNeed.fields.length + ' details asked.' : 'No extra details.')
           : stage.n === 4
-            ? stage.outcome || stage.lines.at(-1)?.text || 'Tindak lanjut.'
-            : stage.lines.at(-1)?.text || 'Panggilan ditutup.';
+            ? stage.outcome || stage.lines.at(-1)?.text || 'Follow-up.'
+            : stage.lines.at(-1)?.text || 'Call closed.';
     return { n: stage.n, title: stage.title, summary, skipped: stage.skipped };
   });
   const branchConditions = (selectedNeed?.fields || [])
     .filter((field) => field.type === 'number' && field.max != null)
-    .map((field) => (field.label || 'Angka') + ' lebih dari ' + field.max);
+    .map((field) => (field.label || 'Number') + ' is more than ' + field.max);
   const branch = branchConditions.length
     ? { conditions: branchConditions, taken: activeJourney?.fields.some((field) => field.status === 'over') ?? false }
     : undefined;
   const automationChoices = [
-    { id: '', label: 'Tanpa otomasi' },
+    { id: '', label: 'No automation' },
     ...automations.map((item) => ({
       id: item.id,
-      label: item.live?.name || item.draft?.name || 'Otomasi',
+      label: item.live?.name || item.draft?.name || 'Automation',
     })),
   ];
 
@@ -335,7 +335,7 @@ export default function AlurAgenPage() {
     const id = `n_${Date.now().toString(36)}`;
     const next: FlowNeed = preset
       ? { ...preset, id, on: true, when: [...(preset.when || [])], fields: (preset.fields || []).map((field) => ({ ...field })) }
-      : { id, lib: '', on: true, name: 'Kebutuhan baru', when: [], fields: [{ key: 'nama', label: 'Nama', type: 'text', req: true, ask: 'Atas nama siapa?' }], action: 'capture', link: '', automation: '' };
+      : { id, lib: '', on: true, name: 'New need', when: [], fields: [{ key: 'nama', label: 'Name', type: 'text', req: true, ask: 'Who is this under?' }], action: 'capture', link: '', automation: '' };
     patchFlow((draft) => { draft.needs.push(next); });
     setSelected(`need:${id}`);
     setOpening(next.when[0] || '');
@@ -360,7 +360,7 @@ export default function AlurAgenPage() {
       setPayload((current) => (current ? { ...current, draft: result.draft, published: result.published, dirty: result.dirty, checks: result.checks } : current));
       setFlow(result.draft);
       const errors = result.checks.filter((c) => c.level === 'error').length;
-      toast.success(errors ? `Draf tersimpan. ${errors} masalah perlu diperbaiki sebelum terbit.` : 'Draf alur tersimpan.');
+      toast.success(errors ? `Draft saved. ${errors} issues need to be fixed before publishing.` : 'Flow draft saved.');
     } catch (e) {
       toast.error(apiErrorMessage(e, t.common.httpError));
     } finally {
@@ -372,7 +372,7 @@ export default function AlurAgenPage() {
     if (!flow) return;
     const errors = (payload?.checks || []).filter((c) => c.level === 'error');
     if (errors.length) {
-      toast.error(`Perbaiki dulu ${errors.length} masalah di Periksa alur.`);
+      toast.error(`Fix ${errors.length} issues in Flow checks first.`);
       return;
     }
     setPublishing(true);
@@ -380,7 +380,7 @@ export default function AlurAgenPage() {
       await saveFlow(flow);
       const { apiFetch } = await import('@/lib/api');
       await apiFetch('/api/agents/me/publish', { method: 'POST' });
-      toast.success('Alur diterbitkan. Agen memakai alur ini pada panggilan berikutnya.');
+      toast.success('Flow published. The agent uses this flow on the next call.');
       await load();
     } catch (e) {
       toast.error(apiErrorMessage(e, t.common.httpError));
@@ -392,7 +392,7 @@ export default function AlurAgenPage() {
   const discard = () => {
     if (!payload) return;
     setFlow(payload.draft === payload.published ? payload.draft : payload.published);
-    toast.success('Perubahan dibuang.');
+    toast.success('Changes discarded.');
   };
 
   const loadInstructions = async () => {
@@ -407,12 +407,12 @@ export default function AlurAgenPage() {
 
   async function installTemplate() {
     if (!flow || templateBusy) return;
-    if (!window.confirm('Terapkan template ini? Daftar kebutuhan saat ini akan diganti.')) return;
+    if (!window.confirm('Apply this template? The current list of needs will be replaced.')) return;
     setTemplateBusy(true);
     try {
       await applyTemplate({ template: templateChoice, vertical: payload?.context.vertical });
       await load();
-      toast.success('Template diterapkan.');
+      toast.success('Template applied.');
     } catch (e) {
       toast.error(apiErrorMessage(e, t.common.httpError));
     } finally {
@@ -437,7 +437,7 @@ export default function AlurAgenPage() {
         <CardContent className="flex flex-col items-start gap-3 p-6">
           <p className="text-sm text-muted-foreground">{error}</p>
           <Button onClick={() => void load()} variant="outline">
-            <RefreshCw className="mr-2 h-4 w-4" /> Muat ulang
+            <RefreshCw className="mr-2 h-4 w-4" /> Reload
           </Button>
         </CardContent>
       </Card>
@@ -450,8 +450,8 @@ export default function AlurAgenPage() {
 
   return (
     <div className="flex min-h-0 flex-col gap-4 xl:h-[calc(100dvh-104px)] xl:overflow-hidden" data-testid="alur-workspace">
-      <h2 className="sr-only">Alur &amp; SOP agen</h2>
-      <div className="flex shrink-0 flex-wrap items-center gap-1.5" role="group" aria-label="Tampilan halaman alur">
+      <h2 className="sr-only">Agent flow &amp; SOPs</h2>
+      <div className="flex shrink-0 flex-wrap items-center gap-1.5" role="group" aria-label="Flow page view">
         <button
           type="button"
           aria-pressed={view === 'langkah'}
@@ -460,7 +460,7 @@ export default function AlurAgenPage() {
             ? 'inline-flex min-h-9 items-center gap-1.5 rounded-[10px] border border-[hsl(var(--primary))] bg-[hsl(var(--accent))] px-2.5 text-xs font-semibold text-[hsl(var(--accent-foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2'
             : 'inline-flex min-h-9 items-center gap-1.5 rounded-[10px] border border-[hsl(var(--border))] px-2.5 text-xs text-muted-foreground hover:bg-[hsl(var(--secondary))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2'}
         >
-          Langkah alur
+          Flow steps
         </button>
         <button
           type="button"
@@ -470,7 +470,7 @@ export default function AlurAgenPage() {
             ? 'inline-flex min-h-9 items-center gap-1.5 rounded-[10px] border border-[hsl(var(--primary))] bg-[hsl(var(--accent))] px-2.5 text-xs font-semibold text-[hsl(var(--accent-foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2'
             : 'inline-flex min-h-9 items-center gap-1.5 rounded-[10px] border border-[hsl(var(--border))] px-2.5 text-xs text-muted-foreground hover:bg-[hsl(var(--secondary))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2'}
         >
-          Alur percakapan
+          Conversation flow
         </button>
         <button
           type="button"
@@ -492,26 +492,26 @@ export default function AlurAgenPage() {
       {mobilePane ? (
         <button
           type="button"
-          aria-label="Tutup panel"
+          aria-label="Close panel"
           className="fixed inset-0 z-40 bg-black/30 xl:hidden"
           onClick={() => setMobilePane(null)}
         />
       ) : null}
       <Workspace className="min-h-0 flex-1">
         <Pane
-          label="Pengaturan alur agen"
+          label="Agent flow settings"
           testId="alur-settings-pane"
           className={mobilePane === 'settings' ? 'fixed inset-x-3 bottom-3 top-3 z-50 flex xl:static xl:inset-auto xl:z-auto' : 'hidden xl:flex'}
         >
           <PaneHeader
-            title="Pengaturan"
-            meta={`${flow.needs.length} kebutuhan`}
-            actions={<Button variant="ghost" size="icon" aria-label="Tutup pengaturan" className="xl:hidden" onClick={() => setMobilePane(null)}><X className="h-4 w-4" /></Button>}
+            title="Settings"
+            meta={`${flow.needs.length} needs`}
+            actions={<Button variant="ghost" size="icon" aria-label="Close settings" className="xl:hidden" onClick={() => setMobilePane(null)}><X className="h-4 w-4" /></Button>}
           />
           <PaneBody className="space-y-4 p-3">
             <section aria-labelledby="needs-heading">
               <div className="flex items-center justify-between px-1 pb-2">
-                <h3 id="needs-heading" className="text-xs font-semibold text-[hsl(var(--muted-foreground))]">Kebutuhan</h3>
+                <h3 id="needs-heading" className="text-xs font-semibold text-[hsl(var(--muted-foreground))]">Needs</h3>
                 <span className="text-xs text-[hsl(var(--muted-foreground))]">{flow.needs.length}</span>
               </div>
               <div className="flex flex-col gap-0.5">
@@ -530,8 +530,8 @@ export default function AlurAgenPage() {
                     aria-current={selected === `need:${need.id}` ? 'true' : undefined}
                     data-active={selected === `need:${need.id}` ? 'true' : undefined}
                   >
-                    <span className="truncate">{need.name || 'Kebutuhan tanpa nama'}</span>
-                    <span className="vn-row__hint">{need.on ? ACTION_LABEL[need.action] : 'Nonaktif'}</span>
+                    <span className="truncate">{need.name || 'Untitled need'}</span>
+                    <span className="vn-row__hint">{need.on ? ACTION_LABEL[need.action] : 'Inactive'}</span>
                   </button>
                 ))}
                 <div className="my-1 h-px bg-[hsl(var(--border))]" />
@@ -550,30 +550,30 @@ export default function AlurAgenPage() {
                     data-active={selected === `default:${path.id}` ? 'true' : undefined}
                   >
                     <span className="truncate">{path.title}</span>
-                    <span className="vn-row__hint">{LOCKED_IDS.has(path.id) ? 'Terkunci' : 'Jalur bawaan'}</span>
+                    <span className="vn-row__hint">{LOCKED_IDS.has(path.id) ? 'Locked' : 'Default path'}</span>
                   </button>
                 ))}
                 <div className="my-1 h-px bg-[hsl(var(--border))]" />
                 {LOCKED_ROWS.filter((row) => !DEFAULT_IDS.has(row.id)).map((row) => (
                   <div key={row.id} className="vn-row vn-row--locked">
                     <span className="flex items-center gap-2 truncate"><Lock className="h-3.5 w-3.5" aria-hidden /> {row.title}</span>
-                    <span className="vn-row__hint">Terkunci</span>
+                    <span className="vn-row__hint">Locked</span>
                   </div>
                 ))}
               </div>
               <div className="mt-2 flex gap-1.5">
                 <select
-                  aria-label="Pilih preset kebutuhan"
+                  aria-label="Choose a need preset"
                   className="vn-select h-9 min-w-0 flex-1 text-xs"
                   value={needPreset}
                   onChange={(event) => setNeedPreset(event.target.value)}
                 >
-                  <option value="">Kebutuhan baru</option>
+                  <option value="">New need</option>
                   {Object.entries(catalogue?.needLibrary || {}).map(([id, preset]) => (
                     <option key={id} value={id}>{preset.name}</option>
                   ))}
                 </select>
-                <Button variant="outline" size="icon" aria-label="Tambah kebutuhan" onClick={addNeed}>
+                <Button variant="outline" size="icon" aria-label="Add need" onClick={addNeed}>
                   <Plus className="h-4 w-4" />
                 </Button>
               </div>
@@ -582,7 +582,7 @@ export default function AlurAgenPage() {
             <section aria-labelledby="template-heading" className="border-t border-[hsl(var(--border))] pt-4">
               <h3 id="template-heading" className="px-1 pb-2 text-xs font-semibold text-[hsl(var(--muted-foreground))]">Template</h3>
               <select
-                aria-label="Template alur"
+                aria-label="Flow template"
                 className="vn-select h-9"
                 value={templateChoice}
                 onChange={(event) => setTemplateChoice(event.target.value as FlowTemplate)}
@@ -592,18 +592,18 @@ export default function AlurAgenPage() {
                 ))}
               </select>
               <Button variant="outline" size="sm" className="mt-2 w-full" loading={templateBusy} onClick={() => void installTemplate()}>
-                Terapkan template
+                Apply template
               </Button>
             </section>
 
             <section aria-labelledby="checks-heading" className="border-t border-[hsl(var(--border))] pt-4">
               <div className="flex items-center justify-between px-1 pb-2">
-                <h3 id="checks-heading" className="text-xs font-semibold text-[hsl(var(--muted-foreground))]">Periksa alur</h3>
-                {errors.length > 0 ? <span className="text-xs text-destructive">{errors.length} menahan</span> : <Check className="h-3.5 w-3.5 text-[hsl(var(--brand))]" aria-hidden />}
+                <h3 id="checks-heading" className="text-xs font-semibold text-[hsl(var(--muted-foreground))]">Flow checks</h3>
+                {errors.length > 0 ? <span className="text-xs text-destructive">{errors.length} blocking</span> : <Check className="h-3.5 w-3.5 text-[hsl(var(--brand))]" aria-hidden />}
               </div>
               <div className="space-y-2 px-1">
                 {errors.length === 0 && warns.length === 0 ? (
-                  <p className="text-xs text-[hsl(var(--muted-foreground))]">Tidak ada masalah.</p>
+                  <p className="text-xs text-[hsl(var(--muted-foreground))]">No issues.</p>
                 ) : null}
                 {payload.checks.map((item, index) => (
                   <button
@@ -626,132 +626,132 @@ export default function AlurAgenPage() {
                 ))}
               </div>
               <Button variant="outline" size="sm" className="mt-2 w-full" onClick={() => setRulesOpen(true)}>
-                Aturan umum
+                General rules
               </Button>
             </section>
 
             <section aria-labelledby="instructions-heading" className="border-t border-[hsl(var(--border))] pt-4">
-              <h3 id="instructions-heading" className="px-1 pb-2 text-xs font-semibold text-[hsl(var(--muted-foreground))]">Instruksi untuk agen</h3>
-              <p className="px-1 text-xs leading-relaxed text-[hsl(var(--muted-foreground))]">Disusun dari alur ini di server.</p>
+              <h3 id="instructions-heading" className="px-1 pb-2 text-xs font-semibold text-[hsl(var(--muted-foreground))]">Instructions for the agent</h3>
+              <p className="px-1 text-xs leading-relaxed text-[hsl(var(--muted-foreground))]">Built from this flow on the server.</p>
               <Button variant="outline" size="sm" className="mt-2 w-full" onClick={() => void loadInstructions()}>
-                {instructionsOpen ? 'Muat ulang instruksi' : 'Lihat instruksi'}
+                {instructionsOpen ? 'Reload instructions' : 'View instructions'}
               </Button>
-              {instructionsOpen ? <pre className="vn-pre mt-2 max-h-64 overflow-auto text-[11px]" aria-label="Instruksi untuk agen">{instructions}</pre> : null}
+              {instructionsOpen ? <pre className="vn-pre mt-2 max-h-64 overflow-auto text-[11px]" aria-label="Instructions for the agent">{instructions}</pre> : null}
             </section>
           </PaneBody>
         </Pane>
 
-        <Pane label="Alur agen" testId="alur-main-pane" className={mobilePane ? 'hidden xl:flex' : undefined}>
+        <Pane label="Agent flow" testId="alur-main-pane" className={mobilePane ? 'hidden xl:flex' : undefined}>
           <PaneHeader
-            title="Alur agen suara"
-            meta={selectedNeed?.name || DEFAULT_PATHS.find((path) => path.id === selectedDefault)?.title || 'Contoh alur'}
+            title="Voice agent flow"
+            meta={selectedNeed?.name || DEFAULT_PATHS.find((path) => path.id === selectedDefault)?.title || 'Sample flow'}
             actions={
               <div className="flex items-center gap-1">
-                <span className="vn-chip">{dirty ? 'Draf' : 'Terbit'}</span>
-                <Button variant="ghost" size="icon" aria-label="Buka pengaturan" className="xl:hidden" onClick={() => setMobilePane('settings')}><SlidersHorizontal className="h-4 w-4" /></Button>
-                <Button variant="ghost" size="icon" aria-label="Buka rincian tahap" className="xl:hidden" onClick={() => setMobilePane('inspector')}><PanelRight className="h-4 w-4" /></Button>
+                <span className="vn-chip">{dirty ? 'Draft' : 'Published'}</span>
+                <Button variant="ghost" size="icon" aria-label="Open settings" className="xl:hidden" onClick={() => setMobilePane('settings')}><SlidersHorizontal className="h-4 w-4" /></Button>
+                <Button variant="ghost" size="icon" aria-label="Open stage details" className="xl:hidden" onClick={() => setMobilePane('inspector')}><PanelRight className="h-4 w-4" /></Button>
               </div>
             }
           />
           <PaneBody className="space-y-4 p-4">
             <div className="flex flex-wrap items-center gap-2">
-              <Button variant="outline" size="sm" onClick={() => void load()} aria-label="Muat ulang alur">
-                <RefreshCw className="mr-2 h-3.5 w-3.5" /> Muat ulang
+              <Button variant="outline" size="sm" onClick={() => void load()} aria-label="Reload flow">
+                <RefreshCw className="mr-2 h-3.5 w-3.5" /> Reload
               </Button>
               <Button variant="outline" size="sm" onClick={discard} disabled={!dirty}>
-                Buang perubahan
+                Discard changes
               </Button>
               <Button variant="outline" size="sm" onClick={() => void save()} disabled={!dirty || saving}>
-                {saving ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <Check className="mr-2 h-3.5 w-3.5" />} Simpan draf
+                {saving ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <Check className="mr-2 h-3.5 w-3.5" />} Save draft
               </Button>
               <Button size="sm" onClick={() => void publish()} disabled={publishing || errors.length > 0}>
-                {publishing ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <Send className="mr-2 h-3.5 w-3.5" />} Terbitkan
+                {publishing ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <Send className="mr-2 h-3.5 w-3.5" />} Publish
               </Button>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_170px]">
               <div className="space-y-1.5">
-                <Label htmlFor="opening">Ucapan pelanggan</Label>
+                <Label htmlFor="opening">Customer opening line</Label>
                 <Input
                   id="opening"
                   value={opening}
                   onChange={(event) => setOpening(event.target.value)}
-                  placeholder="Saya mau sewa villa untuk tiga tamu mulai lusa"
+                  placeholder="I want to rent a villa for three guests starting the day after tomorrow"
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="scenario">Skenario</Label>
+                <Label htmlFor="scenario">Scenario</Label>
                 <select id="scenario" className="vn-select h-9" value={scenario} onChange={(event) => chooseScenario(event.target.value as Scenario)}>
                   {SCENARIOS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
                 </select>
               </div>
             </div>
             <p className="text-xs leading-relaxed text-[hsl(var(--muted-foreground))]" data-testid="alur-evidence">
-              Ini contoh percakapan, bukan panggilan sungguhan. Untuk mencoba model aslinya, buka <Link className="underline" href="/agents/uji">Uji agen</Link>.
-              {hoursForSample ? ` Jam layanan: ${hoursForSample.open}–${hoursForSample.close}.` : ' Jam layanan belum diisi; contoh memakai 10.00–22.00.'}
+              This is a sample conversation, not a real call. To try the real model, open <Link className="underline" href="/agents/uji">Test agent</Link>.
+              {hoursForSample ? ` Business hours: ${hoursForSample.open}–${hoursForSample.close}.` : ' Business hours are not set; the sample uses 10.00–22.00.'}
             </p>
 
             <AgentFlowDiagram steps={diagramSteps} active={activeStep} branch={branch} onSelect={setActiveStep} />
 
             <div className="rounded-xl border border-[hsl(var(--border))] p-4" data-testid="alur-outcome">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold">Hasil contoh</h3>
-                <span className="vn-chip">{activeJourney ? endLabel(activeJourney.end) : 'Contoh'}</span>
+                <h3 className="text-sm font-semibold">Sample outcome</h3>
+                <span className="vn-chip">{activeJourney ? endLabel(activeJourney.end) : 'Sample'}</span>
               </div>
               {activeJourney?.end === 'request' && selectedNeed ? (
                 <div className="vn-ticket mt-3">
                   <p className="vn-ticket__name">{selectedNeed.name}</p>
-                  <p className="vn-ticket__need">{activeJourney.fields.filter((field) => field.v).map((field) => field.v).join(', ') || 'Data belum terbaca'}</p>
-                  <span className="vn-ticket__tag">Perlu keputusan</span>
+                  <p className="vn-ticket__need">{activeJourney.fields.filter((field) => field.v).map((field) => field.v).join(', ') || 'No details captured yet'}</p>
+                  <span className="vn-ticket__tag">Needs a decision</span>
                 </div>
               ) : activeJourney?.end === 'staff' ? (
                 <div className="vn-ticket vn-ticket--staff mt-3">
-                  <p className="vn-ticket__name">{selectedNeed?.name || 'Permintaan pelanggan'}</p>
-                  <p className="vn-ticket__need">Diteruskan ke staf. Tim Anda dikabari.</p>
-                  <span className="vn-ticket__tag">Perlu bantuan staf</span>
+                  <p className="vn-ticket__name">{selectedNeed?.name || 'Customer request'}</p>
+                  <p className="vn-ticket__need">Forwarded to staff. Your team is notified.</p>
+                  <span className="vn-ticket__tag">Needs staff help</span>
                 </div>
               ) : (
-                <p className="mt-2 text-sm leading-relaxed text-[hsl(var(--muted-foreground))]">{activeJourney?.text || 'Belum ada hasil.'}</p>
+                <p className="mt-2 text-sm leading-relaxed text-[hsl(var(--muted-foreground))]">{activeJourney?.text || 'No outcome yet.'}</p>
               )}
             </div>
           </PaneBody>
         </Pane>
 
         <Pane
-          label="Rincian tahap"
+          label="Stage details"
           testId="alur-inspector-pane"
           className={mobilePane === 'inspector' ? 'fixed inset-x-3 bottom-3 top-3 z-50 flex xl:static xl:inset-auto xl:z-auto' : 'hidden xl:flex'}
         >
           <PaneHeader
-            title="Rincian tahap"
+            title="Stage details"
             meta={activeStage?.title}
-            actions={<Button variant="ghost" size="icon" aria-label="Tutup rincian" className="xl:hidden" onClick={() => setMobilePane(null)}><X className="h-4 w-4" /></Button>}
+            actions={<Button variant="ghost" size="icon" aria-label="Close details" className="xl:hidden" onClick={() => setMobilePane(null)}><X className="h-4 w-4" /></Button>}
           />
           <PaneBody className="space-y-3 p-4">
-            {!activeStage ? <p className="text-sm text-muted-foreground">Pilih tahap pada diagram.</p> : null}
+            {!activeStage ? <p className="text-sm text-muted-foreground">Select a stage in the diagram.</p> : null}
             {activeStage?.n === 1 ? (
               <div className="space-y-2">
-                <p className="text-sm leading-relaxed">Sapaan memakai nama bisnis dan persona yang dipilih di Atur agen.</p>
+                <p className="text-sm leading-relaxed">The greeting uses the business name and the persona chosen in Agent settings.</p>
                 <p className="text-xs text-muted-foreground">{activeStage.lines[0]?.text}</p>
-                <Button variant="outline" size="sm" asChild><Link href="/agents/config">Atur sapaan</Link></Button>
+                <Button variant="outline" size="sm" asChild><Link href="/agents/config">Set the greeting</Link></Button>
               </div>
             ) : null}
 
             {activeStage?.n === 2 && selectedNeed ? (
               <div className="space-y-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="inspector-need-name">Nama kebutuhan</Label>
+                  <Label htmlFor="inspector-need-name">Need name</Label>
                   <Input id="inspector-need-name" value={selectedNeed.name} onChange={(event) => updateNeed(selectedNeed.id, (need) => { need.name = event.target.value; })} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="inspector-need-when">Contoh ucapan</Label>
+                  <Label htmlFor="inspector-need-when">Example phrases</Label>
                   <Input id="inspector-need-when" value={selectedNeed.when.join(', ')} onChange={(event) => updateNeed(selectedNeed.id, (need) => { need.when = event.target.value.split(',').map((value) => value.trim()).filter(Boolean); })} />
-                  <p className="text-xs text-muted-foreground">Pisahkan dengan koma.</p>
+                  <p className="text-xs text-muted-foreground">Separate with commas.</p>
                 </div>
                 <label className="flex items-center gap-2 text-sm">
-                  <Switch checked={selectedNeed.on} onCheckedChange={(checked) => updateNeed(selectedNeed.id, (need) => { need.on = checked; })} /> Aktif
+                  <Switch checked={selectedNeed.on} onCheckedChange={(checked) => updateNeed(selectedNeed.id, (need) => { need.on = checked; })} /> Active
                 </label>
-                <Button variant="ghost" size="sm" className="text-destructive" onClick={() => removeNeed(selectedNeed.id)}><Trash2 className="mr-2 h-4 w-4" /> Hapus kebutuhan</Button>
+                <Button variant="ghost" size="sm" className="text-destructive" onClick={() => removeNeed(selectedNeed.id)}><Trash2 className="mr-2 h-4 w-4" /> Delete need</Button>
               </div>
             ) : null}
 
@@ -763,27 +763,27 @@ export default function AlurAgenPage() {
                     return (
                       <li key={field.key} className="flex items-start justify-between gap-2 px-3 py-2.5">
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-medium">{field.label || 'Data tanpa nama'}</p>
-                          <p className="mt-0.5 text-xs text-muted-foreground">{found?.v || field.ask || 'Belum ada contoh jawaban.'}</p>
+                          <p className="truncate text-sm font-medium">{field.label || 'Untitled detail'}</p>
+                          <p className="mt-0.5 text-xs text-muted-foreground">{found?.v || field.ask || 'No sample answer yet.'}</p>
                         </div>
-                        <span className="shrink-0 text-[11px] text-muted-foreground">{found?.v ? 'Terbaca' : field.req ? 'Wajib' : 'Opsional'}</span>
+                        <span className="shrink-0 text-[11px] text-muted-foreground">{found?.v ? 'Captured' : field.req ? 'Required' : 'Optional'}</span>
                       </li>
                     );
                   })}
                 </ul>
-                {selectedNeed.fields.length === 0 ? <p className="text-sm text-muted-foreground">Kebutuhan ini tidak menanyakan data.</p> : null}
+                {selectedNeed.fields.length === 0 ? <p className="text-sm text-muted-foreground">This need does not ask for any details.</p> : null}
                 <Button variant="outline" size="sm" className="w-full" onClick={() => setOpenEdit(openEdit === 3 ? null : 3)}>
-                  {openEdit === 3 ? 'Tutup editor data' : 'Ubah data yang ditanyakan'}
+                  {openEdit === 3 ? 'Close detail editor' : 'Edit requested details'}
                 </Button>
                 {openEdit === 3 ? <StageEditor stage={3} need={selectedNeed} catalogue={catalogue} onChange={(updater) => updateNeed(selectedNeed.id, updater)} onMoveField={(index, delta) => moveField(selectedNeed.id, index, delta)} /> : null}
-                <p className="text-xs leading-relaxed text-muted-foreground">Data yang sudah disebut dipakai kembali. Agen bertanya satu per giliran.</p>
+                <p className="text-xs leading-relaxed text-muted-foreground">Details already mentioned are reused. The agent asks one at a time.</p>
               </div>
             ) : null}
 
             {activeStage?.n === 4 && selectedNeed ? (
               <div className="space-y-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="inspector-action">Tindak lanjut</Label>
+                  <Label htmlFor="inspector-action">Follow-up</Label>
                   <select id="inspector-action" className="vn-select" value={selectedNeed.action} onChange={(event) => updateNeed(selectedNeed.id, (need) => { need.action = event.target.value as NeedAction; })}>
                     {(catalogue?.actions || []).map((action) => <option key={action.id} value={action.id}>{action.label}</option>)}
                   </select>
@@ -791,7 +791,7 @@ export default function AlurAgenPage() {
                 </div>
                 {selectedNeed.action === 'link' ? (
                   <div className="space-y-1.5">
-                    <Label htmlFor="inspector-link">Tautan yang dikirim</Label>
+                    <Label htmlFor="inspector-link">Link to send</Label>
                     <Input id="inspector-link" value={selectedNeed.link} placeholder="https://" onChange={(event) => updateNeed(selectedNeed.id, (need) => { need.link = event.target.value; })} />
                   </div>
                 ) : null}
@@ -801,12 +801,12 @@ export default function AlurAgenPage() {
             {activeStage?.n === 5 ? (
               <div className="space-y-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="inspector-closing">Kalimat penutup</Label>
+                  <Label htmlFor="inspector-closing">Closing line</Label>
                   <Input id="inspector-closing" value={flow.closing || ''} onChange={(event) => patchFlow((draft) => { draft.closing = event.target.value; })} />
                 </div>
                 {selectedNeed ? (
                   <div className="space-y-1.5">
-                    <Label htmlFor="inspector-automation">Otomasi tertaut</Label>
+                    <Label htmlFor="inspector-automation">Linked automation</Label>
                     <select id="inspector-automation" className="vn-select" value={selectedNeed.automation} onChange={(event) => updateNeed(selectedNeed.id, (need) => { need.automation = event.target.value; })}>
                       {automationChoices.map((item) => <option key={item.id || 'none'} value={item.id}>{item.label}</option>)}
                     </select>
@@ -815,14 +815,14 @@ export default function AlurAgenPage() {
               </div>
             ) : null}
 
-            {![1, 2, 3, 4, 5].includes(activeStage?.n ?? 0) ? <p className="text-sm text-muted-foreground">Pilih tahap pada diagram.</p> : null}
+            {![1, 2, 3, 4, 5].includes(activeStage?.n ?? 0) ? <p className="text-sm text-muted-foreground">Select a stage in the diagram.</p> : null}
             {activeStage && activeStage.n !== 1 && activeStage.n !== 2 && activeStage.lines.length > 0 ? (
               <details className="border-t border-[hsl(var(--border))] pt-3">
-                <summary className="cursor-pointer text-sm font-medium text-[hsl(var(--primary))]">Percakapan contoh</summary>
+                <summary className="cursor-pointer text-sm font-medium text-[hsl(var(--primary))]">Sample conversation</summary>
                 <ul className="mt-2 space-y-2">
                   {activeStage.lines.map((line, index) => (
                     <li key={`${line.who}-${index}`} className="text-sm">
-                      <strong className="block text-xs text-foreground">{line.who === 'agent' ? 'Agen' : 'Pelanggan'}</strong>
+                      <strong className="block text-xs text-foreground">{line.who === 'agent' ? 'Agent' : 'Customer'}</strong>
                       <span className="text-muted-foreground">{line.text}</span>
                     </li>
                   ))}
@@ -842,40 +842,40 @@ export default function AlurAgenPage() {
       <Dialog open={rulesOpen} onOpenChange={setRulesOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Aturan umum</DialogTitle>
+            <DialogTitle>General rules</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="rules-hours">Di luar jam layanan</Label>
+              <Label htmlFor="rules-hours">Outside business hours</Label>
               <select id="rules-hours" className="vn-select" value={flow.rules.afterHours} onChange={(event) => patchFlow((draft) => { draft.rules.afterHours = event.target.value as Flow['rules']['afterHours']; })}>
-                <option value="capture">Catat untuk tim</option>
-                <option value="info">Sampaikan jam layanan</option>
+                <option value="capture">Record for the team</option>
+                <option value="info">Share business hours</option>
               </select>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="rules-unsure">Jika agen kurang yakin</Label>
+              <Label htmlFor="rules-unsure">When the agent is unsure</Label>
               <select id="rules-unsure" className="vn-select" value={flow.rules.unsure} onChange={(event) => patchFlow((draft) => { draft.rules.unsure = event.target.value as Flow['rules']['unsure']; })}>
-                <option value="escalate">Teruskan ke staf</option>
-                <option value="reask">Tanya ulang sekali</option>
+                <option value="escalate">Forward to staff</option>
+                <option value="reask">Ask again once</option>
               </select>
             </div>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={flow.rules.faq} onChange={(event) => patchFlow((draft) => { draft.rules.faq = event.target.checked; })} />
-              Jawab pertanyaan umum
+              Answer general questions
             </label>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={flow.rules.spam} onChange={(event) => patchFlow((draft) => { draft.rules.spam = event.target.checked; })} />
-              Tutup panggilan penawaran
+              End sales calls
             </label>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={flow.rules.silence} onChange={(event) => patchFlow((draft) => { draft.rules.silence = event.target.checked; })} />
-              Tutup saat pelanggan diam
+              End the call when the customer is silent
             </label>
             <div className="border-t pt-3 text-xs text-muted-foreground">
-              <p className="font-medium text-foreground">Aturan tetap</p>
-              <p className="mt-1">Minta bicara dengan orang, tanpa janji harga/ketersediaan, dan data sensitif tidak dapat dimatikan.</p>
+              <p className="font-medium text-foreground">Fixed rules</p>
+              <p className="mt-1">Speak to a person, no price/availability promises, and sensitive data cannot be turned off.</p>
             </div>
-            <Button variant="outline" className="w-full" onClick={() => setRulesOpen(false)}>Selesai</Button>
+            <Button variant="outline" className="w-full" onClick={() => setRulesOpen(false)}>Done</Button>
           </div>
         </DialogContent>
       </Dialog>
@@ -899,8 +899,8 @@ function StageEditor({
   if (stage === 2) {
     return (
       <div className="vn-panel">
-        <p className="vn-panel__title">Mengenali kebutuhan</p>
-        <Label htmlFor="when-edit">Kalimat yang membuat agen memilih kebutuhan ini</Label>
+        <p className="vn-panel__title">Recognizing the need</p>
+        <Label htmlFor="when-edit">Sentences that make the agent choose this need</Label>
         <Input
           id="when-edit"
           value={need.when.join(', ')}
@@ -909,7 +909,7 @@ function StageEditor({
           })}
         />
         <p className="text-xs text-muted-foreground">
-          Petunjuk untuk model, bukan kata kunci kaku. Minimal satu contoh.
+          Guidance for the model, not strict keywords. At least one example.
         </p>
       </div>
     );
@@ -917,8 +917,8 @@ function StageEditor({
   if (stage === 4) {
     return (
       <div className="vn-panel">
-        <p className="vn-panel__title">Menindaklanjuti</p>
-        <Label htmlFor="action-edit">Yang dilakukan agen</Label>
+        <p className="vn-panel__title">Following up</p>
+        <Label htmlFor="action-edit">What the agent does</Label>
         <select
           id="action-edit"
           className="vn-select"
@@ -934,7 +934,7 @@ function StageEditor({
         </p>
         {need.action === 'link' && (
           <>
-            <Label htmlFor="link-edit">Tautan yang dikirim</Label>
+            <Label htmlFor="link-edit">Link to send</Label>
             <Input
               id="link-edit"
               value={need.link}
@@ -942,7 +942,7 @@ function StageEditor({
               onChange={(event) => onChange((draft) => { draft.link = event.target.value; })}
             />
             <p className="text-xs text-muted-foreground">
-              Tanpa tautan, Terbitkan tertahan sampai tautan diisi.
+              Without a link, Publish stays blocked until the link is filled in.
             </p>
           </>
         )}
@@ -952,23 +952,23 @@ function StageEditor({
 
   return (
     <div className="vn-panel">
-      <p className="vn-panel__title">Data yang ditanyakan</p>
+      <p className="vn-panel__title">Requested details</p>
       {need.fields.length === 0 && (
         <p className="text-sm text-muted-foreground">
-          Kebutuhan ini tidak menanyakan data. Agen langsung menindaklanjuti.
+          This need does not ask for details. The agent follows up right away.
         </p>
       )}
       {need.fields.map((field, index) => (
         <div key={`${field.key}-${index}`} className="vn-fieldrow">
           <div className="flex flex-wrap items-center gap-2">
             <Input
-              aria-label={`Nama data ${index + 1}`}
+              aria-label={`Detail name ${index + 1}`}
               className="max-w-[180px]"
               value={field.label}
               onChange={(event) => onChange((draft) => { draft.fields[index].label = event.target.value; })}
             />
             <select
-              aria-label={`Jenis jawaban ${field.label}`}
+              aria-label={`Answer type ${field.label}`}
               className="vn-select"
               value={field.type}
               onChange={(event) => onChange((draft) => { draft.fields[index].type = event.target.value as FieldType; })}
@@ -982,19 +982,19 @@ function StageEditor({
                 checked={field.req}
                 onCheckedChange={(checked) => onChange((draft) => { draft.fields[index].req = checked; })}
               />
-              Wajib
+              Required
             </label>
             <div className="ml-auto flex items-center gap-1">
-              <Button variant="ghost" size="icon" aria-label="Naikkan urutan" onClick={() => onMoveField(index, -1)}>
+              <Button variant="ghost" size="icon" aria-label="Move up" onClick={() => onMoveField(index, -1)}>
                 <ArrowUp className="h-4 w-4" />
               </Button>
-              <Button variant="ghost" size="icon" aria-label="Turunkan urutan" onClick={() => onMoveField(index, 1)}>
+              <Button variant="ghost" size="icon" aria-label="Move down" onClick={() => onMoveField(index, 1)}>
                 <ArrowDown className="h-4 w-4" />
               </Button>
               <Button
                 variant="ghost"
                 size="icon"
-                aria-label={`Buang data ${field.label}`}
+                aria-label={`Remove detail ${field.label}`}
                 onClick={() => onChange((draft) => { draft.fields.splice(index, 1); })}
               >
                 <Trash2 className="h-4 w-4" />
@@ -1002,17 +1002,17 @@ function StageEditor({
             </div>
           </div>
           <Input
-            aria-label={`Kalimat tanya untuk ${field.label}`}
+            aria-label={`Question wording for ${field.label}`}
             value={field.ask}
-            placeholder="Kalimat yang diucapkan agen"
+            placeholder="What the agent says"
             onChange={(event) => onChange((draft) => { draft.fields[index].ask = event.target.value; })}
           />
           <div className="flex flex-wrap items-center gap-2">
             {field.type === 'number' && (
               <label className="flex items-center gap-2 text-sm">
-                Teruskan ke staf bila lebih dari
+                Forward to staff if more than
                 <Input
-                  aria-label={`Batas angka ${field.label}`}
+                  aria-label={`Numeric limit ${field.label}`}
                   className="w-20"
                   type="number"
                   value={field.max ?? ''}
@@ -1024,9 +1024,9 @@ function StageEditor({
             )}
             {field.type === 'choice' && (
               <label className="flex flex-1 items-center gap-2 text-sm">
-                Pilihan
+                Options
                 <Input
-                  aria-label={`Pilihan untuk ${field.label}`}
+                  aria-label={`Options for ${field.label}`}
                   value={(field.options || []).join(', ')}
                   placeholder="Indoor, Outdoor"
                   onChange={(event) => onChange((draft) => {
@@ -1043,10 +1043,10 @@ function StageEditor({
         size="sm"
         onClick={() => onChange((draft) => {
           const n = draft.fields.length + 1;
-          draft.fields.push({ key: `data_${n}`, label: 'Data baru', type: 'text', req: false, ask: '' } as FlowField);
+          draft.fields.push({ key: `data_${n}`, label: 'New detail', type: 'text', req: false, ask: '' } as FlowField);
         })}
       >
-        <Plus className="mr-2 h-4 w-4" /> Tambah data
+        <Plus className="mr-2 h-4 w-4" /> Add detail
       </Button>
     </div>
   );

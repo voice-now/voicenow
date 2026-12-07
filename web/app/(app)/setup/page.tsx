@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { SetupGuide } from '@/components/dashboard/setup-guide';
+import { GuidedMetaWizard } from '@/components/integrations/guided-meta-wizard';
 import { useActivation } from '@/lib/dashboard/use-activation';
 
 /** Prototype punya route /setup. Dashboard memakai SetupGuide yang sama saat tenant masih menyiapkan. */
@@ -16,5 +17,10 @@ export default function SetupPage() {
 
   if (activation.loading) return null;
   if (!activation.setup) return null;
-  return <SetupGuide />;
+  return (
+    <div className="space-y-5">
+      <SetupGuide />
+      <GuidedMetaWizard />
+    </div>
+  );
 }

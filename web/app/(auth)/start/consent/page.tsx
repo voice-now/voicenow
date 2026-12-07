@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button } from 'antd';
+import { Button } from '@/components/ui/button';
 import { StartShell } from '@/components/start/start-shell';
 import ConsentCard, { recordConsent } from '@/components/onboarding/consent-card';
 import { getSupabase } from '@/lib/supabase';
@@ -83,15 +83,15 @@ export default function StartConsentPage() {
             {t.onboarding.start.consentBack}
           </Link>
           {!voiceReturn && <Button
-            size="large"
+            size="lg"
+            variant="outline"
             disabled={!tenant || !ready || saving}
             onClick={() => void agree('/agents/uji?mode=voice')}
           >
             {t.onboarding.start.consentAgreeTest}
           </Button>}
           <Button
-            type="primary"
-            size="large"
+            size="lg"
             loading={saving}
             disabled={!tenant || !ready}
             onClick={() => void agree(voiceReturn ? '/start/preview?voice=1' : '/dashboard')}

@@ -30,7 +30,7 @@ export const comparisonsIndex: Record<Locale, IndexCopy> = {
       {
         slug: 'respond-io',
         label: 'Voice Now vs respond.io',
-        desc: 'Platform omnichannel dengan agen suara di paket Advanced ke atas, dibandingkan dengan agen WhatsApp berharga rupiah per menit.',
+        desc: 'Platform omnichannel dengan agen suara di paket Advanced ke atas, dibandingkan dengan agen WhatsApp berbayar per menit.',
       },
     ],
     guideLabel: 'Panduan: cara mengevaluasi agen suara WhatsApp',
@@ -52,7 +52,7 @@ export const comparisonsIndex: Record<Locale, IndexCopy> = {
       {
         slug: 'respond-io',
         label: 'Voice Now vs respond.io',
-        desc: 'An omnichannel platform with voice agents on Advanced plans and above, compared with a WhatsApp agent priced in rupiah per minute.',
+        desc: 'An omnichannel platform with voice agents on Advanced plans and above, compared with a WhatsApp agent priced per minute.',
       },
     ],
     guideLabel: 'Guide: how to evaluate a WhatsApp voice agent',

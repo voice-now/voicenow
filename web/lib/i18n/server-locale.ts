@@ -11,9 +11,9 @@ import type { Locale } from './locale-context';
 // `Vary: Accept-Language`, jadi cache bersama bisa menyajikan versi yang salah
 // ke pengunjung lain.
 //
-// Sekarang: Indonesia adalah default deterministik untuk semua pengunjung dan
-// crawler; bahasa Inggris hanya muncul bila pengunjung MEMILIHNYA (cookie
-// vn_locale, diset tombol bahasa, berlaku 1 tahun).
+// Now: English is the deterministic default for every visitor and crawler;
+// Indonesian only appears when the visitor explicitly chooses it (vn_locale
+// cookie set by the language switcher, valid for 1 year).
 //
 // Konsekuensi yang disengaja: strategi URL bahasa Inggris (/en + hreflang) belum
 // ada. Bila kelak dibutuhkan, itu migrasi routing tersendiri — jangan
@@ -21,7 +21,7 @@ import type { Locale } from './locale-context';
 const AUTO_DETECT = false;
 
 /**
- * Urutan: cookie vn_locale → Accept-Language (bila AUTO_DETECT) → 'id'.
+ * Order: vn_locale cookie → Accept-Language (when AUTO_DETECT) → 'en'.
  * Dipanggil di root layout; membuat semua route dynamic (konsekuensi yang disengaja).
  */
 export async function chosenLocale(): Promise<Locale | undefined> {
@@ -36,5 +36,5 @@ export async function resolveServerLocale(): Promise<Locale> {
     const al = (await headers()).get('accept-language')?.trim().toLowerCase() ?? '';
     if (al.startsWith('en')) return 'en';
   }
-  return 'id';
+  return 'en';
 }

@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button, Input } from 'antd';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Building2, Briefcase, Stethoscope, Store, Truck, UtensilsCrossed } from 'lucide-react';
 import { usePrelaunch } from '@/components/prelaunch-state';
 import { ComingSoon } from '@/components/marketing/prelaunch';
@@ -67,7 +68,7 @@ export default function StartPage() {
       title={copy.businessTitle}
       lead={copy.businessLead}
       footer={
-        <Button type="primary" size="large" loading={saving} disabled={draft.status !== 'ready'} onClick={handleNext}
+        <Button size="lg" loading={saving} disabled={draft.status !== 'ready'} onClick={handleNext}
           className="w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:ml-auto sm:w-auto">
           {saving ? copy.saving : copy.next}
         </Button>
@@ -77,11 +78,11 @@ export default function StartPage() {
         <div className="space-y-5">
           <div className="space-y-1.5">
             <label htmlFor="start-name" className="block text-sm font-medium">{fields.nameLabel}</label>
-            <Input id="start-name" data-testid="start-name" size="large" value={businessName}
+            <Input id="start-name" data-testid="start-name" className="h-11" value={businessName}
               aria-invalid={invalid === 'name'}
               aria-describedby={invalid === 'name' ? 'start-business-error' : undefined}
               placeholder={fields.namePlaceholder} autoComplete="organization"
-              onChange={event => { setName(event.target.value); clearError(); }} onPressEnter={handleNext}
+              onChange={event => { setName(event.target.value); clearError(); }} onKeyDown={event => { if (event.key === 'Enter') handleNext(); }}
             />
           </div>
           <fieldset className="space-y-2" aria-describedby={invalid === 'vertical' ? 'start-business-error' : undefined}>

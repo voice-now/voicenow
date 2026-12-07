@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Button } from 'antd';
+import { Button } from '@/components/ui/button';
 import { Check, Volume2 } from 'lucide-react';
 import { StartShell } from '@/components/start/start-shell';
 import { StartDraftNotice, useStartDraft } from '@/components/start/start-draft';
@@ -120,7 +120,7 @@ export default function StartVoicePage() {
   return (
     <StartShell stepLabel={copy.step2} title={copy.voiceTitle} lead={copy.voiceLead} footer={<>
       <Link href="/start/template" className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:underline">{copy.back}</Link>
-      <Button type="primary" size="large" loading={saving} disabled={!tenant || query.isPending || query.isError || !cards.length}
+      <Button size="lg" loading={saving} disabled={!tenant || query.isPending || query.isError || !cards.length}
         onClick={() => void next(true)}>{saving ? copy.saving : copy.next}</Button>
     </>}>
       {!tenant ? <StartDraftNotice status={draft.status} retry={draft.retry} /> : query.isPending ? (
@@ -129,8 +129,8 @@ export default function StartVoicePage() {
         <div className="space-y-2 text-sm text-muted-foreground">
           <p role={query.isError ? 'alert' : 'status'}>{query.isError ? copy.voicesUnavailable : copy.voicesEmpty}</p>
           <div className="flex flex-wrap gap-2">
-            <Button loading={query.isFetching} onClick={() => void query.refetch()}>{copy.retry}</Button>
-            <Button type="primary" loading={saving} onClick={() => void next(false)}>{copy.voiceLater}</Button>
+            <Button variant="outline" loading={query.isFetching} onClick={() => void query.refetch()}>{copy.retry}</Button>
+            <Button loading={saving} onClick={() => void next(false)}>{copy.voiceLater}</Button>
           </div>
         </div>
       ) : (
@@ -159,9 +159,10 @@ export default function StartVoicePage() {
                       <span className="block text-xs text-muted-foreground">{persona.description || role}</span>
                     </span>
                   </label>
-                  <Button type="text" className="min-h-11 text-primary" aria-label={copy.listen + ' ' + short}
+                  <Button variant="ghost" className="min-h-11 text-primary" aria-label={copy.listen + ' ' + short}
                     loading={playing === sampleKey} disabled={Boolean(playing) && playing !== sampleKey}
-                    onClick={() => void play(persona)} icon={<Volume2 size={14} />}>
+                    onClick={() => void play(persona)}>
+                    <Volume2 size={14} aria-hidden />
                     {copy.listen}
                   </Button>
                 </div>

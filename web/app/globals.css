@@ -556,7 +556,7 @@
 
 /* --- Konteks 1: registrasi/onboarding/auth — tema Operational (OPS-01,
    21 November 2026). Cool gray + teal; nilai forest/Compact V3 dipensiunkan.
-   Triplet HSL di sini sumber warna; hex padanan untuk antd/tes ada di
+   Triplet HSL di sini sumber warna; hex padanan untuk tes ada di
    lib/design/tokens.ts. --- */
 .vn-onboard {
   --background: 180 11.1% 96.5%;
@@ -645,7 +645,7 @@
    #131B1F / #3B474D / #58666D. Aksen #0F766E dibatasi untuk CTA utama, item
    nav/tab aktif, ring fokus, dan seri grafik utama — bukan hiasan.
    Semua nilai ditulis sebagai kanal HSL, bukan literal hex: satu sumber nilai
-   dipakai bersama Tailwind (hsl(var(--x))), antd (lewat tokens.ts), dan CSS.
+   dipakai bersama Tailwind (hsl(var(--x))), tokens.ts, dan CSS.
    Blok ini juga membawa geometri shell (236 sidebar, topbar 52, pane 52/196/
    296/276) dan skala huruf Operational, jadi komponen tidak menulis angka
    lepas. --- */

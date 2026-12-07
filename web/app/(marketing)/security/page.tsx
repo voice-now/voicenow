@@ -3,7 +3,6 @@ import { pageMeta } from '@/lib/seo';
 import { LegalHeader } from '@/components/marketing/legal-header';
 import Link from 'next/link';
 import { DemoStartButton } from '@/components/marketing/demo-start-button';
-import { PrelaunchLegalNotice } from '@/components/marketing/prelaunch-legal-notice';
 import { Fold } from '@/components/marketing/fold';
 import { CompanyIdentity } from '@/components/marketing/company-identity';
 import { LEGAL_ENTITY } from '@/lib/legal-entity';
@@ -31,7 +30,6 @@ export default function SecurityPage() {
   return (
     <div className="max-w-3xl mx-auto px-4 py-10 md:py-16">
       <LegalHeader />
-      <PrelaunchLegalNotice />
       <h1 className="text-3xl md:text-[32px] font-bold tracking-tight">Keamanan dan kontrol akses</h1>
       <p className="mt-4 text-base leading-relaxed text-muted-foreground">
         Voice Now menangani panggilan dan pesan masuk melalui WhatsApp Business Platform sesuai fitur yang Anda aktifkan.
@@ -101,7 +99,7 @@ export default function SecurityPage() {
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Masih ragu? Dengar sendiri.</h2>
         <div className="mt-5 flex flex-wrap items-center gap-4">
           <DemoStartButton />
-          <Link href="/signup?plan=trial" className="inline-flex min-h-11 items-center rounded-md font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Coba gratis 7 hari</Link>
+          <Link href="/signup?plan=trial" className="inline-flex min-h-11 items-center rounded-md font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Get started</Link>
         </div>
       </section>
 

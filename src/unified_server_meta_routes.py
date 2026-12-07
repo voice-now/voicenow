@@ -15,6 +15,7 @@ import logging
 import os
 from typing import Any
 
+import httpx
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import PlainTextResponse
 
@@ -22,6 +23,7 @@ from src import inbox_wa, meta_channel, meta_events, meta_voice
 from src.channels import gate
 from src.channels.registry import channel_catalog
 from src.channels.whatsapp_meta import ADAPTER as whatsapp_adapter
+from src.providers.registry import get_registry
 from src.tenant_staff_access import resolve_staff_access
 
 log = logging.getLogger(__name__)
@@ -29,13 +31,28 @@ log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["official-whatsapp"])
 
 MAX_WEBHOOK_BYTES = 2_000_000
+GRAPH_DEFAULT_VERSION = "v23.0"
+
+# Non-secret configuration hints shown next to the provider status panel. The
+# values are env *names*, never credentials.
+PROVIDER_ENV_HINTS: dict[str, list[str]] = {
+    "llm": ["LLM_BASE_URL", "LLM_API_KEY", "LLM_MODEL"],
+    "stt": ["STT_PROVIDER", "FASTER_WHISPER_MODEL"],
+    "tts": ["TTS_PROVIDER", "KOKORO_VOICE", "PIPER_VOICE"],
+    "realtime": ["REALTIME_PROVIDER"],
+}
+
+
+def _actor(request: Request):
+    """Any authenticated tenant actor (owner or staff)."""
+    if os.environ.get("VN_TENANT_RUNTIME") == "1":
+        raise HTTPException(403, "gateway required")
+    return resolve_staff_access(request)
 
 
 def _owner(request: Request):
     """Hanya pemilik tenant yang boleh membaca/mengubah status kanal resmi."""
-    if os.environ.get("VN_TENANT_RUNTIME") == "1":
-        raise HTTPException(403, "gateway required")
-    actor = resolve_staff_access(request)
+    actor = _actor(request)
     if actor.role != "owner":
         raise HTTPException(403, "owner access required")
     return actor
@@ -43,6 +60,175 @@ def _owner(request: Request):
 
 def _verify_token() -> str:
     return os.environ.get("META_WEBHOOK_VERIFY_TOKEN", "")
+
+
+async def _json_object(request: Request) -> dict[str, Any]:
+    try:
+        data = await request.json()
+    except ValueError as exc:
+        raise HTTPException(400, "invalid json") from exc
+    if not isinstance(data, dict):
+        raise HTTPException(422, "invalid request body")
+    return data
+
+
+def _public_base_url(request: Request) -> str:
+    configured = (
+        os.environ.get("PUBLIC_BASE_URL")
+        or os.environ.get("APP_BASE_URL")
+        or os.environ.get("NEXT_PUBLIC_APP_URL")
+        or ""
+    ).strip()
+    return (configured or str(request.base_url)).rstrip("/")
+
+
+def _webhook_url(request: Request) -> str:
+    return f"{_public_base_url(request)}/api/meta/webhook"
+
+
+def _webhook_env_ready() -> bool:
+    return bool(_verify_token().strip() and os.environ.get("META_APP_SECRET", "").strip())
+
+
+def _verify_token_check(provided: str | None) -> dict[str, Any]:
+    server = _verify_token().strip()
+    configured = bool(server)
+    matches = bool(
+        configured
+        and provided
+        and hmac.compare_digest(str(provided).strip().encode(), server.encode())
+    )
+    return {"configured": configured, "matches": matches}
+
+
+def _fetch_phone_profile(
+    phone_number_id: str,
+    token: str,
+    *,
+    graph_version: str | None = None,
+) -> dict[str, Any]:
+    """Fetch the phone display profile from Meta Graph API (patchable in tests).
+
+    Raises ``httpx.HTTPError`` on transport/HTTP failures and ``ValueError`` on
+    an unexpected payload. The access token is only sent in the Authorization
+    header and never included in raised error messages.
+    """
+    version = (graph_version or os.environ.get("META_GRAPH_VERSION") or GRAPH_DEFAULT_VERSION).strip()
+    url = f"https://graph.facebook.com/{version}/{phone_number_id}"
+    timeout = httpx.Timeout(10.0, connect=5.0)
+    with httpx.Client(timeout=timeout) as client:
+        response = client.get(
+            url,
+            params={"fields": "display_phone_number,verified_name,quality_rating"},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        response.raise_for_status()
+        payload = response.json()
+    if not isinstance(payload, dict):
+        raise ValueError("invalid Meta Graph API response")
+    return payload
+
+
+@router.post("/integrations/meta/byo/save")
+async def byo_save(request: Request) -> dict[str, Any]:
+    """Save self-hosted BYO Meta credentials for the owner (never echoes tokens)."""
+    actor = _owner(request)
+    data = await _json_object(request)
+    app_id = data.get("app_id")
+    waba_id = data.get("waba_id")
+    phone_number_id = data.get("phone_number_id")
+    access_token = data.get("access_token")
+    verify_token = data.get("verify_token")
+    mode = data.get("mode", "standard")
+    if not all(
+        isinstance(value, str) and value.strip()
+        for value in (app_id, waba_id, phone_number_id, access_token)
+    ):
+        raise HTTPException(422, "invalid BYO Meta credentials")
+    if verify_token is not None and not isinstance(verify_token, str):
+        raise HTTPException(422, "invalid verify_token")
+    if not isinstance(mode, str):
+        raise HTTPException(422, "invalid official onboarding mode")
+
+    status = meta_channel.save_byo_binding(
+        actor.tenant_id,
+        app_id=app_id,
+        waba_id=waba_id,
+        phone_number_id=phone_number_id,
+        access_token=access_token,
+        verify_token=verify_token,
+        mode=mode,
+    )
+    stored = meta_channel.byo_metadata(actor.tenant_id) or {}
+    provided = verify_token if verify_token is not None else stored.get("verify_token")
+    return {
+        **status,
+        "saved": True,
+        "webhook_url": _webhook_url(request),
+        "webhook_ready": _webhook_env_ready(),
+        "verify_token_check": _verify_token_check(provided),
+    }
+
+
+@router.post("/integrations/meta/byo/verify")
+def byo_verify(request: Request) -> dict[str, Any]:
+    """Verify the bound phone with Meta Graph API and report webhook readiness."""
+    actor = _owner(request)
+    metadata = meta_channel.byo_metadata(actor.tenant_id)
+    if not metadata:
+        raise HTTPException(404, "no Meta binding to verify")
+    _, phone_number_id, token = meta_channel.channel_credentials(actor.tenant_id)
+
+    verified = False
+    phone_number: str | None = None
+    verified_name: str | None = None
+    quality_rating: str | None = None
+    detail = ""
+    try:
+        profile = _fetch_phone_profile(phone_number_id, token)
+    except httpx.HTTPStatusError as exc:
+        detail = f"Meta Graph API rejected the credentials (HTTP {exc.response.status_code})"
+    except (httpx.HTTPError, ValueError):
+        detail = "Meta Graph API could not be reached"
+    else:
+        phone_number = profile.get("display_phone_number")
+        verified_name = profile.get("verified_name")
+        quality_rating = profile.get("quality_rating")
+        verified = bool(phone_number or verified_name)
+        if not verified:
+            detail = "Meta Graph API returned no phone profile"
+
+    webhook_ready = _webhook_env_ready()
+    stored_verify = metadata.get("verify_token")
+    server_verify = _verify_token().strip()
+    verify_token_match = bool(
+        stored_verify
+        and server_verify
+        and hmac.compare_digest(str(stored_verify).strip().encode(), server_verify.encode())
+    )
+    if verified and not webhook_ready:
+        detail = detail or "Phone verified, but the server webhook secrets are not configured"
+    return {
+        "verified": verified,
+        "phone_number": phone_number,
+        "verified_name": verified_name,
+        "quality_rating": quality_rating,
+        "webhook_ready": webhook_ready,
+        "verify_token_match": verify_token_match,
+        "webhook_url": _webhook_url(request),
+        "detail": detail,
+    }
+
+
+@router.get("/providers/status")
+def providers_status(request: Request) -> dict[str, Any]:
+    """Non-secret provider availability for self-hosted operators (authenticated)."""
+    _actor(request)
+    status = get_registry().status()
+    return {
+        **status,
+        "env_hints": {kind: list(PROVIDER_ENV_HINTS.get(kind, [])) for kind in status},
+    }
 
 
 @router.get("/meta/webhook", response_class=PlainTextResponse)

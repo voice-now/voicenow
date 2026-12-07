@@ -57,8 +57,9 @@ export function useFmt() {
         return rtf.format(Math.round(diff / 86400), 'day');
       },
       num: (n: number, o?: Intl.NumberFormatOptions) => new Intl.NumberFormat(tag, o).format(n),
-      idr: (n: number) =>
-        new Intl.NumberFormat(tag, { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(n),
+      /** Neutral currency formatting; USD is the OSS default. */
+      currency: (n: number, code = 'USD') =>
+        new Intl.NumberFormat(tag, { style: 'currency', currency: code, maximumFractionDigits: 2 }).format(n),
       /** index 0 = Minggu, cocok dengan Date#getDay() */
       weekdays: (style: 'short' | 'long' = 'short') => {
         const f = new Intl.DateTimeFormat(tag, { weekday: style });
