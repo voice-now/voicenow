@@ -51,7 +51,9 @@ USER nextjs
 
 EXPOSE 3001
 
+# Honour a platform-assigned `PORT` (Render, Railway, Coolify) while keeping
+# the Compose default of 3001. `node server.js` binds `$PORT` itself.
 HEALTHCHECK --interval=10s --timeout=5s --start-period=20s --retries=5 \
-  CMD wget -q --spider http://127.0.0.1:3001/login || exit 1
+  CMD wget -q --spider "http://127.0.0.1:${PORT:-3001}/login" || exit 1
 
 CMD ["node", "server.js"]

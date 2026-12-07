@@ -1,0 +1,30 @@
+# ---------------------------------------------------------------------------
+# Voice Now — Railway config-as-code, API service.
+#
+# Use this file when the repository root already has a different
+# `railway.toml` (for example when you split API and dashboard into services
+# that share the repository). Set it as the service's "Config-as-code path":
+#
+#   /deploy/railway/api.railway.toml
+#
+# Guide: docs/deploy/railway.md
+# ---------------------------------------------------------------------------
+
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+watchPatterns = [
+  "src/**",
+  "shared/**",
+  "data/**",
+  "migrations/**",
+  "Dockerfile",
+  "pyproject.toml",
+  "uv.lock",
+]
+
+[deploy]
+healthcheckPath = "/healthz"
+healthcheckTimeout = 300
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 10

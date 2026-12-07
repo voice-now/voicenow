@@ -6,8 +6,16 @@
 // dev.sh mengekspor DEV_API_PORT = nilai --port.
 const API_PORT = process.env.DEV_API_PORT || '3000';
 // Self-hosted deployments can point the Next.js proxy at an internal service
-// (docker compose, sidecar) instead of loopback.
-const API_ORIGIN = process.env.API_INTERNAL_URL || `http://127.0.0.1:${API_PORT}`;
+// (docker compose, sidecar, or a PaaS private network) instead of loopback.
+// PaaS providers commonly expose private addresses as `host:port` without a
+// scheme (Render's `fromService.hostport`, Railway's private networking), so
+// normalise the value to an absolute origin and drop any trailing slash.
+function resolveApiOrigin() {
+  const raw = (process.env.API_INTERNAL_URL || '').trim().replace(/\/+$/, '');
+  if (!raw) return `http://127.0.0.1:${API_PORT}`;
+  return /^https?:\/\//i.test(raw) ? raw : `http://${raw}`;
+}
+const API_ORIGIN = resolveApiOrigin();
 
 // DEV-TAILNET: origin tambahan untuk dev server (mis. IP LAN atau tailnet) agar
 // Next 16 tidak memblokir /_next dan HMR saat diakses dari perangkat lain.

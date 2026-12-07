@@ -1,0 +1,33 @@
+# ---------------------------------------------------------------------------
+# Voice Now — Railway config-as-code, default service (API).
+#
+# Railway reads `railway.toml` from the repository root for every service by
+# default. This file builds the API image and exposes FastAPI on the port
+# Railway assigns via `PORT` (the image CMD honours it; set PORT=3000 for a
+# stable private-networking address).
+#
+# Dashboard service: point Railway's "Config-as-code path" at
+# `deploy/railway/web.railway.toml` (or copy that file to the service root).
+#
+# Reference: https://docs.railway.com/config-as-code/reference
+# Guide: docs/deploy/railway.md
+# ---------------------------------------------------------------------------
+
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+watchPatterns = [
+  "src/**",
+  "shared/**",
+  "data/**",
+  "migrations/**",
+  "Dockerfile",
+  "pyproject.toml",
+  "uv.lock",
+]
+
+[deploy]
+healthcheckPath = "/healthz"
+healthcheckTimeout = 300
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 10

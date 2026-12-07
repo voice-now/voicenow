@@ -25,6 +25,9 @@ jobs:
           cp .env.example .env
           docker compose --profile local config -q
 
+      - name: Validate Coolify template
+        run: docker compose -f deploy/coolify/docker-compose.yml --env-file .env.example config -q
+
   build:
     name: Build ${{ matrix.name }} image
     runs-on: ubuntu-latest

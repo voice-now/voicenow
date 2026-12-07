@@ -58,8 +58,12 @@ USER voicenow
 EXPOSE 3000
 
 # `/healthz` is a dependency-free liveness probe (no DB round-trip), so the
-# container is healthy as soon as uvicorn accepts connections.
+# container is healthy as soon as uvicorn accepts connections. The probe reads
+# the same port precedence as the CMD below, so it keeps working when a PaaS
+# (Render, Railway, Coolify, Fly) injects `PORT` at runtime.
 HEALTHCHECK --interval=10s --timeout=5s --start-period=15s --retries=5 \
-  CMD ["python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:3000/healthz', timeout=3).status == 200 else 1)"]
+  CMD ["python", "-c", "import os,urllib.request,sys; port=os.environ.get('PORT') or os.environ.get('DASHBOARD_PORT') or '3000'; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:%s/healthz' % port, timeout=3).status == 200 else 1)"]
 
-CMD ["uvicorn", "src.unified_server:app", "--host", "0.0.0.0", "--port", "3000"]
+# `PORT` wins when a platform assigns a port dynamically; otherwise the
+# Compose default (`DASHBOARD_PORT`, then 3000) keeps the local stack stable.
+CMD ["sh", "-c", "exec uvicorn src.unified_server:app --host 0.0.0.0 --port \"${PORT:-${DASHBOARD_PORT:-3000}}\""]

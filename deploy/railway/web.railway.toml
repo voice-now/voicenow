@@ -1,0 +1,46 @@
+# ---------------------------------------------------------------------------
+# Voice Now — Railway config-as-code, dashboard service.
+#
+# Set this file as the service's "Config-as-code path":
+#
+#   /deploy/railway/web.railway.toml
+#
+# IMPORTANT — Railway builds a Docker service from its **root directory**
+# (Settings → Source → Root Directory) and looks for `Dockerfile` there. For
+# this service set Root Directory = `/web` so Railway builds `web/Dockerfile`
+# with `web/` as the build context; otherwise `COPY package.json` targets the
+# repository root and the build fails. With Root Directory `/web` the
+# Dockerfile is auto-detected, so no `dockerfilePath` override is needed.
+#
+# If you deliberately keep the service Root Directory at the repository root,
+# uncomment the line below and make sure the build context still contains the
+# `web/` files (the stock `web/Dockerfile` expects `web/` as its context):
+#
+# dockerfilePath = "web/Dockerfile"
+#
+# Railway assigns `PORT`; the image CMD (node server.js) binds it. Set
+# PORT=3001 explicitly if you prefer a stable value for the proxy/host.
+#
+# Guide: docs/deploy/railway.md
+# ---------------------------------------------------------------------------
+
+[build]
+builder = "DOCKERFILE"
+watchPatterns = [
+  "app/**",
+  "components/**",
+  "hooks/**",
+  "lib/**",
+  "public/**",
+  "types/**",
+  "next.config.js",
+  "package.json",
+  "package-lock.json",
+  "Dockerfile",
+]
+
+[deploy]
+healthcheckPath = "/login"
+healthcheckTimeout = 300
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 10

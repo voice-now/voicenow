@@ -16,6 +16,7 @@ environment variable or a small class.
 - [What is in the box](#what-is-in-the-box)
 - [Architecture](#architecture)
 - [Quickstart (5 minutes)](#quickstart-5-minutes)
+- [One-Click Deploy](#one-click-deploy)
 - [First-run walkthrough](#first-run-walkthrough)
 - [Offline AI with `--profile local`](#offline-ai-with---profile-local)
 - [Guided Meta Business Portfolio wizard](#guided-meta-business-portfolio-wizard)
@@ -147,6 +148,26 @@ network you do not own. See [Security notes](#security-notes).
 docker compose down          # stop, keep data
 docker compose down -v       # stop, delete the Postgres volume
 ```
+
+## One-Click Deploy
+
+The same two images ship with templates for the platforms below. Every target
+reads the same environment variables; pick the one that matches how much of the
+stack you want to own.
+
+| Target | Best for | Template | Guide |
+| --- | --- | --- | --- |
+| **Coolify** | Full self-hosted stack (Supabase + API + dashboard) on your own server, automatic TLS | [`deploy/coolify/docker-compose.yml`](deploy/coolify/docker-compose.yml) | [docs/deploy/coolify.md](docs/deploy/coolify.md) |
+| **Railway** | Managed API + dashboard, Supabase Cloud or a Supabase template | [`railway.toml`](railway.toml) + [`deploy/railway/`](deploy/railway) | [docs/deploy/railway.md](docs/deploy/railway.md) |
+| **Render** | Fastest public HTTPS deployment with a Blueprint | [`render.yaml`](render.yaml) | [docs/deploy/render.md](docs/deploy/render.md) |
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/<your-org>/voicenow)
+
+Replace `<your-org>` with your GitHub organization before publishing a fork.
+The API and dashboard images honour a platform-assigned `$PORT`, so Render,
+Railway and Coolify can inject their own port without changing the Compose
+defaults. See the [deployment overview](docs/deploy/README.md) for a side-by-side
+comparison and the [launch pack](docs/launch/README.md) for release materials.
 
 ## First-run walkthrough
 
@@ -300,8 +321,13 @@ Dockerfile           API image (python:3.13-slim, uv, non-root)
 web/Dockerfile       Dashboard image (node:22-alpine, standalone)
 docker-compose.yml   Core self-hosted stack
 compose.local.yml    Optional offline AI profile
+render.yaml          Render Blueprint (API + dashboard)
+railway.toml         Railway config-as-code for the API service
+deploy/              Coolify Compose stack and Railway per-service configs
+docs/deploy/         Deployment guides (Coolify, Railway, Render)
+docs/launch/         v1.0 launch checklist, demo script and release copy
 tests/               pytest suite (providers, plugins, inbox, Meta, RAG, …)
-docs/                Provider and plugin guides
+docs/                Provider, plugin and deployment guides
 ```
 
 ## Development

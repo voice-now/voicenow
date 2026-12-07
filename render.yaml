@@ -1,0 +1,121 @@
+# ---------------------------------------------------------------------------
+# Voice Now — Render Blueprint (Infrastructure as Code).
+#
+#   https://render.com/docs/blueprint-spec
+#
+# Two Docker services:
+#   voicenow-api  FastAPI unified server      health check: /healthz
+#   voicenow-web  Next.js dashboard           health check: /login
+#
+# Auth and table reads need a Supabase-compatible Postgres (Supabase Cloud or
+# a self-hosted Supabase). A plain Render Postgres does not provide GoTrue /
+# PostgREST, so this Blueprint intentionally does not create one — point
+# DATABASE_URL / SUPABASE_URL at your Supabase project instead.
+#
+# Every secret is `sync: false` (Render prompts for it and never stores the
+# value in Git). Full walkthrough: docs/deploy/render.md
+# ---------------------------------------------------------------------------
+
+services:
+  # -------------------------------------------------------------------------
+  # API — FastAPI/uvicorn. Render injects PORT; the image CMD honours it.
+  # -------------------------------------------------------------------------
+  - type: web
+    name: voicenow-api
+    runtime: docker
+    region: oregon
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    envVars:
+      - key: APP_ENV
+        value: production
+      # Fail closed: never accept unauthenticated /api traffic in production.
+      - key: ALLOW_OPEN_API
+        value: "0"
+      - key: META_BYO_ENABLED
+        value: "1"
+      - key: AGENT_TZ
+        value: UTC
+      # Postgres connection string for your Supabase project, e.g.
+      # postgresql://postgres:<password>@db.<project-ref>.supabase.co:5432/postgres
+      - key: DATABASE_URL
+        sync: false
+      # Public Supabase gateway: https://<project-ref>.supabase.co
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      # Fernet key that encrypts Meta System User tokens at rest. Generate:
+      #   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+      # Keep it stable — changing it makes stored tokens unreadable.
+      - key: META_TOKEN_ENCRYPTION_KEY
+        sync: false
+      - key: META_WEBHOOK_VERIFY_TOKEN
+        sync: false
+      - key: META_APP_SECRET
+        sync: false
+      # Public API origin, used to print the Meta webhook callback URL.
+      # Example: https://voicenow-api.onrender.com
+      - key: PUBLIC_BASE_URL
+        sync: false
+      # Token for the optional usage/event ingest endpoint.
+      # Generate with: openssl rand -hex 32
+      - key: EVENT_INGEST_TOKEN
+        sync: false
+      # Any OpenAI-compatible LLM endpoint. Leave empty for typed degradation.
+      - key: LLM_BASE_URL
+        sync: false
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_MODEL
+        sync: false
+      # Optional OpenAI-compatible speech endpoints (STT / TTS).
+      - key: STT_BASE_URL
+        sync: false
+      - key: STT_API_KEY
+        sync: false
+      - key: STT_MODEL
+        sync: false
+      - key: TTS_BASE_URL
+        sync: false
+      - key: TTS_API_KEY
+        sync: false
+      - key: TTS_MODEL
+        sync: false
+
+  # -------------------------------------------------------------------------
+  # Dashboard — Next.js standalone, Docker context ./web.
+  #
+  # NEXT_PUBLIC_* values are inlined by `next build`. Render exposes service
+  # environment variables to Docker builds as build arguments, so set these
+  # before the first deploy (see docs/deploy/render.md).
+  # -------------------------------------------------------------------------
+  - type: web
+    name: voicenow-web
+    runtime: docker
+    region: oregon
+    dockerContext: ./web
+    dockerfilePath: ./web/Dockerfile
+    healthCheckPath: /login
+    envVars:
+      # Browser-facing Supabase gateway, e.g. https://<project-ref>.supabase.co
+      - key: NEXT_PUBLIC_SUPABASE_URL
+        sync: false
+      - key: NEXT_PUBLIC_SUPABASE_ANON_KEY
+        sync: false
+      # Empty keeps API calls same-origin: the Next.js server proxies /api and
+      # /control to API_INTERNAL_URL. Set only if the browser must call the API
+      # directly on another origin.
+      - key: NEXT_PUBLIC_API_BASE_URL
+        value: ""
+      # Render private networking address of the API service ("host:port").
+      # next.config.js normalises it to http://host:port at build time.
+      - key: API_INTERNAL_URL
+        fromService:
+          type: web
+          name: voicenow-api
+          property: hostport
