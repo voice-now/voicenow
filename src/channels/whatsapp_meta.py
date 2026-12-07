@@ -77,6 +77,21 @@ CALL_EVENTS = {
 
 _DIGITS = re.compile(r"^[0-9]{7,20}$")
 
+_AUDIO_EXTENSIONS: Mapping[str, str] = {
+    "audio/ogg": "ogg",
+    "audio/mpeg": "mp3",
+    "audio/mp4": "m4a",
+    "audio/aac": "aac",
+    "audio/amr": "amr",
+}
+"""MIME audio yang didukung Meta → ekstensi berkas unggahan."""
+
+
+def _audio_mime(value: str) -> str:
+    """MIME audio dasar tanpa parameter; nilai asing diamankan ke ``audio/ogg``."""
+    base = str(value or "").split(";")[0].strip().lower()
+    return base if base.startswith("audio/") else "audio/ogg"
+
 
 def graph_version() -> str:
     """Versi Graph API aktif; dikunci ke pola ``vNN.N`` supaya env tidak menyuntik URL."""
@@ -154,13 +169,39 @@ def _media_of(message: Mapping[str, Any], kind: str) -> tuple[MediaRef, ...]:
 
 
 def _post_json(url: str, token: str, payload: Mapping[str, Any], *, timeout: float = 7.0) -> tuple[int, dict[str, Any]]:
-    """POST Graph API. Satu-satunya titik jaringan — unit test mem-patch ini."""
+    """POST Graph API. Titik jaringan — unit test mem-patch ini."""
     import httpx
 
     response = httpx.post(
         url,
         headers={"Authorization": f"Bearer {token}"},
         json=dict(payload),
+        timeout=timeout,
+        follow_redirects=False,
+    )
+    try:
+        body = response.json() if response.content else {}
+    except ValueError:
+        body = {}
+    return response.status_code, body if isinstance(body, dict) else {}
+
+
+def _post_multipart(
+    url: str,
+    token: str,
+    *,
+    files: Mapping[str, tuple[str, bytes, str]],
+    data: Mapping[str, str],
+    timeout: float = 7.0,
+) -> tuple[int, dict[str, Any]]:
+    """POST multipart ke Graph (unggah media). Titik jaringan kedua — test mem-patch ini."""
+    import httpx
+
+    response = httpx.post(
+        url,
+        headers={"Authorization": f"Bearer {token}"},
+        files=dict(files),
+        data=dict(data),
         timeout=timeout,
         follow_redirects=False,
     )
@@ -585,6 +626,86 @@ class WhatsAppMetaAdapter(ChannelAdapter):
         url = f"{GRAPH_BASE}/{graph_version()}/{phone_id}/messages"
         return self._send(url, token, payload, action="messages")
 
+    async def send_audio(
+        self,
+        binding: Mapping[str, Any],
+        to: str,
+        audio: bytes,
+        *,
+        mime_type: str = "audio/ogg",
+        voice_note: bool = True,
+        last_inbound_at: datetime | None = None,
+        idempotency_key: str | None = None,
+    ) -> ChannelSendResult:
+        """Kirim voice note: unggah media ke Graph lalu kirim ``type=audio``.
+
+        Dua langkah sesuai Cloud API: ``POST /{phone_id}/media`` (multipart)
+        menghasilkan ``media_id``, lalu ``POST /{phone_id}/messages`` dengan
+        ``audio={"id": media_id, "voice": voice_note}``. Jendela 24 jam dan
+        kredensial ditegakkan sama dengan :meth:`send_text`; token tidak masuk log.
+        """
+        if not isinstance(audio, (bytes, bytearray)) or not audio:
+            return ChannelSendResult.failed("audio kosong", error_code="empty_audio")
+        recipient = normalize_recipient(to)
+        if not recipient:
+            return ChannelSendResult.failed(
+                "nomor tujuan tidak valid", error_code="invalid_recipient"
+            )
+        if not service_window_open(last_inbound_at):
+            return ChannelSendResult.template_required(
+                "jendela layanan 24 jam tertutup: kirim template yang disetujui Meta"
+            )
+        media_type = _audio_mime(mime_type)
+        phone_id = self._phone_number_id(binding)
+        if not phone_id:
+            return ChannelSendResult.not_enabled(
+                "binding WhatsApp belum siap (phone_number_id/kredensial tidak ditemukan)"
+            )
+        try:
+            token = self._resolve_token(binding, phone_id)
+        except ChannelSendError as exc:
+            return ChannelSendResult.not_enabled(str(exc))
+        base = f"{GRAPH_BASE}/{graph_version()}/{phone_id}"
+        filename = f"voice.{_AUDIO_EXTENSIONS.get(media_type, 'ogg')}"
+        try:
+            status, body = _post_multipart(
+                f"{base}/media",
+                token,
+                files={"file": (filename, bytes(audio), media_type)},
+                data={"messaging_product": "whatsapp", "type": media_type},
+            )
+        except Exception as exc:  # noqa: BLE001 — jaringan tidak boleh melempar ke webhook
+            return ChannelSendResult.failed(
+                f"unggah media Graph gagal: {type(exc).__name__}",
+                error_code="network",
+                retryable=True,
+            )
+        if not 200 <= status < 300:
+            code, detail = _error_of(body)
+            retryable = status >= 500 or status == 429 or (code in RETRYABLE_CODES)
+            return ChannelSendResult.failed(
+                detail or f"Graph menolak unggahan media (HTTP {status})",
+                error_code=code or f"http_{status}",
+                retryable=retryable,
+            )
+        media_id = _text(body.get("id"), 256)
+        if not media_id:
+            return ChannelSendResult.failed(
+                "Graph menerima unggahan tanpa media id", error_code="no_media_id"
+            )
+        payload: dict[str, Any] = {
+            "messaging_product": "whatsapp",
+            "recipient_type": "individual",
+            "to": recipient,
+            "type": "audio",
+            "audio": {"id": media_id, "voice": bool(voice_note)},
+        }
+        if idempotency_key:
+            payload["biz_opaque_callback_data"] = hashlib.sha256(
+                str(idempotency_key).encode("utf-8")
+            ).hexdigest()
+        return self._send(f"{base}/messages", token, payload, action="messages")
+
     async def answer_call(
         self,
         binding: Mapping[str, Any],
@@ -709,6 +830,28 @@ async def send_text(
     )
 
 
+async def send_audio(
+    binding: Mapping[str, Any],
+    to: str,
+    audio: bytes,
+    *,
+    mime_type: str = "audio/ogg",
+    voice_note: bool = True,
+    last_inbound_at: datetime | None = None,
+    idempotency_key: str | None = None,
+) -> ChannelSendResult:
+    """Kirim voice note lewat adapter aktif (dipakai pipeline giliran)."""
+    return await ADAPTER.send_audio(
+        binding,
+        to,
+        audio,
+        mime_type=mime_type,
+        voice_note=voice_note,
+        last_inbound_at=last_inbound_at,
+        idempotency_key=idempotency_key,
+    )
+
+
 def sort_key(event: ChannelInboundEvent) -> tuple[int, datetime]:
     """Urutan proses: panggilan (dering) dulu, lalu pesan; waktu sebagai tie-break."""
     return (0 if event.kind in ("call_started", "call_ended") else 1, event.occurred_at)
@@ -726,6 +869,7 @@ __all__ = [
     "graph_version",
     "normalize_recipient",
     "parse_webhook",
+    "send_audio",
     "send_text",
     "service_window_open",
     "sort_key",

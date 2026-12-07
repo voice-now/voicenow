@@ -17,14 +17,18 @@ from typing import Any
 from src.providers.base import (
     AgentReply,
     AudioClip,
+    ProviderAuthError,
     ProviderError,
     ProviderKind,
     ProviderNotConfigured,
     ProviderRateLimited,
     ProviderTimeout,
+    ProviderUnavailable,
     ProviderUnsupported,
     Usage,
 )
+from src.providers.local_kokoro import LocalKokoroConfig, LocalKokoroTTS
+from src.providers.local_whisper import LocalWhisperConfig, LocalWhisperSTT
 from src.providers.llm import (
     LLMDelta,
     LLMMessage,
@@ -74,12 +78,18 @@ __all__ = [
     "LLMResponse",
     "LLMToolCall",
     "LLMToolSpec",
+    "LocalKokoroConfig",
+    "LocalKokoroTTS",
+    "LocalWhisperConfig",
+    "LocalWhisperSTT",
+    "ProviderAuthError",
     "ProviderError",
     "ProviderKind",
     "ProviderNotConfigured",
     "ProviderRateLimited",
     "ProviderRegistry",
     "ProviderTimeout",
+    "ProviderUnavailable",
     "ProviderUnsupported",
     "Role",
     "STTProvider",

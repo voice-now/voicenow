@@ -4,9 +4,11 @@ Aturan: pemanggil **tidak** mengimpor adapter vendor. Ia meminta jenis provider
 (``llm``/``stt``/``tts``/``realtime``) dan menerima :class:`ProviderNotConfigured`
 bila belum ada binding/kredensial — bukan exception liar dan bukan 500.
 
-Default sengaja tipis: hanya ``llm`` punya adapter bawaan (OpenAI-compatible).
-STT/TTS/realtime belum punya implementasi di core, jadi resolve-nya selalu
-terdegradasi sampai adapter (lokal/elevenlabs) dibind secara eksplisit.
+Default bawaan: ``llm`` (OpenAI-compatible), ``stt`` (faster-whisper server
+lokal), dan ``tts`` (Kokoro/Piper lokal). Ketiganya tetap **terdegradasi
+bertipe** tanpa env: ``STT_BASE_URL``/``TTS_BASE_URL`` kosong berarti
+:class:`ProviderNotConfigured`, bukan adapter setengah jadi. ``realtime`` masih
+tanpa implementasi core sampai ada adapter yang dibind eksplisit.
 """
 
 from __future__ import annotations
@@ -36,6 +38,22 @@ def _default_llm(registry: ProviderRegistry) -> Any:
     return OpenAICompatProvider(config)
 
 
+def _default_stt(registry: ProviderRegistry) -> Any:
+    """Adapter STT lokal bila ``STT_BASE_URL`` terisi; selain itu degradasi."""
+    from src.providers.local_whisper import LocalWhisperConfig, LocalWhisperSTT
+
+    config = LocalWhisperConfig.from_env(registry.environ)  # ProviderNotConfigured bila kosong
+    return LocalWhisperSTT(config)
+
+
+def _default_tts(registry: ProviderRegistry) -> Any:
+    """Adapter TTS lokal bila ``TTS_BASE_URL`` terisi; selain itu degradasi."""
+    from src.providers.local_kokoro import LocalKokoroConfig, LocalKokoroTTS
+
+    config = LocalKokoroConfig.from_env(registry.environ)  # ProviderNotConfigured bila kosong
+    return LocalKokoroTTS(config)
+
+
 def _missing(kind: ProviderKind) -> Callable[[ProviderRegistry], Any]:
     def _factory(_registry: ProviderRegistry) -> Any:
         raise ProviderNotConfigured(f"provider {kind} belum dikonfigurasi")
@@ -45,8 +63,8 @@ def _missing(kind: ProviderKind) -> Callable[[ProviderRegistry], Any]:
 
 _DEFAULT_FACTORIES: dict[ProviderKind, Callable[[ProviderRegistry], Any]] = {
     "llm": _default_llm,
-    "stt": _missing("stt"),
-    "tts": _missing("tts"),
+    "stt": _default_stt,
+    "tts": _default_tts,
     "realtime": _missing("realtime"),
 }
 

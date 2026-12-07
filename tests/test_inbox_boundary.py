@@ -58,7 +58,10 @@ FORBIDDEN_IN_CORE = [
     "from src import inbox_reconcile",
     "from src import wa_identity",
     "from src.omni_s2s import",
-    "from src.pipeline",
+    # Jembatan container lama memakai root import. Sejak Step 1B
+    # ``src.pipeline.turn`` adalah pipeline giliran model (STT→LLM→TTS) —
+    # diizinkan lewat uji terpisah di bawah, bukan container per-tenant.
+    "from src.pipeline import",
 ]
 
 
@@ -116,3 +119,17 @@ def test_official_channel_package_has_single_graph_path():
         if "graph.facebook.com" in source:
             graph_users.append(path.name)
     assert graph_users == ["whatsapp_meta.py"], graph_users
+
+
+def test_pipeline_package_is_model_pipeline_not_legacy_bridge():
+    """``src/pipeline`` sejak Step 1B hanya pipeline giliran model, bukan container.
+
+    Modul core boleh memanggil ``src.pipeline.turn`` (STT→LLM→TTS). Bentuk impor
+    lain dari paket itu tetap terlarang karena dulu dipakai sebagai jembatan
+    container per-tenant yang sudah dihapus D-24.
+    """
+    allowed = ("from src.pipeline.turn import",)
+    for name in CORE_MODULES:
+        for line in _code_only(SRC / name).splitlines():
+            if "src.pipeline" in line:
+                assert any(part in line for part in allowed), f"{name}: {line.strip()}"

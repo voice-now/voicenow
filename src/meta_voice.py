@@ -8,6 +8,11 @@ ImportError in the middle of a webhook.
 
 Two-way WhatsApp Calling audio is not implemented yet: ``calling_status()``
 reports the typed "unavailable" reason and call sessions fail closed.
+
+Since Step 1B the default replier is the local turn pipeline
+(:func:`src.pipeline.turn.run_turn`): voice notes are transcribed, answered by
+the LLM provider, and optionally synthesized back to an Opus voice note. The
+legacy explicit ``register_replier`` seam still wins when wired.
 """
 
 from __future__ import annotations
@@ -15,12 +20,16 @@ from __future__ import annotations
 import asyncio
 import logging
 from dataclasses import dataclass
-from typing import Any, Awaitable, Callable, Mapping
+from typing import TYPE_CHECKING, Any, Awaitable, Callable, Mapping
 
 from src.channels.base import ChannelSendResult
 from src.channels.registry import get_adapter
 from src.contracts.d24 import ChannelInboundEvent, ChannelKind
-from src.providers.base import AgentReply
+from src.providers.base import AgentReply, AudioClip
+
+if TYPE_CHECKING:  # pragma: no cover - hanya untuk anotasi
+    from src.providers.llm import LLMMessage
+    from src.providers.registry import ProviderRegistry
 
 log = logging.getLogger(__name__)
 
@@ -86,6 +95,11 @@ def reset_seams() -> None:
     _replier = None
 
 
+def has_registered_replier() -> bool:
+    """True bila seam balasan sudah di-wire eksplisit (bisa jadi pendukung audio)."""
+    return _replier is not None
+
+
 def registry_replier(*, system_prompt: str = "", max_tokens: int = 256) -> MessageReplier:
     """Build a ``MessageReplier`` from :class:`ProviderRegistry` (opt-in).
 
@@ -128,6 +142,43 @@ def registry_replier(*, system_prompt: str = "", max_tokens: int = 256) -> Messa
     return _reply
 
 
+def registry_turn_replier(
+    registry: "ProviderRegistry | None" = None,
+    *,
+    system_prompt: str = "",
+    history: "list[LLMMessage] | None" = None,
+    reply_with_voice: bool = False,
+) -> MessageReplier:
+    """Replier pipeline penuh (STT → LLM → TTS) di atas provider registry.
+
+    Dipakai otomatis oleh :func:`reply_to_message` ketika belum ada replier
+    eksplisit dan ``llm`` terkonfigurasi. ``registry`` boleh diinjek untuk test;
+    tanpa itu singleton proses dipakai. Provider yang belum siap menghasilkan
+    ``AgentReply`` bertipe (bukan exception), dan ``audio`` hanya terisi bila
+    inbound berupa voice note (atau ``reply_with_voice``) serta TTS tersedia.
+    """
+
+    async def _reply(tenant_id: str, event: ChannelInboundEvent) -> AgentReply:
+        from src.pipeline.turn import run_turn
+        from src.providers.registry import get_registry
+
+        result = await run_turn(
+            tenant_id,
+            event,
+            registry=registry or get_registry(),
+            system_prompt=system_prompt,
+            history=history,
+            reply_with_voice=reply_with_voice,
+        )
+        if not result.ok:
+            return AgentReply(
+                False, reason=result.reason or "agent_error", detail=result.detail
+            )
+        return AgentReply(True, text=result.text, audio=result.audio)
+
+    return _reply
+
+
 # ---------------------------------------------------------------------------
 # Provider registry resolution (no vendor package import)
 # ---------------------------------------------------------------------------
@@ -148,7 +199,7 @@ def _resolve_starter() -> ConversationStarter | None:
 
 
 def _resolve_replier() -> MessageReplier | None:
-    """Registered replier, else one built from a bound LLM provider."""
+    """Registered replier, else the turn pipeline when an LLM provider is bound."""
     if _replier is not None:
         return _replier
     try:
@@ -159,10 +210,7 @@ def _resolve_replier() -> MessageReplier | None:
     except Exception:  # noqa: BLE001
         return None
     # Built lazily per call so later registry bindings are honoured.
-    async def _default_replier(tenant_id: str, event: ChannelInboundEvent) -> AgentReply:
-        return await registry_replier()(tenant_id, event)
-
-    return _default_replier
+    return registry_turn_replier()
 
 
 def seam_status() -> dict[str, Any]:
@@ -301,10 +349,16 @@ async def reply_to_message(tenant_id: str, event: ChannelInboundEvent) -> AgentR
             reason=str(data.get("reason") or "empty_reply"),
             detail="agen tidak menghasilkan teks",
         )
+    # Audio balasan hanya bisa dibawa objek hasil (bytes tidak masuk payload JSON).
+    audio = getattr(result, "audio", None)
+    if not isinstance(audio, AudioClip):
+        candidate = data.get("audio")
+        audio = candidate if isinstance(candidate, AudioClip) else None
     return AgentReply(
         True,
         text=text.strip()[:4096],
         conversation_id=str(data["conversation_id"]) if data.get("conversation_id") else None,
+        audio=audio,
     )
 
 
@@ -368,9 +422,11 @@ __all__ = [
     "calling_status",
     "calls_enabled",
     "end_call",
+    "has_registered_replier",
     "register_replier",
     "register_starter",
     "registry_replier",
+    "registry_turn_replier",
     "reply_to_message",
     "reset_seams",
     "seam_status",

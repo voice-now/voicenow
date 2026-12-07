@@ -28,8 +28,10 @@ from datetime import datetime
 from typing import Any, Mapping
 
 from src.channels import gate
+from src.channels.base import ChannelSendResult
 from src.channels.registry import get_adapter
-from src.contracts.d24 import ChannelInboundEvent
+from src.contracts.d24 import ChannelInboundEvent, MediaRef
+from src.providers.base import AudioClip
 from src import inbox_wa, meta_voice
 
 log = logging.getLogger(__name__)
@@ -221,7 +223,7 @@ async def process_event(tenant_id: str, event: ChannelInboundEvent) -> EventOutc
         return EventOutcome(event.event_id, event.kind, "stored", "inbox_unreadable", detail=type(exc).__name__)
     if not allowed["allowed"]:
         return EventOutcome(event.event_id, event.kind, "stored", str(allowed["reason"]))
-    if not event.has_text:
+    if not event.has_text and not _can_process_audio(event):
         _handoff(tenant_id, event, "unsupported_media")
         return EventOutcome(event.event_id, event.kind, "human_inbox", "unsupported_media")
     try:
@@ -287,10 +289,11 @@ async def process_event(tenant_id: str, event: ChannelInboundEvent) -> EventOutc
 
     adapter = get_adapter(event.channel)
     inbound_at = _last_inbound(tenant_id, conversation)
-    result = await adapter.send_text(
+    result = await _dispatch_reply(
+        adapter,
         binding,
         conversation,
-        reply.text or "",
+        reply,
         last_inbound_at=inbound_at,
         idempotency_key=event.event_id,
     )
@@ -317,6 +320,74 @@ async def process_event(tenant_id: str, event: ChannelInboundEvent) -> EventOutc
         credits_charged=1 if result.ok else 0,
         provider_message_id=result.provider_message_id,
         detail=result.detail,
+    )
+
+
+def _audio_ref(event: ChannelInboundEvent) -> MediaRef | None:
+    """Media audio pertama (voice note) pada event, atau ``None``."""
+    return next((media for media in event.media if media.kind == "audio"), None)
+
+
+def _stt_available() -> bool:
+    """STT lokal siap? Tanpa ``STT_BASE_URL`` jawabannya ``False`` (bukan raise)."""
+    try:
+        from src.providers.registry import get_registry
+
+        return get_registry().available("stt")
+    except Exception:  # noqa: BLE001 — status provider tidak boleh memutus webhook
+        return False
+
+
+def _can_process_audio(event: ChannelInboundEvent) -> bool:
+    """Voice note bisa diproses bila STT tersedia atau replier khusus ter-wire."""
+    if _audio_ref(event) is None:
+        return False
+    return _stt_available() or meta_voice.has_registered_replier()
+
+
+async def _dispatch_reply(
+    adapter: Any,
+    binding: Mapping[str, Any],
+    conversation: str,
+    reply: meta_voice.AgentReply,
+    *,
+    last_inbound_at: datetime | None,
+    idempotency_key: str,
+) -> ChannelSendResult:
+    """Kirim balasan: voice note bila ada audio, selain itu (atau gagal) teks.
+
+    Fallback teks wajib: audio yang ditolak Meta (mis. media upload error) tidak
+    boleh membuat pelanggan tidak menerima balasan apa pun.
+    """
+    audio = getattr(reply, "audio", None)
+    send_audio = getattr(adapter, "send_audio", None)
+    if isinstance(audio, AudioClip) and audio.data and callable(send_audio):
+        try:
+            voice: ChannelSendResult | None = await send_audio(
+                binding,
+                conversation,
+                audio.data,
+                mime_type=audio.mime,
+                voice_note=True,
+                last_inbound_at=last_inbound_at,
+                idempotency_key=idempotency_key,
+            )
+        except Exception as exc:  # noqa: BLE001 — audio gagal tidak boleh memutus webhook
+            log.warning("voice reply dispatch failed (%s)", type(exc).__name__)
+            voice = None
+        if voice is not None and voice.ok:
+            return voice
+        if voice is not None:
+            log.warning(
+                "voice reply rejected (%s); fallback ke teks",
+                voice.error_code or voice.status,
+            )
+    return await adapter.send_text(
+        binding,
+        conversation,
+        reply.text or "",
+        last_inbound_at=last_inbound_at,
+        idempotency_key=idempotency_key,
     )
 
 

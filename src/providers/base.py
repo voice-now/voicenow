@@ -35,6 +35,14 @@ class ProviderRateLimited(ProviderError):
         self.retry_after_s = retry_after_s
 
 
+class ProviderAuthError(ProviderError):
+    """401/403 vendor: endpoint atau kredensial ditolak; jangan di-retry."""
+
+
+class ProviderUnavailable(ProviderError):
+    """5xx/jaringan: vendor tidak bisa dihubungi saat ini (boleh di-retry nanti)."""
+
+
 class ProviderUnsupported(ProviderError):
     """Kapabilitas tidak didukung adapter (mis. streaming pada adapter lama)."""
 
@@ -66,6 +74,10 @@ class AgentReply:
     Tipe netral: dulu tinggal di ``src.meta_voice`` (seam vendor). Sekarang
     menjadi milik kontrak provider dan di-re-export oleh seam agar pemanggil
     lama tetap bekerja.
+
+    ``audio`` opsional: balasan suara (voice note) dari pipeline lokal. Nilainya
+    :class:`AudioClip` mentah sehingga **tidak** masuk :meth:`to_payload`
+    (payload JSON tidak boleh memuat bytes).
     """
 
     ok: bool
@@ -75,6 +87,8 @@ class AgentReply:
     detail: str = ""
 
     booking_offer: str | None = None
+
+    audio: AudioClip | None = None
 
     def to_payload(self) -> dict[str, Any]:
         return {
@@ -89,11 +103,13 @@ class AgentReply:
 __all__ = [
     "AgentReply",
     "AudioClip",
+    "ProviderAuthError",
     "ProviderError",
     "ProviderKind",
     "ProviderNotConfigured",
     "ProviderRateLimited",
     "ProviderTimeout",
+    "ProviderUnavailable",
     "ProviderUnsupported",
     "Usage",
 ]
