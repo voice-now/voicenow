@@ -1,0 +1,68 @@
+# B2B-13 — profil booking vertikal sales_meeting.
+# BT-01 — profil v2: sales_meeting bukan bagian taksonomi /use-case marketing
+# (tetap valid untuk tenant lama); tanpa use_case slug.
+vertical: sales_meeting
+resource_noun: meeting
+# HUM-05 (§6.3) — playbook vertikal = SATU sumber untuk prompt (TUJUAN_PANGGILAN
+# + CONTOH_DIALOG); tenant hanya menerima vertikalnya sendiri. Format tiap baris
+# rules_id: jenis permintaan → detail inti (urutan tanya, maks 2 per pertanyaan)
+# → batasan khusus (sales_meeting: tak ada batasan khusus di tabel §6.3). Aturan
+# permintaan capture-only v2 ada di prompt (KONFIRMASI).
+call_goal:
+  kind: schedule
+  output_id: "pertanyaan produk dijawab dari informasi bisnis; permintaan meeting atau demo dicatat apa adanya lalu diteruskan ke tim — tim yang mengonfirmasi jadwal."
+  output_en: "product questions answered from business info; meeting or demo requests noted as-is and passed to the team — the team confirms the slot."
+  rules_id:
+    - "Meeting/demo: detail inti keperluan atau topik, lalu waktu yang diinginkan — maksimal dua yang belum disebut ditanyakan sekaligus; yang sudah disebut tidak ditanya lagi, lengkap → langsung catat."
+    - "Pertanyaan detail produk dijawab dari informasi bisnis saja."
+  rules_en:
+    - "Meetings/demos: core details are the purpose or topic, then the preferred time — at most two missing ones asked together; never re-ask what was said, capture immediately when complete."
+    - "Answer product-detail questions only from business info."
+tools: [create_ticket, escalate, search_business_info]
+slots:
+  nama:
+    required: true
+    type: str
+  tanggal:
+    required: true
+    type: str
+  jam:
+    required: true
+    type: str
+  area:
+    required: true
+    type: str
+    options: [demo, intro, closing]
+availability:
+  mode: gcal_freebusy
+  calendar_id_env: GCAL_CALENDAR_ID
+  # timezone default WIB untuk komposisi RFC3339 dari tanggal+jam.
+  tz_offset: "+07:00"
+
+prompt_layer:
+  persona_template: "Kamu adalah {agent_name}, asisten penjadwalan {business_name} di {location}."
+  exemplars:
+    # HUM-05 (§6.3): topik & waktu belum disebut → SATU pertanyaan gabungan,
+    # create_ticket benar-benar dipanggil, penutup menyebut ulang detail kunci.
+    # Cek sambungan bukan sapaan ulang (K8).
+    id: |
+      Caller: "Saya mau jadwalkan demo produknya."
+      Agent: "Bisa. Topik yang ingin dibahas apa, dan kapan waktunya?"
+      Caller: "Soal integrasi dengan sistem kami, Kamis depan jam sepuluh."
+      [tool: create_ticket(kebutuhan="meeting demo, topik integrasi sistem", tanggal="Kamis depan", jam="10.00") → hasil: ok=true]
+      Agent: "Baik, Kamis depan jam sepuluh soal integrasi ya, saya teruskan ke tim. Tim kami akan menghubungi Anda untuk konfirmasi."
+      Caller: "Halo? Masih di situ?"
+      Agent: "Iya, halo, masih dengan saya."
+    en: |
+      Caller: "I'd like to schedule a product demo."
+      Agent: "Sure. What would you like to cover, and when works for you?"
+      Caller: "Integration with our system, next Thursday at ten."
+      [tool: create_ticket(kebutuhan="demo meeting, topic system integration", tanggal="next Thursday", jam="10.00") → result: ok=true]
+      Agent: "Got it, next Thursday at ten for the integration topic. I'll pass it to our team and they'll confirm with you."
+      Caller: "Hello? Are you still there?"
+      Agent: "Yes, hello, I'm still here."
+  offerings_unit: sesi
+  policies_fields:
+    - {key: checkin, label: "Jam kerja mulai"}
+    - {key: checkout, label: "Jam kerja selesai"}
+    - {key: cancellation_days, label: "Batas pembatalan (hari)"}

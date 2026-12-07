@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://voicenow.id/schemas/automation.schema.json",
+  "title": "Otomasi",
+  "description": "Satu sumber bentuk otomasi (D-19). Langkah bercabang disimpan sebagai pohon yes/no; kedalaman dibatasi saat dijalankan, bukan saat disimpan.",
+  "type": "object",
+  "required": ["name", "trigger", "steps"],
+  "additionalProperties": false,
+  "properties": {
+    "name": { "type": "string", "maxLength": 120 },
+    "trigger": { "$ref": "#/$defs/trigger" },
+    "steps": { "type": "array", "items": { "$ref": "#/$defs/step" }, "maxItems": 40 }
+  },
+  "$defs": {
+    "trigger": {
+      "type": "object",
+      "required": ["type"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["call_ended", "call_dropped", "request_new", "request_confirmed", "request_done", "agent"]
+        },
+        "outcome": { "type": "string", "enum": ["all", "request", "staff"] },
+        "need": { "type": "string", "maxLength": 64 }
+      }
+    },
+    "step": {
+      "type": "object",
+      "required": ["id", "type"],
+      "additionalProperties": true,
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "type": {
+          "type": "string",
+          "enum": ["message", "ask", "notify", "wait", "branch", "hours", "update", "webhook", "run"]
+        },
+        "text": { "type": "string", "maxLength": 2000 },
+        "answer": {
+          "type": "string",
+          "enum": ["choice", "yesno", "rating", "number", "date", "text"]
+        },
+        "options": { "type": "array", "items": { "type": "string", "maxLength": 40 }, "maxItems": 12 },
+        "timeout": { "type": "number" },
+        "timeoutUnit": { "type": "string", "enum": ["menit", "jam", "hari"] },
+        "mode": { "type": "string", "enum": ["for", "before"] },
+        "amount": { "type": "number" },
+        "unit": { "type": "string", "enum": ["menit", "jam", "hari"] },
+        "at": { "type": "string", "maxLength": 5 },
+        "var": { "type": "string", "maxLength": 40 },
+        "op": { "type": "string", "enum": ["eq", "neq", "lte", "gte", "has"] },
+        "value": { "type": "string", "maxLength": 200 },
+        "status": {
+          "type": "string",
+          "enum": ["confirmed", "completed", "cancelled", "escalated"]
+        },
+        "url": { "type": "string", "maxLength": 500 },
+        "target": { "type": "string", "maxLength": 64 },
+        "yes": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+        "no": { "type": "array", "items": { "$ref": "#/$defs/step" } }
+      }
+    }
+  }
+}

@@ -1,0 +1,83 @@
+# BT-01 — profil vertical logistik (use case marketing /use-case/logistik).
+# Output panggilan = status kiriman dari informasi bisnis + keluhan tercatat
+# dengan nomor resi — TANPA kalender booking (availability none).
+vertical: logistik
+use_case: logistik
+resource_noun: kiriman
+# HUM-05 (§6.3) — playbook vertikal = SATU sumber untuk prompt (TUJUAN_PANGGILAN
+# + CONTOH_DIALOG); tenant hanya menerima vertikalnya sendiri. Format tiap baris
+# rules_id: jenis permintaan → detail inti (urutan tanya, maks 2 per pertanyaan)
+# → batasan khusus. Aturan permintaan capture-only v2 ada di prompt (KONFIRMASI).
+call_goal:
+  kind: support
+  output_id: "pertanyaan status kiriman dijawab dari informasi bisnis; keluhan (telat/rusak/hilang), permintaan ubah alamat, atau cek resi dicatat apa adanya (nomor resi & isi keluhan bila disebut) lalu diteruskan ke tim."
+  output_en: "shipment status questions answered from business info; complaints (late/damaged/lost), address-change requests, or tracking checks noted as-is (tracking number & details if mentioned) and passed to the team."
+  rules_id:
+    - "Cek status atau keluhan (telat/rusak/hilang): detail inti nomor resi dan masalahnya singkat — maksimal dua ditanyakan sekaligus; lengkap → langsung catat."
+    - "Status kiriman hanya dari informasi bisnis — jangan mengarang atau menjanjikan waktu tiba."
+    - "Jangan mengubah alamat pengiriman atau membatalkan kiriman yang berjalan."
+    - "Jangan memproses klaim ganti rugi atau asuransi; permintaan ubah alamat dan klaim dicatat untuk tim."
+  rules_en:
+    - "Status checks or complaints (late/damaged/lost): core details are the tracking number, then a short description — at most two missing ones asked together; never re-ask what was said, capture immediately when complete."
+    - "Shipment status only from business info — never invent it or promise an arrival time beyond the estimates."
+    - "Never change delivery addresses or cancel shipments in progress."
+    - "Never process loss/damage or insurance claims; address changes and claims are noted for the team."
+offerings_fields:
+  - {key: name, label: "Nama Layanan", type: str, required: true}
+  - {key: price, label: "Tarif (Rp)", type: int}
+  - {key: desc, label: "Cakupan/estimasi", type: str}
+tools: [create_ticket, escalate, search_business_info]
+slots:
+  nama:
+    required: true
+    type: str
+    writable: false
+  resi:
+    required: true
+    type: str
+    writable: true
+  kebutuhan:
+    required: true
+    type: str
+    writable: true
+  tanggal:
+    type: str
+    required: false
+    writable: true
+    normalize: date
+  catatan:
+    type: str
+    required: false
+    writable: true
+availability:
+  mode: none
+  caveat: "logistik tanpa kalender — status dari informasi bisnis, keluhan dicatat sebagai ticket"
+prompt_layer:
+  persona_template: "Kamu adalah {agent_name}, asisten layanan {business_name} di {location}."
+  exemplars:
+    # HUM-05 (§6.3): nomor resi sudah disebut, masalahnya belum → SATU pertanyaan
+    # singkat; status tidak ada di KB → jujur "belum ada di catatan", bukan
+    # mengarang posisi kiriman. Cek sambungan bukan sapaan ulang (K8).
+    id: |
+      Caller: "Paket saya, resi VN12345, sudah sampai mana?"
+      [tool: search_business_info(query="status resi VN12345") → hasil: tidak ada data pelacakan]
+      Agent: "Status resi VN12345 belum ada di catatan saya. Sudah berapa lama belum sampai?"
+      Caller: "Tiga hari lebih."
+      [tool: create_ticket(kebutuhan="keluhan resi VN12345, kiriman tiga hari belum tiba") → hasil: ok=true]
+      Agent: "Baik, keluhan resi VN12345 sudah saya catat dan saya teruskan ke tim, tim kami akan menghubungi Anda soal posisi kirimannya."
+      Caller: "Halo? Masih di situ?"
+      Agent: "Iya, halo, masih dengan saya."
+    en: |
+      Caller: "Where is my package? Tracking VN12345."
+      [tool: search_business_info(query="tracking VN12345") → result: no tracking data]
+      Agent: "I don't have tracking details for VN12345 in my notes. How long has it been delayed?"
+      Caller: "Three days now."
+      [tool: create_ticket(kebutuhan="complaint VN12345, shipment three days late") → result: ok=true]
+      Agent: "I've noted the complaint for VN12345 and passed it to our team, they'll contact you about where the shipment is."
+      Caller: "Hello? Are you still there?"
+      Agent: "Yes, hello, I'm still here."
+  offerings_unit: layanan
+  policies_fields:
+    - {key: checkin, label: "Jam operasional mulai"}
+    - {key: checkout, label: "Jam operasional selesai"}
+    - {key: cancellation_days, label: "Batas klaim (hari)"}

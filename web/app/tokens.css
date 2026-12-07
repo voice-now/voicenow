@@ -1,0 +1,102 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Voice Now (brand) · redesign: full
+ * paper: hsl(120 14% 96%) · accent: hsl(150 74% 29%) · display: Rubik · body: Rubik
+ * nav: kept (sidebar) · signature: papan tiket · states: loading, empty, error, disconnected, escalated
+ * axes: light/grotesk-sans/cool · posture: compact console · contrast: pass · v2.0.0
+ *
+ * OPS-01 (21 November 2026): peran console/auth di bawah tidak lagi Rubik.
+ * .vn-console/.vn-onboard memetakan --font-rubik → var(--font-instrument) di
+ * globals.css, jadi kelas `font-sans` di dalam scope ikut Instrument Sans.
+ * Nilai root di berkas ini tetap milik admin/marketing dan tidak diubah. */
+/* Hallmark · pre-emit critique: P1 hierarki H2 papan tiket E3 state S4 shell R5 kepadatan V6 kejujuran
+ * weakest: motion — satu reveal saja, dan semuanya berhenti di prefers-reduced-motion */
+
+/* Skala bersama. Nilai warna TIDAK tinggal di sini: nilainya tetap milik
+   globals.css (`:root` untuk registrasi, `.vn-console` untuk console), dan
+   token peran di bawah menurunkan diri dari sana. Dengan begitu satu sumber
+   nilai, dua pembaca: Tailwind (hsl(var(--x))) dan antd (lewat tokens.ts). */
+:root {
+  /* Ruang */
+  --space-3xs: 2px;  --space-2xs: 4px;  --space-xs: 8px;   --space-sm: 12px;
+  --space-md: 16px;  --space-lg: 24px;  --space-xl: 40px;  --space-2xl: 64px;
+  --space-3xl: 96px; --space-4xl: 144px;
+
+  /* Ritme console Operational: ketat kelipatan 4. Nilai di atas tetap milik
+     marketing/admin; blok `.vn-console`/`.vn-onboard` menurunkan ulang skala
+     ini ke nama yang sama supaya komponen console membaca satu ritme. */
+  --space-1: 4px;  --space-2: 8px;  --space-3: 12px;  --space-4: 16px;
+  --space-5: 20px; --space-6: 24px; --space-8: 32px;
+
+  /* Huruf */
+  --text-xs: 0.75rem;   --text-sm: 0.875rem; --text-md: 1rem;    --text-lg: 1.2rem;
+  --text-xl: 1.44rem;   --text-2xl: 1.728rem; --text-3xl: 2.074rem;
+  --text-display-s: 1.44rem; --text-display: 1.728rem; --text-section: 1.2rem;
+  --text-title: 1rem;        --text-lead: 1rem;
+
+  /* Gerak — pendek, tidak ada `transition: all` di mana pun */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
+
+  /* Tata letak & lapis */
+  --container: 1440px; --gutter: 24px; --measure: 68ch;
+  --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200;
+  --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
+
+  /* ── Token peran ───────────────────────────────────────────────────────
+     Diturunkan dari triplet HSL milik globals.css. Substitusi var() terjadi
+     pada elemen pemakainya, jadi di dalam `.vn-console` token-token ini ikut
+     bernilai hijau mint tanpa dideklarasikan ulang. */
+  --color-paper:    hsl(var(--background));
+  --color-paper-2:  hsl(var(--card));
+  --color-paper-3:  hsl(var(--secondary));
+  --color-ink:      hsl(var(--foreground));
+  --color-ink-2:    hsl(var(--secondary-foreground, var(--foreground)));
+  --color-muted:    hsl(var(--muted-foreground));
+  --color-rule:     hsl(var(--border));
+  --color-accent:   hsl(var(--primary));
+  --color-accent-ink: hsl(var(--primary-foreground));
+  --color-focus:    hsl(var(--ring));
+  --color-error:    hsl(var(--destructive));
+
+  /* Peran huruf root: Rubik untuk admin/marketing. Console/auth menimpanya
+     lewat pemetaan --font-rubik di blok scope globals.css (Instrument Sans). */
+  --font-display: var(--font-rubik);
+  --font-body: var(--font-rubik);
+
+  /* Radius kartu root (admin/marketing): 12px. .vn-console/.vn-onboard
+     mendeklarasikan ulang --radius-card 16px dan --radius-control 10px. */
+  --radius-card: var(--radius);
+  /* Radius kontrol Operational (10px) — dipakai scope console/auth. */
+  --radius-control: 10px;
+  --radius-pill: 999px;
+  --rule-hair: 1px;
+  --shadow-card: 0 1px 2px hsl(var(--foreground) / 0.04);
+  --tracking-display: -0.011em;
+}
+
+/* Floor 34: `clip`, bukan `hidden`, dan tidak pernah `100vw`. */
+html,
+body {
+  overflow-x: clip;
+}
+
+/* Floor 26a: satu cincin fokus untuk seluruh aplikasi, muncul seketika dan
+   tidak pernah dianimasikan. Berlaku juga untuk baris tabel yang dibuat
+   fokusable lewat tabIndex. */
+:where(a, button, [role='button'], [tabindex]:not([tabindex='-1']), input, select, textarea):focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* Floor 27: setiap animasi punya jalan keluar. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,77 @@
+# BT-01 — profil vertical retail (use case marketing /use-case/retail).
+# Output panggilan = jawab stok/status pesanan dari informasi bisnis + catat
+# permintaan pelanggan untuk staf — TANPA kalender booking (availability none).
+vertical: retail
+use_case: retail
+resource_noun: permintaan
+# HUM-05 (§6.3) — playbook vertikal = SATU sumber untuk prompt (TUJUAN_PANGGILAN
+# + CONTOH_DIALOG); tenant hanya menerima vertikalnya sendiri. Format tiap baris
+# rules_id: jenis permintaan → detail inti (urutan tanya, maks 2 per pertanyaan)
+# → batasan khusus. Aturan permintaan capture-only v2 ada di prompt (KONFIRMASI).
+call_goal:
+  kind: support
+  output_id: "pertanyaan stok & status dijawab dari informasi bisnis; permintaan pesanan baru, retur, atau tukar dicatat apa adanya lalu diteruskan ke tim."
+  output_en: "stock & status questions answered from business info; new order, return, or exchange requests noted as-is and passed to the team."
+  rules_id:
+    - "Pesanan baru: detail inti barang + jumlah dan ambil di toko atau kirim — maksimal dua ditanyakan sekaligus; lengkap → langsung catat."
+    - "Status pesanan atau retur/tukar: detail inti nomor pesanan, lalu alasan singkat; status tanpa data dicatat, tim yang mengabari."
+    - "Jangan memproses pembayaran, refund, atau pembatalan, dan jangan mengubah data pesanan yang berjalan."
+    - "Stok, harga, retur, dan garansi hanya dari informasi bisnis; jangan menjanjikan tanggal kirim."
+  rules_en:
+    - "New orders: core details are item + quantity, then pickup or delivery — at most two missing ones asked together; never re-ask what was said, capture immediately when complete."
+    - "Order status or return/exchange: core details are the order number, then a short reason — status missing from business info is noted, the team follows up."
+    - "Never process payments, refunds, or cancellations, and never modify orders that are in progress."
+    - "Answer stock, prices, return policy, and warranty only from business info; never promise a ship date beyond it."
+offerings_fields:
+  - {key: name, label: "Nama Produk", type: str, required: true}
+  - {key: price, label: "Harga (Rp)", type: int}
+  - {key: desc, label: "Keterangan (ukuran/varian)", type: str}
+tools: [create_ticket, escalate, search_business_info]
+slots:
+  nama:
+    required: true
+    type: str
+    writable: false
+  kebutuhan:
+    required: true
+    type: str
+    writable: true
+  tanggal:
+    type: str
+    required: false
+    writable: true
+    normalize: date
+  catatan:
+    type: str
+    required: false
+    writable: true
+availability:
+  mode: none
+  caveat: "retail tanpa kalender — status & stok dari informasi bisnis, permintaan dicatat sebagai ticket"
+prompt_layer:
+  persona_template: "Kamu adalah {agent_name}, asisten toko {business_name} di {location}."
+  exemplars:
+    # HUM-05 (§6.3): dua detail inti (nomor pesanan + alasan) sudah disebut →
+    # langsung catat tanpa pertanyaan; status tidak ada di KB → jujur "belum ada
+    # di catatan", bukan mengarang. Cek sambungan bukan sapaan ulang (K8).
+    id: |
+      Caller: "Halo, saya mau tanya pesanan 1234, barangnya tidak muat, mau tukar."
+      [tool: search_business_info(query="status pesanan 1234") → hasil: tidak ada data status pesanan]
+      Agent: "Status pesanan 1234 belum ada di catatan saya."
+      [tool: create_ticket(kebutuhan="cek status & tukar ukuran, pesanan 1234") → hasil: ok=true]
+      Agent: "Penukarannya sudah saya catat dan saya teruskan ke tim. Tim kami akan menghubungi Anda soal status dan penukarannya."
+      Caller: "Halo? Masih di situ?"
+      Agent: "Iya, halo, masih dengan saya."
+    en: |
+      Caller: "Hi, I'd like to check order 1234, and I need to exchange it, it doesn't fit."
+      [tool: search_business_info(query="order status 1234") → result: no order status data]
+      Agent: "I don't have the status for order 1234 in my notes."
+      [tool: create_ticket(kebutuhan="status check & size exchange, order 1234") → result: ok=true]
+      Agent: "The exchange is noted and passed to our team. They'll contact you about the status and the exchange."
+      Caller: "Hello? Are you still there?"
+      Agent: "Yes, hello, I'm still here."
+  offerings_unit: produk
+  policies_fields:
+    - {key: checkin, label: "Jam buka toko"}
+    - {key: checkout, label: "Jam tutup toko"}
+    - {key: cancellation_days, label: "Batas retur (hari)"}

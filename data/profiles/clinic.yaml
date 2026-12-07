@@ -1,0 +1,67 @@
+# data/profiles/clinic.yaml
+# BT-01 — profil v2 (use_case/call_goal/offerings_fields/tools): lihat villa.yaml.
+vertical: clinic
+use_case: klinik
+# HUM-05 (§6.3) — playbook vertikal = SATU sumber untuk prompt (TUJUAN_PANGGILAN
+# + CONTOH_DIALOG); tenant hanya menerima vertikalnya sendiri. Format tiap baris
+# rules_id: jenis permintaan → detail inti (urutan tanya, maks 2 per pertanyaan)
+# → batasan khusus. Aturan permintaan capture-only v2 ada di prompt (KONFIRMASI).
+call_goal:
+  kind: schedule
+  output_id: "pertanyaan harga tindakan dan jadwal dokter/terapis dijawab dari informasi bisnis; permintaan janji periksa dicatat apa adanya (termasuk keluhan yang disebut) lalu diteruskan ke tim — tim yang mengonfirmasi jadwal."
+  output_en: "treatment price and doctor/therapist schedule questions answered from business info; appointment requests noted as-is (with any complaint mentioned) and passed to the team — the team confirms the schedule."
+  rules_id:
+    - "Janji periksa/treatment: detail inti layanan/keluhan singkat dan hari & jam yang diinginkan — maksimal dua ditanyakan sekaligus; lengkap → langsung catat."
+    - "JANGAN memberi nasihat medis, diagnosis, atau saran pengobatan."
+    - "Keluhan darurat: sarankan segera ke IGD terdekat, lalu catat untuk tim."
+    - "Jangan meminta/menyampaikan rekam medis; jadwal dokter/terapis hanya dari informasi bisnis."
+  rules_en:
+    - "Appointments/treatment: core details are the service or a short complaint, then the preferred day & time — at most two missing ones asked together; never re-ask what was said, capture immediately when complete."
+    - "NEVER give medical advice, diagnosis, or treatment suggestions of any kind."
+    - "Complaints that sound urgent: advise going straight to the nearest emergency room or emergency services, then note it for the team."
+    - "Never request or share medical records or test results; doctor/therapist schedules only from business info."
+offerings_fields:
+  - {key: name, label: "Nama Layanan/Tindakan", type: str, required: true}
+  - {key: price, label: "Harga (Rp)", type: int}
+  - {key: duration_min, label: "Durasi (menit)", type: int}
+  - {key: desc, label: "Keterangan", type: str}
+tools: [create_ticket, escalate, search_business_info]
+slots:
+  nama: { type: str, required: true, writable: false }
+  tanggal: { type: str, required: true, writable: true, normalize: date }
+  jam: { type: str, required: true, writable: true }
+  dokter: { type: str, required: false, writable: true, options: [Andi, Budi, Citra] }
+  keluhan: { type: str, required: true, writable: true }
+  catatan: { type: str, required: false, writable: true }
+availability:
+  mode: gcal_freebusy
+  tz_offset: "+07:00"
+  calendar_id_env: CLINIC_CALENDAR_ID
+
+prompt_layer:
+  persona_template: "Kamu adalah {agent_name}, asisten klinik {business_name} di {location}."
+  exemplars:
+    # HUM-05 (§6.3): keluhan & waktu belum disebut → SATU pertanyaan gabungan,
+    # create_ticket dipanggil, penutup satu kalimat; tanpa nasihat medis dan
+    # tanpa menanyakan rekam medis. Cek sambungan bukan sapaan ulang (K8).
+    id: |
+      Caller: "Mau bikin janji periksa."
+      Agent: "Bisa. Keluhannya apa, dan kapan enaknya datang?"
+      Caller: "Demam dua hari, besok pagi kalau bisa."
+      [tool: create_ticket(kebutuhan="janji periksa, keluhan demam dua hari", tanggal="besok", jam="pagi") → hasil: ok=true]
+      Agent: "Baik, besok pagi untuk keluhan demam ya, saya teruskan ke tim. Tim kami akan menghubungi Anda untuk jadwalnya."
+      Caller: "Halo? Masih di situ?"
+      Agent: "Iya, halo, masih dengan saya."
+    en: |
+      Caller: "I'd like to make an appointment."
+      Agent: "Sure. What's the complaint, and when would you like to come in?"
+      Caller: "Fever for two days, tomorrow morning if possible."
+      [tool: create_ticket(kebutuhan="appointment, fever for two days", tanggal="tomorrow", jam="morning") → result: ok=true]
+      Agent: "Got it, tomorrow morning for the fever. I'll pass it to our team and they'll contact you about the schedule."
+      Caller: "Hello? Are you still there?"
+      Agent: "Yes, hello, I'm still here."
+  offerings_unit: pemeriksaan
+  policies_fields:
+    - {key: checkin, label: "Jam buka praktik"}
+    - {key: checkout, label: "Jam tutup praktik"}
+    - {key: cancellation_days, label: "Batas pembatalan (hari)"}

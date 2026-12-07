@@ -1,0 +1,103 @@
+# B2B-06/B2B-10 — profil booking vertikal restaurant (dibaca src/booking.load_profile).
+# BT-01 — profil v2 (use_case/call_goal/offerings_fields/tools): lihat villa.yaml.
+vertical: restaurant
+use_case: restoran
+resource_noun: meja
+# HUM-05 (§6.3) — playbook vertikal = SATU sumber untuk prompt (TUJUAN_PANGGILAN
+# + CONTOH_DIALOG); tenant hanya menerima vertikalnya sendiri. Format tiap baris
+# rules_id: jenis permintaan → detail inti (urutan tanya, maks 2 per pertanyaan)
+# → batasan khusus. Aturan permintaan capture-only v2 ada di prompt (KONFIRMASI);
+# di sini hanya kekhususan vertikalnya.
+call_goal:
+  kind: booking
+  output_id: "pertanyaan menu, harga, halal/vegan, jam, lokasi, dan parkir dijawab dari informasi bisnis; permintaan reservasi meja, rombongan/acara, takeaway, atau delivery dicatat apa adanya lalu diteruskan ke tim — tim yang mengonfirmasi ketersediaan meja."
+  output_en: "menu, price, halal/vegan, hours, location, and parking questions answered from business info; table reservation, group/event, takeaway, or delivery requests noted as-is and passed to the team — the team confirms table availability."
+  rules_id:
+    - "Reservasi meja: detail inti jumlah orang dan hari & jam — maksimal dua ditanyakan sekaligus; lengkap → langsung catat; nama pemesan dari ucapan/nama WhatsApp."
+    - "Rombongan/acara: detail inti jumlah orang dan tanggal; jenis acara dicatat bila disebut."
+    - "Pertanyaan menu/info saja: jawab saja, jangan menawarkan reservasi."
+    - "Takeaway/delivery yang butuh pembayaran: arahkan sesuai informasi bisnis, jangan menerima pembayaran."
+  rules_en:
+    - "Table reservation: core details are party size, then day & time — at most two missing ones are asked together; never re-ask what was already said, capture immediately when complete. Guest name comes from the caller or WhatsApp name."
+    - "Groups/events: core details are party size and date; note the event type if mentioned."
+    - "Menu or info questions only: answer them only, never push a reservation."
+    - "Takeaway/delivery that needs payment: point to the business info, never take payment."
+offerings_fields:
+  - {key: name, label: "Nama Area/Meja", type: str, required: true}
+  - {key: pax, label: "Kapasitas per sesi", type: int, required: true}
+  - {key: desc, label: "Keterangan", type: str}
+tools: [create_ticket, escalate, search_business_info]
+slots:
+  nama:
+    required: true
+    type: str
+    writable: false
+  tanggal:
+    required: true
+    type: str
+    writable: true
+    normalize: date
+  jam:
+    required: true
+    type: str
+    writable: true
+  pax:
+    required: true
+    type: int
+    min: 1
+    max: 20
+    writable: true
+  area:
+    type: str
+    options: [indoor, outdoor, bar]
+    writable: true
+  catatan:
+    type: str
+    required: false
+    writable: true
+availability:
+  mode: hours_stub
+  hours: "10:00-22:00"
+  # B2B-10: default dinner-window slots. capacity per slot → ceiling pax.
+  # Single area default; extensible kalau profiles specify area differentiation.
+  slots_per_area_capacity:
+    default:
+      - slot_label: "18:00"
+        capacity: 20
+      - slot_label: "19:00"
+        capacity: 20
+      - slot_label: "20:00"
+        capacity: 20
+      - slot_label: "21:00"
+        capacity: 20
+
+prompt_layer:
+  persona_template: "Kamu adalah {agent_name}, asisten restoran {business_name} di {location}."
+  exemplars:
+    # HUM-05 (§6.3): contoh memperlihatkan create_ticket benar-benar dipanggil,
+    # satu pertanyaan lanjutan gabungan, lalu penutup satu kalimat; cek sambungan
+    # "Halo?" dijawab lanjut topik, bukan sapaan pembuka ulang (K8). Nada §6.1:
+    # pembuka "Bisa", angka natural, tanpa "Tentu" berulang.
+    # Handset UAT 20 Okt: jam contoh di dalam jam buka umum (dulu 19.00 ditiru
+    # walau tenant tutup 17.00); tanpa janji kanal follow-up / "ada lagi?".
+    id: |
+      Caller: "Halo, mau reservasi buat besok bisa?"
+      Agent: "Bisa. Untuk berapa orang, dan kira-kira jam berapa?"
+      Caller: "Empat orang, jam tiga sore."
+      [tool: create_ticket(kebutuhan="reservasi meja", tanggal="besok", jam="15.00", pax=4) → hasil: ok=true]
+      Agent: "Baik, besok jam tiga sore untuk empat orang ya, saya teruskan ke tim — statusnya masih menunggu konfirmasi tim."
+      Caller: "Halo? Masih di situ?"
+      Agent: "Iya, halo, masih dengan saya."
+    en: |
+      Caller: "Hi, can I book a table for tomorrow?"
+      Agent: "Sure. For how many people, and roughly what time?"
+      Caller: "Four people, three in the afternoon."
+      [tool: create_ticket(kebutuhan="table reservation", tanggal="tomorrow", jam="15.00", pax=4) → result: ok=true]
+      Agent: "Got it, tomorrow at three for four of you. I've passed it to our team — it's still waiting for their confirmation."
+      Caller: "Hello? Are you still there?"
+      Agent: "Yes, hello, I'm still here."
+  offerings_unit: pemesanan
+  policies_fields:
+    - {key: checkin, label: "Jam buka"}
+    - {key: checkout, label: "Jam tutup"}
+    - {key: cancellation_days, label: "Batas pembatalan (hari)"}

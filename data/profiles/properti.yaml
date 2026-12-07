@@ -1,0 +1,82 @@
+# BT-01 — profil vertical properti (use case marketing /use-case/properti).
+# Output panggilan = jadwal survei unit terjadwal — kalender freebusy agen
+# (gcal_freebusy), bukan booking menginap.
+vertical: properti
+use_case: properti
+resource_noun: survei
+# HUM-05 (§6.3) — playbook vertikal = SATU sumber untuk prompt (TUJUAN_PANGGILAN
+# + CONTOH_DIALOG); tenant hanya menerima vertikalnya sendiri. Format tiap baris
+# rules_id: jenis permintaan → detail inti (urutan tanya, maks 2 per pertanyaan)
+# → batasan khusus. Aturan permintaan capture-only v2 ada di prompt (KONFIRMASI).
+call_goal:
+  kind: schedule
+  output_id: "pertanyaan unit, kisaran harga, dan lokasi dijawab dari informasi bisnis; permintaan survei/viewing dicatat apa adanya lalu diteruskan ke tim — tim yang mengonfirmasi jadwal."
+  output_en: "unit, price range, and location questions answered from business info; viewing requests noted as-is and passed to the team — the team confirms the schedule."
+  rules_id:
+    - "Survei/viewing: detail inti unit atau area yang diminati dan waktu survei — maksimal dua ditanyakan sekaligus; lengkap → langsung catat."
+    - "Kisaran harga dan lokasi hanya dari informasi bisnis; ketersediaan unit dikonfirmasi tim."
+    - "JANGAN menegosiasikan harga, menjanjikan diskon, atau komitmen sewa/jual — dicatat untuk tim."
+    - "Jangan menjelaskan isi kontrak atau memberi taksiran harga properti."
+  rules_en:
+    - "Viewings: core details are the unit or area of interest, then the preferred viewing time — at most two missing ones asked together; never re-ask what was said, capture immediately when complete."
+    - "Price range and location only from business info; the team confirms unit availability."
+    - "NEVER negotiate price, promise discounts, or make lease commitments — note them for a human agent."
+    - "Never explain contract contents or give property valuations."
+offerings_fields:
+  - {key: name, label: "Nama Unit", type: str, required: true}
+  - {key: price, label: "Harga sewa (Rp)", type: int}
+  - {key: desc, label: "Spek unit (tipe/luas/lokasi)", type: str}
+tools: [create_ticket, escalate, search_business_info]
+slots:
+  nama:
+    required: true
+    type: str
+    writable: false
+  tanggal:
+    required: true
+    type: str
+    writable: true
+    normalize: date
+  jam:
+    required: true
+    type: str
+    writable: true
+  minat:
+    type: str
+    required: false
+    writable: true
+  catatan:
+    type: str
+    required: false
+    writable: true
+availability:
+  mode: gcal_freebusy
+  tz_offset: "+07:00"
+  calendar_id_env: PROPERTI_CALENDAR_ID
+prompt_layer:
+  persona_template: "Kamu adalah {agent_name}, asisten {business_name} di {location}."
+  exemplars:
+    # HUM-05 (§6.3): penelepon bertanya ketersediaan — agen TIDAK mengonfirmasi
+    # maupun mengecek, hanya mencatat lalu meneruskan; dua detail inti ditanya
+    # sekaligus dalam satu kalimat. Cek sambungan bukan sapaan ulang (K8).
+    id: |
+      Caller: "Mau lihat unit tipe 45, ada yang kosong?"
+      Agent: "Boleh, saya catat. Area mana yang diminati, dan kapan enaknya survei?"
+      Caller: "Area Denpasar, Sabtu pagi."
+      [tool: create_ticket(kebutuhan="survei unit tipe 45, area Denpasar", tanggal="Sabtu", jam="pagi") → hasil: ok=true]
+      Agent: "Baik, Sabtu pagi untuk unit tipe 45 di area Denpasar ya, saya teruskan ke tim. Tim kami akan menghubungi Anda soal jadwal dan ketersediaannya."
+      Caller: "Halo? Masih di situ?"
+      Agent: "Iya, halo, masih dengan saya."
+    en: |
+      Caller: "I'd like to see the type-45 unit, is one available?"
+      Agent: "Sure, I'll note it. Which area are you interested in, and when suits you for a viewing?"
+      Caller: "Denpasar area, Saturday morning."
+      [tool: create_ticket(kebutuhan="viewing type-45 unit, Denpasar area", tanggal="Saturday", jam="morning") → result: ok=true]
+      Agent: "Got it, Saturday morning for the type-45 unit in Denpasar. I'll pass it to our team and they'll contact you about the schedule and availability."
+      Caller: "Hello? Are you still there?"
+      Agent: "Yes, hello, I'm still here."
+  offerings_unit: unit
+  policies_fields:
+    - {key: checkin, label: "Jam kerja mulai"}
+    - {key: checkout, label: "Jam kerja selesai"}
+    - {key: cancellation_days, label: "Batas batal survei (hari)"}

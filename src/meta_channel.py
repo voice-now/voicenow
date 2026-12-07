@@ -1,0 +1,310 @@
+"""Binding kanal resmi Meta (100% official) — vault kredensial + registri binding D-24.
+
+Sejak D-24 tidak ada lagi jalur QR/WhatsApp Web: tidak ada `writer`, tidak ada
+`qr_seen_at`, tidak ada transisi drain/promote. Satu nomor resmi per tenant,
+token disimpan terenkripsi (Fernet, ``META_TOKEN_ENCRYPTION_KEY``) dan **tidak
+pernah** dikembalikan ke pemanggil selain lewat :func:`channel_credentials`
+(untuk adapter yang langsung memanggil Graph API).
+
+Dua tabel dipakai:
+
+* ``public.meta_channels`` — vault kredensial terenkripsi (dipakai modul ini).
+* ``public.channel_bindings`` — registri binding publik D-24 (kana, external_id,
+  mode, status, capabilities). Ditulis *best-effort* supaya laporan/UI punya
+  sumber D-24 tanpa membuat onboarding gagal bila migrasi belum mendarat.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+from typing import Any
+from uuid import UUID
+
+from cryptography.fernet import Fernet, InvalidToken
+from fastapi import HTTPException
+
+from src.control_plane import db
+
+MODES = ("standard", "coexistence")
+
+# Capability minimum yang harus dibuktikan bukti signup sebelum kanal boleh aktif.
+REQUIRED_PERMISSIONS = ("whatsapp_business_management", "whatsapp_business_messaging")
+
+
+def meta_enabled() -> bool:
+    """Tech Provider sudah disetujui → onboarding resmi boleh jalan."""
+    return os.environ.get("META_TECH_PROVIDER_APPROVED") == "1"
+
+
+def coexistence_enabled() -> bool:
+    """Mode Coexistence hanya dibuka bila Meta mengizinkan (config id khusus)."""
+    return os.environ.get("META_COEXISTENCE_ENABLED") == "1"
+
+
+def literal(value: str | None) -> str:
+    # psql dipanggil dengan -c; hex membuat input bebas dari escaping SQL,
+    # client_encoding, dan standard_conforming_strings. ``None`` = SQL NULL.
+    if value is None:
+        return "NULL"
+    return f"convert_from(decode('{str(value).encode().hex()}','hex'),'UTF8')"
+
+
+def tenant_uuid(value: str) -> str:
+    return str(UUID(str(value)))
+
+
+def query(sql: str) -> str:
+    try:
+        return db.psql_service(sql)
+    except db.DatabaseError as exc:
+        raise HTTPException(503, "official channel store unavailable") from exc
+
+
+def _cipher() -> Fernet:
+    try:
+        return Fernet(os.environ["META_TOKEN_ENCRYPTION_KEY"].encode())
+    except (KeyError, ValueError) as exc:
+        raise HTTPException(503, "official credential storage unavailable") from exc
+
+
+def credential_storage_ready() -> bool:
+    """True bila kunci enkripsi kredensial tersedia dan valid."""
+    try:
+        _cipher()
+        return True
+    except HTTPException:
+        return False
+
+
+def _mode_of(alias: str) -> str:
+    # Whole-row json reads NULL when the coexistence migration has not landed
+    # yet, so callers keep working against the previous schema.
+    return f"coalesce(to_jsonb({alias})->>'onboarding_mode','standard')"
+
+
+def public_status(tenant_id: str) -> dict[str, Any]:
+    """Status kanal resmi untuk owner & UI (tanpa token, tanpa state QR)."""
+    tid = tenant_uuid(tenant_id)
+    result = query(
+        f"""SELECT json_build_object('connected',true,
+        'phone_suffix',right(phone_number_id,4),
+        'phone_number_id',phone_number_id,
+        'waba_id',waba_id,
+        'onboarding_mode',to_jsonb(meta_channels)->>'onboarding_mode',
+        'active',(SELECT coalesce(bool_or(b.status='active'),false) FROM public.channel_bindings b
+                  WHERE b.tenant_id=meta_channels.tenant_id AND b.channel='whatsapp'),
+        'reconnect_required',EXISTS (SELECT 1 FROM public.meta_channel_events e
+           WHERE e.tenant_id=meta_channels.tenant_id AND e.kind='sync'
+             AND e.payload->>'event' IN ('PARTNER_REMOVED','ACCOUNT_OFFBOARDED')
+             AND e.created_at > meta_channels.updated_at)) FROM public.meta_channels
+        WHERE tenant_id='{tid}'"""
+    )
+    row = (
+        json.loads(result)
+        if result
+        else {"connected": False, "reconnect_required": False}
+    )
+    mode = row.pop("onboarding_mode", None)
+    mode = (mode or "standard") if row.get("connected") else None
+    connected = bool(row.get("connected"))
+    return {
+        **row,
+        "mode": mode,
+        # A coexistence number keeps calls on the WhatsApp Business app, so the
+        # Cloud API calling capability belongs to the standard path only.
+        "calling": (mode == "standard") if mode else None,
+        "enabled": meta_enabled(),
+        "official": True,
+        "credentials_ready": credential_storage_ready(),
+        # Kompatibilitas UI lama: sistem sekarang 100% official, tidak ada QR.
+        "writer": "official" if connected else None,
+        "qr_seen": False,
+        "drained": True,
+    }
+
+
+def binding_mode(tenant_id: str) -> str | None:
+    """Mode onboarding (``standard``/``coexistence``) untuk tenant, bila terhubung."""
+    tid = tenant_uuid(tenant_id)
+    value = query(
+        f"SELECT {_mode_of('meta_channels')} FROM public.meta_channels WHERE tenant_id='{tid}'"
+    )
+    return value or None
+
+
+def binding_for_tenant(tenant_id: str) -> dict[str, Any] | None:
+    """Baris binding siap pakai adapter (tanpa token terdekripsi)."""
+    tid = tenant_uuid(tenant_id)
+    raw = query(
+        "SELECT coalesce(json_build_object('waba_id',waba_id,'phone_number_id',phone_number_id,"
+        "'mode'," + _mode_of("meta_channels") + ","
+        "'phone_number',(SELECT b.phone_number FROM public.channel_bindings b "
+        "WHERE b.tenant_id=meta_channels.tenant_id AND b.channel='whatsapp' LIMIT 1),"
+        "'display_name',(SELECT b.display_name FROM public.channel_bindings b "
+        "WHERE b.tenant_id=meta_channels.tenant_id AND b.channel='whatsapp' LIMIT 1)"
+        ")::jsonb::text,'null') "
+        f"FROM public.meta_channels WHERE tenant_id='{tid}'"
+    )
+    if not raw or raw == "null":
+        return None
+    row = json.loads(raw)
+    if not isinstance(row, dict) or not row.get("phone_number_id"):
+        return None
+    return {
+        "tenant_id": tid,
+        "channel": "whatsapp",
+        "external_id": str(row["phone_number_id"]),
+        "phone_number_id": str(row["phone_number_id"]),
+        "waba_id": str(row.get("waba_id") or ""),
+        "mode": row.get("mode") or "standard",
+        "phone_number": row.get("phone_number"),
+        "display_name": row.get("display_name"),
+    }
+
+
+def tenant_for_phone_number_id(phone_number_id: str) -> str | None:
+    """Resolve webhook ``phone_number_id`` → tenant (None bila belum terdaftar)."""
+    value = str(phone_number_id or "").strip()
+    if not re.fullmatch(r"[0-9]{1,32}", value):
+        return None
+    try:
+        raw = query(
+            f"SELECT tenant_id FROM public.meta_channels WHERE phone_number_id='{value}' LIMIT 1"
+        )
+    except HTTPException:
+        return None
+    return tenant_uuid(raw.strip()) if raw.strip() else None
+
+
+def _register_binding(
+    tid: str,
+    *,
+    waba_id: str,
+    phone_number_id: str,
+    mode: str | None,
+) -> None:
+    """Daftarkan binding publik D-24 (best-effort; kegagalan tidak menggagalkan signup)."""
+    binding_mode_value = mode or "standard"
+    try:
+        query(
+            "INSERT INTO public.channel_bindings AS b "
+            "(tenant_id,channel,external_id,waba_id,mode,status,capabilities) "
+            f"VALUES ('{tid}','whatsapp','{phone_number_id}','{waba_id}','{binding_mode_value}',"
+            "'active','{\"voice\": true, \"messaging\": true}'::jsonb) "
+            "ON CONFLICT (channel,external_id) DO UPDATE SET "
+            "status='active', mode=excluded.mode, waba_id=excluded.waba_id, updated_at=now()"
+        )
+    except HTTPException:
+        # Migrasi D-24 belum mendarat di lingkungan ini: vault tetap sumber kebenaran.
+        return
+
+
+def save_binding(
+    tenant_id: str,
+    waba_id: str,
+    phone_number_id: str,
+    access_token: str,
+    mode: str | None = None,
+) -> dict[str, Any]:
+    """Simpan/ubah binding resmi. Token dienkripsi sebelum menyentuh SQL."""
+    if not meta_enabled():
+        raise HTTPException(409, "official onboarding unavailable")
+    if (
+        not all(re.fullmatch(r"[0-9]{1,32}", v) for v in (waba_id, phone_number_id))
+        or not access_token
+    ):
+        raise HTTPException(422, "invalid official channel binding")
+    if mode is not None and mode not in MODES:
+        raise HTTPException(422, "invalid official onboarding mode")
+    tid = tenant_uuid(tenant_id)
+    encrypted = _cipher().encrypt(access_token.encode()).decode()
+    # Pemanggil lama mengirim mode=None dan tetap memakai default kolom (standard).
+    columns, values, update = "", "", "encrypted_token=excluded.encrypted_token,updated_at=now()"
+    if mode is not None:
+        columns = ",onboarding_mode"
+        values = "," + literal(mode)
+        update = (
+            "encrypted_token=excluded.encrypted_token,"
+            "onboarding_mode=excluded.onboarding_mode,updated_at=now()"
+        )
+    try:
+        result = query(
+            f"""WITH inserted AS (
+          INSERT INTO public.meta_channels AS c (tenant_id,waba_id,phone_number_id,encrypted_token{columns})
+          VALUES ('{tid}','{waba_id}','{phone_number_id}',{literal(encrypted)}{values})
+          ON CONFLICT (tenant_id) DO UPDATE SET {update}
+          WHERE c.waba_id=excluded.waba_id AND c.phone_number_id=excluded.phone_number_id
+          RETURNING tenant_id) SELECT tenant_id FROM inserted"""
+        )
+    except HTTPException as exc:
+        if query(
+            f"SELECT 1 FROM public.meta_channels WHERE phone_number_id='{phone_number_id}' AND tenant_id<>'{tid}'"
+        ):
+            raise HTTPException(409, "phone already bound") from None
+        raise exc
+    if not result:
+        raise HTTPException(409, "existing binding requires explicit migration")
+    _register_binding(tid, waba_id=waba_id, phone_number_id=phone_number_id, mode=mode)
+    return public_status(tid)
+
+
+def channel_credentials(tenant_id: str) -> tuple[str, str, str]:
+    """(waba_id, phone_number_id, token) terdekripsi untuk adapter Graph API.
+
+    Pemanggil WAJIB tidak mencetak elemen ketiga ke log/response.
+    """
+    tid = tenant_uuid(tenant_id)
+    raw = query(
+        f"SELECT json_build_array(waba_id,phone_number_id,encrypted_token) FROM public.meta_channels WHERE tenant_id='{tid}'"
+    )
+    if not raw:
+        raise HTTPException(404, "official channel unavailable")
+    waba, phone, token = json.loads(raw)
+    try:
+        return waba, phone, _cipher().decrypt(token.encode()).decode()
+    except InvalidToken as exc:
+        raise HTTPException(503, "official channel credential unavailable") from exc
+
+
+def capability_evidence_sql() -> str:
+    """Activation predicate for a bound official channel (fail-closed).
+
+    The hosted product verifies Meta Tech Provider signup evidence in a separate
+    service; that table is not part of the open-source schema. A self-hosted
+    deployment therefore opts in explicitly with ``META_CHANNEL_ACTIVATION``
+    (``verified``) after completing Meta's own embedded-signup flow. Without that
+    flag the predicate is false and no channel capability is granted.
+    """
+    if os.environ.get("META_CHANNEL_ACTIVATION", "").strip().lower() in ("verified", "active", "1"):
+        return "true"
+    return "false"
+
+
+def event_key(kind: str, provider_id: str, marker: str = "") -> str:
+    """Kunci idempotensi event webhook (64 hex, stabil lintas retry provider)."""
+    return hashlib.sha256(
+        json.dumps([kind, provider_id, marker], separators=(",", ":")).encode()
+    ).hexdigest()
+
+
+__all__ = [
+    "MODES",
+    "REQUIRED_PERMISSIONS",
+    "binding_for_tenant",
+    "binding_mode",
+    "capability_evidence_sql",
+    "channel_credentials",
+    "coexistence_enabled",
+    "credential_storage_ready",
+    "event_key",
+    "literal",
+    "meta_enabled",
+    "public_status",
+    "query",
+    "save_binding",
+    "tenant_for_phone_number_id",
+    "tenant_uuid",
+]

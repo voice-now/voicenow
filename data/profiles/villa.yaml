@@ -1,0 +1,100 @@
+# B2B-06 — profil booking vertikal villa (dibaca src/booking.load_profile).
+# BT-01 — profil v2: use_case = slug halaman marketing /use-case; call_goal =
+# tujuan/output panggilan (dirender jadi section TUJUAN_PANGGILAN);
+# offerings_fields = schema form "Layanan & Harga" (render di /admin/knowledge);
+# tools = daftar tool aktif vertical ini (filter schema per-tenant).
+vertical: villa
+use_case: hospitality
+resource_noun: villa
+# HUM-05 (§6.3) — playbook vertikal = SATU sumber untuk prompt (TUJUAN_PANGGILAN
+# + CONTOH_DIALOG); tenant hanya menerima vertikalnya sendiri. Format tiap baris
+# rules_id: jenis permintaan → detail inti (urutan tanya, maks 2 per pertanyaan)
+# → batasan khusus. Aturan permintaan capture-only v2 ada di prompt (KONFIRMASI).
+call_goal:
+  kind: booking
+  output_id: "pertanyaan tarif per malam, fasilitas, antar-jemput bandara, dan check-in dijawab dari informasi bisnis; permintaan booking menginap dicatat apa adanya lalu diteruskan ke tim — tim yang mengonfirmasi ketersediaan dan tarif."
+  output_en: "nightly rate, facilities, airport pickup, and check-in questions answered from business info; stay booking requests noted as-is and passed to the team — the team confirms availability and rates."
+  rules_id:
+    - "Booking: detail inti tanggal check-in & berapa malam dan jumlah tamu — maksimal dua ditanyakan sekaligus; lengkap → langsung catat. Tipe kamar/villa hanya bila pilihan lebih dari satu."
+    - "Tarif/fasilitas hanya dari informasi bisnis — jangan mengarang angka; ketersediaan/diskon tidak dijanjikan."
+    - "Jangan minta nomor kartu/proses pembayaran; permintaan diskon dicatat untuk tim."
+    - "Check-in awal, late check-out, atau antar-jemput bandara dicatat untuk tim."
+  rules_en:
+    - "Stay booking: core details are check-in date & number of nights, then number of guests — at most two missing ones asked together; never re-ask what was said, capture immediately when complete. Room/villa type is asked only when more than one option exists and it was not mentioned."
+    - "Rates and facilities only from business info — never invent numbers; availability or discounts are never promised, the team confirms."
+    - "Never ask for card numbers or process payments; discount requests are noted for the team."
+    - "Early check-in, late check-out, and airport pickup are noted for the team when mentioned."
+offerings_fields:
+  - {key: name, label: "Nama Kamar/Villa", type: str, required: true}
+  - {key: pax, label: "Kapasitas Tamu", type: int, required: true}
+  - {key: price, label: "Harga / malam (Rp)", type: int, required: true}
+  - {key: pool, label: "Kolam", type: str, options: [none, private, shared]}
+  - {key: desc, label: "Keterangan", type: str}
+tools: [create_ticket, escalate, search_business_info]
+slots:
+  nama:
+    required: true
+    type: str
+    writable: false
+  tanggal:
+    required: true
+    type: str
+    writable: true
+    normalize: date
+  pax:
+    required: true
+    type: int
+    min: 1
+    max: 12
+    writable: true
+  malam:
+    type: int
+    min: 1
+    max: 30
+    writable: true
+  room_pref:
+    type: str
+    options: [Deluxe, Private Pool Villa]
+    writable: true
+  catatan:
+    type: str
+    required: false
+    writable: true
+availability:
+  mode: pax_filter
+  caveat: "kalender real belum tersambung"
+  # B2B-10: daftar tanggal maintenance/holiday (ISO YYYY-MM-DD). Adapter baca
+  # blackout=1 dari tabel resource_schedule; ini hanya initial empty default.
+  blackout_dates: []
+
+# MT-6 prompt_layer — villa byte-identik: persona_template identik dengan templates.py PERSONA_TEMPLATE
+prompt_layer:
+  persona_template: "Kamu adalah {agent_name}, resepsionis {business_name} di {location}."
+  exemplars:
+    # FX-07: register netral-profesional — dulu "Bentar ya Kak, saya cek dulu" +
+    # "Nah, ini dia, Kak" (pola terlarang NAT-08 + sapaan Kak yang tak
+    # dipilih user; call_1790692998 meniru ini hampir di setiap giliran).
+    # HUM-05 (§6.3): penelepon sudah menyebut dua detail inti (tanggal & malam),
+    # agen menanyakan sisanya dalam SATU pertanyaan, create_ticket benar-benar
+    # dipanggil, penutup satu kalimat + cek sambungan bukan sapaan ulang (K8).
+    id: |
+      Caller: "Mau booking villa untuk dua malam, tanggal dua puluh."
+      Agent: "Boleh. Untuk berapa tamu, dan tipe villanya sudah ada pilihan?"
+      Caller: "Berdua saja, yang private pool."
+      [tool: create_ticket(kebutuhan="booking villa", tanggal="20", malam=2, pax=2, room_pref="Private Pool Villa") → hasil: ok=true]
+      Agent: "Baik, tanggal dua puluh untuk dua malam dan dua tamu ya, saya teruskan ke tim. Tim kami akan menghubungi Anda soal tarif dan ketersediaannya."
+      Caller: "Halo? Masih di situ?"
+      Agent: "Iya, halo, masih dengan saya."
+    en: |
+      Caller: "We'd like to book a villa, two nights from the twentieth."
+      Agent: "Sure. For how many guests, and have you picked a villa type?"
+      Caller: "Two of us, the private pool one."
+      [tool: create_ticket(kebutuhan="villa booking", tanggal="20", malam=2, pax=2, room_pref="Private Pool Villa") → result: ok=true]
+      Agent: "Got it, the twentieth for two nights and two guests. I'll pass it to our team and they'll contact you about rates and availability."
+      Caller: "Hello? Are you still there?"
+      Agent: "Yes, hello, I'm still here."
+  offerings_unit: malam
+  policies_fields:
+    - {key: checkin, label: "Jam check-in"}
+    - {key: checkout, label: "Jam check-out"}
+    - {key: cancellation_days, label: "Batas pembatalan (hari)"}

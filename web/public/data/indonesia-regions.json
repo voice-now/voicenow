@@ -1,0 +1,2735 @@
+{
+ "source": {
+  "url": "https://github.com/cahyadsn/wilayah/blob/master/db/wilayah.sql",
+  "retrieved": "2026-10-11",
+  "sha256": "c4c3396d9380d4edee072af1d9dff83573b574d7cd00a6562cf82e200e954031",
+  "license": "MIT",
+  "note": "Dataset snapshot from cahyadsn/wilayah; not a claim of real-time administrative updates."
+ },
+ "provinces": [
+  {
+   "id": "11",
+   "name": "Aceh"
+  },
+  {
+   "id": "12",
+   "name": "Sumatera Utara"
+  },
+  {
+   "id": "13",
+   "name": "Sumatera Barat"
+  },
+  {
+   "id": "14",
+   "name": "Riau"
+  },
+  {
+   "id": "15",
+   "name": "Jambi"
+  },
+  {
+   "id": "16",
+   "name": "Sumatera Selatan"
+  },
+  {
+   "id": "17",
+   "name": "Bengkulu"
+  },
+  {
+   "id": "18",
+   "name": "Lampung"
+  },
+  {
+   "id": "19",
+   "name": "Kepulauan Bangka Belitung"
+  },
+  {
+   "id": "21",
+   "name": "Kepulauan Riau"
+  },
+  {
+   "id": "31",
+   "name": "Daerah Khusus Ibukota Jakarta"
+  },
+  {
+   "id": "32",
+   "name": "Jawa Barat"
+  },
+  {
+   "id": "33",
+   "name": "Jawa Tengah"
+  },
+  {
+   "id": "34",
+   "name": "Daerah Istimewa Yogyakarta"
+  },
+  {
+   "id": "35",
+   "name": "Jawa Timur"
+  },
+  {
+   "id": "36",
+   "name": "Banten"
+  },
+  {
+   "id": "51",
+   "name": "Bali"
+  },
+  {
+   "id": "52",
+   "name": "Nusa Tenggara Barat"
+  },
+  {
+   "id": "53",
+   "name": "Nusa Tenggara Timur"
+  },
+  {
+   "id": "61",
+   "name": "Kalimantan Barat"
+  },
+  {
+   "id": "62",
+   "name": "Kalimantan Tengah"
+  },
+  {
+   "id": "63",
+   "name": "Kalimantan Selatan"
+  },
+  {
+   "id": "64",
+   "name": "Kalimantan Timur"
+  },
+  {
+   "id": "65",
+   "name": "Kalimantan Utara"
+  },
+  {
+   "id": "71",
+   "name": "Sulawesi Utara"
+  },
+  {
+   "id": "72",
+   "name": "Sulawesi Tengah"
+  },
+  {
+   "id": "73",
+   "name": "Sulawesi Selatan"
+  },
+  {
+   "id": "74",
+   "name": "Sulawesi Tenggara"
+  },
+  {
+   "id": "75",
+   "name": "Gorontalo"
+  },
+  {
+   "id": "76",
+   "name": "Sulawesi Barat"
+  },
+  {
+   "id": "81",
+   "name": "Maluku"
+  },
+  {
+   "id": "82",
+   "name": "Maluku Utara"
+  },
+  {
+   "id": "91",
+   "name": "Papua"
+  },
+  {
+   "id": "92",
+   "name": "Papua Barat"
+  },
+  {
+   "id": "93",
+   "name": "Papua Selatan"
+  },
+  {
+   "id": "94",
+   "name": "Papua Tengah"
+  },
+  {
+   "id": "95",
+   "name": "Papua Pegunungan"
+  },
+  {
+   "id": "96",
+   "name": "Papua Barat Daya"
+  }
+ ],
+ "cities": [
+  {
+   "id": "11.01",
+   "provinceId": "11",
+   "name": "Kabupaten Aceh Selatan"
+  },
+  {
+   "id": "11.02",
+   "provinceId": "11",
+   "name": "Kabupaten Aceh Tenggara"
+  },
+  {
+   "id": "11.03",
+   "provinceId": "11",
+   "name": "Kabupaten Aceh Timur"
+  },
+  {
+   "id": "11.04",
+   "provinceId": "11",
+   "name": "Kabupaten Aceh Tengah"
+  },
+  {
+   "id": "11.05",
+   "provinceId": "11",
+   "name": "Kabupaten Aceh Barat"
+  },
+  {
+   "id": "11.06",
+   "provinceId": "11",
+   "name": "Kabupaten Aceh Besar"
+  },
+  {
+   "id": "11.07",
+   "provinceId": "11",
+   "name": "Kabupaten Pidie"
+  },
+  {
+   "id": "11.08",
+   "provinceId": "11",
+   "name": "Kabupaten Aceh Utara"
+  },
+  {
+   "id": "11.09",
+   "provinceId": "11",
+   "name": "Kabupaten Simeulue"
+  },
+  {
+   "id": "11.10",
+   "provinceId": "11",
+   "name": "Kabupaten Aceh Singkil"
+  },
+  {
+   "id": "11.11",
+   "provinceId": "11",
+   "name": "Kabupaten Bireuen"
+  },
+  {
+   "id": "11.12",
+   "provinceId": "11",
+   "name": "Kabupaten Aceh Barat Daya"
+  },
+  {
+   "id": "11.13",
+   "provinceId": "11",
+   "name": "Kabupaten Gayo Lues"
+  },
+  {
+   "id": "11.14",
+   "provinceId": "11",
+   "name": "Kabupaten Aceh Jaya"
+  },
+  {
+   "id": "11.15",
+   "provinceId": "11",
+   "name": "Kabupaten Nagan Raya"
+  },
+  {
+   "id": "11.16",
+   "provinceId": "11",
+   "name": "Kabupaten Aceh Tamiang"
+  },
+  {
+   "id": "11.17",
+   "provinceId": "11",
+   "name": "Kabupaten Bener Meriah"
+  },
+  {
+   "id": "11.18",
+   "provinceId": "11",
+   "name": "Kabupaten Pidie Jaya"
+  },
+  {
+   "id": "11.71",
+   "provinceId": "11",
+   "name": "Kota Banda Aceh"
+  },
+  {
+   "id": "11.72",
+   "provinceId": "11",
+   "name": "Kota Sabang"
+  },
+  {
+   "id": "11.73",
+   "provinceId": "11",
+   "name": "Kota Lhokseumawe"
+  },
+  {
+   "id": "11.74",
+   "provinceId": "11",
+   "name": "Kota Langsa"
+  },
+  {
+   "id": "11.75",
+   "provinceId": "11",
+   "name": "Kota Subulussalam"
+  },
+  {
+   "id": "12.01",
+   "provinceId": "12",
+   "name": "Kabupaten Tapanuli Tengah"
+  },
+  {
+   "id": "12.02",
+   "provinceId": "12",
+   "name": "Kabupaten Tapanuli Utara"
+  },
+  {
+   "id": "12.03",
+   "provinceId": "12",
+   "name": "Kabupaten Tapanuli Selatan"
+  },
+  {
+   "id": "12.04",
+   "provinceId": "12",
+   "name": "Kabupaten Nias"
+  },
+  {
+   "id": "12.05",
+   "provinceId": "12",
+   "name": "Kabupaten Langkat"
+  },
+  {
+   "id": "12.06",
+   "provinceId": "12",
+   "name": "Kabupaten Karo"
+  },
+  {
+   "id": "12.07",
+   "provinceId": "12",
+   "name": "Kabupaten Deli Serdang"
+  },
+  {
+   "id": "12.08",
+   "provinceId": "12",
+   "name": "Kabupaten Simalungun"
+  },
+  {
+   "id": "12.09",
+   "provinceId": "12",
+   "name": "Kabupaten Asahan"
+  },
+  {
+   "id": "12.10",
+   "provinceId": "12",
+   "name": "Kabupaten Labuhanbatu"
+  },
+  {
+   "id": "12.11",
+   "provinceId": "12",
+   "name": "Kabupaten Dairi"
+  },
+  {
+   "id": "12.12",
+   "provinceId": "12",
+   "name": "Kabupaten Toba"
+  },
+  {
+   "id": "12.13",
+   "provinceId": "12",
+   "name": "Kabupaten Mandailing Natal"
+  },
+  {
+   "id": "12.14",
+   "provinceId": "12",
+   "name": "Kabupaten Nias Selatan"
+  },
+  {
+   "id": "12.15",
+   "provinceId": "12",
+   "name": "Kabupaten Pakpak Bharat"
+  },
+  {
+   "id": "12.16",
+   "provinceId": "12",
+   "name": "Kabupaten Humbang Hasundutan"
+  },
+  {
+   "id": "12.17",
+   "provinceId": "12",
+   "name": "Kabupaten Samosir"
+  },
+  {
+   "id": "12.18",
+   "provinceId": "12",
+   "name": "Kabupaten Serdang Bedagai"
+  },
+  {
+   "id": "12.19",
+   "provinceId": "12",
+   "name": "Kabupaten Batu Bara"
+  },
+  {
+   "id": "12.20",
+   "provinceId": "12",
+   "name": "Kabupaten Padang Lawas Utara"
+  },
+  {
+   "id": "12.21",
+   "provinceId": "12",
+   "name": "Kabupaten Padang Lawas"
+  },
+  {
+   "id": "12.22",
+   "provinceId": "12",
+   "name": "Kabupaten Labuhanbatu Selatan"
+  },
+  {
+   "id": "12.23",
+   "provinceId": "12",
+   "name": "Kabupaten Labuhanbatu Utara"
+  },
+  {
+   "id": "12.24",
+   "provinceId": "12",
+   "name": "Kabupaten Nias Utara"
+  },
+  {
+   "id": "12.25",
+   "provinceId": "12",
+   "name": "Kabupaten Nias Barat"
+  },
+  {
+   "id": "12.71",
+   "provinceId": "12",
+   "name": "Kota Medan"
+  },
+  {
+   "id": "12.72",
+   "provinceId": "12",
+   "name": "Kota Pematangsiantar"
+  },
+  {
+   "id": "12.73",
+   "provinceId": "12",
+   "name": "Kota Sibolga"
+  },
+  {
+   "id": "12.74",
+   "provinceId": "12",
+   "name": "Kota Tanjungbalai"
+  },
+  {
+   "id": "12.75",
+   "provinceId": "12",
+   "name": "Kota Binjai"
+  },
+  {
+   "id": "12.76",
+   "provinceId": "12",
+   "name": "Kota Tebing Tinggi"
+  },
+  {
+   "id": "12.77",
+   "provinceId": "12",
+   "name": "Kota Padangsidimpuan"
+  },
+  {
+   "id": "12.78",
+   "provinceId": "12",
+   "name": "Kota Gunungsitoli"
+  },
+  {
+   "id": "13.01",
+   "provinceId": "13",
+   "name": "Kabupaten Pesisir Selatan"
+  },
+  {
+   "id": "13.02",
+   "provinceId": "13",
+   "name": "Kabupaten Solok"
+  },
+  {
+   "id": "13.03",
+   "provinceId": "13",
+   "name": "Kabupaten Sijunjung"
+  },
+  {
+   "id": "13.04",
+   "provinceId": "13",
+   "name": "Kabupaten Tanah Datar"
+  },
+  {
+   "id": "13.05",
+   "provinceId": "13",
+   "name": "Kabupaten Padang Pariaman"
+  },
+  {
+   "id": "13.06",
+   "provinceId": "13",
+   "name": "Kabupaten Agam"
+  },
+  {
+   "id": "13.07",
+   "provinceId": "13",
+   "name": "Kabupaten Lima Puluh Kota"
+  },
+  {
+   "id": "13.08",
+   "provinceId": "13",
+   "name": "Kabupaten Pasaman"
+  },
+  {
+   "id": "13.09",
+   "provinceId": "13",
+   "name": "Kabupaten Kepulauan Mentawai"
+  },
+  {
+   "id": "13.10",
+   "provinceId": "13",
+   "name": "Kabupaten Dharmasraya"
+  },
+  {
+   "id": "13.11",
+   "provinceId": "13",
+   "name": "Kabupaten Solok Selatan"
+  },
+  {
+   "id": "13.12",
+   "provinceId": "13",
+   "name": "Kabupaten Pasaman Barat"
+  },
+  {
+   "id": "13.71",
+   "provinceId": "13",
+   "name": "Kota Padang"
+  },
+  {
+   "id": "13.72",
+   "provinceId": "13",
+   "name": "Kota Solok"
+  },
+  {
+   "id": "13.73",
+   "provinceId": "13",
+   "name": "Kota Sawahlunto"
+  },
+  {
+   "id": "13.74",
+   "provinceId": "13",
+   "name": "Kota Padang Panjang"
+  },
+  {
+   "id": "13.75",
+   "provinceId": "13",
+   "name": "Kota Bukittinggi"
+  },
+  {
+   "id": "13.76",
+   "provinceId": "13",
+   "name": "Kota Payakumbuh"
+  },
+  {
+   "id": "13.77",
+   "provinceId": "13",
+   "name": "Kota Pariaman"
+  },
+  {
+   "id": "14.01",
+   "provinceId": "14",
+   "name": "Kabupaten Kampar"
+  },
+  {
+   "id": "14.02",
+   "provinceId": "14",
+   "name": "Kabupaten Indragiri Hulu"
+  },
+  {
+   "id": "14.03",
+   "provinceId": "14",
+   "name": "Kabupaten Bengkalis"
+  },
+  {
+   "id": "14.04",
+   "provinceId": "14",
+   "name": "Kabupaten Indragiri Hilir"
+  },
+  {
+   "id": "14.05",
+   "provinceId": "14",
+   "name": "Kabupaten Pelalawan"
+  },
+  {
+   "id": "14.06",
+   "provinceId": "14",
+   "name": "Kabupaten Rokan Hulu"
+  },
+  {
+   "id": "14.07",
+   "provinceId": "14",
+   "name": "Kabupaten Rokan Hilir"
+  },
+  {
+   "id": "14.08",
+   "provinceId": "14",
+   "name": "Kabupaten Siak"
+  },
+  {
+   "id": "14.09",
+   "provinceId": "14",
+   "name": "Kabupaten Kuantan Singingi"
+  },
+  {
+   "id": "14.10",
+   "provinceId": "14",
+   "name": "Kabupaten Kepulauan Meranti"
+  },
+  {
+   "id": "14.71",
+   "provinceId": "14",
+   "name": "Kota Pekanbaru"
+  },
+  {
+   "id": "14.72",
+   "provinceId": "14",
+   "name": "Kota Dumai"
+  },
+  {
+   "id": "15.01",
+   "provinceId": "15",
+   "name": "Kabupaten Kerinci"
+  },
+  {
+   "id": "15.02",
+   "provinceId": "15",
+   "name": "Kabupaten Merangin"
+  },
+  {
+   "id": "15.03",
+   "provinceId": "15",
+   "name": "Kabupaten Sarolangun"
+  },
+  {
+   "id": "15.04",
+   "provinceId": "15",
+   "name": "Kabupaten Batanghari"
+  },
+  {
+   "id": "15.05",
+   "provinceId": "15",
+   "name": "Kabupaten Muaro Jambi"
+  },
+  {
+   "id": "15.06",
+   "provinceId": "15",
+   "name": "Kabupaten Tanjung Jabung Barat"
+  },
+  {
+   "id": "15.07",
+   "provinceId": "15",
+   "name": "Kabupaten Tanjung Jabung Timur"
+  },
+  {
+   "id": "15.08",
+   "provinceId": "15",
+   "name": "Kabupaten Bungo"
+  },
+  {
+   "id": "15.09",
+   "provinceId": "15",
+   "name": "Kabupaten Tebo"
+  },
+  {
+   "id": "15.71",
+   "provinceId": "15",
+   "name": "Kota Jambi"
+  },
+  {
+   "id": "15.72",
+   "provinceId": "15",
+   "name": "Kota Sungai Penuh"
+  },
+  {
+   "id": "16.01",
+   "provinceId": "16",
+   "name": "Kabupaten Ogan Komering Ulu"
+  },
+  {
+   "id": "16.02",
+   "provinceId": "16",
+   "name": "Kabupaten Ogan Komering Ilir"
+  },
+  {
+   "id": "16.03",
+   "provinceId": "16",
+   "name": "Kabupaten Muara Enim"
+  },
+  {
+   "id": "16.04",
+   "provinceId": "16",
+   "name": "Kabupaten Lahat"
+  },
+  {
+   "id": "16.05",
+   "provinceId": "16",
+   "name": "Kabupaten Musi Rawas"
+  },
+  {
+   "id": "16.06",
+   "provinceId": "16",
+   "name": "Kabupaten Musi Banyuasin"
+  },
+  {
+   "id": "16.07",
+   "provinceId": "16",
+   "name": "Kabupaten Banyuasin"
+  },
+  {
+   "id": "16.08",
+   "provinceId": "16",
+   "name": "Kabupaten Ogan Komering Ulu Timur"
+  },
+  {
+   "id": "16.09",
+   "provinceId": "16",
+   "name": "Kabupaten Ogan Komering Ulu Selatan"
+  },
+  {
+   "id": "16.10",
+   "provinceId": "16",
+   "name": "Kabupaten Ogan Ilir"
+  },
+  {
+   "id": "16.11",
+   "provinceId": "16",
+   "name": "Kabupaten Empat Lawang"
+  },
+  {
+   "id": "16.12",
+   "provinceId": "16",
+   "name": "Kabupaten Penukal Abab Lematang Ilir"
+  },
+  {
+   "id": "16.13",
+   "provinceId": "16",
+   "name": "Kabupaten Musi Rawas Utara"
+  },
+  {
+   "id": "16.71",
+   "provinceId": "16",
+   "name": "Kota Palembang"
+  },
+  {
+   "id": "16.72",
+   "provinceId": "16",
+   "name": "Kota Pagar Alam"
+  },
+  {
+   "id": "16.73",
+   "provinceId": "16",
+   "name": "Kota Lubuk Linggau"
+  },
+  {
+   "id": "16.74",
+   "provinceId": "16",
+   "name": "Kota Prabumulih"
+  },
+  {
+   "id": "17.01",
+   "provinceId": "17",
+   "name": "Kabupaten Bengkulu Selatan"
+  },
+  {
+   "id": "17.02",
+   "provinceId": "17",
+   "name": "Kabupaten Rejang Lebong"
+  },
+  {
+   "id": "17.03",
+   "provinceId": "17",
+   "name": "Kabupaten Bengkulu Utara"
+  },
+  {
+   "id": "17.04",
+   "provinceId": "17",
+   "name": "Kabupaten Kaur"
+  },
+  {
+   "id": "17.05",
+   "provinceId": "17",
+   "name": "Kabupaten Seluma"
+  },
+  {
+   "id": "17.06",
+   "provinceId": "17",
+   "name": "Kabupaten Mukomuko"
+  },
+  {
+   "id": "17.07",
+   "provinceId": "17",
+   "name": "Kabupaten Lebong"
+  },
+  {
+   "id": "17.08",
+   "provinceId": "17",
+   "name": "Kabupaten Kepahiang"
+  },
+  {
+   "id": "17.09",
+   "provinceId": "17",
+   "name": "Kabupaten Bengkulu Tengah"
+  },
+  {
+   "id": "17.71",
+   "provinceId": "17",
+   "name": "Kota Bengkulu"
+  },
+  {
+   "id": "18.01",
+   "provinceId": "18",
+   "name": "Kabupaten Lampung Selatan"
+  },
+  {
+   "id": "18.02",
+   "provinceId": "18",
+   "name": "Kabupaten Lampung Tengah"
+  },
+  {
+   "id": "18.03",
+   "provinceId": "18",
+   "name": "Kabupaten Lampung Utara"
+  },
+  {
+   "id": "18.04",
+   "provinceId": "18",
+   "name": "Kabupaten Lampung Barat"
+  },
+  {
+   "id": "18.05",
+   "provinceId": "18",
+   "name": "Kabupaten Tulang Bawang"
+  },
+  {
+   "id": "18.06",
+   "provinceId": "18",
+   "name": "Kabupaten Tanggamus"
+  },
+  {
+   "id": "18.07",
+   "provinceId": "18",
+   "name": "Kabupaten Lampung Timur"
+  },
+  {
+   "id": "18.08",
+   "provinceId": "18",
+   "name": "Kabupaten Way Kanan"
+  },
+  {
+   "id": "18.09",
+   "provinceId": "18",
+   "name": "Kabupaten Pesawaran"
+  },
+  {
+   "id": "18.10",
+   "provinceId": "18",
+   "name": "Kabupaten Pringsewu"
+  },
+  {
+   "id": "18.11",
+   "provinceId": "18",
+   "name": "Kabupaten Mesuji"
+  },
+  {
+   "id": "18.12",
+   "provinceId": "18",
+   "name": "Kabupaten Tulang Bawang Barat"
+  },
+  {
+   "id": "18.13",
+   "provinceId": "18",
+   "name": "Kabupaten Pesisir Barat"
+  },
+  {
+   "id": "18.71",
+   "provinceId": "18",
+   "name": "Kota Bandar Lampung"
+  },
+  {
+   "id": "18.72",
+   "provinceId": "18",
+   "name": "Kota Metro"
+  },
+  {
+   "id": "19.01",
+   "provinceId": "19",
+   "name": "Kabupaten Bangka"
+  },
+  {
+   "id": "19.02",
+   "provinceId": "19",
+   "name": "Kabupaten Belitung"
+  },
+  {
+   "id": "19.03",
+   "provinceId": "19",
+   "name": "Kabupaten Bangka Selatan"
+  },
+  {
+   "id": "19.04",
+   "provinceId": "19",
+   "name": "Kabupaten Bangka Tengah"
+  },
+  {
+   "id": "19.05",
+   "provinceId": "19",
+   "name": "Kabupaten Bangka Barat"
+  },
+  {
+   "id": "19.06",
+   "provinceId": "19",
+   "name": "Kabupaten Belitung Timur"
+  },
+  {
+   "id": "19.71",
+   "provinceId": "19",
+   "name": "Kota Pangkal Pinang"
+  },
+  {
+   "id": "21.01",
+   "provinceId": "21",
+   "name": "Kabupaten Bintan"
+  },
+  {
+   "id": "21.02",
+   "provinceId": "21",
+   "name": "Kabupaten Karimun"
+  },
+  {
+   "id": "21.03",
+   "provinceId": "21",
+   "name": "Kabupaten Natuna"
+  },
+  {
+   "id": "21.04",
+   "provinceId": "21",
+   "name": "Kabupaten Lingga"
+  },
+  {
+   "id": "21.05",
+   "provinceId": "21",
+   "name": "Kabupaten Kepulauan Anambas"
+  },
+  {
+   "id": "21.71",
+   "provinceId": "21",
+   "name": "Kota Batam"
+  },
+  {
+   "id": "21.72",
+   "provinceId": "21",
+   "name": "Kota Tanjung Pinang"
+  },
+  {
+   "id": "31.01",
+   "provinceId": "31",
+   "name": "Kabupaten Administrasi Kepulauan Seribu"
+  },
+  {
+   "id": "31.71",
+   "provinceId": "31",
+   "name": "Kota Administrasi Jakarta Pusat"
+  },
+  {
+   "id": "31.72",
+   "provinceId": "31",
+   "name": "Kota Administrasi Jakarta Utara "
+  },
+  {
+   "id": "31.73",
+   "provinceId": "31",
+   "name": "Kota Administrasi Jakarta Barat"
+  },
+  {
+   "id": "31.74",
+   "provinceId": "31",
+   "name": "Kota Administrasi Jakarta Selatan"
+  },
+  {
+   "id": "31.75",
+   "provinceId": "31",
+   "name": "Kota Administrasi Jakarta Timur"
+  },
+  {
+   "id": "32.01",
+   "provinceId": "32",
+   "name": "Kabupaten Bogor"
+  },
+  {
+   "id": "32.02",
+   "provinceId": "32",
+   "name": "Kabupaten Sukabumi"
+  },
+  {
+   "id": "32.03",
+   "provinceId": "32",
+   "name": "Kabupaten Cianjur"
+  },
+  {
+   "id": "32.04",
+   "provinceId": "32",
+   "name": "Kabupaten Bandung"
+  },
+  {
+   "id": "32.05",
+   "provinceId": "32",
+   "name": "Kabupaten Garut"
+  },
+  {
+   "id": "32.06",
+   "provinceId": "32",
+   "name": "Kabupaten Tasikmalaya"
+  },
+  {
+   "id": "32.07",
+   "provinceId": "32",
+   "name": "Kabupaten Ciamis"
+  },
+  {
+   "id": "32.08",
+   "provinceId": "32",
+   "name": "Kabupaten Kuningan"
+  },
+  {
+   "id": "32.09",
+   "provinceId": "32",
+   "name": "Kabupaten Cirebon"
+  },
+  {
+   "id": "32.10",
+   "provinceId": "32",
+   "name": "Kabupaten Majalengka"
+  },
+  {
+   "id": "32.11",
+   "provinceId": "32",
+   "name": "Kabupaten Sumedang"
+  },
+  {
+   "id": "32.12",
+   "provinceId": "32",
+   "name": "Kabupaten Indramayu"
+  },
+  {
+   "id": "32.13",
+   "provinceId": "32",
+   "name": "Kabupaten Subang"
+  },
+  {
+   "id": "32.14",
+   "provinceId": "32",
+   "name": "Kabupaten Purwakarta"
+  },
+  {
+   "id": "32.15",
+   "provinceId": "32",
+   "name": "Kabupaten Karawang"
+  },
+  {
+   "id": "32.16",
+   "provinceId": "32",
+   "name": "Kabupaten Bekasi"
+  },
+  {
+   "id": "32.17",
+   "provinceId": "32",
+   "name": "Kabupaten Bandung Barat"
+  },
+  {
+   "id": "32.18",
+   "provinceId": "32",
+   "name": "Kabupaten Pangandaran"
+  },
+  {
+   "id": "32.71",
+   "provinceId": "32",
+   "name": "Kota Bogor"
+  },
+  {
+   "id": "32.72",
+   "provinceId": "32",
+   "name": "Kota Sukabumi"
+  },
+  {
+   "id": "32.73",
+   "provinceId": "32",
+   "name": "Kota Bandung"
+  },
+  {
+   "id": "32.74",
+   "provinceId": "32",
+   "name": "Kota Cirebon"
+  },
+  {
+   "id": "32.75",
+   "provinceId": "32",
+   "name": "Kota Bekasi"
+  },
+  {
+   "id": "32.76",
+   "provinceId": "32",
+   "name": "Kota Depok"
+  },
+  {
+   "id": "32.77",
+   "provinceId": "32",
+   "name": "Kota Cimahi"
+  },
+  {
+   "id": "32.78",
+   "provinceId": "32",
+   "name": "Kota Tasikmalaya"
+  },
+  {
+   "id": "32.79",
+   "provinceId": "32",
+   "name": "Kota Banjar"
+  },
+  {
+   "id": "33.01",
+   "provinceId": "33",
+   "name": "Kabupaten Cilacap"
+  },
+  {
+   "id": "33.02",
+   "provinceId": "33",
+   "name": "Kabupaten Banyumas"
+  },
+  {
+   "id": "33.03",
+   "provinceId": "33",
+   "name": "Kabupaten Purbalingga"
+  },
+  {
+   "id": "33.04",
+   "provinceId": "33",
+   "name": "Kabupaten Banjarnegara"
+  },
+  {
+   "id": "33.05",
+   "provinceId": "33",
+   "name": "Kabupaten Kebumen"
+  },
+  {
+   "id": "33.06",
+   "provinceId": "33",
+   "name": "Kabupaten Purworejo"
+  },
+  {
+   "id": "33.07",
+   "provinceId": "33",
+   "name": "Kabupaten Wonosobo"
+  },
+  {
+   "id": "33.08",
+   "provinceId": "33",
+   "name": "Kabupaten Magelang"
+  },
+  {
+   "id": "33.09",
+   "provinceId": "33",
+   "name": "Kabupaten Boyolali"
+  },
+  {
+   "id": "33.10",
+   "provinceId": "33",
+   "name": "Kabupaten Klaten"
+  },
+  {
+   "id": "33.11",
+   "provinceId": "33",
+   "name": "Kabupaten Sukoharjo"
+  },
+  {
+   "id": "33.12",
+   "provinceId": "33",
+   "name": "Kabupaten Wonogiri"
+  },
+  {
+   "id": "33.13",
+   "provinceId": "33",
+   "name": "Kabupaten Karanganyar"
+  },
+  {
+   "id": "33.14",
+   "provinceId": "33",
+   "name": "Kabupaten Sragen"
+  },
+  {
+   "id": "33.15",
+   "provinceId": "33",
+   "name": "Kabupaten Grobogan"
+  },
+  {
+   "id": "33.16",
+   "provinceId": "33",
+   "name": "Kabupaten Blora"
+  },
+  {
+   "id": "33.17",
+   "provinceId": "33",
+   "name": "Kabupaten Rembang"
+  },
+  {
+   "id": "33.18",
+   "provinceId": "33",
+   "name": "Kabupaten Pati"
+  },
+  {
+   "id": "33.19",
+   "provinceId": "33",
+   "name": "Kabupaten Kudus"
+  },
+  {
+   "id": "33.20",
+   "provinceId": "33",
+   "name": "Kabupaten Jepara"
+  },
+  {
+   "id": "33.21",
+   "provinceId": "33",
+   "name": "Kabupaten Demak"
+  },
+  {
+   "id": "33.22",
+   "provinceId": "33",
+   "name": "Kabupaten Semarang"
+  },
+  {
+   "id": "33.23",
+   "provinceId": "33",
+   "name": "Kabupaten Temanggung"
+  },
+  {
+   "id": "33.24",
+   "provinceId": "33",
+   "name": "Kabupaten Kendal"
+  },
+  {
+   "id": "33.25",
+   "provinceId": "33",
+   "name": "Kabupaten Batang"
+  },
+  {
+   "id": "33.26",
+   "provinceId": "33",
+   "name": "Kabupaten Pekalongan"
+  },
+  {
+   "id": "33.27",
+   "provinceId": "33",
+   "name": "Kabupaten Pemalang"
+  },
+  {
+   "id": "33.28",
+   "provinceId": "33",
+   "name": "Kabupaten Tegal"
+  },
+  {
+   "id": "33.29",
+   "provinceId": "33",
+   "name": "Kabupaten Brebes"
+  },
+  {
+   "id": "33.71",
+   "provinceId": "33",
+   "name": "Kota Magelang"
+  },
+  {
+   "id": "33.72",
+   "provinceId": "33",
+   "name": "Kota Surakarta"
+  },
+  {
+   "id": "33.73",
+   "provinceId": "33",
+   "name": "Kota Salatiga"
+  },
+  {
+   "id": "33.74",
+   "provinceId": "33",
+   "name": "Kota Semarang"
+  },
+  {
+   "id": "33.75",
+   "provinceId": "33",
+   "name": "Kota Pekalongan"
+  },
+  {
+   "id": "33.76",
+   "provinceId": "33",
+   "name": "Kota Tegal"
+  },
+  {
+   "id": "34.01",
+   "provinceId": "34",
+   "name": "Kabupaten Kulon Progo"
+  },
+  {
+   "id": "34.02",
+   "provinceId": "34",
+   "name": "Kabupaten Bantul"
+  },
+  {
+   "id": "34.03",
+   "provinceId": "34",
+   "name": "Kabupaten Gunungkidul"
+  },
+  {
+   "id": "34.04",
+   "provinceId": "34",
+   "name": "Kabupaten Sleman"
+  },
+  {
+   "id": "34.71",
+   "provinceId": "34",
+   "name": "Kota Yogyakarta"
+  },
+  {
+   "id": "35.01",
+   "provinceId": "35",
+   "name": "Kabupaten Pacitan"
+  },
+  {
+   "id": "35.02",
+   "provinceId": "35",
+   "name": "Kabupaten Ponorogo"
+  },
+  {
+   "id": "35.03",
+   "provinceId": "35",
+   "name": "Kabupaten Trenggalek"
+  },
+  {
+   "id": "35.04",
+   "provinceId": "35",
+   "name": "Kabupaten Tulungagung"
+  },
+  {
+   "id": "35.05",
+   "provinceId": "35",
+   "name": "Kabupaten Blitar"
+  },
+  {
+   "id": "35.06",
+   "provinceId": "35",
+   "name": "Kabupaten Kediri"
+  },
+  {
+   "id": "35.07",
+   "provinceId": "35",
+   "name": "Kabupaten Malang"
+  },
+  {
+   "id": "35.08",
+   "provinceId": "35",
+   "name": "Kabupaten Lumajang"
+  },
+  {
+   "id": "35.09",
+   "provinceId": "35",
+   "name": "Kabupaten Jember"
+  },
+  {
+   "id": "35.10",
+   "provinceId": "35",
+   "name": "Kabupaten Banyuwangi"
+  },
+  {
+   "id": "35.11",
+   "provinceId": "35",
+   "name": "Kabupaten Bondowoso"
+  },
+  {
+   "id": "35.12",
+   "provinceId": "35",
+   "name": "Kabupaten Situbondo"
+  },
+  {
+   "id": "35.13",
+   "provinceId": "35",
+   "name": "Kabupaten Probolinggo"
+  },
+  {
+   "id": "35.14",
+   "provinceId": "35",
+   "name": "Kabupaten Pasuruan"
+  },
+  {
+   "id": "35.15",
+   "provinceId": "35",
+   "name": "Kabupaten Sidoarjo"
+  },
+  {
+   "id": "35.16",
+   "provinceId": "35",
+   "name": "Kabupaten Mojokerto"
+  },
+  {
+   "id": "35.17",
+   "provinceId": "35",
+   "name": "Kabupaten Jombang"
+  },
+  {
+   "id": "35.18",
+   "provinceId": "35",
+   "name": "Kabupaten Nganjuk"
+  },
+  {
+   "id": "35.19",
+   "provinceId": "35",
+   "name": "Kabupaten Madiun"
+  },
+  {
+   "id": "35.20",
+   "provinceId": "35",
+   "name": "Kabupaten Magetan"
+  },
+  {
+   "id": "35.21",
+   "provinceId": "35",
+   "name": "Kabupaten Ngawi"
+  },
+  {
+   "id": "35.22",
+   "provinceId": "35",
+   "name": "Kabupaten Bojonegoro"
+  },
+  {
+   "id": "35.23",
+   "provinceId": "35",
+   "name": "Kabupaten Tuban"
+  },
+  {
+   "id": "35.24",
+   "provinceId": "35",
+   "name": "Kabupaten Lamongan"
+  },
+  {
+   "id": "35.25",
+   "provinceId": "35",
+   "name": "Kabupaten Gresik"
+  },
+  {
+   "id": "35.26",
+   "provinceId": "35",
+   "name": "Kabupaten Bangkalan"
+  },
+  {
+   "id": "35.27",
+   "provinceId": "35",
+   "name": "Kabupaten Sampang"
+  },
+  {
+   "id": "35.28",
+   "provinceId": "35",
+   "name": "Kabupaten Pamekasan"
+  },
+  {
+   "id": "35.29",
+   "provinceId": "35",
+   "name": "Kabupaten Sumenep"
+  },
+  {
+   "id": "35.71",
+   "provinceId": "35",
+   "name": "Kota Kediri"
+  },
+  {
+   "id": "35.72",
+   "provinceId": "35",
+   "name": "Kota Blitar"
+  },
+  {
+   "id": "35.73",
+   "provinceId": "35",
+   "name": "Kota Malang"
+  },
+  {
+   "id": "35.74",
+   "provinceId": "35",
+   "name": "Kota Probolinggo"
+  },
+  {
+   "id": "35.75",
+   "provinceId": "35",
+   "name": "Kota Pasuruan"
+  },
+  {
+   "id": "35.76",
+   "provinceId": "35",
+   "name": "Kota Mojokerto"
+  },
+  {
+   "id": "35.77",
+   "provinceId": "35",
+   "name": "Kota Madiun"
+  },
+  {
+   "id": "35.78",
+   "provinceId": "35",
+   "name": "Kota Surabaya"
+  },
+  {
+   "id": "35.79",
+   "provinceId": "35",
+   "name": "Kota Batu"
+  },
+  {
+   "id": "36.01",
+   "provinceId": "36",
+   "name": "Kabupaten Pandeglang"
+  },
+  {
+   "id": "36.02",
+   "provinceId": "36",
+   "name": "Kabupaten Lebak"
+  },
+  {
+   "id": "36.03",
+   "provinceId": "36",
+   "name": "Kabupaten Tangerang"
+  },
+  {
+   "id": "36.04",
+   "provinceId": "36",
+   "name": "Kabupaten Serang"
+  },
+  {
+   "id": "36.71",
+   "provinceId": "36",
+   "name": "Kota Tangerang"
+  },
+  {
+   "id": "36.72",
+   "provinceId": "36",
+   "name": "Kota Cilegon"
+  },
+  {
+   "id": "36.73",
+   "provinceId": "36",
+   "name": "Kota Serang"
+  },
+  {
+   "id": "36.74",
+   "provinceId": "36",
+   "name": "Kota Tangerang Selatan"
+  },
+  {
+   "id": "51.01",
+   "provinceId": "51",
+   "name": "Kabupaten Jembrana"
+  },
+  {
+   "id": "51.02",
+   "provinceId": "51",
+   "name": "Kabupaten Tabanan"
+  },
+  {
+   "id": "51.03",
+   "provinceId": "51",
+   "name": "Kabupaten Badung"
+  },
+  {
+   "id": "51.04",
+   "provinceId": "51",
+   "name": "Kabupaten Gianyar"
+  },
+  {
+   "id": "51.05",
+   "provinceId": "51",
+   "name": "Kabupaten Klungkung"
+  },
+  {
+   "id": "51.06",
+   "provinceId": "51",
+   "name": "Kabupaten Bangli"
+  },
+  {
+   "id": "51.07",
+   "provinceId": "51",
+   "name": "Kabupaten Karangasem"
+  },
+  {
+   "id": "51.08",
+   "provinceId": "51",
+   "name": "Kabupaten Buleleng"
+  },
+  {
+   "id": "51.71",
+   "provinceId": "51",
+   "name": "Kota Denpasar"
+  },
+  {
+   "id": "52.01",
+   "provinceId": "52",
+   "name": "Kabupaten Lombok Barat"
+  },
+  {
+   "id": "52.02",
+   "provinceId": "52",
+   "name": "Kabupaten Lombok Tengah"
+  },
+  {
+   "id": "52.03",
+   "provinceId": "52",
+   "name": "Kabupaten Lombok Timur"
+  },
+  {
+   "id": "52.04",
+   "provinceId": "52",
+   "name": "Kabupaten Sumbawa"
+  },
+  {
+   "id": "52.05",
+   "provinceId": "52",
+   "name": "Kabupaten Dompu"
+  },
+  {
+   "id": "52.06",
+   "provinceId": "52",
+   "name": "Kabupaten Bima"
+  },
+  {
+   "id": "52.07",
+   "provinceId": "52",
+   "name": "Kabupaten Sumbawa Barat"
+  },
+  {
+   "id": "52.08",
+   "provinceId": "52",
+   "name": "Kabupaten Lombok Utara"
+  },
+  {
+   "id": "52.71",
+   "provinceId": "52",
+   "name": "Kota Mataram"
+  },
+  {
+   "id": "52.72",
+   "provinceId": "52",
+   "name": "Kota Bima"
+  },
+  {
+   "id": "53.01",
+   "provinceId": "53",
+   "name": "Kabupaten Kupang"
+  },
+  {
+   "id": "53.02",
+   "provinceId": "53",
+   "name": "Kabupaten Timor Tengah Selatan"
+  },
+  {
+   "id": "53.03",
+   "provinceId": "53",
+   "name": "Kabupaten Timor Tengah Utara"
+  },
+  {
+   "id": "53.04",
+   "provinceId": "53",
+   "name": "Kabupaten Belu"
+  },
+  {
+   "id": "53.05",
+   "provinceId": "53",
+   "name": "Kabupaten Alor"
+  },
+  {
+   "id": "53.06",
+   "provinceId": "53",
+   "name": "Kabupaten Flores Timur"
+  },
+  {
+   "id": "53.07",
+   "provinceId": "53",
+   "name": "Kabupaten Sikka"
+  },
+  {
+   "id": "53.08",
+   "provinceId": "53",
+   "name": "Kabupaten Ende"
+  },
+  {
+   "id": "53.09",
+   "provinceId": "53",
+   "name": "Kabupaten Ngada"
+  },
+  {
+   "id": "53.10",
+   "provinceId": "53",
+   "name": "Kabupaten Manggarai"
+  },
+  {
+   "id": "53.11",
+   "provinceId": "53",
+   "name": "Kabupaten Sumba Timur"
+  },
+  {
+   "id": "53.12",
+   "provinceId": "53",
+   "name": "Kabupaten Sumba Barat"
+  },
+  {
+   "id": "53.13",
+   "provinceId": "53",
+   "name": "Kabupaten Lembata"
+  },
+  {
+   "id": "53.14",
+   "provinceId": "53",
+   "name": "Kabupaten Rote Ndao"
+  },
+  {
+   "id": "53.15",
+   "provinceId": "53",
+   "name": "Kabupaten Manggarai Barat"
+  },
+  {
+   "id": "53.16",
+   "provinceId": "53",
+   "name": "Kabupaten Nagekeo"
+  },
+  {
+   "id": "53.17",
+   "provinceId": "53",
+   "name": "Kabupaten Sumba Tengah"
+  },
+  {
+   "id": "53.18",
+   "provinceId": "53",
+   "name": "Kabupaten Sumba Barat Daya"
+  },
+  {
+   "id": "53.19",
+   "provinceId": "53",
+   "name": "Kabupaten Manggarai Timur"
+  },
+  {
+   "id": "53.20",
+   "provinceId": "53",
+   "name": "Kabupaten Sabu Raijua"
+  },
+  {
+   "id": "53.21",
+   "provinceId": "53",
+   "name": "Kabupaten Malaka"
+  },
+  {
+   "id": "53.71",
+   "provinceId": "53",
+   "name": "Kota Kupang"
+  },
+  {
+   "id": "61.01",
+   "provinceId": "61",
+   "name": "Kabupaten Sambas"
+  },
+  {
+   "id": "61.02",
+   "provinceId": "61",
+   "name": "Kabupaten Mempawah"
+  },
+  {
+   "id": "61.03",
+   "provinceId": "61",
+   "name": "Kabupaten Sanggau"
+  },
+  {
+   "id": "61.04",
+   "provinceId": "61",
+   "name": "Kabupaten Ketapang"
+  },
+  {
+   "id": "61.05",
+   "provinceId": "61",
+   "name": "Kabupaten Sintang"
+  },
+  {
+   "id": "61.06",
+   "provinceId": "61",
+   "name": "Kabupaten Kapuas Hulu"
+  },
+  {
+   "id": "61.07",
+   "provinceId": "61",
+   "name": "Kabupaten Bengkayang"
+  },
+  {
+   "id": "61.08",
+   "provinceId": "61",
+   "name": "Kabupaten Landak"
+  },
+  {
+   "id": "61.09",
+   "provinceId": "61",
+   "name": "Kabupaten Sekadau"
+  },
+  {
+   "id": "61.10",
+   "provinceId": "61",
+   "name": "Kabupaten Melawi"
+  },
+  {
+   "id": "61.11",
+   "provinceId": "61",
+   "name": "Kabupaten Kayong Utara"
+  },
+  {
+   "id": "61.12",
+   "provinceId": "61",
+   "name": "Kabupaten Kubu Raya"
+  },
+  {
+   "id": "61.71",
+   "provinceId": "61",
+   "name": "Kota Pontianak"
+  },
+  {
+   "id": "61.72",
+   "provinceId": "61",
+   "name": "Kota Singkawang"
+  },
+  {
+   "id": "62.01",
+   "provinceId": "62",
+   "name": "Kabupaten Kotawaringin Barat"
+  },
+  {
+   "id": "62.02",
+   "provinceId": "62",
+   "name": "Kabupaten Kotawaringin Timur"
+  },
+  {
+   "id": "62.03",
+   "provinceId": "62",
+   "name": "Kabupaten Kapuas"
+  },
+  {
+   "id": "62.04",
+   "provinceId": "62",
+   "name": "Kabupaten Barito Selatan"
+  },
+  {
+   "id": "62.05",
+   "provinceId": "62",
+   "name": "Kabupaten Barito Utara"
+  },
+  {
+   "id": "62.06",
+   "provinceId": "62",
+   "name": "Kabupaten Katingan"
+  },
+  {
+   "id": "62.07",
+   "provinceId": "62",
+   "name": "Kabupaten Seruyan"
+  },
+  {
+   "id": "62.08",
+   "provinceId": "62",
+   "name": "Kabupaten Sukamara"
+  },
+  {
+   "id": "62.09",
+   "provinceId": "62",
+   "name": "Kabupaten Lamandau"
+  },
+  {
+   "id": "62.10",
+   "provinceId": "62",
+   "name": "Kabupaten Gunung Mas"
+  },
+  {
+   "id": "62.11",
+   "provinceId": "62",
+   "name": "Kabupaten Pulang Pisau"
+  },
+  {
+   "id": "62.12",
+   "provinceId": "62",
+   "name": "Kabupaten Murung Raya"
+  },
+  {
+   "id": "62.13",
+   "provinceId": "62",
+   "name": "Kabupaten Barito Timur"
+  },
+  {
+   "id": "62.71",
+   "provinceId": "62",
+   "name": "Kota Palangkaraya"
+  },
+  {
+   "id": "63.01",
+   "provinceId": "63",
+   "name": "Kabupaten Tanah Laut"
+  },
+  {
+   "id": "63.02",
+   "provinceId": "63",
+   "name": "Kabupaten Kotabaru"
+  },
+  {
+   "id": "63.03",
+   "provinceId": "63",
+   "name": "Kabupaten Banjar"
+  },
+  {
+   "id": "63.04",
+   "provinceId": "63",
+   "name": "Kabupaten Barito Kuala"
+  },
+  {
+   "id": "63.05",
+   "provinceId": "63",
+   "name": "Kabupaten Tapin"
+  },
+  {
+   "id": "63.06",
+   "provinceId": "63",
+   "name": "Kabupaten Hulu Sungai Selatan"
+  },
+  {
+   "id": "63.07",
+   "provinceId": "63",
+   "name": "Kabupaten Hulu Sungai Tengah"
+  },
+  {
+   "id": "63.08",
+   "provinceId": "63",
+   "name": "Kabupaten Hulu Sungai Utara"
+  },
+  {
+   "id": "63.09",
+   "provinceId": "63",
+   "name": "Kabupaten Tabalong"
+  },
+  {
+   "id": "63.10",
+   "provinceId": "63",
+   "name": "Kabupaten Tanah Bumbu"
+  },
+  {
+   "id": "63.11",
+   "provinceId": "63",
+   "name": "Kabupaten Balangan"
+  },
+  {
+   "id": "63.71",
+   "provinceId": "63",
+   "name": "Kota Banjarmasin"
+  },
+  {
+   "id": "63.72",
+   "provinceId": "63",
+   "name": "Kota Banjarbaru"
+  },
+  {
+   "id": "64.01",
+   "provinceId": "64",
+   "name": "Kabupaten Paser"
+  },
+  {
+   "id": "64.02",
+   "provinceId": "64",
+   "name": "Kabupaten Kutai Kartanegara"
+  },
+  {
+   "id": "64.03",
+   "provinceId": "64",
+   "name": "Kabupaten Berau"
+  },
+  {
+   "id": "64.07",
+   "provinceId": "64",
+   "name": "Kabupaten Kutai Barat"
+  },
+  {
+   "id": "64.08",
+   "provinceId": "64",
+   "name": "Kabupaten Kutai Timur"
+  },
+  {
+   "id": "64.09",
+   "provinceId": "64",
+   "name": "Kabupaten Penajam Paser Utara"
+  },
+  {
+   "id": "64.11",
+   "provinceId": "64",
+   "name": "Kabupaten Mahakam Ulu"
+  },
+  {
+   "id": "64.71",
+   "provinceId": "64",
+   "name": "Kota Balikpapan"
+  },
+  {
+   "id": "64.72",
+   "provinceId": "64",
+   "name": "Kota Samarinda"
+  },
+  {
+   "id": "64.74",
+   "provinceId": "64",
+   "name": "Kota Bontang"
+  },
+  {
+   "id": "65.01",
+   "provinceId": "65",
+   "name": "Kabupaten Bulungan"
+  },
+  {
+   "id": "65.02",
+   "provinceId": "65",
+   "name": "Kabupaten Malinau"
+  },
+  {
+   "id": "65.03",
+   "provinceId": "65",
+   "name": "Kabupaten Nunukan"
+  },
+  {
+   "id": "65.04",
+   "provinceId": "65",
+   "name": "Kabupaten Tana Tidung"
+  },
+  {
+   "id": "65.71",
+   "provinceId": "65",
+   "name": "Kota Tarakan"
+  },
+  {
+   "id": "71.01",
+   "provinceId": "71",
+   "name": "Kabupaten Bolaang Mongondow"
+  },
+  {
+   "id": "71.02",
+   "provinceId": "71",
+   "name": "Kabupaten Minahasa"
+  },
+  {
+   "id": "71.03",
+   "provinceId": "71",
+   "name": "Kabupaten Kepulauan Sangihe"
+  },
+  {
+   "id": "71.04",
+   "provinceId": "71",
+   "name": "Kabupaten Kepulauan Talaud"
+  },
+  {
+   "id": "71.05",
+   "provinceId": "71",
+   "name": "Kabupaten Minahasa Selatan"
+  },
+  {
+   "id": "71.06",
+   "provinceId": "71",
+   "name": "Kabupaten Minahasa Utara"
+  },
+  {
+   "id": "71.07",
+   "provinceId": "71",
+   "name": "Kabupaten Minahasa Tenggara"
+  },
+  {
+   "id": "71.08",
+   "provinceId": "71",
+   "name": "Kabupaten Bolaang Mongondow Utara"
+  },
+  {
+   "id": "71.09",
+   "provinceId": "71",
+   "name": "Kabupaten Kep. Siau Tagulandang Biaro"
+  },
+  {
+   "id": "71.10",
+   "provinceId": "71",
+   "name": "Kabupaten Bolaang Mongondow Timur"
+  },
+  {
+   "id": "71.11",
+   "provinceId": "71",
+   "name": "Kabupaten Bolaang Mongondow Selatan"
+  },
+  {
+   "id": "71.71",
+   "provinceId": "71",
+   "name": "Kota Manado"
+  },
+  {
+   "id": "71.72",
+   "provinceId": "71",
+   "name": "Kota Bitung"
+  },
+  {
+   "id": "71.73",
+   "provinceId": "71",
+   "name": "Kota Tomohon"
+  },
+  {
+   "id": "71.74",
+   "provinceId": "71",
+   "name": "Kota Kotamobagu"
+  },
+  {
+   "id": "72.01",
+   "provinceId": "72",
+   "name": "Kabupaten Banggai"
+  },
+  {
+   "id": "72.02",
+   "provinceId": "72",
+   "name": "Kabupaten Poso"
+  },
+  {
+   "id": "72.03",
+   "provinceId": "72",
+   "name": "Kabupaten Donggala"
+  },
+  {
+   "id": "72.04",
+   "provinceId": "72",
+   "name": "Kabupaten Toli-Toli"
+  },
+  {
+   "id": "72.05",
+   "provinceId": "72",
+   "name": "Kabupaten Buol"
+  },
+  {
+   "id": "72.06",
+   "provinceId": "72",
+   "name": "Kabupaten Morowali"
+  },
+  {
+   "id": "72.07",
+   "provinceId": "72",
+   "name": "Kabupaten Banggai Kepulauan"
+  },
+  {
+   "id": "72.08",
+   "provinceId": "72",
+   "name": "Kabupaten Parigi Moutong"
+  },
+  {
+   "id": "72.09",
+   "provinceId": "72",
+   "name": "Kabupaten Tojo Una Una"
+  },
+  {
+   "id": "72.10",
+   "provinceId": "72",
+   "name": "Kabupaten Sigi"
+  },
+  {
+   "id": "72.11",
+   "provinceId": "72",
+   "name": "Kabupaten Banggai Laut"
+  },
+  {
+   "id": "72.12",
+   "provinceId": "72",
+   "name": "Kabupaten Morowali Utara"
+  },
+  {
+   "id": "72.71",
+   "provinceId": "72",
+   "name": "Kota Palu"
+  },
+  {
+   "id": "73.01",
+   "provinceId": "73",
+   "name": "Kabupaten Kepulauan Selayar"
+  },
+  {
+   "id": "73.02",
+   "provinceId": "73",
+   "name": "Kabupaten Bulukumba"
+  },
+  {
+   "id": "73.03",
+   "provinceId": "73",
+   "name": "Kabupaten Bantaeng"
+  },
+  {
+   "id": "73.04",
+   "provinceId": "73",
+   "name": "Kabupaten Jeneponto"
+  },
+  {
+   "id": "73.05",
+   "provinceId": "73",
+   "name": "Kabupaten Takalar"
+  },
+  {
+   "id": "73.06",
+   "provinceId": "73",
+   "name": "Kabupaten Gowa"
+  },
+  {
+   "id": "73.07",
+   "provinceId": "73",
+   "name": "Kabupaten Sinjai"
+  },
+  {
+   "id": "73.08",
+   "provinceId": "73",
+   "name": "Kabupaten Bone"
+  },
+  {
+   "id": "73.09",
+   "provinceId": "73",
+   "name": "Kabupaten Maros"
+  },
+  {
+   "id": "73.10",
+   "provinceId": "73",
+   "name": "Kabupaten Pangkajene dan Kepulauan"
+  },
+  {
+   "id": "73.11",
+   "provinceId": "73",
+   "name": "Kabupaten Barru"
+  },
+  {
+   "id": "73.12",
+   "provinceId": "73",
+   "name": "Kabupaten Soppeng"
+  },
+  {
+   "id": "73.13",
+   "provinceId": "73",
+   "name": "Kabupaten Wajo"
+  },
+  {
+   "id": "73.14",
+   "provinceId": "73",
+   "name": "Kabupaten Sidenreng Rappang"
+  },
+  {
+   "id": "73.15",
+   "provinceId": "73",
+   "name": "Kabupaten Pinrang"
+  },
+  {
+   "id": "73.16",
+   "provinceId": "73",
+   "name": "Kabupaten Enrekang"
+  },
+  {
+   "id": "73.17",
+   "provinceId": "73",
+   "name": "Kabupaten Luwu"
+  },
+  {
+   "id": "73.18",
+   "provinceId": "73",
+   "name": "Kabupaten Tana Toraja"
+  },
+  {
+   "id": "73.22",
+   "provinceId": "73",
+   "name": "Kabupaten Luwu Utara"
+  },
+  {
+   "id": "73.24",
+   "provinceId": "73",
+   "name": "Kabupaten Luwu Timur"
+  },
+  {
+   "id": "73.26",
+   "provinceId": "73",
+   "name": "Kabupaten Toraja Utara"
+  },
+  {
+   "id": "73.71",
+   "provinceId": "73",
+   "name": "Kota Makassar"
+  },
+  {
+   "id": "73.72",
+   "provinceId": "73",
+   "name": "Kota Parepare"
+  },
+  {
+   "id": "73.73",
+   "provinceId": "73",
+   "name": "Kota Palopo"
+  },
+  {
+   "id": "74.01",
+   "provinceId": "74",
+   "name": "Kabupaten Kolaka"
+  },
+  {
+   "id": "74.02",
+   "provinceId": "74",
+   "name": "Kabupaten Konawe"
+  },
+  {
+   "id": "74.03",
+   "provinceId": "74",
+   "name": "Kabupaten Muna"
+  },
+  {
+   "id": "74.04",
+   "provinceId": "74",
+   "name": "Kabupaten Buton"
+  },
+  {
+   "id": "74.05",
+   "provinceId": "74",
+   "name": "Kabupaten Konawe Selatan"
+  },
+  {
+   "id": "74.06",
+   "provinceId": "74",
+   "name": "Kabupaten Bombana"
+  },
+  {
+   "id": "74.07",
+   "provinceId": "74",
+   "name": "Kabupaten Wakatobi"
+  },
+  {
+   "id": "74.08",
+   "provinceId": "74",
+   "name": "Kabupaten Kolaka Utara"
+  },
+  {
+   "id": "74.09",
+   "provinceId": "74",
+   "name": "Kabupaten Konawe Utara"
+  },
+  {
+   "id": "74.10",
+   "provinceId": "74",
+   "name": "Kabupaten Buton Utara"
+  },
+  {
+   "id": "74.11",
+   "provinceId": "74",
+   "name": "Kabupaten Kolaka Timur"
+  },
+  {
+   "id": "74.12",
+   "provinceId": "74",
+   "name": "Kabupaten Konawe Kepulauan"
+  },
+  {
+   "id": "74.13",
+   "provinceId": "74",
+   "name": "Kabupaten Muna Barat"
+  },
+  {
+   "id": "74.14",
+   "provinceId": "74",
+   "name": "Kabupaten Buton Tengah"
+  },
+  {
+   "id": "74.15",
+   "provinceId": "74",
+   "name": "Kabupaten Buton Selatan"
+  },
+  {
+   "id": "74.71",
+   "provinceId": "74",
+   "name": "Kota Kendari"
+  },
+  {
+   "id": "74.72",
+   "provinceId": "74",
+   "name": "Kota Bau Bau"
+  },
+  {
+   "id": "75.01",
+   "provinceId": "75",
+   "name": "Kabupaten Gorontalo"
+  },
+  {
+   "id": "75.02",
+   "provinceId": "75",
+   "name": "Kabupaten Boalemo"
+  },
+  {
+   "id": "75.03",
+   "provinceId": "75",
+   "name": "Kabupaten Bone Bolango"
+  },
+  {
+   "id": "75.04",
+   "provinceId": "75",
+   "name": "Kabupaten Pohuwato"
+  },
+  {
+   "id": "75.05",
+   "provinceId": "75",
+   "name": "Kabupaten Gorontalo Utara"
+  },
+  {
+   "id": "75.71",
+   "provinceId": "75",
+   "name": "Kota Gorontalo"
+  },
+  {
+   "id": "76.01",
+   "provinceId": "76",
+   "name": "Kabupaten Pasangkayu"
+  },
+  {
+   "id": "76.02",
+   "provinceId": "76",
+   "name": "Kabupaten Mamuju"
+  },
+  {
+   "id": "76.03",
+   "provinceId": "76",
+   "name": "Kabupaten Mamasa"
+  },
+  {
+   "id": "76.04",
+   "provinceId": "76",
+   "name": "Kabupaten Polewali Mandar"
+  },
+  {
+   "id": "76.05",
+   "provinceId": "76",
+   "name": "Kabupaten Majene"
+  },
+  {
+   "id": "76.06",
+   "provinceId": "76",
+   "name": "Kabupaten Mamuju Tengah"
+  },
+  {
+   "id": "81.01",
+   "provinceId": "81",
+   "name": "Kabupaten Maluku Tengah"
+  },
+  {
+   "id": "81.02",
+   "provinceId": "81",
+   "name": "Kabupaten Maluku Tenggara"
+  },
+  {
+   "id": "81.03",
+   "provinceId": "81",
+   "name": "Kabupaten Kepulauan Tanimbar"
+  },
+  {
+   "id": "81.04",
+   "provinceId": "81",
+   "name": "Kabupaten Buru"
+  },
+  {
+   "id": "81.05",
+   "provinceId": "81",
+   "name": "Kabupaten Seram Bagian Timur"
+  },
+  {
+   "id": "81.06",
+   "provinceId": "81",
+   "name": "Kabupaten Seram Bagian Barat"
+  },
+  {
+   "id": "81.07",
+   "provinceId": "81",
+   "name": "Kabupaten Kepulauan Aru"
+  },
+  {
+   "id": "81.08",
+   "provinceId": "81",
+   "name": "Kabupaten Maluku Barat Daya"
+  },
+  {
+   "id": "81.09",
+   "provinceId": "81",
+   "name": "Kabupaten Buru Selatan"
+  },
+  {
+   "id": "81.71",
+   "provinceId": "81",
+   "name": "Kota Ambon"
+  },
+  {
+   "id": "81.72",
+   "provinceId": "81",
+   "name": "Kota Tual"
+  },
+  {
+   "id": "82.01",
+   "provinceId": "82",
+   "name": "Kabupaten Halmahera Barat"
+  },
+  {
+   "id": "82.02",
+   "provinceId": "82",
+   "name": "Kabupaten Halmahera Tengah"
+  },
+  {
+   "id": "82.03",
+   "provinceId": "82",
+   "name": "Kabupaten Halmahera Utara"
+  },
+  {
+   "id": "82.04",
+   "provinceId": "82",
+   "name": "Kabupaten Halmahera Selatan"
+  },
+  {
+   "id": "82.05",
+   "provinceId": "82",
+   "name": "Kabupaten Kepulauan Sula"
+  },
+  {
+   "id": "82.06",
+   "provinceId": "82",
+   "name": "Kabupaten Halmahera Timur"
+  },
+  {
+   "id": "82.07",
+   "provinceId": "82",
+   "name": "Kabupaten Pulau Morotai"
+  },
+  {
+   "id": "82.08",
+   "provinceId": "82",
+   "name": "Kabupaten Pulau Taliabu"
+  },
+  {
+   "id": "82.71",
+   "provinceId": "82",
+   "name": "Kota Ternate"
+  },
+  {
+   "id": "82.72",
+   "provinceId": "82",
+   "name": "Kota Tidore Kepulauan"
+  },
+  {
+   "id": "91.03",
+   "provinceId": "91",
+   "name": "Kabupaten Jayapura"
+  },
+  {
+   "id": "91.05",
+   "provinceId": "91",
+   "name": "Kabupaten Kepulauan Yapen"
+  },
+  {
+   "id": "91.06",
+   "provinceId": "91",
+   "name": "Kabupaten Biak Numfor"
+  },
+  {
+   "id": "91.10",
+   "provinceId": "91",
+   "name": "Kabupaten Sarmi"
+  },
+  {
+   "id": "91.11",
+   "provinceId": "91",
+   "name": "Kabupaten Keerom"
+  },
+  {
+   "id": "91.15",
+   "provinceId": "91",
+   "name": "Kabupaten Waropen"
+  },
+  {
+   "id": "91.19",
+   "provinceId": "91",
+   "name": "Kabupaten Supiori"
+  },
+  {
+   "id": "91.20",
+   "provinceId": "91",
+   "name": "Kabupaten Mamberamo Raya"
+  },
+  {
+   "id": "91.71",
+   "provinceId": "91",
+   "name": "Kota Jayapura"
+  },
+  {
+   "id": "92.02",
+   "provinceId": "92",
+   "name": "Kabupaten Manokwari"
+  },
+  {
+   "id": "92.03",
+   "provinceId": "92",
+   "name": "Kabupaten Fak Fak"
+  },
+  {
+   "id": "92.06",
+   "provinceId": "92",
+   "name": "Kabupaten Teluk Bintuni"
+  },
+  {
+   "id": "92.07",
+   "provinceId": "92",
+   "name": "Kabupaten Teluk Wondama"
+  },
+  {
+   "id": "92.08",
+   "provinceId": "92",
+   "name": "Kabupaten Kaimana"
+  },
+  {
+   "id": "92.11",
+   "provinceId": "92",
+   "name": "Kabupaten Manokwari Selatan"
+  },
+  {
+   "id": "92.12",
+   "provinceId": "92",
+   "name": "Kabupaten Pegunungan Arfak"
+  },
+  {
+   "id": "93.01",
+   "provinceId": "93",
+   "name": "Kabupaten Merauke"
+  },
+  {
+   "id": "93.02",
+   "provinceId": "93",
+   "name": "Kabupaten Boven Digoel"
+  },
+  {
+   "id": "93.03",
+   "provinceId": "93",
+   "name": "Kabupaten Mappi"
+  },
+  {
+   "id": "93.04",
+   "provinceId": "93",
+   "name": "Kabupaten Asmat"
+  },
+  {
+   "id": "94.01",
+   "provinceId": "94",
+   "name": "Kabupaten Nabire"
+  },
+  {
+   "id": "94.02",
+   "provinceId": "94",
+   "name": "Kabupaten Puncak Jaya"
+  },
+  {
+   "id": "94.03",
+   "provinceId": "94",
+   "name": "Kabupaten Paniai"
+  },
+  {
+   "id": "94.04",
+   "provinceId": "94",
+   "name": "Kabupaten Mimika"
+  },
+  {
+   "id": "94.05",
+   "provinceId": "94",
+   "name": "Kabupaten Puncak"
+  },
+  {
+   "id": "94.06",
+   "provinceId": "94",
+   "name": "Kabupaten Dogiyai"
+  },
+  {
+   "id": "94.07",
+   "provinceId": "94",
+   "name": "Kabupaten Intan Jaya"
+  },
+  {
+   "id": "94.08",
+   "provinceId": "94",
+   "name": "Kabupaten Deiyai"
+  },
+  {
+   "id": "95.01",
+   "provinceId": "95",
+   "name": "Kabupaten Jayawijaya"
+  },
+  {
+   "id": "95.02",
+   "provinceId": "95",
+   "name": "Kabupaten Pegunungan Bintang"
+  },
+  {
+   "id": "95.03",
+   "provinceId": "95",
+   "name": "Kabupaten Yahukimo"
+  },
+  {
+   "id": "95.04",
+   "provinceId": "95",
+   "name": "Kabupaten Tolikara"
+  },
+  {
+   "id": "95.05",
+   "provinceId": "95",
+   "name": "Kabupaten Mamberamo Tengah"
+  },
+  {
+   "id": "95.06",
+   "provinceId": "95",
+   "name": "Kabupaten Yalimo"
+  },
+  {
+   "id": "95.07",
+   "provinceId": "95",
+   "name": "Kabupaten Lanny Jaya"
+  },
+  {
+   "id": "95.08",
+   "provinceId": "95",
+   "name": "Kabupaten Nduga"
+  },
+  {
+   "id": "96.01",
+   "provinceId": "96",
+   "name": "Kabupaten Sorong"
+  },
+  {
+   "id": "96.02",
+   "provinceId": "96",
+   "name": "Kabupaten Sorong Selatan"
+  },
+  {
+   "id": "96.03",
+   "provinceId": "96",
+   "name": "Kabupaten Raja Ampat"
+  },
+  {
+   "id": "96.04",
+   "provinceId": "96",
+   "name": "Kabupaten Tambrauw"
+  },
+  {
+   "id": "96.05",
+   "provinceId": "96",
+   "name": "Kabupaten Maybrat"
+  },
+  {
+   "id": "96.71",
+   "provinceId": "96",
+   "name": "Kota Sorong"
+  }
+ ]
+}

@@ -1,0 +1,1274 @@
+{
+  "_comment": "Katalog alur dan otomasi (D-19). Satu sumber untuk backend (src/flow/catalog.py) dan web (web/lib/flow/catalog.ts); kesetaraan dijaga web/tests/flow-schema-parity.test.mjs.",
+  "fieldTypes": [
+    {
+      "id": "text",
+      "label": "Teks"
+    },
+    {
+      "id": "number",
+      "label": "Angka"
+    },
+    {
+      "id": "date",
+      "label": "Tanggal"
+    },
+    {
+      "id": "time",
+      "label": "Jam"
+    },
+    {
+      "id": "choice",
+      "label": "Pilihan"
+    },
+    {
+      "id": "yesno",
+      "label": "Ya atau tidak"
+    },
+    {
+      "id": "phone",
+      "label": "Nomor telepon"
+    }
+  ],
+  "actions": [
+    {
+      "id": "capture",
+      "label": "Catat permintaan",
+      "desc": "Masuk ke papan Perlu keputusan. Tim Anda yang mengonfirmasi."
+    },
+    {
+      "id": "handoff",
+      "label": "Teruskan ke staf",
+      "desc": "Ditandai perlu bantuan staf dan nomor admin dikabari."
+    },
+    {
+      "id": "link",
+      "label": "Kirim tautan",
+      "desc": "Agen mengirim tautan Anda lewat WhatsApp, misalnya menu atau brosur."
+    },
+    {
+      "id": "answer",
+      "label": "Jawab saja",
+      "desc": "Agen menjawab dari Pengetahuan tanpa mencatat apa pun."
+    }
+  ],
+  "needLibrary": {
+    "reservasi": {
+      "name": "Reservasi meja",
+      "when": [
+        "reservasi",
+        "pesan meja",
+        "booking meja"
+      ],
+      "sample": "Saya mau reservasi meja untuk empat orang besok malam.",
+      "fields": [
+        {
+          "key": "jumlah",
+          "label": "Jumlah orang",
+          "type": "number",
+          "unit": "orang",
+          "req": true,
+          "max": 10,
+          "ask": "Untuk berapa orang?",
+          "sample": "4"
+        },
+        {
+          "key": "tanggal",
+          "label": "Tanggal",
+          "type": "date",
+          "req": true,
+          "ask": "Untuk tanggal berapa?",
+          "sample": "besok"
+        },
+        {
+          "key": "jam",
+          "label": "Jam",
+          "type": "time",
+          "req": true,
+          "ask": "Jam berapa kira-kira?",
+          "sample": "jam tujuh malam"
+        },
+        {
+          "key": "nama",
+          "label": "Nama",
+          "type": "text",
+          "req": true,
+          "ask": "Atas nama siapa?",
+          "sample": "Rina"
+        },
+        {
+          "key": "area",
+          "label": "Area",
+          "type": "choice",
+          "options": [
+            "Indoor",
+            "Outdoor"
+          ],
+          "req": false,
+          "ask": "Ada pilihan area, indoor atau outdoor?",
+          "sample": "outdoor"
+        }
+      ],
+      "action": "capture"
+    },
+    "acara": {
+      "name": "Acara privat",
+      "when": [
+        "acara",
+        "ulang tahun",
+        "rombongan"
+      ],
+      "sample": "Bisa untuk acara ulang tahun kantor?",
+      "fields": [
+        {
+          "key": "jumlah",
+          "label": "Jumlah orang",
+          "type": "number",
+          "unit": "orang",
+          "req": true,
+          "ask": "Kira-kira berapa orang yang datang?",
+          "sample": "10"
+        },
+        {
+          "key": "tanggal",
+          "label": "Tanggal",
+          "type": "date",
+          "req": true,
+          "ask": "Untuk tanggal berapa?",
+          "sample": "besok"
+        },
+        {
+          "key": "nama",
+          "label": "Nama",
+          "type": "text",
+          "req": true,
+          "ask": "Atas nama siapa?",
+          "sample": "Rina"
+        },
+        {
+          "key": "catatan",
+          "label": "Permintaan khusus",
+          "type": "text",
+          "req": false,
+          "ask": "Ada permintaan khusus, misalnya dekorasi atau kue?",
+          "sample": "Perlu kue ulang tahun"
+        }
+      ],
+      "action": "capture",
+      "automation": "followup_info"
+    },
+    "villa": {
+      "name": "Pemesanan villa",
+      "when": [
+        "sewa villa",
+        "menginap",
+        "booking villa"
+      ],
+      "sample": "Saya mau sewa villa untuk tiga tamu mulai lusa.",
+      "fields": [
+        {
+          "key": "tanggal",
+          "label": "Tanggal check-in",
+          "type": "date",
+          "req": true,
+          "ask": "Check-in tanggal berapa?",
+          "sample": "besok"
+        },
+        {
+          "key": "malam",
+          "label": "Jumlah malam",
+          "type": "number",
+          "unit": "malam",
+          "req": true,
+          "ask": "Menginap berapa malam?",
+          "sample": "2"
+        },
+        {
+          "key": "jumlah",
+          "label": "Jumlah tamu",
+          "type": "number",
+          "unit": "tamu",
+          "req": true,
+          "max": 8,
+          "ask": "Untuk berapa tamu?",
+          "sample": "3"
+        },
+        {
+          "key": "nama",
+          "label": "Nama",
+          "type": "text",
+          "req": true,
+          "ask": "Atas nama siapa?",
+          "sample": "Rina"
+        },
+        {
+          "key": "jemput",
+          "label": "Antar-jemput bandara",
+          "type": "yesno",
+          "req": false,
+          "ask": "Perlu antar-jemput dari bandara?",
+          "sample": "iya"
+        }
+      ],
+      "action": "capture"
+    },
+    "jemput": {
+      "name": "Antar-jemput bandara",
+      "when": [
+        "antar jemput",
+        "jemput",
+        "bandara"
+      ],
+      "sample": "Bisa jemput di bandara hari Jumat?",
+      "fields": [
+        {
+          "key": "tanggal",
+          "label": "Tanggal tiba",
+          "type": "date",
+          "req": true,
+          "ask": "Tiba tanggal berapa?",
+          "sample": "besok"
+        },
+        {
+          "key": "jam",
+          "label": "Jam mendarat",
+          "type": "time",
+          "req": true,
+          "ask": "Pesawatnya mendarat jam berapa?",
+          "sample": "jam tujuh malam"
+        },
+        {
+          "key": "jumlah",
+          "label": "Jumlah orang",
+          "type": "number",
+          "unit": "orang",
+          "req": true,
+          "ask": "Berapa orang yang dijemput?",
+          "sample": "2"
+        },
+        {
+          "key": "nama",
+          "label": "Nama",
+          "type": "text",
+          "req": true,
+          "ask": "Atas nama siapa?",
+          "sample": "Rina"
+        }
+      ],
+      "action": "capture"
+    },
+    "janji": {
+      "name": "Janji periksa",
+      "when": [
+        "janji",
+        "periksa",
+        "daftar dokter"
+      ],
+      "sample": "Saya mau bikin janji periksa besok.",
+      "fields": [
+        {
+          "key": "keluhan",
+          "label": "Keluhan",
+          "type": "text",
+          "req": true,
+          "ask": "Keluhannya apa?",
+          "sample": "Demam dua hari"
+        },
+        {
+          "key": "tanggal",
+          "label": "Tanggal",
+          "type": "date",
+          "req": true,
+          "ask": "Untuk tanggal berapa?",
+          "sample": "besok"
+        },
+        {
+          "key": "waktu",
+          "label": "Waktu",
+          "type": "choice",
+          "options": [
+            "Pagi",
+            "Siang",
+            "Sore"
+          ],
+          "req": true,
+          "ask": "Lebih enak pagi, siang, atau sore?",
+          "sample": "pagi"
+        },
+        {
+          "key": "nama",
+          "label": "Nama",
+          "type": "text",
+          "req": true,
+          "ask": "Atas nama siapa?",
+          "sample": "Rina"
+        }
+      ],
+      "action": "capture"
+    },
+    "stok": {
+      "name": "Cek stok",
+      "when": [
+        "stok",
+        "ukuran",
+        "masih ada"
+      ],
+      "sample": "Sepatu lari ukuran 43 masih ada?",
+      "fields": [
+        {
+          "key": "produk",
+          "label": "Produk",
+          "type": "text",
+          "req": true,
+          "ask": "Produk apa yang dicari?",
+          "sample": "Sepatu lari"
+        },
+        {
+          "key": "varian",
+          "label": "Ukuran atau warna",
+          "type": "text",
+          "req": false,
+          "ask": "Ukuran atau warnanya apa?",
+          "sample": "43 hitam"
+        },
+        {
+          "key": "nama",
+          "label": "Nama",
+          "type": "text",
+          "req": true,
+          "ask": "Atas nama siapa?",
+          "sample": "Rina"
+        }
+      ],
+      "action": "capture"
+    },
+    "pesanan": {
+      "name": "Status pesanan",
+      "when": [
+        "status pesanan",
+        "belum sampai",
+        "nomor pesanan"
+      ],
+      "sample": "Pesanan saya belum sampai.",
+      "fields": [
+        {
+          "key": "nomor_pesanan",
+          "label": "Nomor pesanan",
+          "type": "text",
+          "req": true,
+          "ask": "Boleh sebutkan nomor pesanannya?",
+          "sample": "INV 2291"
+        },
+        {
+          "key": "nama",
+          "label": "Nama",
+          "type": "text",
+          "req": true,
+          "ask": "Atas nama siapa?",
+          "sample": "Rina"
+        }
+      ],
+      "action": "capture"
+    },
+    "survei": {
+      "name": "Jadwal survei",
+      "when": [
+        "survei",
+        "lihat unit",
+        "kunjungan"
+      ],
+      "sample": "Saya mau survei unit di Jimbaran.",
+      "fields": [
+        {
+          "key": "unit",
+          "label": "Unit atau lokasi",
+          "type": "text",
+          "req": true,
+          "ask": "Unit atau lokasi mana yang ingin dilihat?",
+          "sample": "Jimbaran"
+        },
+        {
+          "key": "tanggal",
+          "label": "Tanggal",
+          "type": "date",
+          "req": true,
+          "ask": "Untuk tanggal berapa?",
+          "sample": "besok"
+        },
+        {
+          "key": "jam",
+          "label": "Jam",
+          "type": "time",
+          "req": true,
+          "ask": "Jam berapa kira-kira?",
+          "sample": "jam tujuh malam"
+        },
+        {
+          "key": "nama",
+          "label": "Nama",
+          "type": "text",
+          "req": true,
+          "ask": "Atas nama siapa?",
+          "sample": "Rina"
+        }
+      ],
+      "action": "capture"
+    },
+    "resi": {
+      "name": "Lacak kiriman",
+      "when": [
+        "resi",
+        "lacak",
+        "paket saya"
+      ],
+      "sample": "Mau lacak paket saya.",
+      "fields": [
+        {
+          "key": "resi",
+          "label": "Nomor resi",
+          "type": "text",
+          "req": true,
+          "ask": "Nomor resinya berapa?",
+          "sample": "VN 8812"
+        }
+      ],
+      "action": "capture"
+    },
+    "alamat": {
+      "name": "Ubah alamat",
+      "when": [
+        "ubah alamat",
+        "ganti alamat",
+        "alamat salah"
+      ],
+      "sample": "Alamat kiriman saya salah.",
+      "fields": [
+        {
+          "key": "resi",
+          "label": "Nomor resi",
+          "type": "text",
+          "req": true,
+          "ask": "Nomor resinya berapa?",
+          "sample": "VN 8812"
+        },
+        {
+          "key": "alamat",
+          "label": "Alamat baru",
+          "type": "text",
+          "req": true,
+          "ask": "Alamat barunya di mana?",
+          "sample": "Jalan Raya Uluwatu 12"
+        },
+        {
+          "key": "nama",
+          "label": "Nama",
+          "type": "text",
+          "req": true,
+          "ask": "Atas nama siapa?",
+          "sample": "Rina"
+        }
+      ],
+      "action": "handoff"
+    },
+    "keluhan": {
+      "name": "Keluhan",
+      "when": [
+        "komplain",
+        "keluhan",
+        "kecewa"
+      ],
+      "sample": "Saya mau komplain soal pesanan kemarin.",
+      "fields": [
+        {
+          "key": "isi",
+          "label": "Isi keluhan",
+          "type": "text",
+          "req": true,
+          "ask": "Boleh ceritakan apa yang terjadi?",
+          "sample": "Pesanan terlambat empat puluh menit"
+        },
+        {
+          "key": "nama",
+          "label": "Nama",
+          "type": "text",
+          "req": true,
+          "ask": "Atas nama siapa?",
+          "sample": "Rina"
+        }
+      ],
+      "action": "handoff"
+    },
+    "hubungi": {
+      "name": "Minta dihubungi",
+      "when": [
+        "hubungi saya",
+        "telepon balik",
+        "dihubungi"
+      ],
+      "sample": "Tolong hubungi saya nanti.",
+      "fields": [
+        {
+          "key": "nama",
+          "label": "Nama",
+          "type": "text",
+          "req": true,
+          "ask": "Atas nama siapa?",
+          "sample": "Rina"
+        },
+        {
+          "key": "waktu",
+          "label": "Waktu",
+          "type": "choice",
+          "options": [
+            "Pagi",
+            "Siang",
+            "Sore"
+          ],
+          "req": true,
+          "ask": "Kapan waktu yang enak untuk dihubungi, pagi, siang, atau sore?",
+          "sample": "pagi"
+        }
+      ],
+      "action": "capture"
+    },
+    "harga": {
+      "name": "Tanya harga dan paket",
+      "when": [
+        "harga",
+        "paket",
+        "biaya"
+      ],
+      "sample": "Berapa harga paketnya?",
+      "fields": [
+        {
+          "key": "layanan",
+          "label": "Layanan",
+          "type": "text",
+          "req": true,
+          "ask": "Layanan apa yang ingin Anda ketahui harganya?",
+          "sample": "Paket keluarga"
+        },
+        {
+          "key": "nama",
+          "label": "Nama",
+          "type": "text",
+          "req": true,
+          "ask": "Atas nama siapa?",
+          "sample": "Rina"
+        }
+      ],
+      "action": "capture",
+      "automation": "followup_info"
+    },
+    "brosur": {
+      "name": "Kirim brosur",
+      "when": [
+        "brosur",
+        "katalog",
+        "daftar menu"
+      ],
+      "sample": "Boleh minta daftar menunya?",
+      "fields": [],
+      "action": "link"
+    }
+  },
+  "agentTemplates": [
+    {
+      "id": "receptionist",
+      "name": "Resepsionis",
+      "icon": "phone",
+      "desc": "Menjawab pertanyaan dan mencatat permintaan.",
+      "goal": "menjawab pertanyaan dan mencatat permintaan pelanggan untuk dikonfirmasi tim",
+      "primary": {
+        "restaurant": [
+          "reservasi",
+          "acara"
+        ],
+        "villa": [
+          "villa",
+          "jemput"
+        ],
+        "clinic": [
+          "janji"
+        ],
+        "retail": [
+          "stok",
+          "pesanan"
+        ],
+        "properti": [
+          "survei"
+        ],
+        "logistik": [
+          "resi",
+          "alamat"
+        ]
+      },
+      "always": [
+        "hubungi"
+      ],
+      "dated": [
+        "restaurant",
+        "villa",
+        "clinic",
+        "properti"
+      ],
+      "automations": [
+        "call_summary"
+      ],
+      "automationsDated": [
+        "reminder"
+      ]
+    },
+    {
+      "id": "support",
+      "name": "Layanan pelanggan",
+      "icon": "message",
+      "desc": "Menampung keluhan, lalu meneruskan ke staf.",
+      "goal": "menampung keluhan dan pertanyaan status, lalu meneruskannya ke staf",
+      "needs": {
+        "base": [
+          "keluhan"
+        ],
+        "retail": [
+          "pesanan"
+        ],
+        "logistik": [
+          "resi"
+        ]
+      },
+      "always": [
+        "hubungi"
+      ],
+      "automations": [
+        "call_summary",
+        "stale"
+      ]
+    },
+    {
+      "id": "sales",
+      "name": "Penjualan",
+      "icon": "chart",
+      "desc": "Melayani calon pembeli dan mencatat minat.",
+      "goal": "melayani calon pelanggan dan mencatat minat mereka untuk ditindaklanjuti tim",
+      "needs": [
+        "harga",
+        "brosur"
+      ],
+      "primaryFirst": true,
+      "automations": [
+        "call_summary"
+      ]
+    },
+    {
+      "id": "blank",
+      "name": "Mulai dari nol",
+      "icon": "plus",
+      "desc": "Atur sendiri kebutuhannya nanti.",
+      "goal": "menjawab pertanyaan pelanggan dari data bisnis",
+      "needs": [],
+      "automations": []
+    }
+  ],
+  "verticals": [
+    {
+      "id": "restaurant",
+      "label": "Restoran"
+    },
+    {
+      "id": "villa",
+      "label": "Villa dan penginapan"
+    },
+    {
+      "id": "clinic",
+      "label": "Klinik"
+    },
+    {
+      "id": "retail",
+      "label": "Toko"
+    },
+    {
+      "id": "properti",
+      "label": "Properti"
+    },
+    {
+      "id": "logistik",
+      "label": "Pengiriman"
+    }
+  ],
+  "rules": [
+    {
+      "id": "afterHours",
+      "kind": "choice",
+      "title": "Di luar jam layanan",
+      "desc": "Yang dilakukan agen bila pelanggan menghubungi saat tutup.",
+      "options": [
+        {
+          "id": "capture",
+          "label": "Tetap catat, dibalas saat buka"
+        },
+        {
+          "id": "info",
+          "label": "Sampaikan jam buka saja"
+        }
+      ]
+    },
+    {
+      "id": "silence",
+      "kind": "toggle",
+      "title": "Pelanggan diam",
+      "desc": "Agen bertanya sekali apakah pelanggan masih di sana, lalu menutup dengan sopan."
+    },
+    {
+      "id": "spam",
+      "kind": "toggle",
+      "title": "Panggilan penawaran",
+      "desc": "Penawaran produk, pinjaman, atau investasi ditutup dengan sopan dan tidak dicatat."
+    },
+    {
+      "id": "human",
+      "kind": "locked",
+      "title": "Minta bicara dengan orang",
+      "desc": "Agen tidak menahan pelanggan. Namanya dicatat dan permintaannya diteruskan ke staf."
+    },
+    {
+      "id": "noPromise",
+      "kind": "locked",
+      "title": "Tanpa janji ketersediaan atau harga",
+      "desc": "Agen tidak memastikan slot, stok, atau harga yang tidak ada di Pengetahuan. Tim Anda yang mengonfirmasi."
+    },
+    {
+      "id": "privacy",
+      "kind": "locked",
+      "title": "Data sensitif",
+      "desc": "Agen tidak pernah meminta nomor kartu, kode OTP, atau kata sandi."
+    }
+  ],
+  "defaultRules": {
+    "afterHours": "capture",
+    "silence": true,
+    "spam": true,
+    "faq": true,
+    "unsure": "escalate"
+  },
+  "triggers": {
+    "call_ended": {
+      "label": "Panggilan selesai",
+      "icon": "phone",
+      "desc": "Setiap kali agen selesai menjawab panggilan.",
+      "vars": [
+        "nama",
+        "nomor",
+        "ringkasan",
+        "durasi",
+        "hasil"
+      ],
+      "request": false
+    },
+    "call_dropped": {
+      "label": "Panggilan terputus",
+      "icon": "phoneOff",
+      "desc": "Pelanggan menutup sebelum percakapan selesai.",
+      "vars": [
+        "nama",
+        "nomor",
+        "durasi"
+      ],
+      "request": false
+    },
+    "request_new": {
+      "label": "Permintaan baru",
+      "icon": "ticket",
+      "desc": "Agen mencatat permintaan baru di papan.",
+      "vars": [
+        "nama",
+        "nomor",
+        "kebutuhan",
+        "tanggal",
+        "jam",
+        "jumlah",
+        "status",
+        "tautan"
+      ],
+      "request": true
+    },
+    "request_confirmed": {
+      "label": "Permintaan dikonfirmasi",
+      "icon": "checkCircle",
+      "desc": "Tim Anda menekan Konfirmasi pada permintaan.",
+      "vars": [
+        "nama",
+        "nomor",
+        "kebutuhan",
+        "tanggal",
+        "jam",
+        "jumlah",
+        "status",
+        "tautan"
+      ],
+      "request": true
+    },
+    "request_done": {
+      "label": "Permintaan selesai",
+      "icon": "check",
+      "desc": "Permintaan ditandai beres.",
+      "vars": [
+        "nama",
+        "nomor",
+        "kebutuhan",
+        "tanggal",
+        "jam",
+        "jumlah",
+        "status",
+        "tautan"
+      ],
+      "request": true
+    },
+    "agent": {
+      "label": "Dipanggil agen",
+      "icon": "sparkles",
+      "desc": "Agen menjalankannya di tengah percakapan, sesuai Alur agen.",
+      "vars": [
+        "nama",
+        "nomor",
+        "kebutuhan"
+      ],
+      "request": false
+    }
+  },
+  "callOutcomes": [
+    {
+      "id": "all",
+      "label": "Semua panggilan"
+    },
+    {
+      "id": "request",
+      "label": "Hanya yang menghasilkan permintaan"
+    },
+    {
+      "id": "staff",
+      "label": "Hanya yang perlu bantuan staf"
+    }
+  ],
+  "vars": {
+    "nama": "Nama pelanggan",
+    "nomor": "Nomor WhatsApp",
+    "ringkasan": "Ringkasan panggilan",
+    "durasi": "Durasi",
+    "hasil": "Hasil panggilan",
+    "kebutuhan": "Isi permintaan",
+    "tanggal": "Tanggal",
+    "jam": "Jam",
+    "jumlah": "Jumlah orang",
+    "status": "Status permintaan",
+    "tautan": "Tautan permintaan",
+    "bisnis": "Nama bisnis",
+    "jam_buka": "Jam buka",
+    "jawaban": "Jawaban pelanggan"
+  },
+  "stepTypes": {
+    "message": {
+      "label": "Kirim pesan WhatsApp",
+      "icon": "send",
+      "desc": "Pesan ke pelanggan dari nomor bisnis Anda."
+    },
+    "ask": {
+      "label": "Tanya pelanggan",
+      "icon": "help",
+      "desc": "Kirim pertanyaan dan tunggu jawabannya. Bercabang: dijawab atau tidak."
+    },
+    "notify": {
+      "label": "Kabari tim",
+      "icon": "bell",
+      "desc": "Pesan WhatsApp ke nomor admin Anda."
+    },
+    "wait": {
+      "label": "Tunggu",
+      "icon": "clock",
+      "desc": "Jeda sebelum langkah berikutnya."
+    },
+    "branch": {
+      "label": "Cabang kondisi",
+      "icon": "branch",
+      "desc": "Pilih jalur berdasarkan data."
+    },
+    "hours": {
+      "label": "Cek jam layanan",
+      "icon": "calendar",
+      "desc": "Jalur berbeda untuk dalam dan di luar jam buka."
+    },
+    "update": {
+      "label": "Ubah permintaan",
+      "icon": "edit",
+      "desc": "Ganti status permintaan."
+    },
+    "webhook": {
+      "label": "Kirim ke sistem lain",
+      "icon": "link",
+      "desc": "Kirim data ke alamat web milik sistem Anda."
+    },
+    "run": {
+      "label": "Jalankan otomasi lain",
+      "icon": "flow",
+      "desc": "Lanjut ke otomasi lain."
+    }
+  },
+  "lanes": {
+    "ask": [
+      "Dijawab",
+      "Tidak dijawab"
+    ],
+    "branch": [
+      "Ya",
+      "Tidak"
+    ],
+    "hours": [
+      "Dalam jam buka",
+      "Di luar jam"
+    ]
+  },
+  "stepDefaults": {
+    "message": {
+      "text": ""
+    },
+    "ask": {
+      "text": "",
+      "answer": "choice",
+      "options": [
+        "Ya",
+        "Tidak"
+      ],
+      "timeout": 6,
+      "timeoutUnit": "jam",
+      "yes": [],
+      "no": []
+    },
+    "notify": {
+      "text": ""
+    },
+    "wait": {
+      "mode": "for",
+      "amount": 30,
+      "unit": "menit",
+      "at": "10:00"
+    },
+    "branch": {
+      "var": "jawaban",
+      "op": "eq",
+      "value": "",
+      "yes": [],
+      "no": []
+    },
+    "hours": {
+      "yes": [],
+      "no": []
+    },
+    "update": {
+      "status": "cancelled"
+    },
+    "webhook": {
+      "url": ""
+    },
+    "run": {
+      "target": ""
+    }
+  },
+  "answerTypes": [
+    {
+      "id": "choice",
+      "label": "Pilihan"
+    },
+    {
+      "id": "yesno",
+      "label": "Ya atau tidak"
+    },
+    {
+      "id": "rating",
+      "label": "Nilai 1 sampai 5"
+    },
+    {
+      "id": "number",
+      "label": "Angka"
+    },
+    {
+      "id": "date",
+      "label": "Tanggal"
+    },
+    {
+      "id": "text",
+      "label": "Teks bebas"
+    }
+  ],
+  "ops": [
+    {
+      "id": "eq",
+      "label": "sama dengan"
+    },
+    {
+      "id": "neq",
+      "label": "bukan"
+    },
+    {
+      "id": "lte",
+      "label": "paling banyak"
+    },
+    {
+      "id": "gte",
+      "label": "paling sedikit"
+    },
+    {
+      "id": "has",
+      "label": "berisi"
+    }
+  ],
+  "updateStatuses": [
+    {
+      "id": "confirmed",
+      "label": "Dikonfirmasi"
+    },
+    {
+      "id": "completed",
+      "label": "Selesai"
+    },
+    {
+      "id": "cancelled",
+      "label": "Dibatalkan"
+    },
+    {
+      "id": "escalated",
+      "label": "Perlu bantuan staf"
+    }
+  ],
+  "waitUnits": [
+    "menit",
+    "jam",
+    "hari"
+  ],
+  "wfCats": [
+    {
+      "id": "all",
+      "label": "Semua"
+    },
+    {
+      "id": "call",
+      "label": "Setelah panggilan"
+    },
+    {
+      "id": "request",
+      "label": "Permintaan"
+    },
+    {
+      "id": "agent",
+      "label": "Dipanggil agen"
+    },
+    {
+      "id": "system",
+      "label": "Sistem lain"
+    }
+  ],
+  "wfTemplates": [
+    {
+      "id": "call_summary",
+      "cat": "call",
+      "name": "Ringkasan panggilan ke email tim",
+      "desc": "Setiap panggilan selesai, ringkasannya dikirim lewat email ke tim Anda.",
+      "benefit": "Anda tahu isi setiap panggilan tanpa membuka dashboard.",
+      "trigger": {
+        "type": "call_ended",
+        "outcome": "all"
+      },
+      "steps": [
+        {
+          "type": "notify",
+          "text": "Panggilan dari {nama} ({nomor}), {durasi}.\n{ringkasan}\nHasil: {hasil}"
+        }
+      ]
+    },
+    {
+      "id": "dropped_call",
+      "cat": "call",
+      "name": "Sapa lagi panggilan yang terputus",
+      "desc": "Pelanggan yang menutup sebelum selesai dikirimi pesan untuk melanjutkan lewat chat.",
+      "benefit": "Pelanggan yang sinyalnya putus tidak hilang begitu saja.",
+      "trigger": {
+        "type": "call_dropped"
+      },
+      "steps": [
+        {
+          "type": "hours",
+          "yes": [
+            {
+              "type": "message",
+              "text": "Halo, panggilan Anda ke {bisnis} tadi terputus. Balas pesan ini, kami lanjutkan lewat chat."
+            }
+          ],
+          "no": [
+            {
+              "type": "message",
+              "text": "Halo, panggilan Anda ke {bisnis} tadi terputus. Kami buka lagi pukul {jam_buka}. Tinggalkan pesan, kami balas saat buka."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reminder",
+      "cat": "request",
+      "name": "Pengingat sehari sebelumnya",
+      "desc": "Ingatkan pelanggan dan teruskan permintaan pembatalan kepada staf.",
+      "benefit": "Kursi atau slot yang batal cepat ketahuan, bukan saat jamnya tiba.",
+      "trigger": {
+        "type": "request_confirmed"
+      },
+      "steps": [
+        {
+          "type": "wait",
+          "mode": "before",
+          "amount": 1,
+          "unit": "hari",
+          "at": "10:00"
+        },
+        {
+          "type": "ask",
+          "text": "Halo {nama}, kami mengingatkan {kebutuhan} tanggal {tanggal} pukul {jam}. Balas Tetap datang atau Batal agar tim kami dapat menindaklanjuti.",
+          "answer": "choice",
+          "options": [
+            "Tetap datang",
+            "Batal"
+          ],
+          "timeout": 6,
+          "timeoutUnit": "jam",
+          "yes": [
+            {
+              "type": "branch",
+              "var": "jawaban",
+              "op": "eq",
+              "value": "Batal",
+              "yes": [
+                {
+                  "type": "notify",
+                  "text": "{nama} meminta pembatalan {kebutuhan}. Tinjau permintaan di dashboard."
+                }
+              ],
+              "no": []
+            }
+          ],
+          "no": [
+            {
+              "type": "notify",
+              "text": "Pengingat untuk {nama} belum dibalas. Mungkin perlu ditelepon."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stale",
+      "cat": "request",
+      "name": "Ingatkan permintaan yang belum diputuskan",
+      "desc": "Bila 30 menit belum dikonfirmasi, tim Anda dikabari lagi.",
+      "benefit": "Permintaan tidak tenggelam saat tim sedang sibuk.",
+      "trigger": {
+        "type": "request_new"
+      },
+      "steps": [
+        {
+          "type": "wait",
+          "mode": "for",
+          "amount": 30,
+          "unit": "menit"
+        },
+        {
+          "type": "branch",
+          "var": "status",
+          "op": "eq",
+          "value": "Perlu keputusan",
+          "yes": [
+            {
+              "type": "notify",
+              "text": "Permintaan {nama} sudah menunggu 30 menit: {kebutuhan}. Buka {tautan}"
+            }
+          ],
+          "no": []
+        }
+      ]
+    },
+    {
+      "id": "csat",
+      "cat": "request",
+      "name": "Tanya kepuasan setelah selesai",
+      "desc": "Dua jam setelah permintaan beres, pelanggan diminta memberi nilai. Nilai rendah langsung dikabarkan.",
+      "benefit": "Keluhan terdengar oleh Anda sebelum menjadi ulasan.",
+      "trigger": {
+        "type": "request_done"
+      },
+      "steps": [
+        {
+          "type": "wait",
+          "mode": "for",
+          "amount": 2,
+          "unit": "jam"
+        },
+        {
+          "type": "ask",
+          "text": "Terima kasih sudah memilih {bisnis}. Dari 1 sampai 5, berapa nilai Anda untuk layanan kami?",
+          "answer": "rating",
+          "options": [],
+          "timeout": 1,
+          "timeoutUnit": "hari",
+          "yes": [
+            {
+              "type": "branch",
+              "var": "jawaban",
+              "op": "lte",
+              "value": "3",
+              "yes": [
+                {
+                  "type": "notify",
+                  "text": "{nama} memberi nilai {jawaban}. Mohon segera dihubungi."
+                }
+              ],
+              "no": []
+            }
+          ],
+          "no": []
+        }
+      ]
+    },
+    {
+      "id": "followup_info",
+      "cat": "agent",
+      "name": "Kirim info lanjutan ke pelanggan",
+      "desc": "Info lanjutan dikirim ke pelanggan lewat WhatsApp, lalu tim dikabari.",
+      "benefit": "Pelanggan menerima detail tertulis tanpa menunggu staf.",
+      "trigger": {
+        "type": "agent"
+      },
+      "steps": [
+        {
+          "type": "message",
+          "text": "Halo {nama}, terima kasih sudah menghubungi {bisnis}. Ini info yang Anda minta: [tautan info]"
+        },
+        {
+          "type": "notify",
+          "text": "Info lanjutan terkirim ke {nama} untuk: {kebutuhan}."
+        }
+      ]
+    },
+    {
+      "id": "webhook",
+      "cat": "system",
+      "name": "Kirim permintaan ke sistem lain",
+      "desc": "Setiap permintaan baru dikirim ke alamat web milik Anda, misalnya spreadsheet atau CRM.",
+      "benefit": "Data permintaan ikut tercatat di sistem yang sudah Anda pakai.",
+      "trigger": {
+        "type": "request_new"
+      },
+      "steps": [
+        {
+          "type": "webhook",
+          "url": ""
+        }
+      ]
+    }
+  ]
+}

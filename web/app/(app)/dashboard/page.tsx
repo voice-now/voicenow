@@ -1,0 +1,807 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { toast } from 'sonner';
+import { Modal, Skeleton } from 'antd';
+import { Inbox as InboxIcon, PhoneCall } from 'lucide-react';
+import { EmptyState } from '@/components/ui/empty-state';
+import {
+  useAgentMe,
+  useAnalyticsSummary,
+  useBusinessSettings,
+  useCallsList,
+  useCredits,
+  useIntegrations,
+  useInboxQueue,
+  useOpsState,
+  usePatchBusinessSettings,
+  usePersonaIdentity,
+  usePersonas,
+  useQuota,
+  useTickets,
+  type Persona,
+  type Ticket,
+} from '@/lib/queries';
+import { creditsFailure } from '@/lib/credits';
+import { CreditBanner, CreditMeter, CreditSkeleton, CreditUnavailable } from '@/components/vn/credit-meter';
+import { ConsoleSkeleton, ConsoleState } from '@/components/vn/console-state';
+import { useWaStatus } from '@/lib/use-wa-status';
+import { planPhase } from '@/lib/plan-status';
+import { apiErrorMessage } from '@/lib/i18n/errors';
+import { useT } from '@/lib/i18n/use-t';
+import { useFmt } from '@/lib/i18n/use-fmt';
+import { PromiseMetrics } from '@/components/operations/promise-metrics';
+import { PromiseQueue } from '@/components/operations/ticket-promise';
+import { TicketDrawer } from '@/components/board/ticket-drawer';
+import { SetupGuide } from '@/components/dashboard/setup-guide';
+import { useActivation } from '@/lib/dashboard/use-activation';
+import { knowledgeChecks } from '@/lib/dashboard/activation';
+import { fetchAutomations } from '@/lib/flow/api';
+import type { Automation } from '@/lib/flow/types';
+import { cn } from '@/lib/utils';
+import { effectivePersonaId, findPersona, personaDisplay } from '@/lib/persona-cards';
+
+type Period = 'today' | '7d' | '30d';
+
+function ticketName(slotsJson: string): string {
+  try {
+    const o = JSON.parse(slotsJson || '{}') as Record<string, unknown>;
+    return String(o.nama || o.name || '');
+  } catch {
+    return '';
+  }
+}
+
+/** Ringkasan baris antrean: tanggal terbaca, jumlah tamu, dan malam. */
+function ticketDetail(slotsJson: string, fmt: ReturnType<typeof useFmt>, guest: string, night: string): string {
+  try {
+    const o = JSON.parse(slotsJson || '{}') as Record<string, unknown>;
+    const rawDate = typeof (o.tanggal ?? o.date) === 'string' ? String(o.tanggal ?? o.date) : '';
+    const parts = [
+      rawDate ? fmt.date(rawDate, { day: 'numeric', month: 'short', year: 'numeric' }) : '',
+      o.pax ? `${o.pax} ${guest}` : '',
+      o.malam ? `${o.malam} ${night}` : '',
+    ];
+    return parts.filter(Boolean).join(', ');
+  } catch {
+    return '';
+  }
+}
+
+/** Meteran penyelesaian: donut 104 di desktop, split bar di ≤900px (CSS). */
+function CompletionRing({ pct, caption }: { pct: number | null; caption: string }) {
+  const size = 104;
+  const stroke = 10;
+  const radius = (size - stroke) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const value = pct == null ? 0 : Math.min(100, Math.max(0, pct));
+  const dash = (value / 100) * circumference;
+  return (
+    <div className="donut-row">
+      <div className="donut" style={{ width: size, height: size }}>
+        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`${caption} ${value}%`}>
+          <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="hsl(var(--secondary))" strokeWidth={stroke} />
+          <circle
+            cx={size / 2}
+            cy={size / 2}
+            r={radius}
+            fill="none"
+            stroke="hsl(var(--chart-1))"
+            strokeWidth={stroke}
+            strokeLinecap="round"
+            strokeDasharray={`${dash} ${circumference - dash}`}
+            transform={`rotate(-90 ${size / 2} ${size / 2})`}
+          />
+        </svg>
+        <span className="donut__value">
+          {pct == null ? '-' : `${value}%`}
+          <span className="donut__caption">{caption}</span>
+        </span>
+      </div>
+    </div>
+  );
+}
+
+export default function DashboardPage() {
+  const { t, locale } = useT();
+  const fmt = useFmt();
+  const v3 = t.dashboard.v3;
+  const opsCopy = t.dashboard.ops;
+  const en = locale === 'en';
+
+  const [period, setPeriod] = useState<Period>('7d');
+  const range = period === '30d' ? '30d' : '7d';
+  const analyticsQ = useAnalyticsSummary(range);
+  const ticketsQ = useTickets();
+  const activation = useActivation();
+  const agentQ = useAgentMe();
+  const callsQ = useCallsList({ limit: '4', source: 'elevenlabs' });
+  const quotaQ = useQuota();
+  const creditsQ = useCredits();
+  const credits = creditsQ.data ?? null;
+  const opsQ = useOpsState();
+  const settingsQ = useBusinessSettings();
+  const patchSettings = usePatchBusinessSettings();
+  const integrationsQ = useIntegrations();
+  const inboxQueueQ = useInboxQueue();
+  const { waStatus, mode: waMode } = useWaStatus();
+
+  const [openTicket, setOpenTicket] = useState<Ticket | null>(null);
+  const [pauseOpen, setPauseOpen] = useState(false);
+  const [pauseError, setPauseError] = useState('');
+  const [hoverBar, setHoverBar] = useState<number | null>(null);
+
+  // K21/K13: otomasi yang belum ditinjau, dibaca best-effort; gagal memuat tidak
+  // boleh memblokir dashboard.
+  const [automations, setAutomations] = useState<Automation[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    void fetchAutomations()
+      .then((autos) => {
+        if (!cancelled && autos) setAutomations(autos.items);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const agentMe = agentQ.data;
+  const analytics = analyticsQ.data;
+  const quota = quotaQ.data;
+  const settings = settingsQ.data;
+
+  const draft = (agentMe?.draft ?? {}) as Record<string, unknown>;
+  const publishedCfg = (agentMe?.published ?? {}) as Record<string, unknown>;
+  const published = agentMe?.provider_published_at;
+  const tenantStatus = String(agentMe?.status || '');
+  const suspended = tenantStatus === 'suspended';
+
+  const { data: personasResp } = usePersonas();
+  const personas = personasResp?.personas ?? [];
+  const activePersonaId = String(publishedCfg.persona_id || '');
+  const activePersona: Persona | null =
+    (activePersonaId ? personas.find((p) => p.id === activePersonaId || p.slug === activePersonaId) : undefined) ?? null;
+  const identityQuery = usePersonaIdentity(activePersonaId, Boolean(published) && !activePersona);
+  const identityPersona = identityQuery.data ?? null;
+  const resolvedPersona: Persona | null = activePersona ?? (identityPersona
+    ? ({
+        id: identityPersona.id,
+        slug: identityPersona.slug ?? '',
+        name: identityPersona.name,
+        avatar_key: identityPersona.avatar_key ?? null,
+      } as unknown as Persona)
+    : null);
+  const dispName = resolvedPersona?.name || '';
+  const dispShort = dispName ? dispName.split('—')[0]?.trim() || dispName : '';
+  const draftPersona = findPersona(personas, effectivePersonaId(draft, publishedCfg));
+  const pillName = dispShort || (draftPersona ? personaDisplay(draftPersona).short : '') || (en ? 'Agent' : 'Agen');
+
+  // Antrean = open + escalated dari /api/ops/state (satu sumber untuk strip,
+  // daftar keputusan, dan badge rail). Server memotong tiap daftar di 100 baris.
+  const opsOpen = (opsQ.data?.open_tickets ?? []) as Ticket[];
+  const opsEscalated = (opsQ.data?.escalated ?? []) as Ticket[];
+  const queue = [...opsEscalated, ...opsOpen];
+  const truncated = opsOpen.length >= 100 || opsEscalated.length >= 100;
+  const queueCount = opsQ.data ? `${queue.length}${truncated ? '+' : ''}` : null;
+
+  const expired = tenantStatus === 'expired';
+  const paused = settings?.agent_paused === true;
+  const canPause = Boolean(published) && !expired && !suspended && typeof settings?.agent_paused === 'boolean';
+  const quotaKnown = quota != null;
+  const quotaDepleted = quotaKnown && ((quota as { cutoff?: boolean }).cutoff || Number(quota?.remaining ?? 0) <= 0);
+  const creditsPaused = credits?.paused === true;
+  const linkedWithCredits = Boolean(published) && !expired && !suspended && settings != null && !paused
+    && waStatus === 'logged_in' && quotaKnown && !quotaDepleted && !creditsPaused;
+
+  const waNotConnected = waStatus === 'qr_pending' || waStatus === 'offline';
+  const isPendingTrial =
+    (planPhase(quota, quotaQ.dataUpdatedAt) === 'not_started' ||
+      ((tenantStatus === 'draft' || quota?.tenant_status === 'draft') && !quota?.trial_ends_at)) &&
+    (!credits || (credits.allocated <= 0 && credits.remaining <= 0 && credits.topupRemaining <= 0));
+
+  const statusView = expired
+    ? { tone: 'danger', label: v3.statusExpired }
+    : suspended
+      ? { tone: 'neutral', label: v3.statusSuspended }
+      : !published
+        ? { tone: 'neutral', label: v3.pillDraft.replace('{name}', pillName) }
+        : paused
+          ? { tone: 'warning', label: v3.statusPaused }
+          : linkedWithCredits
+            ? { tone: 'success', label: waMode === 'coexistence' ? v3.pillChatLinked : v3.pillLinked }
+            : waStatus === 'logged_in'
+              ? { tone: 'neutral', label: quotaDepleted || creditsPaused ? v3.statusQuotaExhausted : v3.statusChecking }
+              : waStatus === 'unknown' || waStatus === 'loading'
+                ? { tone: 'neutral', label: v3.statusChecking }
+                : { tone: 'warning', label: v3.pillWaiting.replace('{name}', pillName) };
+
+  // --- Data periode ---------------------------------------------------------
+  // "Hari ini" memakai ember tanggal terakhir dari respons 7 hari; rincian
+  // permintaan dan durasi tidak tersedia per hari, jadi sel itu jujur "—".
+  const todayKey = new Date().toISOString().slice(0, 10);
+  const days = useMemo(() => {
+    const rows = analytics?.per_hari ?? [];
+    if (period === 'today') {
+      const match = rows.find((r) => String(r.tanggal).slice(0, 10) === todayKey);
+      return match ? [match] : [];
+    }
+    return rows;
+  }, [analytics, period, todayKey]);
+
+  const maxCalls = Math.max(1, ...days.map((d) => Number(d.panggilan ?? 0)));
+  const totals = period === 'today'
+    ? {
+        calls: days.reduce((sum, d) => sum + Number(d.panggilan ?? 0), 0),
+        answered: days.reduce((sum, d) => sum + Number(d.terjawab ?? 0), 0),
+      }
+    : { calls: analytics?.total_panggilan ?? null, answered: analytics?.terjawab ?? null };
+  const requestsValue = period === 'today' ? null : (analytics?.reservasi_dibuat ?? null);
+  const avgValue = period === 'today' ? null : (analytics?.durasi_rata_rata_s ?? null);
+  const completionPct = totals.calls && totals.answered != null && totals.calls > 0
+    ? Math.round((totals.answered / totals.calls) * 100)
+    : null;
+
+  const readiness = agentMe?.readiness ?? [];
+  const readinessDone = readiness.filter((r) => r.done).length;
+
+  const knowledgeItems = knowledgeChecks(draft as Record<string, unknown>, activation.knowledgeCount);
+  const knowledgeDone = knowledgeItems.filter((i) => i.done).length;
+  const kb = (draft.kb_basic ?? {}) as Record<string, unknown>;
+  const knowledgeLabels: Record<string, string> = {
+    hours: kb.business_hours ? (en ? `Service hours: ${String(kb.business_hours)}` : `Jam layanan: ${String(kb.business_hours)}`) : (en ? 'Service hours' : 'Jam layanan'),
+    services: en ? 'Services offered' : 'Layanan yang ditawarkan',
+    docs: en ? 'Supporting documents' : 'Dokumen pendukung',
+  };
+  const pendingReview = automations.filter((a) => a.status === 'draft');
+  const recentCalls = callsQ.data?.items ?? [];
+
+  const failedQueries = [analyticsQ, quotaQ, settingsQ].filter((q) => q.isError && q.data === undefined);
+
+  function setPaused(next: boolean) {
+    setPauseError('');
+    patchSettings.mutate({ agent_paused: next }, {
+      onSuccess: () => {
+        setPauseOpen(false);
+        toast.success(next ? v3.pauseDone : v3.resumeDone);
+      },
+      onError: (e) => {
+        const msg = apiErrorMessage(e, t.common.httpError);
+        if (next) setPauseError(msg);
+        else toast.error(msg);
+      },
+    });
+  }
+
+  if (activation.loading && !agentQ.isError) return <ConsoleSkeleton label={opsCopy.loadingLabel} />;
+  if (activation.setup) return <SetupGuide hasDraftAutomations={pendingReview.length > 0} />;
+
+  // 503 / gagal total: dua panel ringkas + ilustrasi, bukan layar kosong.
+  if (agentQ.isError && failedQueries.length > 0) {
+    return (
+      <ConsoleState
+        kind="empty"
+        testId="dash-error"
+        title={opsCopy.errorTitle}
+        body={opsCopy.errorBody}
+        primary={{ label: opsCopy.retry, onClick: () => { void agentQ.refetch(); failedQueries.forEach((q) => void q.refetch()); } }}
+        secondary={{ label: t.common.nav.items.whatsapp, href: '/connect' }}
+      />
+    );
+  }
+
+  const primaryHref = !published ? '/agents/config' : waNotConnected ? '/connect' : queue.length > 0 ? '/reservations' : '/agents/uji';
+  const primaryLabel = !published
+    ? v3.publishAgent
+    : waNotConnected
+      ? v3.connectWa
+      : queue.length > 0
+        ? v3.reviewQueue.replace('{n}', String(queueCount))
+        : v3.testCall;
+
+  const periodButtons: { key: Period; label: string }[] = [
+    { key: 'today', label: opsCopy.periodToday },
+    { key: '7d', label: opsCopy.period7d },
+    { key: '30d', label: opsCopy.period30d },
+  ];
+
+  const connectedWhatsApp = integrationsQ.data?.whatsapp?.connected === true;
+  const channelRows: { key: string; label: string; value: string; bar: number | null }[] = [];
+  if (totals.calls != null) {
+    channelRows.push({
+      key: 'voice',
+      label: opsCopy.channelVoice,
+      value: opsCopy.channelCalls.replace('{n}', fmt.num(totals.calls)),
+      bar: maxCalls > 0 ? Math.min(100, Math.round((Number(totals.calls) / Math.max(1, Number(totals.calls))) * 100)) : null,
+    });
+  }
+  if (connectedWhatsApp) {
+    channelRows.push({
+      key: 'wa',
+      label: opsCopy.channelWhatsApp,
+      value: inboxQueueQ.data ? (en ? `${inboxQueueQ.data} waiting` : `${inboxQueueQ.data} menunggu`) : (en ? 'Connected' : 'Terhubung'),
+      bar: null,
+    });
+  }
+
+  const hovered = hoverBar != null ? days[hoverBar] : null;
+  const readout = hovered
+    ? opsCopy.readout
+        .replace('{date}', fmt.date(hovered.tanggal, { day: 'numeric', month: 'short' }))
+        .replace('{calls}', fmt.num(Number(hovered.panggilan ?? 0)))
+        .replace('{answered}', fmt.num(Number(hovered.terjawab ?? 0)))
+    : (en ? `Swipe over a bar to see that day` : 'Arahkan ke batang untuk melihat angka harian');
+
+  return (
+    <div className="min-w-0 space-y-4">
+      {/* Kepala konteks operasional + pemilih periode */}
+      <div className="page-head">
+        <div className="page-head__text">
+          <h2 className="page-head__title">
+            {agentMe?.name || v3.businessFallback}
+          </h2>
+          <p className="page-head__sub">{opsCopy.contextLine}</p>
+        </div>
+        <div className="page-head__actions">
+          <div className="segmented" role="group" aria-label={opsCopy.periodLabel}>
+            {periodButtons.map((button) => (
+              <button
+                key={button.key}
+                type="button"
+                className="segmented__btn"
+                aria-pressed={period === button.key}
+                onClick={() => setPeriod(button.key)}
+              >
+                {button.label}
+              </button>
+            ))}
+          </div>
+          {canPause ? (
+            <button
+              type="button"
+              className="btn"
+              disabled={patchSettings.isPending}
+              onClick={() => (paused ? setPaused(false) : setPauseOpen(true))}
+              data-testid="dash-pause"
+            >
+              {paused ? v3.resume : v3.pause}
+            </button>
+          ) : null}
+          {expired ? (
+            <Link href="/billing" className="btn btn--primary">{v3.choosePlan}</Link>
+          ) : agentMe ? (
+            <Link href={primaryHref} className="btn btn--primary" data-testid="dash-primary">{primaryLabel}</Link>
+          ) : null}
+        </div>
+      </div>
+
+      <Modal
+        open={pauseOpen}
+        onCancel={() => {
+          if (patchSettings.isPending) return;
+          setPauseOpen(false);
+          setPauseError('');
+        }}
+        title={v3.pauseTitle}
+        width={480}
+        okText={v3.pause}
+        cancelText={t.common.actions.cancel}
+        okButtonProps={{ loading: patchSettings.isPending, className: 'min-h-11' }}
+        cancelButtonProps={{ className: 'min-h-11', disabled: patchSettings.isPending }}
+        onOk={() => setPaused(true)}
+        destroyOnHidden
+      >
+        <p className="text-sm text-muted-foreground">{v3.pauseDesc}</p>
+        <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed">
+          {v3.pauseEffects.map((line) => <li key={line}>{line}</li>)}
+        </ul>
+        {pauseError ? <p role="alert" className="mt-3 text-sm text-[hsl(var(--destructive))]">{pauseError}</p> : null}
+      </Modal>
+
+      <TicketDrawer ticket={openTicket} onClose={() => setOpenTicket(null)} />
+
+      {failedQueries.length > 0 ? (
+        <div role="alert" className="panel panel-pad flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm">{apiErrorMessage(failedQueries[0].error, t.common.httpError)}</p>
+          <button type="button" className="btn btn--sm" onClick={() => failedQueries.forEach((q) => void q.refetch())}>
+            {opsCopy.retry}
+          </button>
+        </div>
+      ) : null}
+
+      {credits && !isPendingTrial ? <CreditBanner credits={credits} onTopup={() => { window.location.href = '/billing#topup-credits'; }} /> : null}
+
+      {/* Strip KPI: satu panel, empat kolom berpemisah vertikal (ledger di mobile) */}
+      <section className="kpi-strip" aria-label={opsCopy.contextLine} data-testid="dash-kpi">
+        <Link href="/calls" className="kpi">
+          <span className="kpi__label">{opsCopy.kpiCalls}</span>
+          <span className="kpi__value">{analytics ? fmt.num(Number(totals.calls ?? 0)) : '-'}</span>
+          <span className="kpi__meta">{periodButtons.find((p) => p.key === period)?.label}</span>
+        </Link>
+        <Link href="/calls" className="kpi">
+          <span className="kpi__label">{opsCopy.kpiAnswered}</span>
+          <span className="kpi__value">{analytics ? fmt.num(Number(totals.answered ?? 0)) : '-'}</span>
+          <span className="kpi__meta">{periodButtons.find((p) => p.key === period)?.label}</span>
+        </Link>
+        <Link href="/reservations" className="kpi">
+          <span className="kpi__label">{opsCopy.kpiRequests}</span>
+          <span className="kpi__value">{requestsValue == null ? '-' : fmt.num(requestsValue)}</span>
+          <span className="kpi__meta">{queueCount ? `${queueCount} ${en ? 'in queue' : 'di antrean'}` : opsCopy.kpiEmpty}</span>
+        </Link>
+        <div className="kpi">
+          <span className="kpi__label">{opsCopy.kpiAvg}</span>
+          <span className="kpi__value">{avgValue == null ? '-' : fmt.duration(avgValue)}</span>
+          <span className="kpi__meta">{avgValue == null ? opsCopy.kpiEmpty : periodButtons.find((p) => p.key === period)?.label}</span>
+        </div>
+      </section>
+
+      {/* Grid utama 60/40 di atas lipatan: seimbang kiri-kanan tanpa celah kosong */}
+      <div className="grid-split">
+        <section className="panel" data-testid="dash-decisions">
+          <div className="panel-head">
+            <div className="panel-head__text">
+              <h2 className="panel-title">{opsCopy.decisionTitle}</h2>
+              <p className="panel-sub">
+                {queueCount ? opsCopy.decisionSub.replace('{n}', String(queueCount)) : opsCopy.decisionEmpty}
+              </p>
+            </div>
+            <Link href="/reservations" className="btn btn--quiet btn--sm">
+              {t.dashboard.board.viewAll}
+            </Link>
+          </div>
+          <div className="panel-body">
+            {opsQ.isPending ? (
+              <div className="panel-pad space-y-2">
+                <span className="skeleton skeleton--row" style={{ display: 'block' }} />
+                <span className="skeleton skeleton--row" style={{ display: 'block' }} />
+                <span className="skeleton skeleton--row" style={{ display: 'block' }} />
+              </div>
+            ) : opsQ.isError ? (
+              <div className="panel-pad flex flex-wrap items-center gap-3">
+                <p role="alert" className="text-sm">{apiErrorMessage(opsQ.error, t.common.httpError)}</p>
+                <button type="button" className="btn btn--sm" onClick={() => void opsQ.refetch()}>{opsCopy.retry}</button>
+              </div>
+            ) : queue.length === 0 ? (
+              <div className="empty-state">
+                <h3 className="empty-state__title">{opsCopy.decisionEmpty}</h3>
+                <p className="empty-state__desc">{opsCopy.decisionEmptyBody}</p>
+              </div>
+            ) : (
+              queue.slice(0, 5).map((ticket) => (
+                <div className="list-row" key={`${ticket.id}`}>
+                  <div className="list-row__main">
+                    <span className="list-row__title">{ticketName(ticket.slots_json) || t.dashboard.board.untitled}</span>
+                    <span className="list-row__meta">
+                      {ticketDetail(ticket.slots_json, fmt, t.dashboard.board.pax, t.dashboard.board.nights) || t.dashboard.board.needsDecision}
+                    </span>
+                  </div>
+                  <div className="list-row__aside">
+                    {ticket.status === 'escalated' ? (
+                      <span className="pill" data-tone="warning">{t.dashboard.board.escalated}</span>
+                    ) : null}
+                    <button type="button" className="btn btn--sm" onClick={() => setOpenTicket(ticket)}>
+                      {opsCopy.review}
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+          {queue.length > 5 ? (
+            <div className="panel-foot">
+              <span className="text-xs text-muted-foreground">
+                {en ? `${queue.length - 5} more in the queue` : `${queue.length - 5} lainnya di antrean`}
+              </span>
+              <Link href="/reservations" className="btn btn--quiet btn--sm">{t.dashboard.board.viewAll}</Link>
+            </div>
+          ) : null}
+        </section>
+
+        <section className="panel" data-testid="dash-agent-status">
+          <div className="panel-head">
+            <div className="panel-head__text">
+              <h2 className="panel-title">{opsCopy.agentTitle}</h2>
+              <p className="panel-sub">{dispShort || (en ? 'No published persona yet' : 'Belum ada persona terbit')}</p>
+            </div>
+            <span className="pill" data-tone={statusView.tone} role="status">{statusView.label}</span>
+          </div>
+          <div className="panel-body">
+            <div className="panel-pad" style={{ paddingBottom: 'var(--space-2)' }}>
+              <div className="flex items-baseline justify-between gap-3">
+                <p className="text-xs font-medium text-muted-foreground">{opsCopy.readinessTitle}</p>
+                <p className="text-xs text-muted-foreground vn-tnum">
+                  {opsCopy.readinessDone.replace('{done}', String(readinessDone)).replace('{total}', String(readiness.length))}
+                </p>
+              </div>
+            </div>
+            {readiness.length === 0 ? (
+              <p className="panel-pad text-sm text-muted-foreground">{en ? 'Readiness isn’t available yet.' : 'Kesiapan belum tersedia.'}</p>
+            ) : (
+              <ul className="panel-body" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+                {readiness.map((item) => (
+                  <li className="list-row" key={item.id} style={{ minHeight: 44 }}>
+                    <span className="list-row__main">
+                      <span className={cn('text-sm', item.done ? 'text-foreground' : 'text-muted-foreground')}>{item.label}</span>
+                    </span>
+                    <span className="pill" data-tone={item.done ? 'success' : 'neutral'}>
+                      {item.done ? (en ? 'Ready' : 'Siap') : (en ? 'Not yet' : 'Belum')}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div className="panel-foot">
+            {canPause ? (
+              <button
+                type="button"
+                className="btn btn--quiet btn--sm"
+                disabled={patchSettings.isPending}
+                onClick={() => (paused ? setPaused(false) : setPauseOpen(true))}
+              >
+                {paused ? v3.resume : v3.pause}
+              </button>
+            ) : <span />}
+            <Link href="/agents/config" className="btn btn--sm">{en ? 'Open Agent Studio' : 'Buka Agent Studio'}</Link>
+          </div>
+        </section>
+      </div>
+
+      {/* Baris visualisasi data */}
+      <div className="grid-split">
+        <section className="panel" data-testid="dash-volume">
+          <div className="panel-head">
+            <div className="panel-head__text">
+              <h2 className="panel-title">{opsCopy.volumeTitle}</h2>
+              <p className="panel-sub" aria-live="polite">{readout}</p>
+            </div>
+            <div className="legend">
+              <span className="legend__item"><span className="swatch" data-series="1" aria-hidden />{opsCopy.seriesCalls}</span>
+              <span className="legend__item"><span className="swatch" data-series="2" aria-hidden />{opsCopy.seriesAnswered}</span>
+            </div>
+          </div>
+          <div className="panel-pad">
+            {analyticsQ.isPending ? (
+              <span className="skeleton skeleton--block" style={{ display: 'block' }} />
+            ) : analyticsQ.isError ? (
+              <div className="flex flex-wrap items-center gap-3">
+                <p role="alert" className="text-sm">{apiErrorMessage(analyticsQ.error, t.common.httpError)}</p>
+                <button type="button" className="btn btn--sm" onClick={() => void analyticsQ.refetch()}>{opsCopy.retry}</button>
+              </div>
+            ) : days.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{opsCopy.chartEmpty}</p>
+            ) : (
+              <div className="chart">
+                <div className="chart__axis" aria-hidden>
+                  <span>{fmt.num(maxCalls)}</span>
+                  <span>{fmt.num(Math.round(maxCalls / 2))}</span>
+                  <span>0</span>
+                </div>
+                <div>
+                  <div className="chart__plot" role="img" aria-label={`${opsCopy.volumeTitle}: ${opsCopy.seriesCalls} ${fmt.num(Number(totals.calls ?? 0))}`}>
+                    <div className="chart__grid" aria-hidden>
+                      <span /><span /><span />
+                    </div>
+                    {days.map((day, index) => {
+                      const calls = Number(day.panggilan ?? 0);
+                      const answered = Number(day.terjawab ?? 0);
+                      const height = (value: number) => `${Math.max(2, Math.round((value / maxCalls) * 100))}%`;
+                      return (
+                        <button
+                          type="button"
+                          key={`${day.tanggal}-${index}`}
+                          className="chart__col"
+                          onMouseEnter={() => setHoverBar(index)}
+                          onMouseLeave={() => setHoverBar(null)}
+                          onFocus={() => setHoverBar(index)}
+                          onBlur={() => setHoverBar(null)}
+                          aria-label={opsCopy.readout
+                            .replace('{date}', fmt.date(day.tanggal, { day: 'numeric', month: 'short' }))
+                            .replace('{calls}', fmt.num(calls))
+                            .replace('{answered}', fmt.num(answered))}
+                        >
+                          <span className="chart__bar" data-series="1" style={{ height: height(calls) }} />
+                          <span className="chart__bar" data-series="2" style={{ height: height(answered) }} />
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="chart__xlabels" aria-hidden>
+                    {days.map((day, index) => (
+                      <span key={`${day.tanggal}-label-${index}`}>
+                        {days.length > 14 && index % 5 !== 0 ? '' : fmt.date(day.tanggal, { day: 'numeric', month: 'short' })}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+
+        <section className="panel" data-testid="dash-completion">
+          <div className="panel-head">
+            <div className="panel-head__text">
+              <h2 className="panel-title">{opsCopy.completionTitle}</h2>
+              <p className="panel-sub">{periodButtons.find((p) => p.key === period)?.label}</p>
+            </div>
+          </div>
+          <div className="panel-pad space-y-4">
+            {completionPct == null ? (
+              <p className="text-sm text-muted-foreground">{opsCopy.completionEmpty}</p>
+            ) : (
+              <>
+                <CompletionRing pct={completionPct} caption={opsCopy.completionCaption} />
+                <div className="split-bar">
+                  <div className="split-bar__track" aria-hidden>
+                    <span className="split-bar__seg" data-series="1" style={{ width: `${completionPct}%` }} />
+                    <span className="split-bar__seg" data-series="2" style={{ width: `${100 - completionPct}%` }} />
+                  </div>
+                  <div className="flex items-baseline justify-between text-xs text-muted-foreground">
+                    <span>{opsCopy.seriesAnswered} {fmt.num(Number(totals.answered ?? 0))}</span>
+                    <span>{opsCopy.seriesCalls} {fmt.num(Number(totals.calls ?? 0))}</span>
+                  </div>
+                </div>
+              </>
+            )}
+
+            <div className="space-y-2">
+              <div className="flex items-baseline justify-between gap-3">
+                <h3 className="panel-title" style={{ fontSize: 'var(--text-sm)' }}>{opsCopy.channelsTitle}</h3>
+                <Link href="/inbox" className="btn btn--quiet btn--sm">{opsCopy.openInbox}</Link>
+              </div>
+              {channelRows.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  {opsCopy.channelsEmpty}{' '}
+                  <Link href="/connect" className="underline">{t.common.nav.items.whatsapp}</Link>
+                </p>
+              ) : (
+                <ul className="channel-list">
+                  {channelRows.map((row) => (
+                    <li className="channel-row" key={row.key}>
+                      <span className="channel-row__name">{row.label}</span>
+                      <span className="channel-row__value">{row.value}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        </section>
+      </div>
+
+      {/* Pekerjaan turunan: aktivitas, pengetahuan, otomasi, janji. */}
+      <div className="grid-2">
+        <section className="panel" data-testid="dash-activity">
+          <div className="panel-head">
+            <div className="panel-head__text">
+              <h2 className="panel-title">{v3.activityTitle}</h2>
+            </div>
+            <Link href="/calls" className="btn btn--quiet btn--sm">{v3.allCalls}</Link>
+          </div>
+          <div className="panel-body">
+            {!callsQ.data ? (
+              <div className="panel-pad space-y-2">
+                {callsQ.isError ? (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <p role="alert" className="text-sm">{apiErrorMessage(callsQ.error, t.common.httpError)}</p>
+                    <button type="button" className="btn btn--sm" onClick={() => void callsQ.refetch()}>{opsCopy.retry}</button>
+                  </div>
+                ) : (
+                  <><span className="skeleton skeleton--row" style={{ display: 'block' }} /><span className="skeleton skeleton--row" style={{ display: 'block' }} /></>
+                )}
+              </div>
+            ) : recentCalls.length === 0 ? (
+              <div className="empty-state" data-testid="activity-empty">
+                <span aria-hidden className="grid size-12 place-items-center rounded-full bg-[hsl(var(--accent))] text-[hsl(var(--accent-foreground))]">
+                  <PhoneCall size={20} />
+                </span>
+                <h3 className="empty-state__title">{v3.activityEmptyTitle}</h3>
+                <p className="empty-state__desc">{published ? v3.activityEmptyBody : v3.activityEmptyDraft}</p>
+                <Link href="/agents/uji" className="btn btn--primary">{v3.testAgent}</Link>
+              </div>
+            ) : (
+              recentCalls.slice(0, 4).map((call) => (
+                <Link href={`/calls?call=${call.call_id}`} className="list-row" key={call.call_id}>
+                  <div className="list-row__main">
+                    <span className="list-row__title">{call.caller || v3.unknownCaller}</span>
+                    <span className="list-row__meta">
+                      {(call.turns || 0) > 0 ? v3.turns.replace('{n}', String(call.turns)) : v3.noConversation}
+                    </span>
+                  </div>
+                  <span className="list-row__aside text-xs text-muted-foreground">{fmt.dateTime(call.started_at)}</span>
+                </Link>
+              ))
+            )}
+          </div>
+        </section>
+
+        <div className="space-y-4">
+          <section className="panel" data-testid="dash-usage">
+            <div className="panel-head">
+              <div className="panel-head__text">
+                <h2 className="panel-title">{t.common.shell.creditRemaining}</h2>
+              </div>
+              <Link href="/billing" className="btn btn--quiet btn--sm">{v3.seeUsage}</Link>
+            </div>
+            <div className="panel-pad">
+              {credits ? (
+                <CreditMeter credits={credits} pendingTrial={isPendingTrial} compact />
+              ) : creditsQ.isPending ? (
+                <CreditSkeleton />
+              ) : (
+                <CreditUnavailable reason={creditsFailure(creditsQ.error)} onRetry={() => void creditsQ.refetch()} />
+              )}
+            </div>
+          </section>
+
+          {published ? (
+            <section className="panel" data-testid="dash-knowledge-gap">
+              <div className="panel-head">
+                <div className="panel-head__text">
+                  <h2 className="panel-title">{t.dashboard.checklist.knowledge}</h2>
+                  <p className="panel-sub">{knowledgeDone} / {knowledgeItems.length}</p>
+                </div>
+                {knowledgeDone < knowledgeItems.length ? (
+                  <Link href="/knowledge" className="btn btn--sm">{v3.knowledgeCta}</Link>
+                ) : null}
+              </div>
+              <div className="panel-body">
+                {knowledgeItems.map((item) => (
+                  <div className="list-row" key={item.key} style={{ minHeight: 40 }}>
+                    <span className="list-row__main">
+                      <span className={cn('text-sm', item.done ? 'text-foreground' : 'text-muted-foreground')}>
+                        {knowledgeLabels[item.key]}
+                      </span>
+                    </span>
+                    <span className="pill" data-tone={item.done ? 'success' : 'neutral'}>
+                      {item.done ? (en ? 'Filled' : 'Terisi') : (en ? 'Empty' : 'Kosong')}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          {pendingReview.length > 0 ? (
+            <section className="panel" data-testid="dash-automation-review">
+              <div className="panel-head">
+                <div className="panel-head__text">
+                  <h2 className="panel-title">{t.dashboard.automationReview.title}</h2>
+                  <p className="panel-sub">{t.dashboard.automationReview.body}</p>
+                </div>
+              </div>
+              <div className="panel-foot">
+                <span className="text-xs text-muted-foreground">
+                  {pendingReview.slice(0, 3).map((a) => (a.draft.name || a.live.name || (en ? 'Untitled' : 'Tanpa nama')) as string).join(', ')}
+                  {pendingReview.length > 3 ? `, +${pendingReview.length - 3}` : ''}
+                </span>
+                <Link href="/automations" className="btn btn--sm">{t.dashboard.automationReview.cta}</Link>
+              </div>
+            </section>
+          ) : null}
+        </div>
+      </div>
+
+      <PromiseQueue />
+      <PromiseMetrics />
+
+      {!published && (
+        <section className="panel">
+          <div className="empty-state" data-testid="board-empty">
+            <EmptyState
+              icon={InboxIcon}
+              className="shadow-none"
+              title={t.dashboard.board.emptyTitle}
+              description={waNotConnected ? t.dashboard.board.emptyBodyWa : t.dashboard.board.emptyBody}
+              action={
+                <Link href="/agents/config" className="btn btn--primary">{v3.publishAgent}</Link>
+              }
+            />
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}

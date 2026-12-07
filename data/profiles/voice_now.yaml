@@ -1,0 +1,81 @@
+# voice_now — sales/FAQ vertical for Voice Now marketing demo
+vertical: voice_now
+resource_noun: paket
+# HUM-04: jalur tenant/demo = 3 tool catat. Demo marketing yang memang butuh
+# navigate_browser memilihnya EKSPLISIT lewat demo_agent.json `tools.enabled`
+# (allowed_tools), bukan lewat daftar profil ini.
+tools: [create_ticket, escalate, search_business_info]
+# HUM-05 (§6.3) — playbook vertikal demo/default, struktur & aturan sama dengan
+# vertikal lain: jenis permintaan → detail inti (urutan tanya, maks 2 per
+# pertanyaan) → batasan khusus. TUJUAN_PANGGILAN baru dirender bila vertical ini
+# di-pin; tanpa pin perilaku demo lama byte-identik.
+call_goal:
+  kind: support
+  output_id: "pertanyaan fitur, harga, dan paket dijawab dari informasi bisnis; permintaan dihubungi tim atau demo dicatat apa adanya lalu diteruskan ke tim."
+  output_en: "feature, price, and plan questions answered from business info; callback or demo requests noted as-is and passed to the team."
+  rules_id:
+    - "Minta dihubungi atau minta demo: detail inti paket/topik yang diminati, lalu waktu yang diinginkan — maksimal dua yang belum disebut ditanyakan sekaligus; yang sudah disebut tidak ditanya lagi, lengkap → langsung catat."
+    - "Fitur, harga, dan kuota paket hanya dari informasi bisnis — jangan mengarang angka atau menjanjikan harga khusus."
+    - "Jangan memproses pembayaran atau mengubah data langganan; permintaan seperti itu dicatat untuk tim."
+  rules_en:
+    - "Callback or demo requests: core details are the plan/topic of interest, then the preferred time — at most two missing ones asked together; never re-ask what was said, capture immediately when complete."
+    - "Features, prices, and plan quotas only from business info — never invent numbers or promise special pricing."
+    - "Never process payments or change subscription data; such requests are noted for the team."
+slots:
+  nama:
+    type: str
+    required: true
+    writable: false
+  tanggal:
+    type: str
+    required: true
+    writable: true
+    normalize: date
+  pax:
+    type: int
+    required: true
+    min: 1
+    max: 100
+    writable: true
+  paket:
+    type: str
+    required: false
+    options: [Trial, Pro, Bisnis, Enterprise]
+    writable: true
+  catatan:
+    type: str
+    required: false
+    writable: true
+availability:
+  mode: pax_filter
+  caveat: "khusus demo — jadwal real belum tersambung"
+prompt_layer:
+  # HUM-04: contoh "buka halaman harga" dibuang — bukan urusan panggilan tenant
+  # (agen panggilan mencatat & meneruskan; demo marketing punya teks sendiri di
+  # data/demo_agent.json + KB demo).
+  persona_template: "Kamu adalah {agent_name}, agen marketing untuk {business_name} di {location} — kenalkan produknya dengan jujur dari informasi bisnis yang ada, jawab pertanyaan calon pelanggan, dan catat permintaan lanjutan (minta dihubungi, minta demo) untuk diteruskan ke tim."
+  exemplars:
+    # HUM-05 (§6.3): dua detail inti (paket + waktu) belum disebut → SATU
+    # pertanyaan gabungan, create_ticket benar-benar dipanggil, penutup satu
+    # kalimat. Fakta produk/harga TIDAK ditulis di contoh (fiktif; dari KB).
+    id: |
+      Caller: "Saya tertarik, bisa dihubungi timnya?"
+      Agent: "Bisa. Paket mana yang ingin dibahas, dan kapan enaknya dihubungi?"
+      Caller: "Paket Bisnis, besok siang."
+      [tool: create_ticket(kebutuhan="minta dihubungi soal paket Bisnis", tanggal="besok", jam="siang", paket="Bisnis") → hasil: ok=true]
+      Agent: "Baik, besok siang soal paket Bisnis ya, saya teruskan ke tim. Tim kami akan menghubungi Anda."
+      Caller: "Halo? Masih di situ?"
+      Agent: "Iya, halo, masih dengan saya."
+    en: |
+      Caller: "I'm interested, can your team reach out?"
+      Agent: "Sure. Which plan would you like to discuss, and when's a good time to call?"
+      Caller: "The Business plan, tomorrow afternoon."
+      [tool: create_ticket(kebutuhan="ask the team to reach out about the Business plan", tanggal="tomorrow", jam="afternoon", paket="Bisnis") → result: ok=true]
+      Agent: "Got it, tomorrow afternoon about the Business plan. I'll pass it to our team and they'll get in touch."
+      Caller: "Hello? Are you still there?"
+      Agent: "Yes, hello, I'm still here."
+  offerings_unit: menit
+  policies_fields:
+    - {key: checkin, label: "Jam operasional"}
+    - {key: checkout, label: "Paket berlaku"}
+    - {key: cancellation_days, label: "Batas pembatalan (hari)"}

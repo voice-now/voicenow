@@ -1,0 +1,218 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://voicenow.id/schemas/agent-flow.schema.json",
+  "title": "Alur agen",
+  "description": "Satu sumber bentuk alur agen (D-19). Dibaca validator Python (src/flow/schema.py) dan dijaga setara dengan tipe TypeScript (web/lib/flow/schema.ts) oleh test paritas.",
+  "type": "object",
+  "required": [
+    "version",
+    "template",
+    "needs",
+    "rules"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "type": "integer",
+      "enum": [
+        1
+      ]
+    },
+    "template": {
+      "type": "string",
+      "enum": [
+        "receptionist",
+        "support",
+        "sales",
+        "blank"
+      ]
+    },
+    "needs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/need"
+      }
+    },
+    "rules": {
+      "$ref": "#/$defs/rules"
+    },
+    "legacy_nr16": {
+      "type": "boolean",
+      "description": "Penanda bahwa alur ini hasil migrasi aturan lama NR-16 (catat segera tanpa bertanya). Tidak mematikan pengaman D-A."
+    },
+    "closing": {
+      "type": "string",
+      "maxLength": 300,
+      "description": "Kalimat penutup yang diucapkan agen (hasil migrasi bentuk lama `workflow.closing`)."
+    }
+  },
+  "$defs": {
+    "rules": {
+      "type": "object",
+      "required": [
+        "afterHours",
+        "silence",
+        "spam"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "afterHours": {
+          "type": "string",
+          "enum": [
+            "capture",
+            "info"
+          ]
+        },
+        "silence": {
+          "type": "boolean"
+        },
+        "spam": {
+          "type": "boolean"
+        },
+        "faq": {
+          "type": "boolean",
+          "description": "Jalur 'Pertanyaan umum' aktif (migrasi `intents.faq`)."
+        },
+        "unsure": {
+          "type": "string",
+          "enum": [
+            "escalate",
+            "reask"
+          ],
+          "description": "Bila agen tidak yakin: teruskan ke staf atau minta ulang sekali."
+        }
+      }
+    },
+    "need": {
+      "type": "object",
+      "required": [
+        "id",
+        "lib",
+        "on",
+        "name",
+        "when",
+        "fields",
+        "action",
+        "link",
+        "automation"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "lib": {
+          "type": "string"
+        },
+        "on": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "when": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "maxItems": 24
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/field"
+          },
+          "maxItems": 20
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "capture",
+            "handoff",
+            "link",
+            "answer"
+          ]
+        },
+        "link": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "automation": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "sample": {
+          "type": "string",
+          "maxLength": 160
+        }
+      }
+    },
+    "field": {
+      "type": "object",
+      "required": [
+        "key",
+        "label",
+        "type",
+        "req",
+        "ask"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "text",
+            "number",
+            "date",
+            "time",
+            "choice",
+            "yesno",
+            "phone"
+          ]
+        },
+        "req": {
+          "type": "boolean"
+        },
+        "ask": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "unit": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "sample": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "max": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "maxItems": 12
+        }
+      }
+    }
+  }
+}

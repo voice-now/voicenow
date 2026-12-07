@@ -1,0 +1,3203 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Voice Now (brand) · redesign: full
+ * paper: hsl(120 14% 96%) · accent: hsl(150 74% 29%) · display: Rubik · body: Rubik
+ * nav: kept (sidebar) · signature: papan tiket · states: loading, empty, error, disconnected, escalated
+ * axes: light/grotesk-sans/cool · posture: compact console · contrast: pass · v2.0.0
+ *
+ * OPS-01 (21 November 2026): tema Operational menggantikan token forest/Compact V3
+ * HANYA di scope .vn-console dan .vn-onboard (cool gray + teal, Instrument Sans,
+ * kartu 16/kontrol 10). :root, .dark, .marketing-scope, dan .vn-admin tidak ikut.
+ * Nilai v2 di atas tetap menjadi dasar admin/marketing dan disimpan sebagai riwayat. */
+/* Hallmark · pre-emit critique: P1 hierarki H2 papan tiket E3 state S4 shell R5 kepadatan V6 kejujuran
+ * weakest: motion — satu reveal saja, dan semuanya berhenti di prefers-reduced-motion */
+
+/* Skala bersama + token peran (Hallmark). Nilai warna tetap milik berkas ini
+   (`:root` dan `.vn-console`); tokens.css hanya menurunkan peran dari sana. */
+@import './tokens.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Voice Now design tokens v2 — docs/16-ui-ux-design-principles.md §3 (v2.0):
+   Netral slate + emerald SEMANTIK. Tombol primary = ink (hampir hitam) —
+   hijau dijaga khusus makna status live/aktif/berhasil (lihat docs/16 v2).
+   Sumber token lengkap: prototypes/console-redesign/assets/css/tokens.css
+   CATATAN OPS-01 (21 Nov 2026): blok :root ini tetap milik admin/marketing.
+   .vn-console dan .vn-onboard memakai override Operational di bagian bawah
+   berkas (cool gray + teal); jangan membaca :root sebagai warna console. */
+@layer base {
+  :root {
+    --background: 210 20% 98%;        /* canvas #F6F7F9 */
+    --foreground: 222 47% 11%;        /* ink #0F172A */
+    --card: 0 0% 100%;                /* surface */
+    --card-foreground: 222 47% 11%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+    --primary: 222 47% 11%;           /* ink — tombol aksi utama, BUKAN hijau */
+    --primary-foreground: 210 20% 98%;
+    --secondary: 210 40% 96%;         /* surface-2/3 */
+    --secondary-foreground: 215 25% 27%; /* ink-2 */
+    --muted: 210 40% 96%;
+    --muted-foreground: 215 16% 47%;  /* ink-3 */
+    --accent: 210 40% 96%;            /* hover netral — hijau tidak untuk dekorasi */
+    --accent-foreground: 222 47% 11%;
+    --destructive: 0 72% 51%;         /* red-600 #DC2626 */
+    --border: 214 32% 91%;            /* #E2E8F0 */
+    --input: 213 27% 84%;             /* border-2 #CBD5E1 */
+    --ring: 161 94% 30%;              /* fokus tetap emerald */
+    /* Semantik status — hijau/amber/merah/sky bermakna, jangan dipakai dekoratif */
+    --success: 161 94% 30%;           /* emerald-600 — live/aktif/berhasil */
+    --success-soft: 152 81% 96%;      /* emerald-50 */
+    --warning: 26 90% 37%;            /* amber-700 — teks peringatan */
+    --warning-solid: 32 95% 44%;      /* amber-600 — bar/peluru */
+    --warning-soft: 48 100% 96%;      /* amber-50 */
+    --info: 201 96% 32%;              /* sky-700 */
+    --info-soft: 204 100% 97%;        /* sky-50 */
+    --brand: 161 94% 30%;
+    --brand-strong: 163 88% 24%;      /* emerald-700 */
+    --chart-1: 161 94% 30%;
+    --chart-2: 173 80% 40%;
+    --chart-3: 32 95% 44%;
+    --chart-4: 199 89% 48%;
+    --chart-5: 263 70% 50%;
+    --radius: 0.75rem;                /* kartu 12px — tajam & tenang */
+    --sidebar: 0 0% 100%;
+    --sidebar-foreground: 222 47% 11%;
+    --sidebar-primary: 222 47% 11%;
+    --sidebar-primary-foreground: 210 20% 98%;
+    --sidebar-accent: 210 40% 96%;    /* item nav aktif = surface-3 */
+    --sidebar-accent-foreground: 222 47% 11%;
+    --sidebar-border: 214 32% 91%;
+    --sidebar-ring: 161 94% 30%;
+
+    /* ── Warna orkestrasi orb, aurora, dan aside ──────────────────────────
+       Sebelumnya ditulis langsung di aturan pemakaian; Floor Hallmark 48
+       mewajibkan setiap warna lewat token yang dideklarasikan di blok token.
+       Nilainya tidak berubah — hanya pindah rumah. */
+    --aurora-line: var(--aurora-line);
+    --mask-solid: #000;
+    --highlight-wash: var(--highlight-wash);
+    --spotlight-0: var(--spotlight-0);
+    --spotlight-1: var(--spotlight-1);
+    --orb-1: #f0fdf4; --orb-2: #bbf7d0; --orb-3: #4ade80; --orb-4: #16a34a; --orb-5: #15803d;
+    --orb-shadow-in: rgba(21, 128, 61, 0.28);
+    --orb-shadow-out: rgba(22, 163, 74, 0.2);
+    --orb-blob-1a: #ffffff; --orb-blob-1b: #dcfce7;
+    --orb-blob-2a: rgba(255, 255, 255, 0.9); --orb-blob-2b: rgba(134, 239, 172, 0.65);
+    --orb-sheen-a: rgba(255, 255, 255, 0.85); --orb-sheen-b: rgba(255, 255, 255, 0.3);
+    --orb-glow-a: rgba(34, 197, 94, 0.5); --orb-glow-b: rgba(34, 197, 94, 0.2);
+    --orb-ring: rgba(22, 163, 74, 0.55);
+    /* Token orb bertema teal Operational untuk .marketing-scope */
+    --mkt-orb-1: #ecfdf9; --mkt-orb-2: #ccfbf1; --mkt-orb-3: #7edcd0; --mkt-orb-4: #0f766e; --mkt-orb-5: #0c5f58;
+    --mkt-orb-shadow-in: rgba(12, 95, 88, 0.3);
+    --mkt-orb-shadow-out: rgba(15, 118, 110, 0.22);
+    --mkt-orb-blob-1a: #ffffff; --mkt-orb-blob-1b: #ccfbf1;
+    --mkt-orb-blob-2a: rgba(255, 255, 255, 0.9); --mkt-orb-blob-2b: rgba(126, 220, 208, 0.65);
+    --mkt-orb-glow-a: rgba(15, 118, 110, 0.42); --mkt-orb-glow-b: rgba(15, 118, 110, 0.16);
+    --mkt-orb-ring: rgba(15, 118, 110, 0.52);
+    --aside-grad-1: var(--aside-grad-1); --aside-grad-2: var(--aside-grad-2); --aside-grad-3: var(--aside-grad-3);
+    --forest-ink: #173b32; --focus-mint: #84c89f;
+
+    /* Kanvas dan gelembung Inbox. Sebelumnya literal di kelas Tailwind;
+       Floor 48 meminta setiap warna lewat token. */
+    --inbox-canvas: #f8fbf8;
+    --inbox-canvas-fade: rgba(248, 251, 248, 0.95);
+    --inbox-bubble: #eaf6ed;
+  }
+
+  /* Dark mode — token siap (nilai dari prototype console-redesign).
+     Toggle UI menyusul; darkMode:'class' di tailwind.config. */
+  .dark {
+    --background: 222 49% 8%;
+    --foreground: 210 40% 96%;
+    --card: 221 39% 11%;
+    --card-foreground: 210 40% 96%;
+    --popover: 221 39% 11%;
+    --popover-foreground: 210 40% 96%;
+    --primary: 210 40% 96%;           /* tombol utama = terang di dark */
+    --primary-foreground: 222 47% 11%;
+    --secondary: 217 33% 17%;
+    --secondary-foreground: 213 27% 84%;
+    --muted: 217 33% 17%;
+    --muted-foreground: 215 20% 65%;
+    --accent: 217 33% 17%;
+    --accent-foreground: 210 40% 96%;
+    --destructive: 0 89% 70%;
+    --border: 217 33% 17%;
+    --input: 215 25% 27%;
+    --ring: 158 64% 52%;
+    --success: 158 64% 52%;
+    --success-soft: 161 94% 15%;
+    --warning: 45 96% 56%;
+    --warning-solid: 45 96% 56%;
+    --warning-soft: 32 95% 15%;
+    --info: 199 89% 60%;
+    --info-soft: 201 90% 15%;
+    --brand: 158 64% 52%;
+    --brand-strong: 156 72% 67%;
+    --chart-1: 158 64% 52%;
+    --chart-2: 173 80% 40%;
+    --chart-3: 38 92% 50%;
+    --chart-4: 199 89% 60%;
+    --chart-5: 263 70% 63%;
+    --sidebar: 221 39% 11%;
+    --sidebar-foreground: 210 40% 96%;
+    --sidebar-primary: 210 40% 96%;
+    --sidebar-primary-foreground: 222 47% 11%;
+    --sidebar-accent: 217 33% 17%;
+    --sidebar-accent-foreground: 210 40% 96%;
+    --sidebar-border: 217 33% 17%;
+    --sidebar-ring: 158 64% 52%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+/* Marquee for the "Trusted by" logo strip */
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+.animate-marquee {
+  animation: marquee 30s linear infinite;
+}
+
+/* Soft pulsing glow behind the hero */
+@keyframes glow-pulse {
+  0%,
+  100% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+.animate-glow {
+  animation: glow-pulse 6s ease-in-out infinite;
+}
+
+@keyframes aurora-drift-1 {
+  to {
+    transform: translate(60px, 40px) scale(1.12);
+  }
+}
+@keyframes aurora-drift-2 {
+  to {
+    transform: translate(-70px, -30px) scale(1.08);
+  }
+}
+.animate-aurora-1 {
+  animation: aurora-drift-1 16s ease-in-out infinite alternate;
+}
+.animate-aurora-2 {
+  animation: aurora-drift-2 20s ease-in-out infinite alternate;
+}
+.auth-aurora-grid {
+  background-image:
+    linear-gradient(var(--aurora-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--aurora-line) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse 75% 70% at 50% 45%, var(--mask-solid) 30%, transparent 75%);
+}
+
+/* Waveform bars in the live-call mock */
+@keyframes wave {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+.animate-wave {
+  animation: wave 1.2s ease-in-out infinite;
+  transform-origin: center;
+}
+
+/* Cara-kerja step visuals */
+@keyframes scanline {
+  0%,
+  100% {
+    transform: translateY(-44px);
+    opacity: 0;
+  }
+  15%,
+  85% {
+    opacity: 1;
+  }
+  50% {
+    transform: translateY(44px);
+  }
+}
+.animate-scanline {
+  animation: scanline 2.4s ease-in-out infinite;
+}
+
+@keyframes checkpop {
+  0%,
+  100% {
+    transform: scale(0.6);
+    opacity: 0.3;
+  }
+  50% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+.animate-checkpop {
+  animation: checkpop 1.8s ease-in-out infinite;
+}
+
+@keyframes ringpulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+.animate-ringpulse {
+  animation: ringpulse 1.6s ease-out infinite;
+}
+
+/* ===== Entrance reveal landing/use-case (CSS murni, JS-optional) =====
+   State tersembunyi HANYA ada di dalam @keyframes — bukan style dasar — sehingga
+   SSR HTML selalu terlihat walau JS off/gagal/lambat. Reveal scroll memakai
+   scroll-driven animation bila didukung; browser tanpa dukungan melihat konten
+   statis tanpa animasi. framer-motion dihapus dari halaman marketing karena SSR
+   `initial={opacity:0}`-nya blank permanen tanpa JS (OPENCODE-LANDING-RESILIENCE).
+   Didefinisikan SEBELUM blok prefers-reduced-motion agar `animation: none`
+   di media query menang cascade. */
+@keyframes vn-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* Hero: fade saat load (setara initial/animate 0.7s ease-out framer sebelumnya). */
+.vn-reveal-load {
+  animation: vn-fade-up 0.7s ease-out both;
+}
+/* HERO-HIGHLIGHT (komponen ui/highlight-text, pola shadcn.io Highlight Text): stabilo tumbuh dari kiri.
+   Base style = stabilo penuh; lebar 0% hanya ada di keyframes, jadi JS off/reduced-motion tetap menampilkannya. */
+@keyframes highlight-text {
+  0% {
+    background-size: 0% 100%;
+  }
+}
+.animate-highlight-text {
+  animation: highlight-text var(--highlight-text-duration, 1s) cubic-bezier(0.45, 0, 0.2, 1) var(--highlight-text-delay, 0s) both;
+}
+@keyframes vn-scroll-rise {
+  from {
+    opacity: 0.96;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* Section: gerak halus saat masuk viewport tanpa menyembunyikan konten (opacity minimal 0.96). */
+@supports (animation-timeline: view()) {
+  .vn-reveal {
+    animation: vn-scroll-rise linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 25%;
+  }
+}
+
+/* DEMO-V2: sorotan saat agen demo menunjukkan bagian situs di layar penelepon
+   (call-session-provider menambah/mencabut kelas ini ±2,6 dtk). */
+@keyframes vn-spotlight {
+  0%, 100% { outline-color: var(--spotlight-0); }
+  15%, 70% { outline-color: var(--spotlight-1); }
+}
+.vn-spotlight {
+  outline: 3px solid var(--spotlight-1);
+  outline-offset: 4px;
+  animation: vn-spotlight 2.6s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-wave,
+  .animate-scanline,
+  .animate-checkpop,
+  .animate-ringpulse,
+  .animate-marquee,
+  .animate-glow,
+  .animate-aurora-1,
+  .animate-aurora-2,
+  .animate-pulse,
+  .vn-reveal,
+  .vn-reveal-load,
+  .animate-highlight-text,
+  .vn-spotlight {
+    animation: none;
+  }
+}
+
+@media print {
+  .vn-reveal,
+  .vn-reveal-load,
+  .animate-highlight-text {
+    animation: none;
+  }
+}
+
+/* ===== Voice orb (ChatGPT-style voice bubble, brand green) ===== */
+/* Level-driven motion is written as CSS custom props from a rAF loop in
+   voice-orb.tsx; `scale`/`transform` are kept as separate properties so
+   keyframe animations and per-frame scaling compose instead of overriding. */
+.vn-orb {
+  --agent-level: 0;
+  --user-level: 0;
+  width: var(--orb-size, 160px);
+  height: var(--orb-size, 160px);
+  --orb-core-size: calc(var(--orb-size, 160px) * 0.62);
+  /* Smooth grow/shrink when the layout swaps orb ↔ transcript focus. */
+  /* Floor 10a: ukuran tidak dianimasikan; pertukaran orb → transkrip sengaja seketika. */
+}
+.vn-orb[data-state='idle'] {
+  animation: vn-breathe 4.2s ease-in-out infinite;
+}
+.vn-orb[data-state='connecting'] {
+  animation: vn-breathe 1.7s ease-in-out infinite;
+}
+
+.vn-orb-core {
+  position: relative;
+  width: var(--orb-core-size);
+  height: var(--orb-core-size);
+  overflow: hidden;
+  border-radius: 46% 54% 52% 48% / 48% 46% 54% 52%;
+  scale: calc(1 + var(--agent-level) * 0.09);
+  background: radial-gradient(circle at 32% 26%, var(--orb-1) 0%, var(--orb-2) 22%, var(--orb-3) 52%, var(--orb-4) 84%, var(--orb-5) 100%);
+  box-shadow:
+    inset 0 -10px 22px var(--orb-shadow-in),
+    0 3px 12px var(--orb-shadow-out);
+  transition: filter 0.4s ease;
+}
+.vn-orb[data-state='idle'] .vn-orb-core,
+.vn-orb[data-state='connecting'] .vn-orb-core {
+  animation: vn-morph 8s ease-in-out infinite;
+}
+.vn-orb[data-state='closed'] .vn-orb-core {
+  filter: grayscale(0.7) brightness(0.96);
+}
+.vn-orb[data-muted='true'] .vn-orb-core {
+  filter: grayscale(0.45);
+}
+
+.vn-orb-blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(7px);
+  opacity: 0.75;
+  scale: calc(1 + var(--agent-level) * 0.2);
+}
+.vn-orb-blob--1 {
+  inset: -14% auto auto -12%;
+  width: 72%;
+  height: 72%;
+  background: radial-gradient(circle at 35% 35%, var(--orb-blob-1a) 0%, var(--orb-blob-1b) 45%, transparent 70%);
+  animation: vn-drift-1 9s ease-in-out infinite alternate;
+}
+.vn-orb-blob--2 {
+  inset: auto -16% -18% auto;
+  width: 80%;
+  height: 80%;
+  background: radial-gradient(circle at 60% 60%, var(--orb-blob-2a) 0%, var(--orb-blob-2b) 40%, transparent 68%);
+  animation: vn-drift-2 11s ease-in-out infinite alternate;
+}
+
+/* Cloud-like highlight, mimics the light crown of ChatGPT's orb. */
+.vn-orb-sheen {
+  position: absolute;
+  inset: 5% 10% 52% 6%;
+  background: radial-gradient(ellipse at 50% 85%, var(--orb-sheen-a) 0%, var(--orb-sheen-b) 45%, transparent 75%);
+  border-radius: 50%;
+}
+/* Bottom shimmer while the user is talking. */
+.vn-orb-listen {
+  position: absolute;
+  inset: 55% 12% 8% 12%;
+  background: radial-gradient(ellipse at 50% 100%, var(--orb-blob-2a) 0%, transparent 70%);
+  border-radius: 50%;
+  opacity: calc(var(--user-level) * 0.55);
+}
+
+/* Outer glow breathes with the agent's voice. */
+.vn-orb-glow {
+  position: absolute;
+  inset: 6%;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--orb-glow-a) 0%, var(--orb-glow-b) 45%, transparent 70%);
+  filter: blur(14px);
+  opacity: calc(0.22 + var(--agent-level) * 0.6);
+  scale: calc(1 + var(--agent-level) * 0.3);
+}
+
+/* Outgoing sound waves — ripple only while the agent is speaking. */
+.vn-orb-ring {
+  position: absolute;
+  inset: 13%;
+  border-radius: 50%;
+  border: 2px solid var(--orb-ring);
+  opacity: 0;
+  pointer-events: none;
+}
+.vn-orb--speaking .vn-orb-ring,
+.vn-orb[data-state='connecting'] .vn-orb-ring {
+  animation: vn-ripple 1.5s ease-out infinite;
+}
+.vn-orb-ring--1 {
+  animation-delay: 0.55s;
+}
+
+.vn-orb.vn-orb--sample-paused,
+.vn-orb.vn-orb--sample-paused :is(.vn-orb-core, .vn-orb-blob, .vn-orb-ring) {
+  animation-play-state: paused;
+}
+
+@keyframes vn-breathe {
+  0%,
+  100% {
+    scale: 0.985;
+  }
+  50% {
+    scale: 1.025;
+  }
+}
+@keyframes vn-morph {
+  0%,
+  100% {
+    border-radius: 46% 54% 52% 48% / 48% 46% 54% 52%;
+  }
+  50% {
+    border-radius: 53% 47% 45% 55% / 46% 53% 47% 54%;
+  }
+}
+@keyframes vn-drift-1 {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  100% {
+    transform: translate(9%, 7%) rotate(24deg);
+  }
+}
+@keyframes vn-drift-2 {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  100% {
+    transform: translate(-10%, -8%) rotate(-20deg);
+  }
+}
+@keyframes vn-ripple {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vn-orb,
+  .vn-orb[data-state='idle'] .vn-orb-core,
+  .vn-orb[data-state='connecting'] .vn-orb-core,
+  .vn-orb-blob--1,
+  .vn-orb-blob--2,
+  .vn-orb--speaking .vn-orb-ring,
+  .vn-orb[data-state='connecting'] .vn-orb-ring {
+    animation: none;
+  }
+}
+
+/* ===== UI-P01 — token visual dua konteks (docs/16 §3) =====
+   Scope opt-in: .vn-onboard (registrasi/onboarding/auth) dan .vn-console
+   (console). Sejak OPS-01 (21 November 2026) keduanya memakai tema
+   Operational: cool gray + teal, Instrument Sans, kartu 16/kontrol 10.
+   Nilai forest/Compact V3 di dokumen tetap sebagai riwayat, bukan acuan aktif.
+   :root/.dark di atas TIDAK diubah — admin, marketing, dan halaman existing
+   tidak terpengaruh. Jangan membuat override universal yang menyamakan
+   kedua konteks. */
+@font-face {
+  font-family: 'Rubik';
+  src: url('/fonts/rubik-latin.woff2') format('woff2');
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: swap;
+}
+:root {
+  --font-rubik: 'Rubik', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+/* --- Konteks 1: registrasi/onboarding/auth — tema Operational (OPS-01,
+   21 November 2026). Cool gray + teal; nilai forest/Compact V3 dipensiunkan.
+   Triplet HSL di sini sumber warna; hex padanan untuk antd/tes ada di
+   lib/design/tokens.ts. --- */
+.vn-onboard {
+  --background: 180 11.1% 96.5%;
+  --foreground: 200 24% 9.8%;
+  --card: 0 0% 100%;
+  --card-foreground: 200 24% 9.8%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 200 24% 9.8%;
+  --primary: 175.3 77.4% 26.1%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 195 16.7% 95.3%;
+  --secondary-foreground: 200 13.2% 26.7%;
+  --muted: 195 16.7% 95.3%;
+  --muted-foreground: 200 10.7% 38.6%;
+  --accent: 165.9 81% 95.9%;
+  --accent-foreground: 174.9 77.6% 21%;
+  --destructive: 0 73.7% 41.8%;
+  --border: 195 15.4% 89.8%;
+  --input: 195 13% 82%;
+  --ring: 175.3 77.4% 26.1%;
+  --hairline: 192 16.1% 93.9%;
+  --success: 162.9 93.5% 24.3%;
+  --success-soft: 151.8 81% 95.9%;
+  --success-border: 152.4 76% 80.4%;
+  --warning: 35.5 91.7% 32.9%;
+  --warning-solid: 35.5 91.7% 32.9%;
+  --warning-soft: 45 92.3% 94.9%;
+  --warning-border: 44.7 84.1% 75.3%;
+  --danger: 0 73.7% 41.8%;
+  --danger-soft: 0 85.7% 97.3%;
+  --danger-border: 0 96.3% 89.4%;
+  --info: 224.3 76.3% 48%;
+  --info-soft: 213.8 100% 96.9%;
+  --info-border: 213.3 96.9% 87.3%;
+  --brand: 175.3 77.4% 26.1%;
+  --brand-strong: 174.9 77.6% 21%;
+  --radius: 12px;
+  --radius-card: 12px;
+  --radius-control: 8px;
+  --radius-inner: 10px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  /* Rail/sidebar: nilai putih Operational. Onboarding tidak memakai rail,
+     tetapi token disamakan agar drawer/overlay auth tidak mewarisi forest. */
+  --sidebar: 0 0% 100%;
+  --sidebar-foreground: 215 28% 17%;
+  --sidebar-primary: 175.3 77.4% 26.1%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 165.9 81% 95.9%;
+  --sidebar-accent-foreground: 175 77% 22%;
+  --sidebar-border: 220 13% 91%;
+  --sidebar-ring: 175.3 77.4% 26.1%;
+  /* Snapshot-only (pakai langsung di CSS slice, bukan via tailwind map): */
+  --vn-cta-hover: 175 77% 21%;
+  --vn-cta-disabled-bg: 220 14% 91%;
+  --vn-cta-disabled-fg: 215 14% 40%;
+  --vn-cta-disabled-border: 216 12% 84%;
+  --vn-soft: 165.9 81% 95.9%;
+  --vn-soft-fg: 175 77% 22%;
+  --vn-aside-gradient: linear-gradient(135deg, var(--aside-grad-1), var(--aside-grad-2) 55%, var(--aside-grad-3));
+  background-color: hsl(var(--background));
+  color: hsl(var(--foreground));
+  /* Instrument Sans hanya di scope ini: --font-rubik dipetakan ulang agar
+     kelas `font-sans` di dalam onboarding ikut muka baru (pola sama dengan
+     .marketing-scope). Admin di luar scope tetap Rubik. */
+  --font-rubik: var(--font-instrument);
+  font-family: var(--font-rubik);
+}
+.vn-onboard :focus-visible,
+.vn-onboard .vn-start-choice:has(input[type="radio"]:focus-visible) {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+@media (max-width: 760px) {
+  .vn-onboard input, .vn-onboard select, .vn-onboard textarea { font-size: 16px; }
+}
+
+/* --- Konteks 2: console — tema Operational (OPS-24, Desember 2026).
+   Palet netral bertint teal halus: kanvas #F5F7F7, permukaan #FFFFFF, well
+   #F1F4F5, hover #EAEFEF, garis #E1E7E9 / #EDF1F2 / input #CBD4D7, tinta
+   #131B1F / #3B474D / #58666D. Aksen #0F766E dibatasi untuk CTA utama, item
+   nav/tab aktif, ring fokus, dan seri grafik utama — bukan hiasan.
+   Semua nilai ditulis sebagai kanal HSL, bukan literal hex: satu sumber nilai
+   dipakai bersama Tailwind (hsl(var(--x))), antd (lewat tokens.ts), dan CSS.
+   Blok ini juga membawa geometri shell (236 sidebar, topbar 52, pane 52/196/
+   296/276) dan skala huruf Operational, jadi komponen tidak menulis angka
+   lepas. --- */
+.vn-console {
+  /* Permukaan & kanvas — selaras Open Design (1 Des 2026) */
+  --background: 192.0 22.7% 91.4%;
+  --foreground: 200.0 24.0% 9.8%;
+  --card: 0.0 0.0% 100.0%;
+  --card-foreground: 200.0 24.0% 9.8%;
+  --popover: 0.0 0.0% 100.0%;
+  --popover-foreground: 200.0 24.0% 9.8%;
+  /* Aksen: satu hue untuk CTA, nav/tab aktif, ring fokus, seri grafik utama */
+  --primary: 175.3 77.4% 26.1%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 195.0 23.5% 93.3%;
+  --secondary-foreground: 201.0 15.6% 25.1%;
+  --muted: 197.1 24.1% 94.3%;
+  --muted-foreground: 200.9 12.2% 37.1%;
+  --accent: 165.9 81.0% 95.9%;
+  --accent-foreground: 174.9 77.6% 21.0%;
+  /* Garis & kontrol */
+  --border: 196.0 18.5% 84.1%;
+  --input: 197.6 15.3% 78.2%;
+  --ring: 175.3 77.4% 26.1%;
+  --hairline: 192.0 20.8% 90.6%;
+  /* Peran permukaan terpadu Open Design */
+  --vn-hover: 192.9 28.0% 90.2%;
+  --vn-topbar: 190.0 23.1% 94.9%;
+  --vn-pane-alt: 197.1 24.1% 94.3%;
+  --vn-chat-canvas: 193.3 23.1% 92.4%;
+  --vn-accent-hover: 175.1 78.2% 21.6%;
+  --vn-accent-active: 174.9 79.5% 17.3%;
+  --vn-accent-line: 170.0 60.0% 78.4%;
+  --vn-bubble-out: 175.1 67.0% 17.8%;
+  --vn-note: 47.6 94.4% 92.9%;
+  --vn-note-line: 45.0 80.0% 70.6%;
+  --chart-1: 175.3 77.4% 26.1%;
+  --chart-2: 172.3 57.3% 67.8%;
+  /* Status: teks, latar lembut, dan garis dalam satu keluarga */
+  --success: 162.9 93.5% 24.3%;
+  --success-soft: 151.8 81% 95.9%;
+  --success-border: 152.4 76% 80.4%;
+  --warning: 35.5 91.7% 32.9%;
+  --warning-solid: 35.5 91.7% 32.9%;
+  --warning-soft: 45 92.3% 94.9%;
+  --warning-border: 44.7 84.1% 75.3%;
+  --destructive: 0.0 73.7% 41.8%;
+  --danger: 0.0 73.7% 41.8%;
+  --danger-soft: 0 85.7% 97.3%;
+  --danger-border: 0 96.3% 89.4%;
+  --danger-fg: 0 62.8% 30.6%;
+  --info: 224.3 76.3% 48%;
+  --info-soft: 213.8 100% 96.9%;
+  --info-border: 213.3 96.9% 87.3%;
+  --neutral-fg: 202.1 11.2% 33.1%;
+  --neutral-soft: 192 17.2% 94.3%;
+  --neutral-border: 200 14.8% 88%;
+  /* Identitas kanal (hanya kanal yang benar-benar terhubung ditampilkan) */
+  --channel-wa: 142.4 71.8% 29.2%;
+  --channel-voice: 175.3 77.4% 26.1%;
+  --channel-ig: 335.1 77.6% 42%;
+  --channel-web: 224.3 76.3% 48%;
+  /* Radius: panel 12, kontrol 8, well 10 */
+  --radius: 12px;
+  --radius-card: 12px;
+  --radius-control: 8px;
+  --radius-inner: 10px;
+  --rule: 1px;
+  /* Geometri shell & pane */
+  --vn-side-w: 236px;
+  --vn-side-collapsed: 68px;
+  --vn-top-h: 52px;
+  --vn-pane-head: 52px;
+  --vn-filter-w: 196px;
+  --vn-list-w: 296px;
+  --vn-inspector-w: 276px;
+  --vn-mobile-h: 64px;
+  --vn-safe-bottom: env(safe-area-inset-bottom, 0px);
+  /* Ritme ketat kelipatan 4 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  /* Tipografi Operational */
+  --text-2xs: 11px;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-md: 15px;
+  --text-lg: 17px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+  --text-kpi: 24px;
+  --brand: 175.3 77.4% 26.1%;
+  --brand-strong: 174.9 77.6% 21%;
+  /* Snapshot-only: */
+  --vn-cta-hover: 175.1 78.2% 21.6%;
+  /* Chrome sidebar gelap Slate-Teal (#0F1F24) selaras Open Design */
+  --sidebar: 194.3 41.2% 10.0%;
+  --sidebar-surface: 195.0 38.9% 14.1%;
+  --sidebar-border: 195.4 36.1% 19.0%;
+  --sidebar-hover: 194.5 38.8% 16.7%;
+  --sidebar-foreground: 196.0 23.1% 87.3%;
+  --sidebar-muted: 195.0 15.5% 59.6%;
+  --sidebar-primary: 170.6 76.9% 64.3%;
+  --sidebar-primary-foreground: 194.3 41.2% 10.0%;
+  --sidebar-accent: 170.6 76.9% 64.3%;
+  --sidebar-accent-foreground: 170.6 76.9% 64.3%;
+  --sidebar-ring: 170.6 76.9% 64.3%;
+  background-color: hsl(var(--background));
+  color: hsl(var(--foreground));
+  /* Instrument Sans hanya di scope ini (lihat catatan .vn-onboard). */
+  --font-rubik: var(--font-instrument);
+  font-family: var(--font-rubik);
+  font-size: var(--text-base);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  caret-color: hsl(var(--primary));
+  scrollbar-color: hsl(var(--input)) transparent;
+}
+.vn-console :focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+.vn-console ::selection {
+  background: hsl(var(--accent));
+  color: hsl(var(--accent-foreground));
+}
+/* Balance hanya pada judul blok. Jangan pasang di semua h2/h3: `text-wrap`
+   adalah shorthand yang menimpa `white-space: nowrap`, sehingga nama
+   percakapan yang seharusnya terpotong malah membungkus. */
+.vn-console .page-head__title,
+.vn-console .panel-title,
+.vn-console .settings-section__title,
+.vn-console .empty-state__title {
+  text-wrap: balance;
+}
+@media (max-width: 600px) {
+  .vn-console input, .vn-console select, .vn-console textarea { font-size: 16px; }
+}
+
+/* Angka tabular untuk jam, kuota, durasi, metrik (kedua konteks). */
+.vn-onboard .vn-tnum, .vn-console .vn-tnum { font-variant-numeric: tabular-nums; }
+
+/* §6.6 — kartu pilihan di onboarding punya permukaan sendiri di atas gelombang,
+   bukan garis tipis di latar yang sama. Bayangan dibuat di CSS (bukan arbitrary
+   value Tailwind) supaya nilainya terbaca di build apa pun. */
+.vn-onboard .vn-choice-card {
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  box-shadow: 0 1px 2px hsl(var(--foreground) / 0.06), 0 10px 26px -18px hsl(var(--foreground) / 0.35);
+  transition: border-color var(--dur-micro), background-color var(--dur-micro), box-shadow var(--dur-micro), transform var(--dur-micro);
+}
+.vn-onboard .vn-choice-card:hover {
+  border-color: hsl(var(--primary));
+  transform: translateY(-1px);
+  box-shadow: 0 2px 4px hsl(var(--foreground) / 0.07), 0 14px 30px -18px hsl(var(--foreground) / 0.38);
+}
+.vn-onboard .vn-choice-card[aria-checked='true'] {
+  background: hsl(var(--accent));
+  border-color: hsl(var(--primary));
+}
+@media (prefers-reduced-motion: reduce) {
+  .vn-onboard .vn-choice-card { transition: none; }
+  .vn-onboard .vn-choice-card:hover { transform: none; }
+}
+
+/* ==========================================================================
+   OPS-24 — shell console Operational (Desember 2026)
+   Sidebar putih 236 (ciut 68) dengan header workspace 52 yang sejajar topbar,
+   grup nav berlabel, dan footer kredit + profil. Topbar 52: judul halaman,
+   satu pil status koneksi, pencarian cepat, aksi sekunder. Navigasi bawah
+   lima tab pada ≤900px.
+
+   Model gulir: kolom utama yang menggulir (`.vn-main`), bukan dokumen, jadi
+   sidebar dan topbar tidak perlu dua `sticky` pada tepi atas yang sama. Pada
+   ≤900px model kembali ke alur dokumen dan topbar menjadi satu-satunya sticky.
+   ========================================================================== */
+.vn-console.vn-shell {
+  display: flex;
+  height: 100dvh;
+  overflow: hidden;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+}
+
+/* --- Sidebar (Dark Slate-Teal Chrome #0F1F24 selaras Open Design) --------- */
+.vn-console .vn-side,
+.vn-drawer-side .vn-side {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  width: var(--vn-side-w);
+  height: 100dvh;
+  background: hsl(var(--sidebar));
+  color: hsl(var(--sidebar-foreground));
+  border-inline-end: var(--rule) solid hsl(var(--sidebar-border));
+  min-width: 0;
+}
+/* Ciut: lebar berganti seketika (lebar tidak dianimasikan). */
+.vn-console .vn-side[data-collapsed='true'] {
+  width: var(--vn-side-collapsed);
+}
+.vn-console .vn-side-head,
+.vn-drawer-side .vn-side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  height: var(--vn-top-h);
+  padding: 0 var(--space-3) 0 var(--space-4);
+  border-bottom: var(--rule) solid hsl(var(--sidebar-border));
+  flex: 0 0 auto;
+  min-width: 0;
+}
+.vn-console .vn-side[data-collapsed='true'] .vn-side-head {
+  justify-content: center;
+  padding: 0 var(--space-2);
+}
+.vn-console .vn-side-head-actions,
+.vn-drawer-side .vn-side-head-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-shrink: 0;
+}
+.vn-console .vn-brand,
+.vn-drawer-side .vn-brand {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 44px;
+  color: hsl(var(--primary-foreground));
+  text-decoration: none;
+  border-radius: var(--radius-control);
+}
+.vn-console .vn-ws-strip,
+.vn-drawer-side .vn-ws-strip {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+  padding: var(--space-2) var(--space-4);
+  background: hsl(var(--sidebar-surface) / 0.55);
+  border-bottom: var(--rule) solid hsl(var(--sidebar-border));
+  flex: 0 0 auto;
+  min-width: 0;
+}
+.vn-console .vn-ws-id,
+.vn-drawer-side .vn-ws-id {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.vn-console .vn-ws-name,
+.vn-drawer-side .vn-ws-name {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: hsl(var(--primary-foreground));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vn-console .vn-ws-meta,
+.vn-drawer-side .vn-ws-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  font-size: var(--text-2xs);
+  color: hsl(var(--sidebar-muted));
+  white-space: nowrap;
+  overflow: hidden;
+}
+.vn-console .vn-ws-cat,
+.vn-drawer-side .vn-ws-cat {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vn-console .vn-icon-btn--sm,
+.vn-drawer-side .vn-icon-btn--sm {
+  width: 28px;
+  height: 28px;
+}
+.vn-console .vn-ws-plan,
+.vn-drawer-side .vn-ws-plan {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  height: 20px;
+  padding: 0 var(--space-2);
+  border-radius: 999px;
+  border: var(--rule) solid hsl(var(--sidebar-accent) / 0.28);
+  background: hsl(var(--sidebar-accent) / 0.16);
+  color: hsl(var(--sidebar-accent-foreground));
+  font-size: var(--text-2xs);
+  font-weight: 600;
+}
+/* Nav: satu daftar bergrup. Label grup memakai muka body, sentence case,
+   tanpa tracking dan tanpa huruf kapital. */
+.vn-console .vn-nav,
+.vn-drawer-side .vn-nav {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  scrollbar-width: thin;
+}
+.vn-console .vn-nav-group,
+.vn-drawer-side .vn-nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.vn-console .vn-nav-group-label,
+.vn-drawer-side .vn-nav-group-label {
+  padding: 0 var(--space-2);
+  margin-bottom: var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: hsl(var(--sidebar-muted));
+}
+.vn-console .vn-nav-link,
+.vn-drawer-side .vn-nav-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 36px;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-control);
+  color: hsl(var(--sidebar-foreground));
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 120ms var(--ease-out), color 120ms var(--ease-out);
+}
+.vn-console .vn-nav-link:hover,
+.vn-drawer-side .vn-nav-link:hover {
+  background: hsl(var(--sidebar-hover));
+  color: hsl(var(--primary-foreground));
+}
+.vn-console .vn-nav-link:active,
+.vn-drawer-side .vn-nav-link:active {
+  background: hsl(var(--sidebar-border));
+}
+.vn-console .vn-nav-link[aria-current='page'],
+.vn-drawer-side .vn-nav-link[aria-current='page'] {
+  background: hsl(var(--sidebar-accent) / 0.16);
+  color: hsl(var(--sidebar-accent-foreground));
+  font-weight: 600;
+}
+.vn-console .vn-nav-link[aria-current='page'] .vn-nav-ico,
+.vn-drawer-side .vn-nav-link[aria-current='page'] .vn-nav-ico {
+  color: hsl(var(--sidebar-accent-foreground));
+}
+.vn-console .vn-nav-ico,
+.vn-drawer-side .vn-nav-ico {
+  flex: 0 0 auto;
+  width: 17px;
+  height: 17px;
+  color: hsl(var(--sidebar-muted));
+}
+.vn-console .vn-nav-link:hover .vn-nav-ico,
+.vn-drawer-side .vn-nav-link:hover .vn-nav-ico {
+  color: hsl(var(--primary-foreground));
+}
+.vn-console .vn-nav-label,
+.vn-drawer-side .vn-nav-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vn-console .vn-nav-badge,
+.vn-drawer-side .vn-nav-badge {
+  margin-inline-start: auto;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 var(--space-1);
+  display: inline-grid;
+  place-items: center;
+  border-radius: var(--radius-pill, 999px);
+  background: hsl(var(--sidebar-surface));
+  border: var(--rule) solid hsl(var(--sidebar-border));
+  color: hsl(var(--sidebar-foreground));
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.vn-console .vn-nav-link[aria-current='page'] .vn-nav-badge,
+.vn-drawer-side .vn-nav-link[aria-current='page'] .vn-nav-badge {
+  background: hsl(var(--sidebar-accent) / 0.22);
+  border-color: hsl(var(--sidebar-accent) / 0.35);
+  color: hsl(var(--sidebar-accent-foreground));
+}
+.vn-console .vn-side[data-collapsed='true'] .vn-nav-link {
+  justify-content: center;
+  padding: var(--space-1);
+}
+.vn-console .vn-side[data-collapsed='true'] .vn-nav-label,
+.vn-console .vn-side[data-collapsed='true'] .vn-nav-group-label,
+.vn-console .vn-side[data-collapsed='true'] .vn-nav-badge,
+.vn-console .vn-side[data-collapsed='true'] .vn-ws-strip,
+.vn-console .vn-side[data-collapsed='true'] .vn-credit-body,
+.vn-console .vn-side[data-collapsed='true'] .vn-profile-body {
+  display: none;
+}
+.vn-console .vn-side[data-collapsed='true'] .vn-nav-badge-dot {
+  display: block;
+}
+
+/* Footer: sisa kredit terpadu + baris profil akun. Tombol Keluar hanya ada di
+   sini, supaya topbar tidak punya aksi akun ganda. */
+.vn-console .vn-side-foot,
+.vn-drawer-side .vn-side-foot {
+  flex: 0 0 auto;
+  border-top: var(--rule) solid hsl(var(--sidebar-border));
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.vn-console .vn-credit,
+.vn-drawer-side .vn-credit {
+  display: block;
+  padding: var(--space-3);
+  border-radius: var(--radius-inner);
+  background: hsl(var(--sidebar-surface));
+  border: var(--rule) solid hsl(var(--sidebar-border));
+  color: hsl(var(--sidebar-foreground));
+  text-decoration: none;
+  transition: background-color 120ms var(--ease-out);
+}
+.vn-console a.vn-credit:hover,
+.vn-drawer-side a.vn-credit:hover {
+  background: hsl(var(--sidebar-hover));
+}
+.vn-console .vn-credit-top,
+.vn-drawer-side .vn-credit-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  color: hsl(var(--sidebar-muted));
+}
+.vn-console .vn-credit-value,
+.vn-drawer-side .vn-credit-value {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: hsl(var(--primary-foreground));
+  font-variant-numeric: tabular-nums;
+}
+.vn-console .vn-credit-heading,
+.vn-console .vn-credit-caption,
+.vn-drawer-side .vn-credit-heading,
+.vn-drawer-side .vn-credit-caption {
+  display: block;
+  font-size: var(--text-2xs);
+}
+.vn-console .vn-credit-heading,
+.vn-drawer-side .vn-credit-heading {
+  font-weight: 600;
+  color: hsl(var(--primary-foreground));
+}
+.vn-console .vn-credit-caption,
+.vn-drawer-side .vn-credit-caption {
+  color: hsl(var(--sidebar-muted));
+  margin-top: var(--space-1);
+}
+.vn-console .vn-credit-foot,
+.vn-drawer-side .vn-credit-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  margin-top: var(--space-2);
+  font-size: var(--text-2xs);
+  color: hsl(var(--sidebar-muted));
+}
+.vn-console .vn-credit-action,
+.vn-drawer-side .vn-credit-action {
+  display: inline-block;
+  color: hsl(var(--sidebar-accent-foreground));
+  font-size: var(--text-2xs);
+  font-weight: 600;
+}
+.vn-console .vn-credit > .vn-credit-action,
+.vn-drawer-side .vn-credit > .vn-credit-action {
+  margin-top: var(--space-2);
+}
+.vn-console button.vn-credit-action,
+.vn-drawer-side button.vn-credit-action {
+  min-height: 44px;
+}
+.vn-console .vn-credit-track,
+.vn-drawer-side .vn-credit-track {
+  display: block;
+  height: 5px;
+  margin-top: var(--space-2);
+  border-radius: 999px;
+  background: hsl(var(--sidebar-border));
+  overflow: hidden;
+}
+.vn-console .vn-credit-fill,
+.vn-drawer-side .vn-credit-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: hsl(var(--sidebar-accent-foreground));
+}
+.vn-console .vn-credit-fill[data-low='true'],
+.vn-drawer-side .vn-credit-fill[data-low='true'] {
+  background: hsl(var(--warning));
+}
+.vn-console .vn-credit-fill[data-pending='true'],
+.vn-drawer-side .vn-credit-fill[data-pending='true'] {
+  background: hsl(var(--sidebar-muted) / 0.45);
+}
+.vn-console .vn-profile,
+.vn-drawer-side .vn-profile {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1);
+  border-radius: var(--radius-control);
+}
+.vn-console .vn-profile:hover,
+.vn-drawer-side .vn-profile:hover {
+  background: hsl(var(--sidebar-hover));
+}
+.vn-console .vn-avatar,
+.vn-drawer-side .vn-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: hsl(var(--sidebar-accent) / 0.18);
+  color: hsl(var(--sidebar-accent-foreground));
+  font-size: var(--text-2xs);
+  font-weight: 650;
+}
+.vn-console .vn-profile-body,
+.vn-drawer-side .vn-profile-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.vn-console .vn-profile-name,
+.vn-drawer-side .vn-profile-name {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: hsl(var(--primary-foreground));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vn-console .vn-profile-role,
+.vn-drawer-side .vn-profile-role {
+  font-size: var(--text-2xs);
+  color: hsl(var(--sidebar-muted));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vn-console .vn-side .vn-icon-btn,
+.vn-drawer-side .vn-side .vn-icon-btn {
+  color: hsl(var(--sidebar-muted));
+}
+.vn-console .vn-side .vn-icon-btn:hover,
+.vn-drawer-side .vn-side .vn-icon-btn:hover {
+  background: hsl(var(--sidebar-hover));
+  color: hsl(var(--primary-foreground));
+}
+.vn-console .vn-icon-btn,
+.vn-drawer-side .vn-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: var(--rule) solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+  cursor: pointer;
+  transition: background-color 120ms var(--ease-out), color 120ms var(--ease-out);
+}
+.vn-console .vn-icon-btn:hover {
+  background: hsl(var(--secondary));
+  color: hsl(var(--foreground));
+}
+.vn-console .vn-icon-btn:active {
+  background: hsl(var(--vn-hover));
+}
+.vn-console .vn-icon-btn:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
+.vn-console .vn-icon-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  color: hsl(var(--muted-foreground));
+  background: transparent;
+}
+
+/* --- Kolom utama & topbar (#EFF4F5 selaras Open Design) ---------------- */
+.vn-console .vn-shell-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  height: 100dvh;
+}
+.vn-console .vn-top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 0 0 auto;
+  height: var(--vn-top-h);
+  padding: 0 var(--space-5);
+  background: hsl(var(--vn-topbar));
+  border-bottom: var(--rule) solid hsl(var(--border));
+  z-index: var(--z-sticky, 200);
+}
+.vn-console .vn-top-title {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.vn-console .vn-top-title-text {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 1.2;
+  color: hsl(var(--foreground));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vn-console .vn-top-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+.vn-console .vn-search-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 32px;
+  padding: 0 var(--space-2) 0 var(--space-3);
+  border: var(--rule) solid hsl(var(--border));
+  border-radius: var(--radius-control);
+  background: hsl(var(--secondary));
+  color: hsl(var(--secondary-foreground));
+  font-size: var(--text-xs);
+  cursor: pointer;
+  transition: border-color 120ms var(--ease-out), background-color 120ms var(--ease-out);
+}
+.vn-console .vn-search-trigger:hover {
+  background: hsl(var(--secondary));
+  color: hsl(var(--foreground));
+}
+.vn-console .vn-search-trigger:active {
+  background: hsl(var(--vn-hover));
+}
+.vn-console .vn-search-trigger:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
+.vn-console .vn-kbd {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 20px;
+  padding: 0 var(--space-1);
+  border-radius: 4px;
+  border: var(--rule) solid hsl(var(--border));
+  background: hsl(var(--secondary));
+  color: hsl(var(--secondary-foreground));
+  font-size: var(--text-2xs);
+  font-variant-numeric: tabular-nums;
+}
+.vn-console .vn-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: clip;
+  scrollbar-color: hsl(var(--input)) transparent;
+}
+.vn-console .vn-main-inner {
+  width: 100%;
+  max-width: 1320px;
+  margin-inline: auto;
+  padding: var(--space-5);
+  padding-bottom: var(--space-8);
+}
+.vn-console .vn-main-inner--flush {
+  max-width: none;
+  padding: 0;
+  height: 100%;
+}
+
+/* Tombol menu hanya ada di ≤900px; di desktop rail sudah terlihat. */
+.vn-console .vn-shell-toggle-mobile { display: none; }
+/* Aksi sekunder topbar: di layar sempit pertahankan teks ringkas agar mudah dikenali. */
+@media (max-width: 600px) {
+  .vn-console .vn-top-secondary { width: auto; min-height: 32px; padding: 0 var(--space-2); font-size: var(--text-xs); white-space: nowrap; }
+  .vn-console .vn-top-secondary svg { display: none; }
+}
+/* Drawer navigasi memakai token console + chrome gelap sidebar walau dirender lewat portal. */
+.ant-drawer.vn-drawer-side {
+  --font-rubik: var(--font-instrument);
+  font-family: var(--font-instrument), system-ui, sans-serif;
+  --sidebar: 194.3 41.2% 10.0%;
+  --sidebar-surface: 195.0 38.9% 14.1%;
+  --sidebar-border: 195.4 36.1% 19.0%;
+  --sidebar-hover: 194.5 38.8% 16.7%;
+  --sidebar-foreground: 196.0 23.1% 87.3%;
+  --sidebar-muted: 195.0 15.5% 59.6%;
+  --sidebar-accent: 170.6 76.9% 64.3%;
+  --sidebar-accent-foreground: 170.6 76.9% 64.3%;
+  --primary-foreground: 0 0% 100%;
+  --warning: 35.5 91.7% 32.9%;
+}
+.ant-drawer.vn-drawer-side .ant-drawer-content {
+  background: hsl(var(--sidebar));
+}
+.ant-drawer.vn-drawer-side .vn-side {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  border-inline-end: 0;
+}
+.ant-drawer.vn-drawer-side .vn-side-head { padding-inline: var(--space-4); }
+
+/* --- Navigasi bawah (≤900px): lima tab, target 44, safe area ------------ */
+.vn-console .vn-mobile-tabbar { display: none; }
+
+@media (max-width: 900px) {
+  .vn-console.vn-shell {
+    display: block;
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+  .vn-console .vn-side { display: none; }
+  .vn-console .vn-shell-toggle-mobile { display: inline-grid; }
+  .vn-console .vn-shell-main { height: auto; }
+  .vn-console .vn-top {
+    position: sticky;
+    top: 0;
+    padding: 0 var(--space-3);
+  }
+  .vn-console .vn-top-title-text { font-size: var(--text-sm); }
+  /* Pemicu cari menyusut jadi ikon 32 agar tidak menumpuk dengan pil status. */
+  .vn-console .vn-search-trigger {
+    width: 32px;
+    padding: 0;
+    justify-content: center;
+  }
+  .vn-console .vn-search-trigger .vn-search-text,
+  .vn-console .vn-search-trigger .vn-kbd { display: none; }
+  /* Gelembung bantuan mengambang disembunyikan di mobile agar tidak menutup kartu atau bilah tab bawah. */
+  .vn-console .vn-support-fab { display: none; }
+  .vn-console .vn-main { overflow: visible; }
+  .vn-console .vn-main-inner {
+    padding: var(--space-4);
+    padding-bottom: calc(var(--vn-mobile-h) + var(--vn-safe-bottom) + var(--space-5));
+  }
+  .vn-console .vn-mobile-tabbar {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 30;
+    height: calc(var(--vn-mobile-h) + var(--vn-safe-bottom));
+    padding: var(--space-1) var(--space-1) var(--vn-safe-bottom);
+    background: hsl(var(--card));
+    border-top: var(--rule) solid hsl(var(--border));
+  }
+  .vn-console .vn-mobile-tabbar__link {
+    display: flex;
+    min-width: 0;
+    min-height: 44px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-1);
+    border-radius: var(--radius-control);
+    color: hsl(var(--muted-foreground));
+    font-size: var(--text-2xs);
+    font-weight: 500;
+    line-height: 1.2;
+    text-decoration: none;
+    transition: color 120ms var(--ease-out), background-color 120ms var(--ease-out);
+  }
+  .vn-console .vn-mobile-tabbar__link[data-active='true'] {
+    background: hsl(var(--accent));
+    color: hsl(var(--accent-foreground));
+    font-weight: 600;
+  }
+  .vn-console .vn-mobile-tabbar__link:active {
+    background: hsl(var(--vn-hover));
+  }
+  .vn-console .vn-mobile-tabbar__link:focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: -2px;
+  }
+  /* Bantuan mengambang dinaikkan di atas navigasi bawah supaya tidak menutupi tab. */
+  .vn-console [data-testid='support-bubble'] {
+    bottom: calc(var(--vn-mobile-h) + var(--vn-safe-bottom) + var(--space-3));
+  }
+  .vn-console [data-testid='support-widget'] {
+    bottom: calc(var(--vn-mobile-h) + var(--vn-safe-bottom) + 76px);
+    max-height: calc(100dvh - var(--vn-mobile-h) - var(--vn-safe-bottom) - 96px);
+  }
+  .vn-console .sticky.bottom-0 { bottom: calc(var(--vn-mobile-h) + var(--vn-safe-bottom)); }
+  .vn-console .vn-mobile-tabbar__label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vn-console .vn-nav-link,
+  .vn-console .vn-credit,
+  .vn-console .vn-icon-btn,
+  .vn-console .vn-search-trigger,
+  .vn-console .vn-mobile-tabbar__link { transition: none; }
+}
+@media print {
+  .vn-console.vn-shell { display: block; height: auto; overflow: visible; }
+  .vn-console .vn-side,
+  .vn-console .vn-top,
+  .vn-console .vn-mobile-tabbar { display: none !important; }
+  .vn-console .vn-main { overflow: visible; }
+  .vn-console .vn-main-inner { padding: 0; max-width: none; }
+}
+
+/* Judul halaman 24 (22 ≤600px). */
+.vn-console .vn-page-title { font-size: 24px; line-height: 1.3; font-weight: 600; letter-spacing: -0.01em; }
+@media (max-width: 600px) {
+  .vn-console .vn-page-title { font-size: 22px; }
+}
+
+.marketing-scope {
+  /* OPS-MKT (4 Des 2026): selaraskan penuh marketing ke Operational 24 agar
+     landing, sub-halaman publik, auth, dan console memakai satu bahasa visual. */
+  --background: 180 11.1% 96.5%;
+  --foreground: 200 24% 9.8%;
+  --card: 0 0% 100%;
+  --card-foreground: 200 24% 9.8%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 200 24% 9.8%;
+  --primary: 175.3 77.4% 26.1%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 195 16.7% 95.3%;
+  --secondary-foreground: 200 13.2% 26.7%;
+  --muted: 195 16.7% 95.3%;
+  --muted-foreground: 200 10.7% 38.6%;
+  --accent: 165.9 81% 95.9%;
+  --accent-foreground: 174.9 77.6% 21%;
+  --border: 195 15.4% 89.8%;
+  --input: 195 13% 82%;
+  --ring: 175.3 77.4% 26.1%;
+  --hairline: 192 16.1% 93.9%;
+  --vn-bubble-out: 200 24.6% 12%;
+  --vn-accent-hover: 175.1 78.2% 21.6%;
+  --vn-accent-line: 170 60% 78.4%;
+  --success: 162.9 93.5% 24.3%;
+  --success-soft: 151.8 81% 95.9%;
+  --warning: 35.5 91.7% 32.9%;
+  --warning-soft: 45 92.3% 94.9%;
+  --destructive: 0 73.7% 41.8%;
+  --brand: 175.3 77.4% 26.1%;
+  --brand-strong: 174.9 77.6% 21%;
+  --radius: 12px;
+  --radius-card: 12px;
+  --radius-control: 8px;
+  --radius-inner: 10px;
+  --loss: 0 84% 72%;
+  --orb-1: var(--mkt-orb-1);
+  --orb-2: var(--mkt-orb-2);
+  --orb-3: var(--mkt-orb-3);
+  --orb-4: var(--mkt-orb-4);
+  --orb-5: var(--mkt-orb-5);
+  --orb-shadow-in: var(--mkt-orb-shadow-in);
+  --orb-shadow-out: var(--mkt-orb-shadow-out);
+  --orb-blob-1a: var(--mkt-orb-blob-1a);
+  --orb-blob-1b: var(--mkt-orb-blob-1b);
+  --orb-blob-2a: var(--mkt-orb-blob-2a);
+  --orb-blob-2b: var(--mkt-orb-blob-2b);
+  --orb-glow-a: var(--mkt-orb-glow-a);
+  --orb-glow-b: var(--mkt-orb-glow-b);
+  --orb-ring: var(--mkt-orb-ring);
+  --font-rubik: var(--font-instrument);
+  --font-display: var(--font-instrument);
+  background-color: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-family: var(--font-rubik);
+  -webkit-font-smoothing: antialiased;
+}
+.marketing-scope :focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+.marketing-scope ::selection {
+  background: hsl(var(--accent));
+  color: hsl(var(--accent-foreground));
+}
+.marketing-scope .rounded-xl {
+  border-radius: var(--radius-card);
+}
+.marketing-scope .rounded-md {
+  border-radius: var(--radius-control);
+}
+
+/* Area scroll padat (Inbox): scrollbar tipis & tenang, tetap terlihat & dapat diseret. */
+.vn-scroll { scrollbar-width: thin; scrollbar-color: hsl(var(--border)) transparent; }
+.vn-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+.vn-scroll::-webkit-scrollbar-track { background: transparent; }
+.vn-scroll::-webkit-scrollbar-thumb { background: hsl(var(--border)); border-radius: 9999px; border: 2px solid transparent; background-clip: content-box; }
+.vn-scroll::-webkit-scrollbar-thumb:hover { background: hsl(var(--muted-foreground) / 0.45); background-clip: content-box; }
+
+/* ==========================================================================
+   Alur agen dan Otomasi (REVAMP-FLOW-20261117, D-19)
+   Lantai Hallmark: warna hanya lewat token, tanpa `transition: all`, fokus
+   terlihat di setiap kontrol, teks tidak di bawah 11px, tanpa huruf kapital
+   berjarak. Tahap yang dilewati memakai garis putus-putus, bukan warna saja.
+   ========================================================================== */
+
+.vn-console .vn-tabbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3xs);
+  border-bottom: 1px solid hsl(var(--border));
+}
+.vn-console .vn-tabbar__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-card) 8px 0 0;
+  font-size: 13px;
+  color: hsl(var(--muted-foreground));
+  border-bottom: 2px solid transparent;
+  transition: color 120ms ease, border-color 120ms ease;
+}
+.vn-console .vn-tabbar__link:hover { color: hsl(var(--foreground)); }
+.vn-console .vn-tabbar__link[data-active='true'] {
+  color: hsl(var(--foreground));
+  border-bottom-color: hsl(var(--brand));
+  font-weight: 550;
+}
+.vn-console .vn-tabbar__link:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+.vn-console .vn-pagehead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+.vn-console .vn-pagehead__title { font-size: 22px; line-height: 1.3; font-weight: 600; }
+.vn-console .vn-pagehead__sub { font-size: 13px; color: hsl(var(--muted-foreground)); max-width: 62ch; }
+
+.vn-console .vn-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  width: 100%;
+  padding: var(--space-xs);
+  border-radius: var(--radius-card);
+  font-size: 13px;
+  text-align: left;
+  color: hsl(var(--foreground));
+  background: transparent;
+  transition: background-color 120ms ease;
+}
+.vn-console button.vn-row:hover { background: hsl(var(--accent)); }
+.vn-console button.vn-row:active { background: hsl(var(--secondary)); }
+.vn-console .vn-row[data-active='true'] {
+  background: hsl(var(--accent));
+  font-weight: 550;
+  box-shadow: inset 2px 0 0 hsl(var(--brand));
+}
+.vn-console button.vn-row:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: -2px;
+}
+.vn-console .vn-row__hint { font-size: 11px; color: hsl(var(--muted-foreground)); white-space: nowrap; }
+.vn-console .vn-row--locked { color: hsl(var(--muted-foreground)); cursor: default; }
+
+.vn-console .vn-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-3xs) var(--space-xs);
+  border-radius: 999px;
+  border: 1px solid hsl(var(--border));
+  font-size: 11px;
+  color: hsl(var(--muted-foreground));
+  white-space: nowrap;
+}
+
+.vn-console .vn-pre {
+  max-height: 320px;
+  overflow: auto;
+  padding: var(--space-sm);
+  border-radius: var(--radius-card);
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--secondary));
+  font-size: 11px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Jalur panggilan lima tahap (K22). */
+.vn-console .vn-stage { display: flex; gap: var(--space-sm); }
+.vn-console .vn-stage__rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 22px;
+  flex: none;
+}
+.vn-console .vn-stage__num {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1px solid hsl(var(--border));
+  font-size: 11px;
+  font-weight: 550;
+  color: hsl(var(--muted-foreground));
+  background: hsl(var(--card));
+}
+.vn-console .vn-stage:not(:last-child) .vn-stage__rail::after {
+  content: '';
+  flex: 1;
+  width: 0;
+  margin-top: var(--space-2xs);
+  border-left: 1px solid hsl(var(--border));
+}
+.vn-console .vn-stage--skipped .vn-stage:not(:last-child) .vn-stage__rail::after,
+.vn-console .vn-stage--skipped .vn-stage__rail::after { border-left-style: dashed; }
+.vn-console .vn-stage--skipped .vn-stage__num {
+  border-style: dashed;
+  color: hsl(var(--muted-foreground));
+}
+.vn-console .vn-stage__body { flex: 1; min-width: 0; padding-bottom: var(--space-sm); display: flex; flex-direction: column; gap: var(--space-xs); }
+.vn-console .vn-stage__title { font-size: 13px; font-weight: 550; }
+.vn-console .vn-stage--skipped .vn-stage__title { color: hsl(var(--muted-foreground)); font-weight: 500; }
+.vn-console .vn-stage__note { font-size: 12px; color: hsl(var(--muted-foreground)); font-style: italic; }
+.vn-console .vn-stage__outcome { font-size: 12px; color: hsl(var(--muted-foreground)); }
+
+.vn-console .vn-utter {
+  display: flex;
+  gap: var(--space-xs);
+  padding: var(--space-xs);
+  border-radius: var(--radius-card);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.vn-console .vn-utter--agent { background: hsl(var(--accent)); }
+.vn-console .vn-utter--customer { background: hsl(var(--secondary)); }
+.vn-console .vn-utter__who {
+  flex: none;
+  width: 56px;
+  font-size: 11px;
+  /* --muted-foreground gagal 4,5:1 di atas --accent/--secondary pada 11px (axe
+     color-contrast); label ini memakai warna teks utama. */
+  color: hsl(var(--foreground));
+  font-weight: 500;
+}
+
+.vn-console .vn-outcome {
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  padding: var(--space-sm);
+  background: hsl(var(--secondary));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+.vn-console .vn-outcome__title { font-size: 12px; font-weight: 550; color: hsl(var(--secondary-foreground)); }
+
+.vn-console .vn-ticket {
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: hsl(var(--card));
+  padding: var(--space-sm);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+}
+.vn-console .vn-ticket--staff { border-color: hsl(var(--destructive)); }
+.vn-console .vn-ticket__name { font-size: 13px; font-weight: 550; }
+.vn-console .vn-ticket__need { font-size: 12px; color: hsl(var(--muted-foreground)); }
+.vn-console .vn-ticket__tag { font-size: 11px; color: hsl(var(--muted-foreground)); }
+
+.vn-console .vn-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-sm);
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: hsl(var(--card));
+}
+.vn-console .vn-panel__title { font-size: 13px; font-weight: 550; }
+.vn-console .vn-fieldrow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-xs) 0;
+  border-bottom: 1px solid hsl(var(--border));
+}
+.vn-console .vn-fieldrow:last-of-type { border-bottom: 0; }
+
+.vn-console .vn-select {
+  appearance: none;
+  min-height: 34px;
+  padding: var(--space-xs) var(--space-xl) var(--space-xs) var(--space-xs);
+  border-radius: var(--radius-control);
+  border: 1px solid hsl(var(--input));
+  background-color: hsl(var(--card));
+  color: hsl(var(--foreground));
+  font-size: 13px;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 14px) 15px, calc(100% - 9px) 15px;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+}
+.vn-console .vn-select:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vn-console .vn-tabbar__link,
+  .vn-console .vn-row { transition: none; }
+}
+
+.vn-console .vn-textarea {
+  width: 100%;
+  min-height: 76px;
+  padding: var(--space-xs);
+  border-radius: var(--radius-control);
+  border: 1px solid hsl(var(--input));
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  font-size: 13px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.vn-console .vn-textarea:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
+.vn-console .vn-chip[data-active='true'] {
+  border-color: hsl(var(--brand));
+  color: hsl(var(--foreground));
+  font-weight: 550;
+}
+.vn-console button.vn-chip:hover { background: hsl(var(--accent)); }
+.vn-console button.vn-chip:active { background: hsl(var(--secondary)); }
+.vn-console button.vn-chip:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+/* Latar gelombang onboarding (K17/D-D). Tinggi dibatasi supaya tidak menutupi
+   kartu pilihan; z-index negatif menaruhnya di belakang isi layar. */
+.start-waves {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  height: min(46vh, 420px);
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+.start-waves__layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.start-waves__layer--back { opacity: 0.9; }
+.start-waves__layer--mid { opacity: 0.85; }
+@media (prefers-reduced-motion: reduce) {
+  .start-waves__layer { transition: none; }
+}
+
+/* ==========================================================================
+   OPS-01 — Operational theme, scoped (21 November 2026)
+   Hanya .vn-console dan .vn-onboard. Marketing (.marketing-scope) dan admin
+   (.vn-admin) TIDAK memakai aturan di bawah; token :root tidak diubah.
+   Nilai warna/radius hidup di blok token .vn-console/.vn-onboard di atas —
+   bagian ini hanya memetakan kelas utilitas komponen bersama ke token itu.
+   ========================================================================== */
+
+/* Kartu 16px. Kartu shadcn memakai `rounded-xl`; komponen custom yang memakai
+   `rounded-[var(--radius-card)]` sudah ikut lewat token 16px. Override ini
+   ter-scope, jadi kartu marketing/admin tetap 12px. */
+.vn-console .rounded-xl,
+.vn-onboard .rounded-xl {
+  border-radius: var(--radius-card);
+}
+
+/* Kontrol 10px. Tombol/Input/Select/Textarea shadcn memakai `rounded-md`.
+   Catatan: aturan ini mengenai semua elemen `rounded-md` di dalam scope,
+   termasuk beberapa panel kecil; `rounded-lg`/`rounded-2xl` dibiarkan apa
+   adanya supaya komposit khusus (badge, ring, drawer) tidak ikut berubah. */
+.vn-console .rounded-md,
+.vn-onboard .rounded-md {
+  border-radius: var(--radius-control);
+}
+
+
+
+/* ==========================================================================
+   OPS-24 — kosakata komponen console (Desember 2026)
+   Satu lapisan bingkai: panel ber-border tidak memuat kartu ber-border. Isi
+   dipisah dengan baris hairline (`.list-row`), well tanpa border (`.well`),
+   atau tabel bersih (`.vn-table`). Semua kontrol punya hover, active,
+   disabled, dan focus-visible instan. Tidak ada `transition: all`, dan tidak
+   ada lebar/tinggi/posisi yang dianimasikan.
+   ========================================================================== */
+
+/* --- Kepala halaman & toolbar ------------------------------------------- */
+.vn-console .page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-4);
+}
+.vn-console .page-head__text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.vn-console .page-head__title {
+  margin: 0;
+  font-size: var(--text-2xl);
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: hsl(var(--foreground));
+  text-wrap: balance;
+}
+.vn-console .page-head__sub {
+  margin: 0;
+  max-width: 68ch;
+  font-size: var(--text-sm);
+  color: hsl(var(--muted-foreground));
+}
+.vn-console .page-head__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.vn-console .toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+}
+.vn-console .toolbar__spacer { margin-inline-start: auto; }
+
+/* --- Panel & surface ladder -------------------------------------------- */
+.vn-console .panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: var(--rule) solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: hsl(var(--card));
+  overflow: hidden;
+}
+.vn-console .panel--plain {
+  border: 0;
+  background: transparent;
+}
+.vn-console .panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: hsl(var(--vn-topbar));
+  border-bottom: var(--rule) solid hsl(var(--hairline));
+  min-height: var(--vn-pane-head);
+}
+.vn-console .panel-head--plain { border-bottom: 0; }
+.vn-console .panel-head__text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.vn-console .panel-title {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 600;
+  line-height: 1.35;
+  color: hsl(var(--foreground));
+  text-wrap: balance;
+}
+.vn-console .panel-sub {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: hsl(var(--muted-foreground));
+}
+.vn-console .panel-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.vn-console .panel-pad {
+  padding: var(--space-4);
+}
+.vn-console .panel-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-top: var(--rule) solid hsl(var(--hairline));
+}
+.vn-console .well {
+  border-radius: var(--radius-inner);
+  background: hsl(var(--secondary));
+  padding: var(--space-3);
+}
+
+/* Baris daftar: satu-satunya pemisah di dalam panel. */
+.vn-console .list-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 52px;
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  border-bottom: var(--rule) solid hsl(var(--hairline));
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+}
+.vn-console .list-row:last-child { border-bottom: 0; }
+.vn-console a.list-row,
+.vn-console button.list-row { cursor: pointer; }
+.vn-console a.list-row:hover,
+.vn-console button.list-row:hover { background: hsl(var(--secondary)); }
+.vn-console a.list-row:active,
+.vn-console button.list-row:active { background: hsl(var(--vn-hover)); }
+.vn-console a.list-row:focus-visible,
+.vn-console button.list-row:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: -2px;
+}
+.vn-console .list-row__main {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.vn-console .list-row__title {
+  font-size: var(--text-sm);
+  font-weight: 550;
+  color: hsl(var(--foreground));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vn-console .list-row__meta {
+  font-size: var(--text-xs);
+  color: hsl(var(--muted-foreground));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vn-console .list-row__aside {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* --- Tombol ------------------------------------------------------------- */
+.vn-console .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 34px;
+  padding: 0 var(--space-3);
+  border: var(--rule) solid hsl(var(--border));
+  border-radius: var(--radius-control);
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  font-size: var(--text-xs);
+  font-weight: 550;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 120ms var(--ease-out), border-color 120ms var(--ease-out), color 120ms var(--ease-out);
+}
+.vn-console .btn:hover {
+  background: hsl(var(--secondary));
+  border-color: hsl(var(--muted-foreground));
+}
+.vn-console .btn:active {
+  background: hsl(var(--vn-hover));
+}
+.vn-console .btn:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+.vn-console .btn--primary {
+  border-color: hsl(var(--primary));
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+}
+.vn-console .btn--primary:hover {
+  background: hsl(var(--vn-accent-hover));
+  border-color: hsl(var(--vn-accent-hover));
+  color: hsl(var(--primary-foreground));
+}
+.vn-console .btn--primary:active {
+  background: hsl(var(--vn-accent-active));
+  border-color: hsl(var(--vn-accent-active));
+}
+.vn-console .btn--dark {
+  border-color: hsl(var(--vn-bubble-out));
+  background: hsl(var(--vn-bubble-out));
+  color: hsl(var(--card));
+}
+.vn-console .btn--dark:hover {
+  background: hsl(var(--foreground));
+  border-color: hsl(var(--foreground));
+  color: hsl(var(--card));
+}
+.vn-console .btn--quiet {
+  border-color: transparent;
+  background: transparent;
+  color: hsl(var(--secondary-foreground));
+}
+.vn-console .btn--quiet:hover {
+  background: hsl(var(--secondary));
+  border-color: transparent;
+  color: hsl(var(--foreground));
+}
+.vn-console .btn--danger {
+  border-color: hsl(var(--danger-border));
+  background: hsl(var(--danger-soft));
+  color: hsl(var(--danger-fg));
+}
+.vn-console .btn--danger:hover {
+  background: hsl(var(--danger-soft));
+  border-color: hsl(var(--destructive));
+}
+.vn-console .btn--sm {
+  min-height: 28px;
+  padding: 0 var(--space-2);
+  font-size: var(--text-2xs);
+}
+.vn-console .btn--block { width: 100%; }
+.vn-console .btn:disabled,
+.vn-console .btn[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: not-allowed;
+  background: hsl(var(--secondary));
+  border-color: hsl(var(--border));
+  color: hsl(var(--neutral-fg));
+}
+/* Tombol berlabel ikon saja tetap memenuhi target sentuh 44. */
+.vn-console .btn--icon {
+  width: 44px;
+  padding: 0;
+}
+@media (max-width: 600px) {
+  .vn-console .btn { min-height: 40px; }
+  .vn-console .btn--sm { min-height: 32px; }
+}
+
+/* --- Pil status & titik live ------------------------------------------- */
+/* `.dot` hanya dipakai untuk status koneksi langsung, tidak sebagai hiasan. */
+.vn-console .pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 24px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill, 999px);
+  border: var(--rule) solid hsl(var(--border));
+  background: hsl(var(--card));
+  color: hsl(var(--secondary-foreground));
+  font-size: var(--text-2xs);
+  font-weight: 550;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.vn-console .pill[data-tone='success'] {
+  border-color: hsl(var(--success-border));
+  background: hsl(var(--success-soft));
+  color: hsl(var(--success));
+}
+.vn-console .pill[data-tone='warning'] {
+  border-color: hsl(var(--warning-border));
+  background: hsl(var(--warning-soft));
+  color: hsl(var(--warning));
+}
+.vn-console .pill[data-tone='danger'] {
+  border-color: hsl(var(--danger-border));
+  background: hsl(var(--danger-soft));
+  color: hsl(var(--danger-fg));
+}
+.vn-console .pill[data-tone='info'] {
+  border-color: hsl(var(--info-border));
+  background: hsl(var(--info-soft));
+  color: hsl(var(--info));
+}
+.vn-console .pill[data-tone='neutral'] {
+  border-color: hsl(var(--neutral-border));
+  background: hsl(var(--neutral-soft));
+  color: hsl(var(--neutral-fg));
+}
+.vn-console .dot {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* --- Strip KPI: satu panel, empat kolom berpemisah garis vertikal -------- */
+.vn-console .kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: var(--rule) solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: hsl(var(--card));
+  overflow: hidden;
+}
+.vn-console .kpi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border-inline-start: var(--rule) solid hsl(var(--hairline));
+  text-decoration: none;
+  color: inherit;
+}
+.vn-console .kpi:first-child { border-inline-start: 0; }
+.vn-console a.kpi:hover { background: hsl(var(--secondary)); }
+.vn-console a.kpi:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; }
+.vn-console .kpi__label {
+  font-size: var(--text-xs);
+  color: hsl(var(--muted-foreground));
+  font-weight: 500;
+}
+.vn-console .kpi__value {
+  font-size: var(--text-2xl);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  color: hsl(var(--foreground));
+  font-variant-numeric: tabular-nums;
+}
+.vn-console .kpi__meta {
+  font-size: var(--text-2xs);
+  color: hsl(var(--muted-foreground));
+}
+@media (max-width: 900px) {
+  /* Di mobile strip menjadi ledger empat baris, bukan grid kartu 2×2. */
+  .vn-console .kpi-strip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .vn-console .kpi {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--space-3);
+    row-gap: var(--space-3xs);
+    align-items: center;
+    border-inline-start: 0;
+    border-top: var(--rule) solid hsl(var(--hairline));
+    padding: var(--space-3) var(--space-4);
+  }
+  .vn-console .kpi:first-child { border-top: 0; }
+  .vn-console .kpi__label { grid-column: 1; grid-row: 1; }
+  .vn-console .kpi__meta { grid-column: 1; grid-row: 2; }
+  .vn-console .kpi__value { grid-column: 2; grid-row: 1 / span 2; font-size: var(--text-xl); text-align: end; }
+}
+
+/* --- Grafik batang ------------------------------------------------------ */
+.vn-console .chart {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+}
+.vn-console .chart__axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding-bottom: var(--space-5);
+  font-size: var(--text-2xs);
+  color: hsl(var(--muted-foreground));
+  font-variant-numeric: tabular-nums;
+}
+.vn-console .chart__plot {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: end;
+  gap: var(--space-2);
+  height: 180px;
+  padding-bottom: var(--space-5);
+  border-bottom: var(--rule) solid hsl(var(--border));
+}
+.vn-console .chart__grid {
+  position: absolute;
+  inset: 0 0 var(--space-5) 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.vn-console .chart__grid span {
+  display: block;
+  height: var(--rule);
+  background: hsl(var(--hairline));
+}
+.vn-console .chart__col {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3xs);
+  height: 100%;
+  min-width: 0;
+  border-radius: var(--radius-control) var(--radius-control) 0 0;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: default;
+}
+.vn-console .chart__col:hover,
+.vn-console .chart__col:focus-visible {
+  background: hsl(var(--secondary));
+}
+.vn-console .chart__col:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
+.vn-console .chart__bar {
+  flex: 1 1 0;
+  min-height: 2px;
+  border-radius: var(--radius-control) var(--radius-control) 0 0;
+}
+.vn-console .chart__bar[data-series='1'] { background: hsl(var(--chart-1)); }
+.vn-console .chart__bar[data-series='2'] { background: hsl(var(--chart-2)); }
+.vn-console .chart__xlabels {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  font-size: var(--text-2xs);
+  color: hsl(var(--muted-foreground));
+  text-align: center;
+}
+.vn-console .legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  font-size: var(--text-xs);
+  color: hsl(var(--muted-foreground));
+}
+.vn-console .legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.vn-console .swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex: 0 0 auto;
+}
+.vn-console .swatch[data-series='1'] { background: hsl(var(--chart-1)); }
+.vn-console .swatch[data-series='2'] { background: hsl(var(--chart-2)); }
+
+/* --- Donut 104 dan split bar penggantinya ------------------------------- */
+.vn-console .donut-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.vn-console .donut {
+  position: relative;
+  flex: 0 0 auto;
+  width: 104px;
+  height: 104px;
+}
+.vn-console .donut__value {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  font-size: var(--text-xl);
+  font-weight: 600;
+  color: hsl(var(--foreground));
+  font-variant-numeric: tabular-nums;
+}
+.vn-console .donut__caption {
+  font-size: var(--text-2xs);
+  font-weight: 500;
+  color: hsl(var(--muted-foreground));
+}
+.vn-console .split-bar {
+  display: none;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+}
+.vn-console .split-bar__track {
+  display: flex;
+  height: 8px;
+  border-radius: var(--radius-xs);
+  overflow: hidden;
+  background: hsl(var(--secondary));
+}
+.vn-console .split-bar__seg[data-series='1'] { background: hsl(var(--chart-1)); }
+.vn-console .split-bar__seg[data-series='2'] { background: hsl(var(--chart-2)); }
+@media (max-width: 900px) {
+  .vn-console .donut-row { display: none; }
+  .vn-console .split-bar { display: flex; }
+}
+
+/* --- Distribusi kanal --------------------------------------------------- */
+.vn-console .channel-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vn-console .channel-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-xs);
+}
+.vn-console .channel-row__name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  color: hsl(var(--foreground));
+}
+.vn-console .channel-row__value {
+  color: hsl(var(--muted-foreground));
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Tabel bersih ------------------------------------------------------- */
+.vn-console .vn-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+.vn-console .vn-table caption {
+  caption-side: top;
+  padding: var(--space-3) var(--space-4);
+  text-align: start;
+  font-size: var(--text-xs);
+  color: hsl(var(--muted-foreground));
+}
+.vn-console .vn-table thead th {
+  padding: var(--space-2) var(--space-4);
+  text-align: start;
+  font-size: var(--text-xs);
+  font-weight: 550;
+  color: hsl(var(--muted-foreground));
+  background: hsl(var(--card));
+  border-bottom: var(--rule) solid hsl(var(--border));
+  white-space: nowrap;
+}
+.vn-console .vn-table tbody td {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: var(--rule) solid hsl(var(--hairline));
+  color: hsl(var(--foreground));
+  vertical-align: middle;
+}
+.vn-console .vn-table tbody tr:last-child td { border-bottom: 0; }
+.vn-console .vn-table tbody tr:hover td { background: hsl(var(--secondary)); }
+.vn-console .vn-table tbody tr[data-selected='true'] td { background: hsl(var(--accent)); }
+.vn-console .vn-table tbody tr:focus-within td { background: hsl(var(--secondary)); }
+.vn-console .vn-table .num {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.vn-console .vn-table__scroll {
+  width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+/* --- Segmented (periode, tab tampilan) --------------------------------- */
+.vn-console .segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-3xs);
+  border: var(--rule) solid hsl(var(--border));
+  border-radius: var(--radius-control);
+  background: hsl(var(--secondary));
+}
+.vn-console .segmented__btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: hsl(var(--secondary-foreground));
+  font-size: var(--text-xs);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 120ms var(--ease-out), color 120ms var(--ease-out);
+}
+.vn-console .segmented__btn:hover {
+  background: hsl(var(--vn-hover));
+  color: hsl(var(--foreground));
+}
+.vn-console .segmented__btn[aria-pressed='true'],
+.vn-console .segmented__btn[aria-selected='true'] {
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  font-weight: 600;
+  box-shadow: 0 1px 2px hsl(var(--foreground) / 0.08);
+}
+.vn-console .segmented__btn:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
+.vn-console .segmented__btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  color: hsl(var(--muted-foreground));
+}
+
+/* --- Tabs agen (sembilan tab, role=tablist) ---------------------------- */
+.vn-console .tabs {
+  display: flex;
+  gap: var(--space-1);
+  overflow-x: auto;
+  border-bottom: var(--rule) solid hsl(var(--border));
+  scrollbar-width: thin;
+}
+.vn-console .tab {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+  font-size: var(--text-xs);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 120ms var(--ease-out), border-color 120ms var(--ease-out);
+}
+.vn-console .tab:hover {
+  color: hsl(var(--foreground));
+  background: hsl(var(--secondary));
+}
+.vn-console .tab[aria-selected='true'] {
+  color: hsl(var(--accent-foreground));
+  border-bottom-color: hsl(var(--primary));
+  font-weight: 600;
+}
+.vn-console .tab:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: -2px;
+}
+
+/* --- Form & grid setelan ----------------------------------------------- */
+.vn-console .field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.vn-console .field__label {
+  font-size: var(--text-xs);
+  font-weight: 550;
+  color: hsl(var(--secondary-foreground));
+}
+.vn-console .field__help {
+  font-size: var(--text-2xs);
+  color: hsl(var(--muted-foreground));
+}
+.vn-console .field__error {
+  font-size: var(--text-2xs);
+  color: hsl(var(--danger-fg));
+}
+.vn-console .input,
+.vn-console .select,
+.vn-console .textarea {
+  width: 100%;
+  min-height: 34px;
+  padding: var(--space-1) var(--space-3);
+  border: var(--rule) solid hsl(var(--input));
+  border-radius: var(--radius-control);
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+.vn-console .textarea { min-height: 72px; padding: var(--space-2) var(--space-3); resize: vertical; }
+.vn-console .input:hover,
+.vn-console .select:hover,
+.vn-console .textarea:hover { border-color: hsl(var(--muted-foreground)); }
+.vn-console .input:focus-visible,
+.vn-console .select:focus-visible,
+.vn-console .textarea:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
+.vn-console .input:disabled,
+.vn-console .select:disabled,
+.vn-console .textarea:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  background: hsl(var(--secondary));
+  color: hsl(var(--neutral-fg));
+}
+.vn-console .search-input {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  flex: 1 1 220px;
+  max-width: 360px;
+  padding: 0 var(--space-3);
+  min-height: 34px;
+  border: var(--rule) solid hsl(var(--hairline));
+  border-radius: var(--radius-control);
+  background: hsl(var(--secondary));
+  color: hsl(var(--secondary-foreground));
+}
+.vn-console .search-input input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: hsl(var(--foreground));
+  font-size: var(--text-sm);
+  min-height: 30px;
+}
+.vn-console .search-input:focus-within {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
+
+/* .set-grid: dua kolom sejajar sempurna. Setiap baris memakai grid yang sama
+   sehingga label dan kontrol tidak pernah bergeser antar-kolom. */
+.vn-console .set-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+.vn-console .set-grid--wide { grid-template-columns: minmax(0, 1fr); }
+.vn-console .set-grid > .field--span { grid-column: 1 / -1; }
+@media (max-width: 760px) {
+  .vn-console .set-grid { grid-template-columns: minmax(0, 1fr); }
+}
+.vn-console .set-row {
+  display: grid;
+  grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+  gap: var(--space-3) var(--space-4);
+  align-items: start;
+  padding: var(--space-4) 0;
+  border-bottom: var(--rule) solid hsl(var(--hairline));
+}
+.vn-console .set-row:last-child { border-bottom: 0; }
+.vn-console .set-row__label {
+  font-size: var(--text-sm);
+  font-weight: 550;
+  color: hsl(var(--foreground));
+}
+.vn-console .set-row__desc {
+  font-size: var(--text-xs);
+  color: hsl(var(--muted-foreground));
+  max-width: 52ch;
+}
+@media (max-width: 760px) {
+  .vn-console .set-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+}
+
+/* --- Settings shell: panel tunggal ber-rail tab + panel aktif ------------ */
+.vn-console .settings-shell {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 0;
+  align-items: stretch;
+  border: var(--rule) solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: hsl(var(--card));
+}
+.vn-console .settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4) var(--space-3);
+  background: hsl(var(--vn-pane-alt));
+  border-inline-end: var(--rule) solid hsl(var(--hairline));
+  border-top-left-radius: var(--radius-card);
+  border-bottom-left-radius: var(--radius-card);
+}
+.vn-console .settings-content {
+  min-width: 0;
+  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-5);
+}
+.vn-console .settings-nav__link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-control);
+  color: hsl(var(--secondary-foreground));
+  font-size: var(--text-sm);
+  text-decoration: none;
+  background: transparent;
+  border: 0;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 120ms var(--ease-out), color 120ms var(--ease-out);
+}
+.vn-console .settings-nav__link:hover { background: hsl(var(--card)); color: hsl(var(--foreground)); }
+.vn-console .settings-nav__link[aria-current='page'],
+.vn-console .settings-nav__link[data-active='true'] {
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  font-weight: 600;
+  box-shadow: var(--shadow-xs);
+}
+.vn-console .settings-nav__link:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; }
+.vn-console .settings-map {
+  max-height: 220px;
+  overflow: hidden;
+  border-radius: var(--radius-inner);
+}
+.vn-console .settings-map > * { margin: 0; }
+.vn-console .settings-section {
+  padding: 0;
+  border-bottom: 0;
+}
+.vn-console .settings-section__title {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: hsl(var(--foreground));
+}
+.vn-console .settings-section__desc {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-sm);
+  color: hsl(var(--muted-foreground));
+  max-width: 64ch;
+}
+@media (max-width: 900px) {
+  .vn-console .settings-shell { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .vn-console .settings-nav {
+    position: static;
+    flex-direction: row;
+    overflow-x: auto;
+    padding: var(--space-2) var(--space-3);
+    border-inline-end: 0;
+    border-bottom: var(--rule) solid hsl(var(--border));
+    border-top-right-radius: var(--radius-card);
+    border-bottom-left-radius: 0;
+    scrollbar-width: thin;
+  }
+  .vn-console .settings-nav__link { flex: 0 0 auto; }
+  .vn-console .settings-content { padding: var(--space-4); }
+}
+
+/* --- Strip kunci entitlement ------------------------------------------- */
+.vn-console .lock-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: var(--rule) solid hsl(var(--warning-border));
+  border-radius: var(--radius-control);
+  background: hsl(var(--warning-soft));
+  color: hsl(var(--warning));
+  font-size: var(--text-xs);
+}
+.vn-console .lock-strip a { color: inherit; text-decoration: underline; }
+
+/* --- Percakapan Inbox --------------------------------------------------- */
+.vn-console .chat-log {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+.vn-console .bubble {
+  max-width: min(70ch, 82%);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-inner);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.vn-console .bubble--in {
+  align-self: flex-start;
+  background: hsl(var(--card));
+  border: var(--rule) solid hsl(var(--border));
+  color: hsl(var(--foreground));
+}
+.vn-console .bubble--out {
+  align-self: flex-end;
+  background: hsl(var(--vn-bubble-out));
+  color: hsl(var(--card));
+  border: var(--rule) solid hsl(var(--vn-bubble-out));
+}
+.vn-console .bubble--out a { color: inherit; }
+.vn-console .bubble--note {
+  align-self: flex-start;
+  background: hsl(var(--vn-note));
+  border: var(--rule) solid hsl(var(--vn-note-line));
+  color: hsl(var(--foreground));
+}
+.vn-console .bubble__meta {
+  display: block;
+  margin-top: var(--space-1);
+  font-size: var(--text-2xs);
+  color: hsl(var(--muted-foreground));
+}
+.vn-console .bubble--out .bubble__meta { color: hsl(var(--secondary)); opacity: 0.85; }
+.vn-console .chat-day {
+  align-self: center;
+  font-size: var(--text-2xs);
+  color: hsl(var(--muted-foreground));
+}
+
+/* Obrolan dua tab komposer: balas pelanggan vs catatan internal. */
+.vn-console .composer {
+  border-top: var(--rule) solid hsl(var(--border));
+  background: hsl(var(--card));
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.vn-console .composer__tabs {
+  display: flex;
+  gap: var(--space-1);
+}
+.vn-console .composer__tab {
+  min-height: 28px;
+  padding: 0 var(--space-2);
+  border: var(--rule) solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+  font-size: var(--text-xs);
+  font-weight: 550;
+  cursor: pointer;
+}
+.vn-console .composer__tab:hover { background: hsl(var(--secondary)); color: hsl(var(--foreground)); }
+.vn-console .composer__tab[aria-selected='true'] {
+  background: hsl(var(--accent));
+  border-color: hsl(var(--vn-accent-line));
+  color: hsl(var(--accent-foreground));
+}
+.vn-console .composer__tab:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 1px; }
+.vn-console .composer__tab[data-mode='note'][aria-selected='true'] {
+  background: hsl(var(--vn-note));
+  border-color: hsl(var(--vn-note-line));
+  color: hsl(var(--foreground));
+}
+.vn-console .composer .textarea[data-mode='note'] {
+  background: hsl(var(--vn-note));
+  border-color: hsl(var(--vn-note-line));
+}
+
+/* --- Empty state & skeleton -------------------------------------------- */
+@keyframes vn-illustration-in {
+  from { opacity: 0.84; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .vn-illustration-enter {
+    animation: vn-illustration-in 240ms ease-out;
+  }
+}
+
+.vn-console .empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-5);
+}
+.vn-console .empty-state__illus {
+  width: 100%;
+  max-width: 140px;
+  height: auto;
+  border-radius: var(--radius-card);
+}
+.vn-console .empty-state__title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: hsl(var(--foreground));
+}
+.vn-console .empty-state__desc {
+  margin: 0;
+  max-width: 56ch;
+  font-size: var(--text-sm);
+  color: hsl(var(--muted-foreground));
+}
+.vn-console .skeleton {
+  border-radius: var(--radius-control);
+  background: hsl(var(--secondary));
+}
+.vn-console .skeleton--text { height: 12px; }
+.vn-console .skeleton--row { height: 52px; }
+.vn-console .skeleton--block { height: 96px; }
+
+/* --- Daftar rincian (dl) ------------------------------------------------ */
+.vn-console .kv {
+  display: grid;
+  grid-template-columns: minmax(0, 150px) minmax(0, 1fr);
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+  font-size: var(--text-xs);
+}
+.vn-console .kv dt { color: hsl(var(--muted-foreground)); }
+.vn-console .kv dd {
+  margin: 0;
+  color: hsl(var(--foreground));
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .vn-console .kv { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+  .vn-console .kv dd { margin-bottom: var(--space-2); }
+}
+
+/* --- Panggilan: tabel + panel detail ----------------------------------- */
+.vn-console .calls-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: var(--space-4);
+  align-items: start;
+}
+@media (max-width: 1080px) {
+  .vn-console .calls-layout { grid-template-columns: minmax(0, 1fr); }
+  .vn-console .calls-detail { display: none; }
+}
+.vn-console .calls-detail .panel { position: sticky; top: var(--space-4); }
+
+/* --- Grid studio & halaman terstruktur (Open Design) -------------------- */
+.vn-console .studio-split {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+.vn-console .studio-split--wide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: var(--space-4);
+  align-items: start;
+}
+@media (max-width: 1080px) {
+  .vn-console .studio-split,
+  .vn-console .studio-split--wide { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* --- Dua kolom 60/40 dashboard ----------------------------------------- */
+.vn-console .grid-split {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+.vn-console .grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+@media (max-width: 1080px) {
+  .vn-console .grid-split,
+  .vn-console .grid-2 { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* --- Inbox 4-pane ------------------------------------------------------- */
+.vn-console .inbox-grid {
+  display: grid;
+  grid-template-columns: var(--vn-filter-w) var(--vn-list-w) minmax(0, 1fr) var(--vn-inspector-w);
+  height: 100%;
+  min-height: 0;
+  background: hsl(var(--card));
+}
+.vn-console .inbox-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-inline-start: var(--rule) solid hsl(var(--border));
+}
+.vn-console .inbox-pane:first-child { border-inline-start: 0; }
+.vn-console .inbox-filters,
+.vn-console .inbox-pane--inspector { background: hsl(var(--vn-pane-alt)); }
+.vn-console .inbox-pane--chat { background: hsl(var(--vn-chat-canvas)); }
+.vn-console .inbox-pane__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 0 0 auto;
+  height: var(--vn-pane-head);
+  padding: 0 var(--space-3);
+  background: hsl(var(--vn-topbar));
+  border-bottom: var(--rule) solid hsl(var(--border));
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: hsl(var(--foreground));
+}
+.vn-console .inbox-pane__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.vn-console .inbox-thread {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+  padding: var(--space-3);
+  border: 0;
+  border-bottom: var(--rule) solid hsl(var(--hairline));
+  background: transparent;
+  text-align: start;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+}
+.vn-console .inbox-thread:hover { background: hsl(var(--secondary)); }
+.vn-console .inbox-thread[data-active='true'] { background: hsl(var(--accent)); }
+.vn-console .inbox-thread:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; }
+.vn-console .inbox-thread__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.vn-console .inbox-thread__name {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: hsl(var(--foreground));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vn-console .inbox-thread__time {
+  flex: 0 0 auto;
+  font-size: var(--text-2xs);
+  color: hsl(var(--muted-foreground));
+  font-variant-numeric: tabular-nums;
+}
+.vn-console .inbox-thread__snippet {
+  font-size: var(--text-xs);
+  color: hsl(var(--muted-foreground));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Workspace Inbox: tinggi mengikuti viewport (topbar 52 + padding .vn-main + strip status opsional). */
+.vn-console .inbox-workspace {
+  height: calc(100dvh - 128px);
+  min-height: 520px;
+}
+@media (max-width: 900px) {
+  .vn-console .inbox-workspace { height: auto; min-height: 0; }
+}
+/* Opsi filter di pane kiri (satu tingkat, bukan kartu di dalam kartu). */
+.vn-console .filter-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 32px;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: hsl(var(--secondary-foreground));
+  font-size: var(--text-xs);
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 120ms var(--ease-out), color 120ms var(--ease-out);
+}
+.vn-console .filter-option:hover { background: hsl(var(--secondary)); color: hsl(var(--foreground)); }
+.vn-console .filter-option[data-active='true'] {
+  background: hsl(var(--accent));
+  color: hsl(var(--accent-foreground));
+  font-weight: 600;
+}
+.vn-console .filter-option:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; }
+
+/* Pane percakapan: kepala 52 sejajar pane lain, isi menggulir sendiri. */
+.vn-console .inbox-chat {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+.vn-console .inbox-chat-head {
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+}
+@media (max-width: 900px) {
+  /* Nama percakapan tetap terbaca; aksi mode pindah ke baris kedua. */
+  .vn-console .inbox-chat-head { flex-wrap: wrap; height: auto; min-height: var(--vn-pane-head); padding-block: var(--space-1); }
+  .vn-console .inbox-chat-head > div:nth-child(2) { flex: 1 1 45%; }
+  .vn-console .inbox-chat-head > div:last-child { width: 100%; justify-content: flex-start; }
+}
+.vn-console .takeover-banner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--rule) solid hsl(var(--warning-border));
+  background: hsl(var(--warning-soft));
+  color: hsl(var(--warning));
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+/* Isi gelembung keluar selalu terang di atas #172126, termasuk meta kecil. */
+.vn-console .bubble--out .text-muted-foreground,
+.vn-console .bubble--out .bubble__meta { color: hsl(var(--secondary)); }
+.vn-console .bubble--out .text-foreground,
+.vn-console .bubble--out .text-foreground\/80 { color: hsl(var(--card)); }
+.vn-console .bubble--out .text-destructive { color: hsl(var(--danger-border)); }
+.vn-console .bubble--out .text-warning { color: hsl(var(--warning-border)); }
+.vn-console .bubble--out .text-primary { color: hsl(var(--accent-border)); }
+
+@media (max-width: 1280px) {
+  .vn-console .inbox-grid {
+    grid-template-columns: var(--vn-list-w) minmax(0, 1fr) var(--vn-inspector-w);
+  }
+  .vn-console .inbox-filters {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .vn-console .inbox-grid {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+  /* Tidak ada sticky di dalam daftar: topbar sudah sticky, dan kepala pane
+     yang menempel di sini akan menutupi baris pertama (uji 390px). */
+  .vn-console .inbox-pane--chat,
+  .vn-console .inbox-pane--inspector { display: none; }
+  .vn-console .inbox-grid[data-mobile='thread'] .inbox-pane--list { display: none; }
+  .vn-console .inbox-grid[data-mobile='thread'] .inbox-pane--chat { display: flex; }
+}
+
+/* --- Panel detail kanan (Panggilan, Inbox) ----------------------------- */
+.vn-console .detail-pane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  overflow-y: auto;
+  min-height: 0;
+}
+.vn-console .detail-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-bottom: var(--space-3);
+  border-bottom: var(--rule) solid hsl(var(--hairline));
+}
