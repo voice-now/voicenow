@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Button, Input } from 'antd';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Headphones, Phone, ShoppingBag, SquareDashed } from 'lucide-react';
 import { ComingSoon } from '@/components/marketing/prelaunch';
 import { usePrelaunch } from '@/components/prelaunch-state';
@@ -114,7 +115,7 @@ export default function StartTemplatePage() {
       title={copy.templateTitle}
       footer={<>
         <Link href="/start" className="inline-flex min-h-11 items-center rounded-sm text-sm text-muted-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">{copy.back}</Link>
-        <Button type="primary" size="large" htmlType="submit" form="start-template-form" loading={saving} disabled={!selected || catalogStatus !== 'ready'}
+        <Button size="lg" type="submit" form="start-template-form" loading={saving} disabled={!selected || catalogStatus !== 'ready'}
           className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
           {saving ? copy.saving : notes.length ? copy.retry : copy.next}
         </Button>
@@ -160,8 +161,8 @@ export default function StartTemplatePage() {
           </section>}
           <div className="space-y-1.5 border-t border-border pt-4">
             <label htmlFor="start-phone" className="block text-sm font-medium">{copy.templatePhone}</label>
-            <Input id="start-phone" size="large" type="tel" inputMode="tel" autoComplete="tel" required
-              maxLength={32} value={phone} readOnly={saving} status={phoneError ? 'error' : undefined}
+            <Input id="start-phone" className="h-11" type="tel" inputMode="tel" autoComplete="tel" required
+              maxLength={32} value={phone} readOnly={saving}
               aria-invalid={Boolean(phoneError)} aria-describedby={phoneError ? 'start-phone-error start-phone-help' : 'start-phone-help'}
               onChange={event => { setEditedPhone(event.target.value); setPhoneError(null); setNotes([]); setError(''); }}
             />
@@ -173,7 +174,7 @@ export default function StartTemplatePage() {
           {notes.length > 0 && <div role="status" className="space-y-2 rounded-[var(--radius-card)] border border-border p-3 text-sm">
             <p className="font-medium">{copy.templateSavedWithNotes}</p>
             <ul className="list-disc space-y-1 pl-5" lang="id">{notes.map(note => <li key={note}>{note}</li>)}</ul>
-            <Button htmlType="button" disabled={saving} onClick={() => router.push('/start/voice')}>{copy.templateContinue}</Button>
+            <Button type="button" variant="outline" disabled={saving} onClick={() => router.push('/start/voice')}>{copy.templateContinue}</Button>
           </div>}
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         </form>

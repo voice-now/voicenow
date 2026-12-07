@@ -3,7 +3,8 @@
 import { useCallback, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Button, Input } from 'antd';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { StartShell } from '@/components/start/start-shell';
 import { StartVoicePreview } from '@/components/start/start-voice-preview';
 import { StartDraftNotice, useStartDraft } from '@/components/start/start-draft';
@@ -79,7 +80,7 @@ export default function StartPreviewPage() {
         <Link href="/start/voice" className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:underline">
           {copy.back}
         </Link>
-        <Button type="primary" size="large" data-testid="trial-next" loading={saving} disabled={!draft.tenant}
+        <Button size="lg" data-testid="trial-next" loading={saving} disabled={!draft.tenant}
           onClick={() => void continueToConsent()}>
           {result || consentConfirmed ? copy.next : copy.previewSkip}
         </Button>
@@ -89,8 +90,8 @@ export default function StartPreviewPage() {
         <div className="space-y-4">
           <form data-testid="start-flow-preview" className="space-y-3" onSubmit={event => { event.preventDefault(); void tryFlow(); }}>
             <label htmlFor="start-preview-message" className="block text-sm font-medium">{copy.previewQuestion}</label>
-            <Input id="start-preview-message" value={utterance} maxLength={500} onChange={event => setInput(event.target.value)} />
-            <Button htmlType="submit" size="large" loading={testing} disabled={!utterance.trim()}>{copy.previewTry}</Button>
+            <Input id="start-preview-message" className="h-11" value={utterance} maxLength={500} onChange={event => setInput(event.target.value)} />
+            <Button type="submit" size="lg" loading={testing} disabled={!utterance.trim()}>{copy.previewTry}</Button>
             {result && (
               <div className="space-y-2 rounded-lg border bg-muted/40 p-3 text-sm" role="status">
                 <p className="font-medium">{copy.previewSpeaker}</p>

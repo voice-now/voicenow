@@ -7,7 +7,8 @@
 //   selesai, BUKAN bukti diterima/dibaca di HP;
 // - hasil `unknown` tidak pernah dikirim ulang otomatis — staf meninjau;
 // - penerima = identitas yang di-resolve server pengirim (draft), bukan input UI.
-import { Button, Input } from 'antd';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -361,7 +362,7 @@ export function WaMessagesPanel({ ticketId, ticketStatus }: { ticketId: number; 
       ) : confirmDraft.isError ? (
         <div role="alert" className="text-sm">
           <p>{c.draftError} <span className="text-muted-foreground">{apiErrorMessage(confirmDraft.error, t.common.httpError)}</span></p>
-          <Button type="default" className="mt-2 min-h-11" onClick={() => confirmDraft.refetch()}>{c.retry}</Button>
+          <Button variant="outline" className="mt-2 min-h-11" onClick={() => confirmDraft.refetch()}>{c.retry}</Button>
         </div>
       ) : !canSend ? (
         <div className="space-y-3 rounded-xl border border-warning-solid/30 bg-warning-soft p-3 text-sm" data-testid="wa-recipient-blocked">
@@ -413,7 +414,7 @@ export function WaMessagesPanel({ ticketId, ticketStatus }: { ticketId: number; 
           {choice && !active && !reviewing && (
             <div className="space-y-2">
               <label htmlFor={`wa-message-${ticketId}`} className="text-sm font-medium">{c.messageLabel}</label>
-              <Input.TextArea
+              <Textarea
                 id={`wa-message-${ticketId}`}
                 value={text}
                 rows={5}
@@ -440,7 +441,7 @@ export function WaMessagesPanel({ ticketId, ticketStatus }: { ticketId: number; 
                 <Button className="min-h-11" onClick={send} loading={create.isPending} disabled={create.isPending} data-testid="wa-send">
                   <MessageCircle aria-hidden />{create.isPending ? c.sending : c.send[choice]}
                 </Button>
-                <Button type="default" className="min-h-11" disabled={create.isPending} onClick={() => setReviewing(false)}>{c.back}</Button>
+                <Button variant="outline" className="min-h-11" disabled={create.isPending} onClick={() => setReviewing(false)}>{c.back}</Button>
               </div>
             </div>
           )}
@@ -452,7 +453,7 @@ export function WaMessagesPanel({ ticketId, ticketStatus }: { ticketId: number; 
         {list.isError ? (
           <div role="alert" className="text-sm" data-testid="wa-list-error">
             <p>{apiErrorMessage(list.error, t.common.httpError)}</p>
-            <Button type="default" className="mt-2 min-h-11" onClick={() => refetch()}>{c.retry}</Button>
+            <Button variant="outline" className="mt-2 min-h-11" onClick={() => refetch()}>{c.retry}</Button>
           </div>
         ) : list.isPending ? (
           <p className="text-sm text-muted-foreground">…</p>
@@ -474,15 +475,15 @@ export function WaMessagesPanel({ ticketId, ticketStatus }: { ticketId: number; 
                     <div className="space-y-2">
                       <p className="text-xs text-warning">{wait ? c.unknownWait(fmt.time(i.reconcile_after)) : c.unknownHelp}</p>
                       <div className="flex flex-wrap gap-2">
-                        <Button size="small" type="default" className="min-h-11" disabled={!!wait || resolve.isPending} onClick={() => reconcile(i, 'sent')} data-testid={`wa-resolve-sent-${i.id}`}>{c.markSent}</Button>
-                        <Button size="small" type="default" className="min-h-11" disabled={!!wait || resolve.isPending} onClick={() => reconcile(i, 'failed')} data-testid={`wa-resolve-failed-${i.id}`}>{c.markFailed}</Button>
+                        <Button size="sm" variant="outline" className="min-h-11" disabled={!!wait || resolve.isPending} onClick={() => reconcile(i, 'sent')} data-testid={`wa-resolve-sent-${i.id}`}>{c.markSent}</Button>
+                        <Button size="sm" variant="outline" className="min-h-11" disabled={!!wait || resolve.isPending} onClick={() => reconcile(i, 'failed')} data-testid={`wa-resolve-failed-${i.id}`}>{c.markFailed}</Button>
                       </div>
                     </div>
                   )}
                   {i.status === 'failed' && !i.idempotency_key?.startsWith('promise:') && i === latest && canSend && (
                     <div className="space-y-1">
                       <p className="text-xs text-muted-foreground">{c.failedHelp}</p>
-                      <Button size="small" type="default" className="min-h-11" onClick={() => resend(i)} disabled={create.isPending || active} data-testid={`wa-resend-${i.id}`}>{c.resend}</Button>
+                      <Button size="sm" variant="outline" className="min-h-11" onClick={() => resend(i)} disabled={create.isPending || active} data-testid={`wa-resend-${i.id}`}>{c.resend}</Button>
                     </div>
                   )}
                 </li>

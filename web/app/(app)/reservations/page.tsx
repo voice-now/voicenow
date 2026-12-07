@@ -22,7 +22,7 @@ import { StatusBadge, type StatusBadgeVariant } from '@/components/vn/status-bad
 import { apiFetch } from '@/lib/api';
 import { getBookingPwaUrl } from '@/lib/booking-pwa-url';
 import { csvDateTime, EXPORT_ROW_CAP, useCsvExport, zonedHeader } from '@/lib/csv';
-import { Table } from 'antd';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 import { useReservations, useUpdateTicket, type Reservation } from '@/lib/queries';
 import { apiErrorMessage } from '@/lib/i18n/errors';
@@ -375,99 +375,77 @@ function ReservationsWorkspace({ setupLoading = false }: { setupLoading?: boolea
               })}
             </ul>
           ) : (
-            <Table<Reservation>
-              rowKey="id"
-              size="middle"
-              dataSource={visible}
-              pagination={false}
-              scroll={{ x: 720 }}
-              rowClassName={(r) =>
-                [selected?.id === r.id ? 'bg-[hsl(var(--accent))]' : '', "cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[hsl(var(--ring))]"].join(' ')
-              }
-              onRow={(r) => ({
-                // OPS-06a — baris list 64px sebagai tinggi minimum; sel dua baris
-                // (nama + catatan/tanggal) tetap boleh lebih tinggi.
-                style: { height: 64 },
-                onClick: () => openReview(r),
-                onKeyDown: (e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    openReview(r);
-                  }
-                },
-                tabIndex: 0,
-                role: 'button',
-                'aria-label': displayName(r),
-              })}
-              columns={[
-                {
-                  title: c.cols.customer,
-                  key: 'customer',
-                  render: (_: unknown, r: Reservation) => (
-                    <div className="min-w-0">
-                      <p className="font-medium">{displayName(r)}</p>
-                      {!r.customer_name && r.caller_label ? (
-                        <p className="text-xs text-muted-foreground">{c.waName}</p>
-                      ) : r.catatan ? (
-                        <p className="max-w-[260px] truncate text-xs text-muted-foreground">{r.catatan}</p>
-                      ) : null}
-                    </div>
-                  ),
-                },
-                {
-                  title: c.cols.when,
-                  key: 'when',
-                  render: (_: unknown, r: Reservation) => {
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{c.cols.customer}</TableHead>
+                    <TableHead>{c.cols.when}</TableHead>
+                    <TableHead>{c.cols.pax}</TableHead>
+                    <TableHead>{c.cols.origin}</TableHead>
+                    <TableHead>{c.cols.status}</TableHead>
+                    <TableHead className="text-right"><span className="sr-only">{c.review}</span></TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {visible.map((r) => {
                     const w = when(r);
-                    return (
-                      <div>
-                        <p className={w.warn ? 'text-[hsl(var(--warning))]' : ''}>{w.main}</p>
-                        {w.sub ? <p className="text-xs text-muted-foreground">{w.sub}</p> : null}
-                      </div>
-                    );
-                  },
-                },
-                {
-                  title: c.cols.pax,
-                  key: 'pax',
-                  render: (_: unknown, r: Reservation) => (r.pax ? `${r.pax} ${c.people}` : null),
-                },
-                {
-                  title: c.cols.origin,
-                  key: 'origin',
-                  render: (_: unknown, r: Reservation) => (
-                    <span className="text-xs">{c.origin[originKey(r)]}</span>
-                  ),
-                },
-                {
-                  title: c.cols.status,
-                  key: 'status',
-                  render: (_: unknown, r: Reservation) => {
                     const b = statusBadge(r.status);
-                    return <StatusBadge variant={b.variant}>{statusLabel(b.key)}</StatusBadge>;
-                  },
-                },
-                {
-                  title: <span className="sr-only">{c.review}</span>,
-                  key: 'action',
-                  align: 'right',
-                  render: (_: unknown, r: Reservation) =>
-                    r.ticket_id ? (
-                      <Button
-                        id={`review-${r.ticket_id}`}
-                        variant="outline"
-                        className="min-h-11"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          openReview(r);
+                    return (
+                      <TableRow
+                        key={String(r.id)}
+                        tabIndex={0}
+                        role="button"
+                        aria-label={displayName(r)}
+                        className={`h-16 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[hsl(var(--ring))] ${selected?.id === r.id ? 'bg-[hsl(var(--accent))]' : ''}`}
+                        onClick={() => openReview(r)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            openReview(r);
+                          }
                         }}
                       >
-                        {c.review}
-                      </Button>
-                    ) : null,
-                },
-              ]}
-            />
+                        <TableCell>
+                          <div className="min-w-0">
+                            <p className="font-medium">{displayName(r)}</p>
+                            {!r.customer_name && r.caller_label ? (
+                              <p className="text-xs text-muted-foreground">{c.waName}</p>
+                            ) : r.catatan ? (
+                              <p className="max-w-[260px] truncate text-xs text-muted-foreground">{r.catatan}</p>
+                            ) : null}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div>
+                            <p className={w.warn ? 'text-[hsl(var(--warning))]' : ''}>{w.main}</p>
+                            {w.sub ? <p className="text-xs text-muted-foreground">{w.sub}</p> : null}
+                          </div>
+                        </TableCell>
+                        <TableCell>{r.pax ? `${r.pax} ${c.people}` : null}</TableCell>
+                        <TableCell><span className="text-xs">{c.origin[originKey(r)]}</span></TableCell>
+                        <TableCell><StatusBadge variant={b.variant}>{statusLabel(b.key)}</StatusBadge></TableCell>
+                        <TableCell className="text-right">
+                          {r.ticket_id ? (
+                            <Button
+                              id={`review-${r.ticket_id}`}
+                              variant="outline"
+                              className="min-h-11"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openReview(r);
+                              }}
+                            >
+                              {c.review}
+                            </Button>
+                          ) : null}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
           )}
           {pages > 1 && (
             <nav className="flex items-center justify-between gap-3" aria-label={c.page(current, pages)}>

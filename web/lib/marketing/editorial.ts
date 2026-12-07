@@ -106,7 +106,7 @@ const CEKAT: Record<Locale, ComparisonContent> = {
         'Masalah Anda adalah panggilan yang tidak terangkat, bukan chat yang lambat dibalas.',
         'Anda ingin penelepon dilayani dengan suara, bukan menunggu balasan teks.',
         'Anda butuh permintaan reservasi atau meja tercatat tanpa menambah shift resepsionis.',
-        'Anda ingin harga rupiah per menit yang tampil di halaman harga, bukan penawaran lewat tim sales.',
+        'Anda ingin harga per menit yang tampil terbuka, bukan penawaran lewat tim sales.',
       ],
     },
     tableTitle: 'Perbandingan berdasarkan halaman publik',
@@ -159,7 +159,7 @@ const CEKAT: Record<Locale, ComparisonContent> = {
     unknownTitle: 'Yang belum kami ketahui',
     unknowns: [
       'Apakah Cekat.AI punya agen suara yang benar-benar menjawab panggilan. Kami tidak menemukannya di halaman fitur, harga, dan FAQ yang diperiksa; itu belum tentu berarti tidak tersedia.',
-      'Angka harga Cekat.AI dalam rupiah, batas menit panggilan, dan biaya tambahan per kanal.',
+      'Angka harga Cekat.AI, batas menit panggilan, dan biaya tambahan per kanal.',
       'Kualitas percakapan bahasa Indonesia kedua produk. Kami tidak menjalankan uji independen, dan klaim vendor bukan hasil pengujian.',
     ],
     verifyTitle: 'Cara memeriksa sendiri sebelum memilih',
@@ -206,7 +206,7 @@ const CEKAT: Record<Locale, ComparisonContent> = {
         'Your problem is calls that go unanswered, not chats that are slow to reply.',
         'You want the caller served by voice instead of waiting for a text reply.',
         'You need reservation or table requests recorded without adding a reception shift.',
-        'You want rupiah pricing per minute shown on the pricing page, not a sales quote.',
+        'You want per-minute pricing shown openly, not a sales quote.',
       ],
     },
     tableTitle: 'Comparison based on public pages',
@@ -259,7 +259,7 @@ const CEKAT: Record<Locale, ComparisonContent> = {
     unknownTitle: 'What we do not know',
     unknowns: [
       'Whether Cekat.AI has a voice agent that actually answers calls. We did not find one in the feature, pricing, and FAQ pages we checked; that does not mean it is unavailable.',
-      'Cekat.AI rupiah prices, call-minute limits, and per-channel add-on fees.',
+      'Cekat.AI prices, call-minute limits, and per-channel add-on fees.',
       'Spoken Indonesian quality for either product. We ran no independent test, and vendor claims are not test results.',
     ],
     verifyTitle: 'How to check before choosing',
@@ -288,10 +288,10 @@ const RESPOND: Record<Locale, ComparisonContent> = {
     eyebrow: 'Perbandingan',
     title: 'Voice Now dan respond.io: satu nomor warung versus satu platform tim',
     subtitle:
-      'respond.io adalah platform omnichannel besar dengan agen suara di paket atas. Voice Now sengaja sempit: panggilan WhatsApp dengan harga rupiah per menit.',
+      'respond.io adalah platform omnichannel besar dengan agen suara di paket atas. Voice Now sengaja sempit: panggilan WhatsApp dengan harga per menit.',
     summary: [
       'Dokumentasi respond.io (diakses 12 November 2026) menyebut AI Skill Handle Calls dapat mengangkat panggilan masuk, menjawab, mentransfer ke manusia, dan menutup panggilan, khusus paket Advanced ke atas.',
-      'Voice Now berfokus pada panggilan WhatsApp dengan harga rupiah per menit dan satu nomor bisnis per akun. Pemilik menghubungkan nomor ke WhatsApp Business Platform melalui Meta Embedded Signup. Voice Now belum menyediakan CRM, workflow builder, atau multi-nomor.',
+      'Voice Now berfokus pada panggilan WhatsApp dengan harga per menit dan satu nomor bisnis per akun. Pemilik menghubungkan nomor ke WhatsApp Business Platform melalui Meta Embedded Signup. Voice Now belum menyediakan CRM, workflow builder, atau multi-nomor.',
     ],
     fitTitle: 'Kapan masing-masing lebih masuk akal',
     fitThem: {
@@ -307,7 +307,7 @@ const RESPOND: Record<Locale, ComparisonContent> = {
       title: 'Voice Now lebih masuk akal bila',
       points: [
         'Anda bisnis kecil yang butuh penelepon dijawab, bukan platform baru.',
-        'Anda ingin biaya rupiah dengan kuota menit yang jelas.',
+        'Anda ingin biaya per menit dengan kuota yang jelas.',
         'Anda hanya butuh satu nomor WhatsApp dan tidak ingin menyiapkan workflow.',
         'Anda ingin mencoba 7 hari tanpa kartu kredit dan tanpa integrasi apa pun.',
       ],
@@ -361,7 +361,7 @@ const RESPOND: Record<Locale, ComparisonContent> = {
     ],
     unknownTitle: 'Yang belum kami ketahui',
     unknowns: [
-      'Tarif respond.io dalam rupiah untuk pelanggan Indonesia, termasuk pajak dan biaya kanal.',
+      'Tarif respond.io untuk pelanggan Indonesia, termasuk pajak dan biaya kanal.',
       'Batas menit atau durasi panggilan pada AI Skill Handle Calls, dan biaya tambahan per panggilan.',
       'Kualitas bahasa Indonesia untuk panggilan suara. Dokumentasi menyebut cakupan bahasa, bukan hasil uji.',
       'Durasi uji coba gratis respond.io.',
@@ -389,10 +389,10 @@ const RESPOND: Record<Locale, ComparisonContent> = {
     eyebrow: 'Comparison',
     title: 'Voice Now and respond.io: one number versus one team platform',
     subtitle:
-      'respond.io is a large omnichannel platform with voice agents on its upper plans. Voice Now is deliberately narrow: WhatsApp calls priced in rupiah per minute.',
+      'respond.io is a large omnichannel platform with voice agents on its upper plans. Voice Now is deliberately narrow: WhatsApp calls priced per minute.',
     summary: [
       'respond.io documentation (accessed 12 November 2026) states that the Handle Calls AI Skill can answer inbound calls, reply, transfer to a human, and end the call, on Advanced plans and above.',
-      'Voice Now focuses on WhatsApp calls priced in rupiah per minute, with one business number per account. The owner connects the number to the WhatsApp Business Platform through Meta Embedded Signup. Voice Now does not offer a CRM, a workflow builder, or multiple numbers.',
+      'Voice Now focuses on WhatsApp calls priced per minute, with one business number per account. The owner connects the number to the WhatsApp Business Platform through Meta Embedded Signup. Voice Now does not offer a CRM, a workflow builder, or multiple numbers.',
     ],
     fitTitle: 'When each option makes more sense',
     fitThem: {
@@ -408,7 +408,7 @@ const RESPOND: Record<Locale, ComparisonContent> = {
       title: 'Voice Now makes more sense when',
       points: [
         'You run a small business and need callers answered, not a new platform.',
-        'You want rupiah pricing with a clear minute quota.',
+        'You want per-minute pricing with a clear quota.',
         'You only need one WhatsApp number and do not want to build workflows.',
         'You want a 7-day trial with no credit card and no integrations.',
       ],
@@ -462,7 +462,7 @@ const RESPOND: Record<Locale, ComparisonContent> = {
     ],
     unknownTitle: 'What we do not know',
     unknowns: [
-      'respond.io rupiah pricing for Indonesian customers, including tax and channel fees.',
+      'respond.io pricing for Indonesian customers, including tax and channel fees.',
       'Minute or call-duration limits in the Handle Calls AI Skill, and any per-call add-on fees.',
       'Spoken Indonesian quality. The documentation states language coverage, not test results.',
       'The length of the respond.io free trial.',

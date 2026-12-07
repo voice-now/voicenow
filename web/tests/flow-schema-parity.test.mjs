@@ -173,10 +173,10 @@ test('AutomationVersion memakai kunci yang sama dengan properties versi', () => 
 
 test('AutomationStatus sama dengan constraint status di migrasi', () => {
   const migration = fs.readFileSync(
-    path.join(WEB_DIR, '..', 'supabase', 'migrations', '20261117090000_automations.sql'),
+    path.join(WEB_DIR, '..', 'migrations', '0001_init.sql'),
     'utf8',
   );
-  const hit = /status text not null default 'draft' check \(status in \(([^)]+)\)\)/.exec(migration);
+  const hit = /status\s+text not null default 'draft' check \(status in \(([^)]+)\)\)/.exec(migration);
   assert.ok(hit, 'constraint status tidak ditemukan di migrasi');
   const allowed = new Set([...hit[1].matchAll(/'([^']+)'/g)].map((m) => m[1]));
   assertSameSet(aliasLiterals('AutomationStatus'), allowed, 'AutomationStatus');

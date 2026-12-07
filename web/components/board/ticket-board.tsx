@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Segmented } from 'antd';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { ArrowRight } from 'lucide-react';
 import type { Ticket } from '@/lib/queries';
 import { useT } from '@/lib/i18n/use-t';
@@ -97,19 +97,25 @@ export function TicketBoard({
   return (
     <div>
       <div className="mb-3 lg:hidden">
-        <Segmented
-          block
-          // Label panjang terpotong "Perlu keputu…" di 390px; ukuran teks lebih
-          // kecil membuat tiga label utuh tanpa mengubah copy.
-          className="text-xs [&_.ant-segmented-item-label]:px-2 [&_.ant-segmented-item-label]:text-xs"
+        <ToggleGroup
+          type="single"
           value={column}
-          onChange={(value) => setColumn(value as ColumnKey)}
-          options={COLUMNS.map((c) => ({
-            value: c.key,
-            // "(0)" dibuang di seluler: hitungan sudah ada di judul kolom.
-            label: grouped[c.key].length === 0 ? label[c.key].split(' ')[0] : `${label[c.key]} (${grouped[c.key].length})`,
-          }))}
-        />
+          onValueChange={(value) => { if (value) setColumn(value as ColumnKey); }}
+          className="grid grid-cols-3 gap-1 rounded-lg border border-border bg-secondary p-1"
+          aria-label="Ticket board"
+        >
+          {COLUMNS.map((c) => (
+            <ToggleGroupItem
+              key={c.key}
+              value={c.key}
+              className="h-9 min-w-0 px-2 text-xs data-[state=on]:bg-card data-[state=on]:shadow-sm"
+            >
+              <span className="truncate">
+                {grouped[c.key].length === 0 ? label[c.key].split(' ')[0] : `${label[c.key]} (${grouped[c.key].length})`}
+              </span>
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">

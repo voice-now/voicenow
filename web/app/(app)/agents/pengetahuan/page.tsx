@@ -55,39 +55,39 @@ import { cn } from '@/lib/utils';
 type Mode = 'text' | 'url' | 'file' | 'crawl';
 
 const MODE_COPY: { value: Mode; label: string; icon: typeof Type }[] = [
-  { value: 'text', label: 'Teks', icon: Type },
-  { value: 'url', label: 'Tautan', icon: LinkIcon },
-  { value: 'file', label: 'Berkas', icon: FileText },
-  { value: 'crawl', label: 'Rangkai situs', icon: BookOpen },
+  { value: 'text', label: 'Text', icon: Type },
+  { value: 'url', label: 'Link', icon: LinkIcon },
+  { value: 'file', label: 'File', icon: FileText },
+  { value: 'crawl', label: 'Site crawl', icon: BookOpen },
 ];
 
 const KIND_LABEL: Record<string, string> = {
-  file: 'Berkas',
-  url: 'Tautan',
-  text: 'Teks',
-  crawl: 'Rangkaian situs',
+  file: 'File',
+  url: 'Link',
+  text: 'Text',
+  crawl: 'Site crawl',
 };
 
 const STATUS_COPY: Record<string, { label: string; variant: StatusBadgeVariant }> = {
-  siap: { label: 'Siap dipakai', variant: 'green' },
-  diproses: { label: 'Sedang diproses', variant: 'blue' },
-  gagal: { label: 'Gagal diproses', variant: 'red' },
+  siap: { label: 'Ready to use', variant: 'green' },
+  diproses: { label: 'Processing', variant: 'blue' },
+  gagal: { label: 'Processing failed', variant: 'red' },
 };
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
 function formatBytes(bytes: number | null | undefined): string {
-  if (bytes == null || !Number.isFinite(bytes) || bytes <= 0) return 'belum ada';
+  if (bytes == null || !Number.isFinite(bytes) || bytes <= 0) return 'not available';
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 function formatDate(value: string | null | undefined): string {
-  if (!value) return 'belum pernah';
+  if (!value) return 'never';
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return 'belum pernah';
-  return date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+  if (Number.isNaN(date.getTime())) return 'never';
+  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 function hostOf(url: string | null | undefined): string {
@@ -168,56 +168,56 @@ export default function PengetahuanAgenPage() {
     setFormError('');
     const title = name.trim();
     if (mode !== 'file' && !title) {
-      setFormError('Beri nama sumber supaya mudah dikenali.');
+      setFormError('Give the source a name so it is easy to recognize.');
       return;
     }
     if (limitReached) {
-      setFormError(`Batas ${limit} sumber untuk paket Anda sudah tercapai.`);
+      setFormError(`The limit of ${limit} sources for your plan has been reached.`);
       return;
     }
     setBusy(true);
     try {
       if (mode === 'text') {
         if (!text.trim()) {
-          setFormError('Tulis isi informasi lebih dulu.');
+          setFormError('Enter the information content first.');
           setBusy(false);
           return;
         }
         const result = await addKnowledgeText(title, text);
         setDocuments(result.documents ?? []);
-        toast.success('Informasi tersimpan dan sedang diproses.');
+        toast.success('Information saved and being processed.');
       } else if (mode === 'url') {
         if (!/^https:\/\//i.test(url.trim())) {
-          setFormError('Alamat tautan harus diawali https://.');
+          setFormError('The link address must start with https://.');
           setBusy(false);
           return;
         }
         const result = await addKnowledgeUrl(title, url.trim());
         setDocuments(result.documents ?? []);
-        toast.success('Tautan ditambahkan. Statusnya tampil di daftar.');
+        toast.success('Link added. Its status is shown in the list.');
       } else if (mode === 'file') {
         if (!file) {
-          setFormError('Pilih berkas lebih dulu.');
+          setFormError('Choose a file first.');
           setBusy(false);
           return;
         }
         if (file.size > MAX_FILE_BYTES) {
-          setFormError('Ukuran berkas maksimal 10 MB.');
+          setFormError('The maximum file size is 10 MB.');
           setBusy(false);
           return;
         }
         const result = await addKnowledgeFile(file, title);
         setDocuments(result.documents ?? []);
-        toast.success('Berkas diunggah dan sedang diproses.');
+        toast.success('File uploaded and being processed.');
       } else {
         if (!/^https:\/\//i.test(url.trim())) {
-          setFormError('Alamat situs harus diawali https://.');
+          setFormError('The site address must start with https://.');
           setBusy(false);
           return;
         }
         const result = await crawlKnowledgeUrl(url.trim(), title);
         setDocuments(result.documents ?? []);
-        toast.success('Situs sedang dirangkai. Sumber muncul di daftar.');
+        toast.success('The site is being crawled. The source appears in the list.');
       }
       resetForm();
       void load();
@@ -225,9 +225,9 @@ export default function PengetahuanAgenPage() {
       const status = (e as { status?: number } | null)?.status;
       setFormError(
         status === 403
-          ? 'Merangkai situs tersedia di paket Pro dan Bisnis.'
+          ? 'Site crawling is available on the Pro and Business plans.'
           : status === 422
-            ? 'Sumber belum bisa ditambahkan. Periksa nama, alamat, atau ukuran berkas.'
+            ? 'The source could not be added yet. Check the name, address, or file size.'
             : apiErrorMessage(e, t.common.httpError),
       );
     } finally {
@@ -237,12 +237,12 @@ export default function PengetahuanAgenPage() {
 
   async function remove(document: KnowledgeDocument) {
     if (busyId) return;
-    if (!window.confirm(`Hapus sumber "${document.name}"? Agen tidak akan memakai informasinya lagi.`)) return;
+    if (!window.confirm(`Delete source "${document.name}"? The agent will no longer use its information.`)) return;
     setBusyId(document.document_id);
     try {
       const result = await deleteKnowledgeDocument(document.document_id);
       setDocuments(result.documents ?? []);
-      toast.success('Sumber dihapus.');
+      toast.success('Source deleted.');
       void load();
     } catch (e) {
       toast.error(apiErrorMessage(e, t.common.httpError));
@@ -257,7 +257,7 @@ export default function PengetahuanAgenPage() {
     try {
       const result = await resyncKnowledgeDocument(document.document_id);
       setDocuments((current) => current.map((item) => (item.document_id === document.document_id ? result.document : item)));
-      toast.success('Sumber diminta diperbarui.');
+      toast.success('Source refresh requested.');
     } catch (e) {
       toast.error(apiErrorMessage(e, t.common.httpError));
     } finally {
@@ -271,11 +271,11 @@ export default function PengetahuanAgenPage() {
   return (
     <div className="flex flex-col gap-4" data-testid="knowledge-management">
       <PageHeader
-        title="Pengetahuan"
-        description="Sumber informasi yang dipakai agen untuk menjawab. Isi dokumen tidak disimpan di VoiceNow."
+        title="Knowledge"
+        description="The information sources the agent uses to answer. Document contents are not stored in VoiceNow."
         actions={
           <Button variant="outline" size="sm" onClick={() => void load()}>
-            <RefreshCw className="mr-1.5 size-3.5" aria-hidden /> Muat ulang
+            <RefreshCw className="mr-1.5 size-3.5" aria-hidden /> Reload
           </Button>
         }
       />
@@ -294,21 +294,21 @@ export default function PengetahuanAgenPage() {
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <p className="text-xs text-muted-foreground">
                   <span className="font-semibold tabular-nums text-foreground">{documents.length}</span>
-                  {limit == null ? ' sumber, tanpa batas angka' : ` dari ${limit} sumber`}
-                  {usedCount ? `, ${usedCount} tercatat di layanan suara` : ''}
+                  {limit == null ? ' sources, no numeric limit' : ` of ${limit} sources`}
+                  {usedCount ? `, ${usedCount} recorded in the voice service` : ''}
                 </p>
                 <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-                  <span className="vn-chip">Ukuran {formatBytes(sizes?.used_bytes)}</span>
+                  <span className="vn-chip">Size {formatBytes(sizes?.used_bytes)}</span>
                   <span className="vn-chip">
-                    {sizes?.indexed === true ? 'Sudah bisa dipakai' : sizes?.indexed === false ? 'Sedang diproses' : 'Status ukuran belum tersedia'}
+                    {sizes?.indexed === true ? 'Ready to use' : sizes?.indexed === false ? 'Processing' : 'Size status not available yet'}
                   </span>
                 </div>
               </div>
-              {limit != null ? <Progress ariaLabel="Pemakaian sumber pengetahuan" value={usagePct} /> : null}
+              {limit != null ? <Progress ariaLabel="Knowledge source usage" value={usagePct} /> : null}
               {limitReached ? (
                 <p className="text-[11px] leading-relaxed text-muted-foreground">
-                  Batas sumber paket Anda tercapai. Hapus sumber lama atau{' '}
-                  <Link className="underline" href="/billing">lihat paket</Link> untuk menambah.
+                  The source limit for your plan has been reached. Delete an old source or{' '}
+                  <Link className="underline" href="/billing">view plans</Link> to add more.
                 </p>
               ) : null}
               {note ? <p className="text-[11px] leading-relaxed text-muted-foreground">{note}</p> : null}
@@ -318,13 +318,13 @@ export default function PengetahuanAgenPage() {
           <Card>
             <CardContent className="flex flex-col gap-3 p-4">
               <div>
-                <h2 className="text-sm font-semibold text-foreground">Tambah sumber</h2>
+                <h2 className="text-sm font-semibold text-foreground">Add a source</h2>
                 <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                  Pilih satu cara. Setelah ditambahkan, agen memakai informasi ini pada panggilan berikutnya setelah diterbitkan.
+                  Pick one method. Once added, the agent uses this information on the next call after it is published.
                 </p>
               </div>
 
-              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Cara menambah sumber">
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Ways to add a source">
                 {MODE_COPY.map((item) => {
                   const Icon = item.icon;
                   const active = mode === item.value;
@@ -353,43 +353,43 @@ export default function PengetahuanAgenPage() {
               {mode === 'crawl' && crawlLocked ? (
                 <div className="flex flex-col items-start gap-2 rounded-[10px] border border-dashed border-[hsl(var(--border))] p-3">
                   <p className="inline-flex items-center gap-2 text-sm font-medium text-foreground">
-                    <Lock className="size-4" aria-hidden /> Rangkai situs tersedia di paket Pro dan Bisnis
+                    <Lock className="size-4" aria-hidden /> Site crawling is available on the Pro and Business plans
                   </p>
                   <p className="text-xs leading-relaxed text-muted-foreground">
-                    Paket Anda bisa memakai teks, satu tautan, dan berkas. Halaman Tagihan menjelaskan paket yang memuat rangkai situs.
+                    Your plan supports text, a single link, and files. The Billing page explains the plans that include site crawling.
                   </p>
-                  <Button variant="outline" size="sm" asChild><Link href="/billing">Lihat paket</Link></Button>
+                  <Button variant="outline" size="sm" asChild><Link href="/billing">View plans</Link></Button>
                 </div>
               ) : (
                 <div className="grid gap-3">
                   <div className="space-y-1.5">
-                    <Label htmlFor="kb-name">{mode === 'file' ? 'Nama sumber (opsional)' : 'Nama sumber'}</Label>
+                    <Label htmlFor="kb-name">{mode === 'file' ? 'Source name (optional)' : 'Source name'}</Label>
                     <Input
                       id="kb-name"
                       value={name}
                       maxLength={80}
-                      placeholder="Contoh: Jam layanan dan harga"
+                      placeholder="Example: Service hours and pricing"
                       onChange={(event) => setName(event.target.value)}
                     />
                   </div>
 
                   {mode === 'text' ? (
                     <div className="space-y-1.5">
-                      <Label htmlFor="kb-text">Isi informasi</Label>
+                      <Label htmlFor="kb-text">Information content</Label>
                       <Textarea
                         id="kb-text"
                         rows={5}
                         value={text}
-                        placeholder="Tulis informasi bisnis yang boleh dibaca agen. Jangan menulis data pribadi pelanggan."
+                        placeholder="Write business information the agent may read. Do not write personal customer data."
                         onChange={(event) => setText(event.target.value)}
                       />
-                      <p className="text-[11px] text-muted-foreground">Isi teks dikirim ke layanan suara dan tidak disimpan di VoiceNow.</p>
+                      <p className="text-[11px] text-muted-foreground">Text content is sent to the voice service and is not stored in VoiceNow.</p>
                     </div>
                   ) : null}
 
                   {mode === 'url' ? (
                     <div className="space-y-1.5">
-                      <Label htmlFor="kb-url">Alamat halaman</Label>
+                      <Label htmlFor="kb-url">Page address</Label>
                       <Input
                         id="kb-url"
                         value={url}
@@ -397,13 +397,13 @@ export default function PengetahuanAgenPage() {
                         placeholder="https://"
                         onChange={(event) => setUrl(event.target.value)}
                       />
-                      <p className="text-[11px] text-muted-foreground">Agen membaca isi halaman ini. Pastikan halaman bisa dibuka publik.</p>
+                      <p className="text-[11px] text-muted-foreground">The agent reads the content of this page. Make sure the page is publicly accessible.</p>
                     </div>
                   ) : null}
 
                   {mode === 'file' ? (
                     <div className="space-y-1.5">
-                      <Label htmlFor="kb-file">Berkas</Label>
+                      <Label htmlFor="kb-file">File</Label>
                       <input
                         id="kb-file"
                         ref={fileRef}
@@ -412,13 +412,13 @@ export default function PengetahuanAgenPage() {
                         onChange={(event) => setFile(event.target.files?.[0] ?? null)}
                         className="block w-full rounded-[10px] border border-[hsl(var(--input))] bg-card px-3 py-2 text-sm file:mr-3 file:rounded-[8px] file:border-0 file:bg-[hsl(var(--secondary))] file:px-3 file:py-1.5 file:text-xs file:font-medium"
                       />
-                      <p className="text-[11px] text-muted-foreground">PDF, TXT, MD, atau DOCX hingga 10 MB.</p>
+                      <p className="text-[11px] text-muted-foreground">PDF, TXT, MD, or DOCX up to 10 MB.</p>
                     </div>
                   ) : null}
 
                   {mode === 'crawl' && !crawlLocked ? (
                     <div className="space-y-1.5">
-                      <Label htmlFor="kb-crawl">Alamat situs</Label>
+                      <Label htmlFor="kb-crawl">Site address</Label>
                       <Input
                         id="kb-crawl"
                         value={url}
@@ -427,7 +427,7 @@ export default function PengetahuanAgenPage() {
                         onChange={(event) => setUrl(event.target.value)}
                       />
                       <p className="text-[11px] text-muted-foreground">
-                        Hingga 10 halaman pertama dari situs yang sama. Hasilnya muncul sebagai sumber terpisah.
+                        Up to the first 10 pages from the same site. Results appear as separate sources.
                       </p>
                     </div>
                   ) : null}
@@ -437,9 +437,9 @@ export default function PengetahuanAgenPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <Button onClick={() => void submit()} loading={busy} disabled={busy || limitReached}>
                       {busy ? null : mode === 'file' ? <Upload className="mr-1.5 size-4" aria-hidden /> : <Plus className="mr-1.5 size-4" aria-hidden />}
-                      {mode === 'crawl' ? 'Rangkai situs' : 'Tambah sumber'}
+                      {mode === 'crawl' ? 'Crawl site' : 'Add source'}
                     </Button>
-                    <p className="text-[11px] text-muted-foreground">Bisa memakan beberapa saat sampai status menjadi “siap”.</p>
+                    <p className="text-[11px] text-muted-foreground">This may take a moment until the status becomes “ready”.</p>
                   </div>
                 </div>
               )}
@@ -449,15 +449,15 @@ export default function PengetahuanAgenPage() {
           <Card>
             <CardContent className="flex flex-col gap-3 p-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="text-sm font-semibold text-foreground">Sumber tersimpan</h2>
-                <span className="text-[11px] text-muted-foreground">{documents.length} sumber</span>
+                <h2 className="text-sm font-semibold text-foreground">Saved sources</h2>
+                <span className="text-[11px] text-muted-foreground">{documents.length} sources</span>
               </div>
 
               {documents.length === 0 ? (
                 <EmptyState
                   icon={BookOpen}
-                  title="Belum ada sumber"
-                  description="Tambahkan jam layanan, daftar harga, atau cara pemesanan agar agen bisa menjawab."
+                  title="No sources yet"
+                  description="Add service hours, pricing, or how to order so the agent can answer."
                   className="border-0"
                 />
               ) : (
@@ -470,9 +470,9 @@ export default function PengetahuanAgenPage() {
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-medium text-foreground">{document.name}</p>
                           <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
-                            <span>{KIND_LABEL[document.kind] ?? 'Sumber'}</span>
+                            <span>{KIND_LABEL[document.kind] ?? 'Source'}</span>
                             <span>{formatBytes(document.size_bytes)}</span>
-                            <span>Diperbarui {formatDate(document.synced_at)}</span>
+                            <span>Last updated: {formatDate(document.synced_at)}</span>
                             {source ? <span className="truncate">{source}</span> : null}
                           </p>
                         </div>
@@ -483,7 +483,7 @@ export default function PengetahuanAgenPage() {
                             size="sm"
                             onClick={() => void resync(document)}
                             disabled={busyId === document.document_id}
-                            aria-label={`Sinkron ulang ${document.name}`}
+                            aria-label={`Resync ${document.name}`}
                           >
                             {busyId === document.document_id ? (
                               <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
@@ -496,7 +496,7 @@ export default function PengetahuanAgenPage() {
                             size="sm"
                             onClick={() => void remove(document)}
                             disabled={busyId === document.document_id}
-                            aria-label={`Hapus ${document.name}`}
+                            aria-label={`Delete ${document.name}`}
                           >
                             <Trash2 className="size-4" aria-hidden />
                           </Button>
@@ -508,8 +508,8 @@ export default function PengetahuanAgenPage() {
               )}
 
               <p className="border-t border-[hsl(var(--border))] pt-2 text-[11px] leading-relaxed text-muted-foreground">
-                VoiceNow hanya menyimpan nama, jenis, status, dan ukuran sumber. Isi dokumen tetap berada di layanan suara
-                dan dihapus mengikuti janji privasi pada halaman Pagar pengaman.
+                VoiceNow only stores the name, type, status, and size of each source. Document contents stay in the voice service
+                and are deleted according to the privacy promise on the Guardrails page.
               </p>
               {sizes?.note ? <p className="text-[11px] text-muted-foreground">{sizes.note}</p> : null}
             </CardContent>
@@ -523,5 +523,5 @@ export default function PengetahuanAgenPage() {
 /** `/api/agents/knowledge-base` tidak selalu mengirim jumlah; pakai hitungan daftar. */
 function documentCountText(documents: KnowledgeDocument[], count: number | null | undefined): string {
   const value = typeof count === 'number' ? count : documents.length;
-  return value > 0 ? `${value} sumber` : '';
+  return value > 0 ? `${value} sources` : '';
 }

@@ -142,7 +142,7 @@ export default function AutomationEditorPage() {
     setBusy('save');
     try {
       await saveAutomation(automationId, version);
-      toast.success('Draf tersimpan.');
+      toast.success('Draft saved.');
       await load();
     } catch (e) {
       toast.error(apiErrorMessage(e, t.common.httpError));
@@ -157,7 +157,7 @@ export default function AutomationEditorPage() {
     try {
       await saveAutomation(automationId, version);
       await activateAutomation(automationId);
-      toast.success('Otomasi aktif dan berjalan pada pemicunya.');
+      toast.success('Automation is active and runs on its trigger.');
       await load();
     } catch (e) {
       const detail = (e as { detail?: { errors?: string[]; message?: string } })?.detail;
@@ -172,7 +172,7 @@ export default function AutomationEditorPage() {
     setBusy('off');
     try {
       await deactivateAutomation(automationId);
-      toast.success('Otomasi nonaktif.');
+      toast.success('Automation is off.');
       await load();
     } catch (e) {
       toast.error(apiErrorMessage(e, t.common.httpError));
@@ -223,9 +223,9 @@ export default function AutomationEditorPage() {
     return (
       <Card>
         <CardContent className="flex flex-col items-start gap-3 p-6">
-          <p className="text-sm text-muted-foreground">{error || 'Otomasi tidak ditemukan.'}</p>
+          <p className="text-sm text-muted-foreground">{error || 'Automation not found.'}</p>
           <Link className="text-sm underline" href="/automations">
-            Kembali ke daftar Otomasi
+            Back to automations
           </Link>
         </CardContent>
       </Card>
@@ -241,37 +241,37 @@ export default function AutomationEditorPage() {
       <header className="vn-pagehead">
         <div>
           <Link className="flex items-center gap-1 text-xs text-muted-foreground" href="/automations">
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden /> Otomasi
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden /> Automations
           </Link>
-          <h2 className="vn-pagehead__title">{version.name || 'Otomasi tanpa nama'}</h2>
+          <h2 className="vn-pagehead__title">{version.name || 'Untitled automation'}</h2>
           {/* §6.6 — tanpa pemisah titik tengah: tiga fakta sebagai chip terpisah. */}
           <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
-            <span className="vn-chip">{isActive ? 'Aktif' : data.status === 'off' ? 'Nonaktif' : 'Draf'}</span>
+            <span className="vn-chip">{isActive ? 'Active' : data.status === 'off' ? 'Off' : 'Draft'}</span>
             <span className="vn-chip">
-              {data.audience === 'customer' ? 'ke pelanggan (WhatsApp)'
-                : data.audience === 'system' ? 'ke sistem lain (webhook)'
-                : 'ke tim (email)'}
+              {data.audience === 'customer' ? 'to customers (WhatsApp)'
+                : data.audience === 'system' ? 'to other systems (webhook)'
+                : 'to your team (email)'}
             </span>
-            <span className="text-muted-foreground">{data.runs_7d} kali dalam 7 hari</span>
+            <span className="text-muted-foreground">{data.runs_7d} runs in 7 days</span>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" onClick={() => void save()} disabled={busy === 'save'} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[hsl(var(--ring))] active:opacity-80 disabled:opacity-50">
             {busy === 'save' ? <Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" /> : <Check className="mr-2 h-4 w-4" />}
-            Simpan draf
+            Save draft
           </Button>
           <Button variant="outline" onClick={() => void run()} disabled={busy === 'test'}>
             {busy === 'test' ? <Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" /> : <Play className="mr-2 h-4 w-4" />}
-            Uji
+            Test
           </Button>
           {isActive ? (
             <Button variant="outline" onClick={() => void turnOff()} disabled={busy === 'off'}>
-              Nonaktifkan
+              Turn off
             </Button>
           ) : (
             <Button onClick={() => void activate()} disabled={busy === 'activate' || errorCount > 0} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[hsl(var(--ring))] active:opacity-80 disabled:opacity-50">
               {busy === 'activate' ? <Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" /> : null}
-              Aktifkan
+              Turn on
             </Button>
           )}
         </div>
@@ -282,12 +282,12 @@ export default function AutomationEditorPage() {
           <CardContent className="flex flex-col gap-2 p-4">
             <p className="flex items-center gap-2 text-sm font-medium">
               <AlertTriangle className="h-4 w-4 text-destructive" aria-hidden />
-              {errorCount} hal harus diperbaiki sebelum otomasi bisa aktif.
+              {errorCount} {errorCount === 1 ? 'issue' : 'issues'} must be fixed before the automation can be turned on.
             </p>
             {Object.entries(issues).map(([nodeId, messages]) =>
               messages.map((message, index) => (
                 <p key={`${nodeId}-${index}`} className="text-sm text-muted-foreground">
-                  {nodeId === 'trigger' ? 'Pemicu' : 'Langkah'}: {message}
+                  {nodeId === 'trigger' ? 'Trigger' : 'Step'}: {message}
                 </p>
               )),
             )}
@@ -298,12 +298,12 @@ export default function AutomationEditorPage() {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,340px)]">
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-base">Pemicu dan langkah</CardTitle>
+            <CardTitle className="text-base">Trigger and steps</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-3 p-4">
             <div className="grid gap-2 sm:grid-cols-2">
               <div className="flex flex-col gap-1">
-                <Label htmlFor="wf-name">Nama otomasi</Label>
+                <Label htmlFor="wf-name">Automation name</Label>
                 <Input
                   id="wf-name"
                   value={version.name}
@@ -311,7 +311,7 @@ export default function AutomationEditorPage() {
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <Label htmlFor="wf-trigger">Pemicu</Label>
+                <Label htmlFor="wf-trigger">Trigger</Label>
                 <select
                   id="wf-trigger"
                   className="vn-select"
@@ -342,7 +342,7 @@ export default function AutomationEditorPage() {
                   >
                     {lane !== 'root' && (
                       <span className="text-xs text-muted-foreground">
-                        Jalur {catalogue.lanes[version.steps.find((s) => (s.yes || []).includes(step) || (s.no || []).includes(step))?.type || 'branch']?.[lane === 'yes' ? 0 : 1] || lane}
+                        Branch {catalogue.lanes[version.steps.find((s) => (s.yes || []).includes(step) || (s.no || []).includes(step))?.type || 'branch']?.[lane === 'yes' ? 0 : 1] || lane}
                       </span>
                     )}
                     <div className="flex flex-wrap items-center gap-2">
@@ -355,7 +355,7 @@ export default function AutomationEditorPage() {
                         <span className="truncate">
                           {label}
                           {step.type === 'message' || step.type === 'notify' || step.type === 'ask'
-                            ? `: ${(step.text || '').slice(0, 48) || 'belum diisi'}`
+                            ? `: ${(step.text || '').slice(0, 48) || 'not filled in'}`
                             : ''}
                         </span>
                         {stepIssues.length > 0 && (
@@ -367,7 +367,7 @@ export default function AutomationEditorPage() {
                       <Button
                         variant="ghost"
                         size="icon"
-                        aria-label={`Buang langkah ${label}`}
+                        aria-label={`Remove step ${label}`}
                         onClick={() => patch((draft) => {
                           draft.steps = draft.steps.filter((s) => s.id !== step.id);
                           for (const parent of walk(draft.steps)) {
@@ -430,14 +430,14 @@ export default function AutomationEditorPage() {
                 <ul className="space-y-2 text-sm">
                   {data.recent_effects.map((event, index) => {
                     const kind: Record<string, string> = { message: 'WhatsApp', notify: 'Email', webhook: 'Webhook' };
-                    const status: Record<string, [string, string]> = {
-                      claimed: ['Menunggu hasil', 'Awaiting outcome'], queued: ['Dalam antrean', 'Queued'],
-                      sent: ['Terkirim', 'Sent'], skipped: ['Dilewati', 'Skipped'], failed: ['Gagal', 'Failed'],
-                      unknown: ['Perlu diperiksa', 'Needs review'],
+                    const status: Record<string, string> = {
+                      claimed: 'Awaiting outcome', queued: 'Queued',
+                      sent: 'Sent', skipped: 'Skipped', failed: 'Failed',
+                      unknown: 'Needs review',
                     };
                     const at = new Date(event.created_at);
-                    return <li key={`${event.created_at}-${index}`}>{kind[event.kind] || event.kind} · {status[event.status]?.[locale === 'en' ? 1 : 0] || event.status}
-                      {' '}<time className="text-muted-foreground" dateTime={event.created_at}>{Number.isNaN(at.getTime()) ? '' : at.toLocaleString(locale === 'en' ? 'en-GB' : 'id-ID', { dateStyle: 'short', timeStyle: 'short' })}</time>
+                    return <li key={`${event.created_at}-${index}`}>{kind[event.kind] || event.kind} · {status[event.status] || event.status}
+                      {' '}<time className="text-muted-foreground" dateTime={event.created_at}>{Number.isNaN(at.getTime()) ? '' : at.toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })}</time>
                     </li>;
                   })}
                 </ul>
@@ -446,7 +446,7 @@ export default function AutomationEditorPage() {
           )}
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-base">Cara kerjanya</CardTitle>
+              <CardTitle className="text-base">How it works</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-2 p-4">
               {data.how_it_works.map((line, index) => (
@@ -454,10 +454,10 @@ export default function AutomationEditorPage() {
               ))}
               {data.requirements.length > 0 && (
                 <div className="mt-2 flex flex-col gap-1">
-                  <p className="text-xs font-medium">Yang perlu disiapkan</p>
+                  <p className="text-xs font-medium">What you need to prepare</p>
                   {data.requirements.map((req, index) => (
                     <p key={index} className="text-xs text-muted-foreground">
-                      {req.ok ? 'Siap' : 'Belum siap'}: {req.text}
+                      {req.ok ? 'Ready' : 'Not ready'}: {req.text}
                     </p>
                   ))}
                 </div>
@@ -467,15 +467,15 @@ export default function AutomationEditorPage() {
 
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-base">Uji tanpa mengirim</CardTitle>
+              <CardTitle className="text-base">Test without sending</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-2 p-4">
               <p className="text-sm text-muted-foreground">
-                Uji menampilkan langkah yang akan berjalan dengan data contoh. Tidak ada pesan,
-                email, atau webhook yang dikirim.
+                A test shows the steps that would run with sample data. No message, email, or webhook
+                is sent.
               </p>
               <Button variant="outline" size="sm" onClick={() => void run()} disabled={busy === 'test'}>
-                Jalankan uji
+                Run test
               </Button>
               {dryRun && (
                 <div className="flex flex-col gap-2">
@@ -492,12 +492,12 @@ export default function AutomationEditorPage() {
                   </ol>
                   {dryRun.result.status === 'waiting' && dryRun.would_send.length >= 0 && (
                     <div className="flex flex-col gap-1">
-                      <Label htmlFor="dry-answer">Jawaban pelanggan untuk uji</Label>
+                      <Label htmlFor="dry-answer">Customer answer for the test</Label>
                       <Input
                         id="dry-answer"
                         value={pendingAnswer}
                         onChange={(event) => setPendingAnswer(event.target.value)}
-                        placeholder="mis. 2"
+                        placeholder="e.g. 2"
                       />
                       <Button
                         size="sm"
@@ -510,13 +510,13 @@ export default function AutomationEditorPage() {
                           void run({ [askStep.id]: pendingAnswer });
                         }}
                       >
-                        Kirim jawaban
+                        Send answer
                       </Button>
                     </div>
                   )}
                   {dryRun.would_send.length > 0 && (
                     <div className="flex flex-col gap-1">
-                      <p className="text-xs font-medium">Yang akan dikirim</p>
+                      <p className="text-xs font-medium">What will be sent</p>
                       {dryRun.would_send.map((call, index) => (
                         <p key={index} className="text-xs text-muted-foreground">
                           {call.channel} · {call.text.slice(0, 120)}
@@ -526,7 +526,7 @@ export default function AutomationEditorPage() {
                   )}
                 </div>
               )}
-              {pendingStepId && <p className="text-xs text-muted-foreground">Langkah {pendingStepId}</p>}
+              {pendingStepId && <p className="text-xs text-muted-foreground">Step {pendingStepId}</p>}
             </CardContent>
           </Card>
         </div>
@@ -551,14 +551,14 @@ function StepPanel({
   const label = catalogue.stepTypes[step.type]?.label || step.type;
   return (
     <div className="vn-panel">
-      <p className="vn-panel__title">Atur langkah: {label}</p>
+      <p className="vn-panel__title">Edit step: {label}</p>
       {issues.map((message, index) => (
         <p key={index} className="text-sm text-destructive">{message}</p>
       ))}
 
       {(step.type === 'message' || step.type === 'notify' || step.type === 'ask') && (
         <>
-          <Label htmlFor={`text-${step.id}`}>Teks pesan</Label>
+          <Label htmlFor={`text-${step.id}`}>Message text</Label>
           <textarea
             id={`text-${step.id}`}
             className="vn-textarea"
@@ -566,7 +566,7 @@ function StepPanel({
             value={step.text || ''}
             onChange={(event) => onChange((draft) => { draft.text = event.target.value; })}
           />
-          <div className="flex flex-wrap gap-1" aria-label="Variabel yang tersedia">
+          <div className="flex flex-wrap gap-1" aria-label="Available variables">
             {availableVars.map((name) => (
               <button
                 key={name}
@@ -579,7 +579,7 @@ function StepPanel({
             ))}
           </div>
           <p className="text-xs text-muted-foreground">
-            Pratinjau: {renderPreview(step.text || '', catalogue.vars)}
+            Preview: {renderPreview(step.text || '', catalogue.vars)}
           </p>
         </>
       )}
@@ -587,7 +587,7 @@ function StepPanel({
       {step.type === 'ask' && (
         <div className="grid gap-2 sm:grid-cols-2">
           <div className="flex flex-col gap-1">
-            <Label htmlFor={`answer-${step.id}`}>Jenis jawaban</Label>
+            <Label htmlFor={`answer-${step.id}`}>Answer type</Label>
             <select
               id={`answer-${step.id}`}
               className="vn-select"
@@ -600,7 +600,7 @@ function StepPanel({
             </select>
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor={`timeout-${step.id}`}>Batas waktu menunggu</Label>
+            <Label htmlFor={`timeout-${step.id}`}>Answer timeout</Label>
             <div className="flex gap-2">
               <Input
                 id={`timeout-${step.id}`}
@@ -610,7 +610,7 @@ function StepPanel({
               />
               <select
                 className="vn-select"
-                aria-label="Satuan batas waktu"
+                aria-label="Timeout unit"
                 value={step.timeoutUnit || 'jam'}
                 onChange={(event) => onChange((draft) => { draft.timeoutUnit = event.target.value as AutomationStep['timeoutUnit']; })}
               >
@@ -622,7 +622,7 @@ function StepPanel({
           </div>
           {step.answer === 'choice' && (
             <div className="flex flex-col gap-1 sm:col-span-2">
-              <Label htmlFor={`options-${step.id}`}>Pilihan jawaban (pisahkan dengan koma)</Label>
+              <Label htmlFor={`options-${step.id}`}>Answer choices (separate with commas)</Label>
               <Input
                 id={`options-${step.id}`}
                 value={(step.options || []).join(', ')}
@@ -638,19 +638,19 @@ function StepPanel({
       {step.type === 'wait' && (
         <div className="grid gap-2 sm:grid-cols-2">
           <div className="flex flex-col gap-1">
-            <Label htmlFor={`wait-mode-${step.id}`}>Cara menunggu</Label>
+            <Label htmlFor={`wait-mode-${step.id}`}>Wait mode</Label>
             <select
               id={`wait-mode-${step.id}`}
               className="vn-select"
               value={step.mode || 'for'}
               onChange={(event) => onChange((draft) => { draft.mode = event.target.value as AutomationStep['mode']; })}
             >
-              <option value="for">Jeda durasi</option>
-              <option value="before">Sebelum tanggal permintaan</option>
+              <option value="for">Fixed delay</option>
+              <option value="before">Before the request date</option>
             </select>
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor={`wait-amount-${step.id}`}>Lama</Label>
+            <Label htmlFor={`wait-amount-${step.id}`}>Duration</Label>
             <div className="flex gap-2">
               <Input
                 id={`wait-amount-${step.id}`}
@@ -660,7 +660,7 @@ function StepPanel({
               />
               <select
                 className="vn-select"
-                aria-label="Satuan lama menunggu"
+                aria-label="Wait duration unit"
                 value={step.unit || 'menit'}
                 onChange={(event) => onChange((draft) => { draft.unit = event.target.value as AutomationStep['unit']; })}
               >
@@ -672,7 +672,7 @@ function StepPanel({
           </div>
           {step.mode === 'before' && (
             <div className="flex flex-col gap-1">
-              <Label htmlFor={`wait-at-${step.id}`}>Pukul</Label>
+              <Label htmlFor={`wait-at-${step.id}`}>Time</Label>
               <Input
                 id={`wait-at-${step.id}`}
                 value={step.at || '10:00'}
@@ -699,7 +699,7 @@ function StepPanel({
             </select>
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor={`op-${step.id}`}>Perbandingan</Label>
+            <Label htmlFor={`op-${step.id}`}>Comparison</Label>
             <select
               id={`op-${step.id}`}
               className="vn-select"
@@ -712,7 +712,7 @@ function StepPanel({
             </select>
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor={`value-${step.id}`}>Nilai</Label>
+            <Label htmlFor={`value-${step.id}`}>Value</Label>
             <Input
               id={`value-${step.id}`}
               value={step.value || ''}
@@ -724,7 +724,7 @@ function StepPanel({
 
       {step.type === 'update' && (
         <div className="flex flex-col gap-1">
-          <Label htmlFor={`status-${step.id}`}>Status permintaan</Label>
+          <Label htmlFor={`status-${step.id}`}>Request status</Label>
           <select
             id={`status-${step.id}`}
             className="vn-select"
@@ -740,7 +740,7 @@ function StepPanel({
 
       {step.type === 'webhook' && (
         <div className="flex flex-col gap-1">
-          <Label htmlFor={`url-${step.id}`}>Alamat web sistem Anda</Label>
+          <Label htmlFor={`url-${step.id}`}>Your system web address</Label>
           <Input
             id={`url-${step.id}`}
             value={step.url || ''}
@@ -748,18 +748,18 @@ function StepPanel({
             onChange={(event) => onChange((draft) => { draft.url = event.target.value; })}
           />
           <p className="text-xs text-muted-foreground">
-            Hanya https dan alamat publik. Data dikirim bertanda tangan; rahasianya tidak ditampilkan.
+            HTTPS and public addresses only. Data is sent signed; the secret itself is never shown.
           </p>
         </div>
       )}
 
       {step.type === 'run' && (
         <div className="flex flex-col gap-1">
-          <Label htmlFor={`target-${step.id}`}>Otomasi yang dijalankan</Label>
+          <Label htmlFor={`target-${step.id}`}>Automation to run</Label>
           <Input
             id={`target-${step.id}`}
             value={step.target || ''}
-            placeholder="id otomasi tujuan"
+            placeholder="target automation id"
             onChange={(event) => onChange((draft) => { draft.target = event.target.value; })}
           />
         </div>
@@ -771,9 +771,9 @@ function StepPanel({
 function renderPreview(text: string, vars: Record<string, string>): string {
   const sample: Record<string, string> = {
     nama: 'Rina', nomor: '0812-0000-0001', bisnis: 'Warung Sari', jam_buka: '10:00',
-    kebutuhan: 'Reservasi meja, 4 orang', jam: '19:00', tanggal: 'besok', jumlah: '4',
-    status: 'Perlu keputusan', tautan: 'voicenow.id/p/contoh', ringkasan: 'Reservasi empat orang',
-    durasi: '2 menit', hasil: 'Permintaan dicatat', jawaban: 'Tetap datang',
+    kebutuhan: 'Table for 4, reservation', jam: '19:00', tanggal: 'tomorrow', jumlah: '4',
+    status: 'Needs a decision', tautan: 'voicenow.id/p/example', ringkasan: 'Reservation for four',
+    durasi: '2 minutes', hasil: 'Request recorded', jawaban: 'Still coming',
   };
   return text.replace(/\{([a-z_]+)\}/g, (match, name: string) => sample[name] ?? match) || '—';
 }

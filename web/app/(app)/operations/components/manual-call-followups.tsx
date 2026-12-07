@@ -1,6 +1,7 @@
 'use client';
 
-import { Button, Input } from 'antd';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api';
@@ -63,9 +64,9 @@ export function ManualCallFollowups({ ticketId }: { ticketId: number }) {
         {Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select>
       <label className="block text-xs" htmlFor="manual-call-note">{en ? 'Notes' : 'Catatan'}</label>
-      <Input.TextArea id="manual-call-note" value={note} onChange={event => setNote(event.target.value)} maxLength={2000} required rows={3} disabled={uncertain || save.isPending} />
+      <Textarea id="manual-call-note" value={note} onChange={event => setNote(event.target.value)} maxLength={2000} required rows={3} disabled={uncertain || save.isPending} />
       {uncertain && <p role="alert" className="text-xs text-destructive">{en ? 'Save could not be confirmed. Retry the same record.' : 'Penyimpanan belum dapat dipastikan. Coba lagi catatan yang sama.'}</p>}
-      <Button htmlType="submit" size="small" className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" disabled={!identity || !note.trim() || save.isPending}>{save.isPending ? (en ? 'Saving…' : 'Menyimpan…') : uncertain ? (en ? 'Retry save' : 'Coba simpan lagi') : (en ? 'Save call result' : 'Simpan hasil panggilan')}</Button>
+      <Button type="submit" size="sm" className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" disabled={!identity || !note.trim() || save.isPending}>{save.isPending ? (en ? 'Saving…' : 'Menyimpan…') : uncertain ? (en ? 'Retry save' : 'Coba simpan lagi') : (en ? 'Save call result' : 'Simpan hasil panggilan')}</Button>
     </form>
   </details>;
 }

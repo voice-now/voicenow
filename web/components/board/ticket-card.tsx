@@ -44,7 +44,7 @@ export function TicketCard({ ticket, onOpen }: { ticket: Ticket; onOpen: (t: Tic
 
   return (
     <li>
-      {/* Bukan antd Button: kartu ini permukaan kustom, dan Button memusatkan
+      {/* Kartu ini permukaan kustom, dan Button memusatkan
           isinya sehingga teks nama tidak rata kiri. */}
       <button
         type="button"

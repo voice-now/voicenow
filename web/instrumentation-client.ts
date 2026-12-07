@@ -3,7 +3,7 @@
 import posthog from 'posthog-js';
 import { bindAnalytics, installCtaTracking, sanitizeEvent } from '@/lib/analytics';
 
-const token = process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN;
+const token = process.env.NEXT_PUBLIC_POSTHOG_KEY || process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN;
 
 if (token && typeof window !== 'undefined') {
   try {

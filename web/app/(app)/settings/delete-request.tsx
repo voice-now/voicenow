@@ -5,8 +5,16 @@ import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
-import { Button, Input, Modal } from 'antd';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { FieldError, focusFirstField } from '@/components/ui/field-error';
 import { SectionHead } from '@/components/vn/section-head';
 import { ApiError, apiFetch } from '@/lib/api';
@@ -125,7 +133,7 @@ export function DeleteRequest() {
             <p role="alert" className="text-[13px] text-destructive">{notOwner ? d.notOwner : d.loadError}</p>
             {notOwner ? null : (
               <>
-                <Button type="default" className="min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" disabled={status.isFetching} onClick={() => void status.refetch()}>
+                <Button variant="outline" className="min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" disabled={status.isFetching} onClick={() => void status.refetch()}>
                   {t.common.actions.retry}
                 </Button>
                 <p className="text-[13px] leading-5 text-muted-foreground">{mail(d.alt)}</p>
@@ -135,7 +143,7 @@ export function DeleteRequest() {
         ) : (
           <div className="space-y-2">
             <Button
-              type="default"
+              variant="outline"
               className="min-h-11 border-destructive/40 text-destructive hover:bg-destructive/5 hover:text-destructive"
               onClick={() => toggle(true)}
               data-testid="account-deletion-open"
@@ -147,15 +155,18 @@ export function DeleteRequest() {
         )}
       </CardContent>
 
-      <Modal
-        open={open}
-        onCancel={() => toggle(false)}
-        title={dl.title}
-        width={520}
-        footer={null}
-        destroyOnHidden
-        afterClose={() => statusRef.current?.focus()}
-      >
+      <Dialog open={open} onOpenChange={(next) => { if (!next) toggle(false); }}>
+        <DialogContent
+          className="sm:max-w-[520px]"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            statusRef.current?.focus();
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>{dl.title}</DialogTitle>
+            <DialogDescription className="sr-only">{dl.desc}</DialogDescription>
+          </DialogHeader>
         <div className="space-y-3">
           <p className="text-sm text-[hsl(var(--muted-foreground))]">{dl.desc}</p>
           <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed">
@@ -192,13 +203,14 @@ export function DeleteRequest() {
               <Button className="min-h-11" disabled={pending} onClick={() => toggle(false)}>
                 {t.common.actions.cancel}
               </Button>
-              <Button danger htmlType="submit" className="min-h-11" loading={pending} data-testid="account-deletion-submit">
+              <Button type="submit" variant="destructive" className="min-h-11" loading={pending} data-testid="account-deletion-submit">
                 {dl.submit}
               </Button>
             </div>
           </form>
         </div>
-      </Modal>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }

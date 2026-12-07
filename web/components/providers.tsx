@@ -68,7 +68,7 @@ export function AccountQueryScope({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  if (!scope) return <div role={sessionError ? 'alert' : 'status'} className="flex min-h-screen items-center justify-center p-6 text-sm text-muted-foreground">{sessionError ? 'Sesi tidak dapat diperiksa. Muat ulang halaman untuk mencoba lagi.' : 'Memeriksa sesi…'}</div>;
+  if (!scope) return <div role={sessionError ? 'alert' : 'status'} className="flex min-h-screen items-center justify-center p-6 text-sm text-muted-foreground">{sessionError ? 'Session could not be checked. Reload the page to try again.' : 'Checking session…'}</div>;
   return (
     <QueryClientProvider key={scope.userId ?? 'anonymous'} client={scope.client}>
       {children}

@@ -3,7 +3,6 @@ import { pageMeta } from '@/lib/seo';
 import { LegalHeader } from '@/components/marketing/legal-header';
 import Link from 'next/link';
 import { DemoStartButton } from '@/components/marketing/demo-start-button';
-import { PrelaunchLegalNotice } from '@/components/marketing/prelaunch-legal-notice';
 import { Fold } from '@/components/marketing/fold';
 import { LEGAL_ENTITY } from '@/lib/legal-entity';
 
@@ -31,7 +30,6 @@ export default function SupportPage() {
   return (
     <div className="max-w-3xl mx-auto px-4 py-10 md:py-16">
       <LegalHeader />
-      <PrelaunchLegalNotice />
       <h1 className="text-3xl md:text-[32px] font-bold tracking-tight">Bantuan</h1>
       <p className="mt-4 text-base leading-relaxed text-muted-foreground">Hubungi kami, atau buka panduan di bawah.</p>
 
@@ -178,21 +176,16 @@ export default function SupportPage() {
       <Section title="Pertanyaan ringkas">
         <Fold title="Trial berakhir, apa yang terjadi?">
           <p>
-            Trial 7 hari berisi AI Voice + AI Inbox dengan 300 kredit, tanpa kartu kredit, dan mulai
-            dihitung sejak nomor WhatsApp Anda tersambung. Tidak ada tagihan otomatis di hari ke-7: agen tetap menjawab dalam
-            sisa kredit trial selama masa tenggang 3 hari, dan Anda sendiri yang memilih paket di halaman{' '}
-            <Link href="/billing" className="underline">Tagihan</Link>:
-            Starter Rp399.000/1.500 kredit, Pro Rp999.000/5.500 kredit, atau Bisnis Rp2.999.000/20.000 kredit per siklus 30 hari.
-            Bila sampai hari ke-10 belum ada paket yang dibayar,
-            layanan dihentikan dan salinan di server layanan disimpan 30 hari untuk pemulihan atas permintaan sebelum dihapus.
+            Voice Now adalah perangkat lunak open source Apache-2.0. Tidak ada trial berbayar, kredit, atau tagihan
+            otomatis: Anda menjalankan Voice Now di infrastruktur sendiri dan membayar langsung penyedia AI, suara,
+            dan layanan Meta yang Anda hubungkan. Data milik Anda tetap di server yang Anda kelola.
           </p>
         </Fold>
         <Fold title="Kuota habis di tengah bulan, ada tagihan kejutan?">
           <p>
-            Tidak. Saat kredit habis, AI berhenti otomatis dan chat yang masuk tetap tersimpan di Inbox untuk dibalas staf
-            tanpa biaya AI sampai Anda top-up, mengaktifkan paket baru, atau siklus berikutnya dimulai. Kami tidak menagih
-            kelebihan tanpa persetujuan Anda. Top-up berlaku 90 hari (atau selama langganan aktif): 800 kredit Rp 150.000,
-            3.000 kredit Rp 500.000, 6.500 kredit Rp 1.000.000.
+            Tidak. Batas pemakaian ditentukan oleh penyedia yang Anda hubungkan dan konfigurasi server Anda sendiri.
+            Voice Now tidak menagih kelebihan, tidak menjual kredit, dan tidak memiliki top-up. Chat yang masuk tetap
+            tersimpan di Inbox untuk dibalas staf sesuai kebijakan penyimpanan yang Anda tetapkan.
           </p>
         </Fold>
         <Fold title="Bisakah ganti nomor WhatsApp?">
@@ -236,7 +229,7 @@ export default function SupportPage() {
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Masih ragu? Dengar sendiri.</h2>
         <div className="mt-5 flex flex-wrap items-center gap-4">
           <DemoStartButton />
-          <Link href="/signup?plan=trial" className="inline-flex min-h-11 items-center rounded-md font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Coba gratis 7 hari</Link>
+          <Link href="/signup?plan=trial" className="inline-flex min-h-11 items-center rounded-md font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Get started</Link>
         </div>
       </section>
 
@@ -256,19 +249,14 @@ export default function SupportPage() {
             Contact support to connect an eligible replacement number while keeping your Voice Now settings and records.
           </p>
           <p>
-            The 7-day trial starts when your WhatsApp number connects: 300 credits, AI Voice + AI Inbox, no card and no automatic invoice.
-            The agent continues within the remaining trial credits for a 3-day grace period. Without a paid plan, service then stops.
-            Choose in <Link href="/billing" className="underline">Billing</Link>: Starter Rp399,000 for 1,500 credits,
-            Pro Rp999,000 for 5,500 credits, or Business Rp2,999,000 for 20,000 credits per 30-day cycle.
-            Yearly billing costs 10 months for 365 days in 12 quota cycles; contact our team for Enterprise.
-            Connectors and multiple users are not available today.
+            Voice Now is Apache-2.0 open source. There is no paid trial, credit balance, or automatic invoice: you run
+            Voice Now on your own infrastructure and pay the AI, speech, and Meta services you connect directly. Your
+            data stays on the servers you control.
           </p>
           <p>
-            When credits reach zero, the AI pauses automatically and incoming chat messages stay in the Inbox for your staff
-            to reply at no AI cost until you top up, activate a new plan, or the next cycle starts. Top-ups last 90 days
-            (or while your subscription is active): 800 credits Rp 150,000; 3,000 credits Rp 500,000; 6,500 credits Rp 1,000,000.
-            We do not charge overage without your agreement. There is no automatic debit or renewal. Paid access lasts to the
-            end of the paid period; service stops after a 3-day grace period without the next payment. Contact support for early cancellation.
+            Usage limits are set by the providers you connect and by your own server configuration. Voice Now does not
+            sell credits or top-ups and never charges overage. Incoming chats stay in the Inbox for your staff according
+            to the retention policy you configure.
           </p>
           <p>
             Voice Now does not store call audio or conversation transcripts. Tickets and call metadata are retained while your

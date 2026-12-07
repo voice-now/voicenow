@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { Button } from 'antd';
+import { Button } from '@/components/ui/button';
 import { CheckCircle2 } from 'lucide-react';
+import { GuidedMetaWizard } from '@/components/integrations/guided-meta-wizard';
 import { ConnectWhatsappDialog } from '@/components/integrations/connect-whatsapp-dialog';
 import { whatsappLinkText } from '@/components/onboarding/step-whatsapp';
 import { useMetaSignupStatus } from '@/components/integrations/meta-signup';
@@ -78,6 +79,10 @@ export default function ConnectPage() {
           ? <WhatsAppConnection key={draft.tenant.id} tenantId={draft.tenant.id} />
           : <StartDraftNotice status={draft.status} retry={draft.retry} />}
       </section>
+
+      <div className="xl:col-span-2">
+        <GuidedMetaWizard />
+      </div>
 
       <aside className="panel panel-pad space-y-3">
         <h2 className="panel-title">

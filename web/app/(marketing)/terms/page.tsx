@@ -3,8 +3,6 @@ import { pageMeta } from '@/lib/seo';
 import { LegalHeader } from '@/components/marketing/legal-header';
 import { PolicyEffectiveLine, PolicyStatusBadge } from '@/components/marketing/policy-status';
 import Link from 'next/link';
-import { prelaunch } from '@/lib/prelaunch';
-import { PrelaunchLegalNotice } from '@/components/marketing/prelaunch-legal-notice';
 import { LEGAL_ENTITY } from '@/lib/legal-entity';
 
 export const metadata: Metadata = pageMeta({
@@ -33,7 +31,6 @@ export default function TermsPage() {
   return (
     <div className="max-w-3xl mx-auto px-4 py-10 md:py-16">
         <LegalHeader />
-      {prelaunch && <PrelaunchLegalNotice />}
       {/* Header */}
       <div className="mb-8">
         <div className="flex flex-wrap items-center gap-2 mb-4">
@@ -60,32 +57,17 @@ export default function TermsPage() {
       {/* D-24 (28 November 2026): katalog kredit terpadu menggantikan D-15 untuk invoice baru.
           Catatan ini juga menandai bagian harga/kuota di bawah agar dibaca bersama katalog D-24. */}
       <section
-        aria-labelledby="d24-note-title"
-        data-testid="terms-d24-note"
+        aria-labelledby="oss-note-title"
+        data-testid="terms-oss-note"
         className="mb-8 rounded-xl border border-primary/30 bg-primary/5 px-4 py-4 text-sm leading-relaxed"
       >
-        <h2 id="d24-note-title" className="text-base font-semibold text-foreground">
-          Pembaruan katalog D-24 — 28 November 2026
+        <h2 id="oss-note-title" className="text-base font-semibold text-foreground">
+          Open-source deployment note
         </h2>
         <p className="mt-2 text-muted-foreground">
-          Mulai 28 November 2026, penagihan baru memakai <strong className="text-foreground">Kredit Terpadu</strong>:
-          <strong className="text-foreground"> 1 menit telepon AI = 20 kredit</strong> (dihitung per 3 detik, minimum 1
-          kredit untuk panggilan yang terjawab, 0 kredit untuk panggilan yang tidak terjawab) dan
-          <strong className="text-foreground"> 1 balasan chat AI = 1 kredit</strong>. Kredit dapat dipakai bebas campur
-          untuk telepon maupun chat dalam satu saldo.
-        </p>
-        <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
-          <li><strong className="text-foreground">Starter Rp399.000/bulan (Rp3.990.000/tahun):</strong> 1.500 kredit (hingga 75 menit telepon atau 1.500 balasan chat), 1 nomor WhatsApp, <strong className="text-foreground">AI Voice + AI Inbox</strong>, 5 dokumen/URL knowledge base, 2 panggilan serentak. Tidak berlaku kode <em>FOUNDING</em>.</li>
-          <li><strong className="text-foreground">Pro Rp999.000/bulan (Rp9.990.000/tahun):</strong> 5.500 kredit (hingga 275 menit atau 5.500 balasan chat), hingga 2 channel, VoiceNow Booking, 20 dokumen/URL, Analisis &amp; Data Collection, 3 panggilan serentak.</li>
-          <li><strong className="text-foreground">Bisnis Rp2.999.000/bulan (Rp29.990.000/tahun):</strong> 20.000 kredit (hingga 1.000 menit atau 20.000 balasan chat), hingga 5 channel, Booking + multi-cabang, Instant Voice Cloning, Webhook/API/CRM, 5 panggilan serentak.</li>
-          <li><strong className="text-foreground">Top-up</strong> (berlaku 90 hari, tanpa FOUNDING): Rp150.000 → 800 kredit · Rp500.000 → 3.000 kredit · Rp1.000.000 → 6.500 kredit.</li>
-          <li><strong className="text-foreground">FOUNDING −50%</strong> hanya untuk Pro dan Bisnis, 10 bisnis pertama, hanya pembayaran pertama, dan tidak digabung dengan promo tahunan (non-stacking): Pro Rp499.500 (bulan pertama) / Rp5.994.000 (tahun pertama), Bisnis Rp1.499.500 / Rp17.994.000.</li>
-          <li>Kredit habis (0): AI berhenti otomatis (<em>ai_paused_quota</em>) dan telepon masuk tidak dijawab AI; pesan chat tetap tersimpan di Inbox untuk dibalas staf. Peringatan dikirim pada 80% dan 100% pemakaian.</li>
-          <li><strong className="text-foreground">Starter kini mencakup AI Inbox.</strong> Voice Now tidak menyimpan rekaman audio panggilan maupun transkrip lengkap; hal ini ditegakkan melalui API ElevenLabs (<em>record_voice: false</em>, <em>delete_audio: true</em>, <em>delete_transcript_and_pii: true</em>).</li>
-        </ul>
-        <p className="mt-2 text-xs text-muted-foreground">
-          Invoice dan periode D-15 yang sudah terbit tetap memakai harga, kuota, dan hak yang tercatat saat diterbitkan
-          (snapshot BILL-FIX). Rincian katalog: halaman Harga dan Kebijakan Komersial.
+          Voice Now is distributed under the Apache-2.0 license. The project does not sell plans, credits, or top-ups.
+          Every deployment is owned by the operator, who is responsible for the infrastructure, the AI and speech
+          provider accounts, and the Meta Business credentials used with it.
         </p>
       </section>
 
@@ -125,160 +107,37 @@ export default function TermsPage() {
         </p>
       </Section>
 
-      <Section id="paket" title="2. Paket & kuota bulanan">
+      <Section id="paket" title="2. Open source & deployment">
         <p>
-          Voice Now tersedia dalam tiga paket berlangganan (Starter, Pro, dan Bisnis) yang dapat dibayar bulanan
-          atau tahunan, serta paket Enterprise dengan penawaran khusus. Kuota menit berlaku per siklus 30 hari:
+          Voice Now adalah perangkat lunak open source berlisensi Apache-2.0. Tidak ada biaya langganan, kredit,
+          atau tagihan per menit dari proyek ini. Anda menjalankan Voice Now di infrastruktur sendiri dan membayar
+          langsung penyedia AI, suara, dan layanan Meta yang Anda pilih.
         </p>
-        <div className="overflow-x-auto rounded-xl border border-border/60 mt-3">
-          <table className="w-full min-w-[640px] border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-border/60 bg-secondary/40 text-left">
-                <th className="px-4 py-2.5 font-semibold">Paket</th>
-                <th className="px-4 py-2.5 font-semibold">Harga / bulan</th>
-                <th className="px-4 py-2.5 font-semibold">Harga / tahun</th>
-                <th className="px-4 py-2.5 font-semibold">Kredit per siklus 30 hari</th>
-                <th className="px-4 py-2.5 font-semibold">Channel</th>
-              </tr>
-            </thead>
-            <tbody className="text-muted-foreground">
-              <tr className="border-b border-border/40">
-                <td className="px-4 py-2.5 font-medium text-foreground">Starter</td>
-                <td className="px-4 py-2.5">Rp 399.000</td>
-                <td className="px-4 py-2.5">Rp 3.990.000</td>
-                <td className="px-4 py-2.5">1.500 kredit</td>
-                <td className="px-4 py-2.5">1 nomor WhatsApp · 1 akun pemilik</td>
-              </tr>
-              <tr className="border-b border-border/40">
-                <td className="px-4 py-2.5 font-medium text-foreground">Pro</td>
-                <td className="px-4 py-2.5">Rp 999.000</td>
-                <td className="px-4 py-2.5">Rp 9.990.000</td>
-                <td className="px-4 py-2.5">5.500 kredit</td>
-                <td className="px-4 py-2.5">Hingga 2 channel · 1 akun pemilik</td>
-              </tr>
-              <tr className="border-b border-border/40">
-                <td className="px-4 py-2.5 font-medium text-foreground">Bisnis</td>
-                <td className="px-4 py-2.5">Rp 2.999.000</td>
-                <td className="px-4 py-2.5">Rp 29.990.000</td>
-                <td className="px-4 py-2.5">20.000 kredit</td>
-                <td className="px-4 py-2.5">Hingga 5 channel · 1 akun pemilik</td>
-              </tr>
-              <tr>
-                <td className="px-4 py-2.5 font-medium text-foreground">Enterprise</td>
-                <td className="px-4 py-2.5">Hubungi tim</td>
-                <td className="px-4 py-2.5">Hubungi tim</td>
-                <td className="px-4 py-2.5">Sesuai kebutuhan</td>
-                <td className="px-4 py-2.5">Disepakati · dukungan prioritas; konektor belum tersedia</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <p className="text-xs">
-          <strong className="text-foreground">AI Inbox</strong> (balasan AI untuk chat WhatsApp 1:1 yang masuk ke
-          nomor bisnis) termasuk seluruh langganan berbayar — <strong className="text-foreground">termasuk Starter</strong> — dan juga aktif selama trial. AI Inbox aktif
-          setelah pemilik menyetujui pemberitahuan AI Inbox dan menautkan akun WhatsApp bisnisnya; AI hanya membalas
-          percakapan yang dimulai pelanggan dan tidak membalas grup, status, saluran, atau siaran. Pemilik dapat
-          menjeda agen atau menandai percakapan agar tidak dibalas AI, lampiran dan pesan suara dialihkan ke staf,
-          dan Kami dapat menghentikan AI Inbox untuk satu bisnis demi keamanan akun. Channel tambahan (Messenger,
-          Instagram DM, TikTok) dan konektor CRM/PMS berstatus &ldquo;segera hadir&rdquo; dan belum termasuk layanan saat ini. Paket tahunan dibayar di muka sebesar harga 10 bulan dan
-          berlaku 365 hari dalam 12 siklus kuota: siklus 1–11 masing-masing 30 hari, siklus ke-12 35 hari; kuota
-          tiap siklus tidak digulirkan ke siklus berikutnya. Kode diskon dan promo (misalnya Founding Partner)
-          berlaku untuk sejumlah pembayaran langganan pertama yang tercantum pada kodenya (misalnya satu
-          pembayaran: satu bulan untuk paket bulanan, satu tahun untuk paket tahunan), tidak dapat digabung dengan kode lain, dan tidak berlaku untuk top-up. Invoice yang sudah
-          diterbitkan dan periode aktif mempertahankan harga serta kuota yang tercatat; invoice baru,
-          termasuk perpanjangan, memakai katalog saat diterbitkan. Harga, kuota, dan cakupan Enterprise disepakati bersama tim — hubungi Kami lewat{' '}
-          <a href={salesUrl} target="_blank" rel="noopener noreferrer" className="underline">WhatsApp</a>. Fitur yang
-          ditandai &ldquo;Segera hadir&rdquo; di halaman harga (misalnya WhatsApp Calling API resmi) belum termasuk
-          layanan saat ini dan tidak dijanjikan tanggal rilisnya.
-        </p>
-        <p className="text-xs">
-          Harga tercantum belum termasuk biaya gateway pembayaran bila ada. Kuota bulanan yang tidak terpakai tidak
-          digulirkan ke siklus berikutnya. Paket dapat dinaikkan atau diturunkan dengan membayar paket baru: periode
-          baru dimulai saat pembayaran diterima, dan sisa periode sebelumnya tidak diprorata atau digulirkan.
-          Selama periode yang sedang berjalan masih lebih dari 31 hari (paket tahunan), perubahan paket dilakukan
-          bersama tim.
+        <p>
+          Ketersediaan panggilan dan chat bergantung pada akun WhatsApp Business Platform milik Anda, izin yang
+          diberikan melalui aplikasi Meta Anda sendiri, serta konfigurasi server yang Anda kelola.
         </p>
       </Section>
 
-      <Section id="trial" title="3. Trial 7 hari - 300 kredit, AI Voice + AI Inbox, tanpa kartu kredit">
+      <Section id="topup" title="3. No top-ups or plan quotas">
         <p>
-          Setiap akun baru mendapatkan <strong className="text-foreground">trial 7 hari kalender</strong> terhitung sejak{' '}
-          <strong className="text-foreground">nomor WhatsApp berhasil tersambung</strong>. Selama trial, Pelanggan menikmati <strong className="text-foreground">AI Voice + AI Inbox</strong> (tanpa watermark)
-          dengan <strong className="text-foreground">300 kredit</strong> — setara hingga 15 menit telepon atau 300 balasan chat AI, bebas campur — dan <strong className="text-foreground">1× per nomor WhatsApp</strong>. Tidak ada kartu kredit yang diminta di depan.
-        </p>
-        <ul className="list-disc pl-5 space-y-1">
-          <li>Trial memakai metering yang sama dengan paket berbayar. Pemakaian dapat dipantau di dashboard.</li>
-          <li>Watermark suara tidak aktif selama trial.</li>
-          <li>Satu entitas bisnis berhak atas satu trial. Kami dapat menolak trial ganda yang terindikasi penyalahgunaan.</li>
-        </ul>
-        <p>
-          <strong className="text-foreground">Akhir trial:</strong> setelah 7 hari berjalan, trial berakhir dan Pelanggan
-          mendapat <strong className="text-foreground">masa tenggang 3 hari</strong> — agen tetap menjawab panggilan dalam
-          sisa kuota trial.{' '}
-          <strong className="text-foreground">Kami tidak menerbitkan tagihan otomatis</strong>: Pelanggan sendiri yang
-          memilih paket, kapan pun, dari halaman Tagihan di dashboard. Bila sampai akhir tenggang belum ada paket yang
-          dipilih dan dibayar, agen dihentikan dan salinan data di server layanan dijadwalkan untuk dihapus. Data Pelanggan (pengaturan
-          bisnis, persona agen, basis pengetahuan, catatan panggilan, pesanan, dan tiket) disimpan selama{' '}
-          <strong className="text-foreground">30 hari</strong> sejak
-          penghentian, sehingga masih dapat dipulihkan bila Pelanggan memutuskan berlangganan dalam periode tersebut.
-          Permintaan penghapusan yang terverifikasi diselesaikan paling lambat 30 hari; catatan tagihan dan bukti persetujuan dikecualikan dari penghapusan umum.
-          Lewat dari 30 hari, salinan tersebut dihapus. Data lain, salinannya, dan cara meminta
-          penghapusan akun mengikuti <Link href="/privacy#pasal-6" className="underline">Kebijakan Privasi Pasal 6</Link>.
+          Voice Now tidak menjual kredit atau top-up. Kuota dan biaya pemakaian sepenuhnya ditentukan oleh penyedia
+          model bahasa, penyedia suara, dan layanan Meta yang Anda hubungkan sendiri. Periksa kebijakan dan harga
+          masing-masing penyedia sebelum mengaktifkan agen untuk pelanggan.
         </p>
       </Section>
-
-      <Section id="topup" title="4. Top-up - berlaku 90 hari">
+      <Section id="pembayaran" title="5. Payments and refunds">
         <p>
-          Bila kuota bulanan habis sebelum siklus berakhir, Pelanggan dapat membeli top-up. Kredit top-up{' '}
-          <strong className="text-foreground">berlaku 90 hari sejak pembelian</strong> dan tidak hangus bersamaan dengan
-          reset kuota bulanan. Top-up yang tidak terpakai setelah 90 hari akan kedaluwarsa.
+          Voice Now does not process payments, invoices, or refunds. The operator pays the AI, speech, and Meta
+          providers they connect directly, under those providers&rsquo; own billing terms. Any refund, cancellation, or
+          dispute about a provider charge is handled with that provider.
         </p>
-        <div className="rounded-lg border border-border/60 bg-secondary/30 px-4 py-3 text-sm">
-          <p className="font-medium text-foreground">Pilihan top-up saat ini</p>
-          <p className="mt-1">Rp 150.000 → 800 kredit (40 menit telepon) · Rp 500.000 → 3.000 kredit (150 menit) · Rp 1.000.000 → 6.500 kredit (325 menit)</p>
-          <p className="mt-1 text-xs text-muted-foreground">Kredit top-up tidak dapat digabung dengan kode FOUNDING.</p>
-        </div>
-        <p className="text-xs">
-          Kuota bulanan dipakai terlebih dahulu sebelum kredit top-up. Sistem akan memberi notifikasi saat pemakaian
-          mendekati batas kuota.
-        </p>
-      </Section>
-
-      <Section id="pembayaran" title="5. Pembayaran - via DOKU">
         <p>
-          Seluruh pembayaran diproses melalui <strong className="text-foreground">DOKU</strong> sebagai payment gateway.
-          Metode yang tersedia meliputi QRIS, virtual account bank, dan e-wallet sesuai ketersediaan yang
-          ditampilkan di halaman checkout. Harga yang dibayarkan adalah harga paket atau top-up ditambah biaya
-          gateway bila ada, yang akan dirinci sebelum konfirmasi.
+          Because the project is free and open source, there is no plan to cancel, no prepaid period, and no
+          automatic renewal created by Voice Now. Contact the maintainers at{' '}
+          <a href="mailto:support@voicenow.id" className="underline">support@voicenow.id</a> for questions about this
+          document.
         </p>
-        <ul className="list-disc pl-5 space-y-1">
-          <li>Pembayaran bersifat prabayar. Akses paket aktif setelah pembayaran terkonfirmasi.</li>
-          <li>Invoice dan status pembayaran dapat dilihat di dashboard.</li>
-          <li>Untuk kebutuhan faktur atau rekonsiliasi, hubungi <a href="mailto:support@voicenow.id" className="underline">support@voicenow.id</a>.</li>
-        </ul>
-        <div className="mt-4 rounded-xl border border-border/60 bg-card/60 p-4">
-          <p className="text-sm font-semibold text-foreground">Pembayaran, pembatalan &amp; pengembalian dana</p>
-          <ul className="list-disc pl-5 mt-2 space-y-1 text-sm">
-            <li>
-              <strong className="text-foreground">Pembayaran ganda</strong> — bila Anda tertagih lebih dari satu kali
-              untuk paket atau top-up yang sama pada satu akun, kelebihan tagihan{' '}
-              <strong className="text-foreground">dikembalikan</strong> sesuai{' '}
-              <Link href="/refund" className="underline">Kebijakan Pengembalian Dana</Link>.
-            </li>
-            <li>
-              <strong className="text-foreground">Pembatalan</strong> — langganan dapat dihentikan kapan saja; akses
-              paket tetap aktif sampai akhir periode yang sudah dibayar (Pasal 7), dan pengembalian dana untuk sisa
-              periode dapat diajukan untuk ditinjau sesuai{' '}
-              <Link href="/refund" className="underline">Kebijakan Pengembalian Dana</Link>.
-            </li>
-            <li>
-              <strong className="text-foreground">Pengembalian dana</strong> — kondisi yang dapat dikembalikan, batas
-              waktu pengajuan, dan jangka waktu proses seluruhnya mengikuti{' '}
-              <Link href="/refund" className="underline">Kebijakan Pengembalian Dana</Link>, yang merupakan bagian dari
-              ketentuan ini.
-            </li>
-          </ul>
-        </div>
       </Section>
 
       <Section id="status" title="6. Status layanan & Komitmen Pemulihan">
@@ -417,21 +276,13 @@ export default function TermsPage() {
             admin WhatsApp number is used for service notices and support.
           </p>
           <p>
-            Top-up credit is valid for 90 days. Payments are processed via DOKU. Duplicate charges for the same plan or top-up
-            are refunded. Cancelling keeps access through the paid period. Refunds for the remaining period follow the{' '}
+            The operator pays provider invoices directly. Voice Now does not process payments or issue refunds. Cancelling keeps access through the paid period. Refunds for the remaining period follow the{' '}
             <Link href="/refund" className="underline">Refund Policy</Link>, which forms part of these Terms.
           </p>
           <p>
-            Starter costs Rp399,000 per month for 1,500 credits, Pro Rp999,000 for 5,500 credits, and Business Rp2,999,000
-            for 20,000 credits. One call minute is 20 credits and one AI chat reply is 1 credit, mixed freely. Each includes
-            AI Voice + AI Inbox and one owner account. Annual plans are prepaid at the price of 10 months:
-            Rp3,990,000, Rp9,990,000, and Rp29,990,000 respectively for 365 days in 12 quota cycles: 11 cycles of 30 days
-            and cycle 12 of 35 days.
-            Unused minutes do not roll over. Changing plans begins a new period when payment is received, with no proration
-            or carryover. If more than 31 days remain, contact the team to change plans. Enterprise quota, numbers, and support
-            are arranged with the team. Discount codes apply to the initial payments stated on the code, cannot be combined,
-            and do not apply to top-ups. Existing invoices and active periods keep their recorded price and quota. New
-            invoices, including renewals, use the catalogue in effect when issued.
+            Voice Now is Apache-2.0 open source. The project does not charge for plans, credits, or top-ups. The operator
+            pays the AI, speech, and Meta services they connect directly, and owns the deployment, data, and provider
+            accounts. No automatic billing, renewal, or overage charge is created by Voice Now.
           </p>
           <p>
             Paid Pro and Business subscribers can enable AI Inbox after accepting its notice and connecting the business

@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { Collapse } from 'antd';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { ArrowRight, ChevronRight } from 'lucide-react';
 import { ErrorState } from '@/components/ui/error-state';
 import { StatusBadge, type StatusBadgeVariant } from '@/components/vn/status-badge';
@@ -171,22 +171,20 @@ export function SettingsHelpSection() {
       <div className="border-t border-[hsl(var(--hairline))] pt-4 space-y-2" data-testid="help-faq">
         <h3 className="text-sm font-semibold">{h.faq.title}</h3>
         <p className="text-xs text-muted-foreground">{h.faq.sub}</p>
-        <Collapse
-          ghost
-          items={(Object.keys(FAQ_LINKS) as HelpFaqId[]).map((id) => {
+        <Accordion type="single" collapsible className="w-full">
+          {(Object.keys(FAQ_LINKS) as HelpFaqId[]).map((id) => {
             const item = h.faq.items[id];
-            return {
-              key: id,
-              label: <span className="text-sm font-medium">{item.q}</span>,
-              children: (
-                <div className="text-[13px] leading-relaxed text-[hsl(var(--muted-foreground))]">
+            return (
+              <AccordionItem key={id} value={id} className="border-b-0">
+                <AccordionTrigger className="py-3 text-sm font-medium hover:no-underline">{item.q}</AccordionTrigger>
+                <AccordionContent className="pb-3 text-[13px] leading-relaxed text-[hsl(var(--muted-foreground))]">
                   <p>{item.a}</p>
                   <ArrowLink href={FAQ_LINKS[id]}>{item.link}</ArrowLink>
-                </div>
-              ),
-            };
+                </AccordionContent>
+              </AccordionItem>
+            );
           })}
-        />
+        </Accordion>
       </div>
 
       <div className="set-grid">

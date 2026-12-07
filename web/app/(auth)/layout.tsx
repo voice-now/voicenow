@@ -1,7 +1,5 @@
 'use client';
 import { usePathname } from 'next/navigation';
-import { AntdRegistry } from '@ant-design/nextjs-registry';
-import { ConsoleTheme } from '@/components/antd/console-theme';
 import { AuthBackdrop } from '@/components/auth/auth-backdrop';
 import { FloatingCallWidget } from '@/components/marketing/floating-call-widget';
 
@@ -18,12 +16,10 @@ const WIDE_AUTH_PATHS = ['/onboarding', '/start', '/start/consent', '/start/temp
 // bisu/tutup tetap ada selama panggilan hidup (widget hanya tampil saat live).
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
-    <AntdRegistry>
-      <ConsoleTheme>
-        <AuthFrame>{children}</AuthFrame>
-        <FloatingCallWidget liveOnly />
-      </ConsoleTheme>
-    </AntdRegistry>
+    <>
+      <AuthFrame>{children}</AuthFrame>
+      <FloatingCallWidget liveOnly />
+    </>
   );
 }
 

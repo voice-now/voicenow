@@ -311,7 +311,7 @@ export function GuidedProceduresPanel() {
         <div className="flex flex-wrap items-center gap-2">
           <span className="vn-chip">Paket {planLabel(planCode)}</span>
           <span className="vn-chip">
-            {published ? `Terbit ${new Date(published.published_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}` : 'Belum diterbitkan'}
+            {published ? `Published ${new Date(published.published_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : 'Not published yet'}
           </span>
           {!locked ? (
             <>

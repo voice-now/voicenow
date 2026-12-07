@@ -13,7 +13,7 @@
 /* Skala bersama. Nilai warna TIDAK tinggal di sini: nilainya tetap milik
    globals.css (`:root` untuk registrasi, `.vn-console` untuk console), dan
    token peran di bawah menurunkan diri dari sana. Dengan begitu satu sumber
-   nilai, dua pembaca: Tailwind (hsl(var(--x))) dan antd (lewat tokens.ts). */
+   nilai, dibaca oleh Tailwind (hsl(var(--x))) dan tokens.ts (hex untuk kanvas/SVG). */
 :root {
   /* Ruang */
   --space-3xs: 2px;  --space-2xs: 4px;  --space-xs: 8px;   --space-sm: 12px;

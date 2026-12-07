@@ -17,16 +17,14 @@ import AetherRibbonMesh from '@/components/ui/aether-ribbon-mesh';
 import { HighlightText } from '@/components/ui/highlight-text';
 import { DemoStartButton, useDemoStart } from '@/components/marketing/demo-start-button';
 import { NotifyMe, useMarketingSignup } from '@/components/marketing/notify-me';
-import { HERO_SAVING_D24 } from '@/lib/d24';
-import { PricingPlans, fmtRp } from '@/components/marketing/pricing-promo';
 import { AgentShowcase, INDUSTRY_CHIP, INDUSTRY_ICONS, SampleStatus, type AgentSlug } from '@/components/marketing/agent-showcase';
 import { SwipeDots } from '@/components/marketing/swipe-dots';
 import { selectConversation, useConversationCatalog } from '@/lib/marketing/conversations';
 import { siteUrl } from '@/lib/site-url';
-import { track, trackSectionViews } from '@/lib/analytics';
+import { trackSectionViews } from '@/lib/analytics';
 import { LANDING_SCREEN_SECTIONS } from '@/lib/demo-context';
 import { useT } from '@/lib/i18n/use-t';
-import type { Dictionary } from '@/lib/i18n/dictionaries/id';
+import type { Dictionary } from '@/lib/i18n/dictionaries/en';
 import {
   ArrowRight,
   Bot,
@@ -39,11 +37,9 @@ import {
   MicOff,
   Phone,
   PhoneCall,
-  PiggyBank,
   PhoneOff,
   ShieldCheck,
   Store,
-  TrendingDown,
   UserCheck,
 } from 'lucide-react';
 
@@ -212,89 +208,6 @@ const subscribePin = (cb: () => void) => {
   return () => mq.removeEventListener('change', cb);
 };
 
-/** Angka milik pengunjung: pesanan lepas per minggu × nilai pesanan × 4 minggu. */
-function LossCalculator({ c, proPrice }: { c: Dictionary['calc']; proPrice: number }) {
-  const [missed, setMissed] = useState(5);
-  const [value, setValue] = useState(500_000);
-  const used = useRef(false);
-  const touch = () => {
-    if (used.current) return;
-    used.current = true;
-    track('calculator_used');
-  };
-
-  useEffect(() => {
-    const onCalc = (e: Event) => {
-      const d = (e as CustomEvent<{ missed?: number; value?: number }>).detail;
-      if (typeof d?.missed === 'number') setMissed(Math.min(30, Math.max(1, Math.round(d.missed))));
-      if (typeof d?.value === 'number') setValue(Math.min(5_000_000, Math.max(100_000, Math.round(d.value / 50_000) * 50_000)));
-    };
-    window.addEventListener('voice-now:calc', onCalc);
-    return () => window.removeEventListener('voice-now:calc', onCalc);
-  }, []);
-
-  const lost = missed * value * 4;
-  const saved = lost - proPrice;
-  return (
-    <div className="grid items-stretch gap-5 md:grid-cols-2">
-      <div className="space-y-6 rounded-xl border border-border bg-card p-6 md:p-8">
-        <label className="block">
-          <span className="flex items-baseline justify-between gap-3 text-sm font-medium text-foreground">
-            {c.missed} <span className="font-display text-lg font-semibold tabular-nums">{missed}</span>
-          </span>
-          <input
-            type="range"
-            min={1}
-            max={30}
-            value={missed}
-            onChange={(e) => { setMissed(Number(e.target.value)); touch(); }}
-            className="mt-3 h-11 w-full cursor-pointer accent-primary"
-          />
-        </label>
-        <label className="block">
-          <span className="flex items-baseline justify-between gap-3 text-sm font-medium text-foreground">
-            {c.value} <span className="font-display text-lg font-semibold tabular-nums">{fmtRp(value)}</span>
-          </span>
-          <input
-            type="range"
-            min={100_000}
-            max={5_000_000}
-            step={50_000}
-            value={value}
-            onChange={(e) => { setValue(Number(e.target.value)); touch(); }}
-            className="mt-3 h-11 w-full cursor-pointer accent-primary"
-          />
-        </label>
-      </div>
-      <div className="rounded-xl bg-[hsl(var(--vn-bubble-out))] p-6 text-card md:p-8">
-        <div aria-live="polite" aria-atomic="true">
-          <p className="flex items-center gap-2 text-sm text-card/75">
-            <TrendingDown size={16} className="text-[hsl(var(--loss))]" aria-hidden="true" /> {c.lost}
-          </p>
-          <p className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 font-display text-3xl font-semibold leading-tight tracking-tight tabular-nums text-[hsl(var(--loss))] md:text-4xl">
-            {fmtRp(lost)} <span className="text-sm font-normal text-card/65">{c.perMonth}</span>
-          </p>
-          <div className="mt-5 border-t border-card/15 pt-5">
-            {saved > 0 ? (
-              <>
-                <p className="flex items-center gap-2 text-sm text-card/75">
-                  <PiggyBank size={16} className="text-[hsl(var(--vn-accent-line))]" aria-hidden="true" /> {c.save}
-                </p>
-                <p className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 font-display text-3xl font-semibold leading-tight tracking-tight tabular-nums text-[hsl(var(--vn-accent-line))] md:text-4xl">
-                  {fmtRp(saved)} <span className="text-sm font-normal text-card/65">{c.perMonth}</span>
-                </p>
-                <p className="mt-2 text-xs text-card/65">{c.saveNote.replace('{price}', fmtRp(proPrice))}</p>
-              </>
-            ) : (
-              <p className="text-sm text-card/85">{c.notWorth.replace('{price}', fmtRp(proPrice))}</p>
-            )}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export default function LandingPage() {
   return <FullLandingPage />;
 }
@@ -362,13 +275,8 @@ function FullLandingPage() {
   const faqs = t.faq.items;
   const samples = industries.map(item => selectConversation(catalog.rows, item.slug, locale));
   const featuredSample = samples.find(Boolean);
-  const proPrice = HERO_SAVING_D24.proMonthly;
   const [heroBefore, heroAfter] = t.hero.title.split(t.hero.highlight);
-  const staffingEstimate = t.hero.note
-    .replace('{minimum}', fmtRp(HERO_SAVING_D24.umkBadung2026))
-    .replace('{plan}', fmtRp(proPrice))
-    .replace('{saving}', fmtRp(HERO_SAVING_D24.exact));
-  const pricingTiers = t.pricing.tiers;
+  const heroNote = t.hero.note;
 
   const origin = siteUrl();
   const jsonLd = {
@@ -386,12 +294,7 @@ function FullLandingPage() {
         applicationCategory: 'BusinessApplication',
         operatingSystem: 'Web',
         description: t.hero.desc,
-        offers: pricingTiers.flatMap((p) => (p.price === null ? [] : [{
-          '@type': 'Offer',
-          name: p.tier,
-          price: String(p.price),
-          priceCurrency: 'IDR',
-        }])),
+        offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
       },
       {
         '@type': 'FAQPage',
@@ -465,7 +368,7 @@ function FullLandingPage() {
                   <summary className="inline-flex min-h-11 cursor-pointer items-center gap-1 underline underline-offset-4 hover:text-foreground">
                     <span aria-hidden="true">*</span> {t.hero.calculationLabel}
                   </summary>
-                  <p className="max-w-[56ch] text-xs leading-relaxed">{staffingEstimate}</p>
+                  <p className="max-w-[56ch] text-xs leading-relaxed">{heroNote}</p>
                 </details>
               </div>
 
@@ -499,18 +402,6 @@ function FullLandingPage() {
             </div>
             {pinned && <SwipeDots dark labels={[t.pillars.call.title, t.pillars.chat.title, t.pillars.booking.title]} active={jobActive} onPick={pickJob} />}
           </div>
-        </div>
-      </section>
-
-      {/* 3 — What a missed call costs */}
-      <section id="kalkulator" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-12 md:py-20">
-        <h2 className="vn-reveal mb-8 max-w-[24ch] font-display text-2xl font-semibold tracking-tight md:text-4xl">{t.calc.title}</h2>
-        <div className="vn-reveal">
-          <LossCalculator c={t.calc} proPrice={proPrice} />
-          <details className="mt-3 max-w-2xl text-sm text-muted-foreground">
-            <summary className="min-h-11 cursor-pointer content-center font-medium text-primary hover:underline">{t.hero.noteLabel}</summary>
-            <p>{staffingEstimate}</p>
-          </details>
         </div>
       </section>
 
@@ -568,9 +459,25 @@ function FullLandingPage() {
       {/* 6 — Pricing */}
       <section id="harga" data-demo-dock-clear className="scroll-mt-20 border-t border-border bg-card/60">
         <div className="mx-auto max-w-6xl px-4 py-12 md:py-20">
-          <h2 className="mb-5 font-display text-2xl font-semibold tracking-tight md:text-4xl">{t.pricing.title}</h2>
-          <PricingPlans />
-          <Link href="/pricing#faq" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-primary hover:underline">{t.pricingPage.faqTitle}</Link>
+          <h2 className="mb-3 font-display text-2xl font-semibold tracking-tight md:text-4xl">{t.pricing.title}</h2>
+          <p className="mb-6 max-w-2xl text-sm leading-relaxed text-muted-foreground md:text-base">{t.pricing.subtitle}</p>
+          <div className="grid gap-4 md:grid-cols-3">
+            {t.pricing.tiers.slice(0, 3).map((tier) => (
+              <div key={tier.code} className="rounded-xl border border-border bg-card p-5">
+                <h3 className="font-display text-xl font-semibold tracking-tight">{tier.tier}</h3>
+                <p className="mt-1 text-sm text-muted-foreground">{tier.usage}</p>
+                <ul className="mt-3 space-y-1.5 text-sm text-muted-foreground">
+                  {tier.features.map((feature) => (
+                    <li key={feature} className="flex gap-2">
+                      <Check size={15} aria-hidden="true" className="mt-0.5 shrink-0 text-primary" />
+                      <span>{feature}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+          <p className="mt-4 text-sm text-muted-foreground">{t.pricing.anchor}</p>
         </div>
       </section>
 

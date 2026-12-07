@@ -146,18 +146,6 @@ export const TOPUPS_D24: TopupD24[] = [
 /** Masa berlaku kredit top-up (hari). */
 export const TOPUP_VALIDITY_DAYS = 90;
 
-/**
- * Klaim hemat hero: 3 shift × UMK Badung 2026 − Pro bulanan.
- * 3 × Rp3.791.002 − Rp999.000 = Rp10.374.006 → ditampilkan "hemat Rp10,3 juta/bulan".
- */
-export const HERO_SAVING_D24 = {
-  shifts: 3,
-  umkBadung2026: 3_791_002,
-  proMonthly: PLANS_D24.pro.monthly,
-  exact: 3 * 3_791_002 - 999_000,
-  display: 'Rp10,3 juta',
-} as const;
-
 /** Batas AI saat kredit habis: `ai_paused_quota` (hard-stop AI + Human Inbox fallback). */
 export const AI_PAUSED_QUOTA = 'ai_paused_quota';
 
@@ -222,14 +210,4 @@ export function creditsFromPlan(row: { code?: string | null; minutes_quota?: num
     return row.minutes_quota * CREDITS_PER_MINUTE;
   }
   return planCredits(row.code);
-}
-
-/** Rupiah tanpa desimal, format Indonesia. */
-export function rupiah(n: number): string {
-  return 'Rp ' + Math.round(n).toLocaleString('id-ID');
-}
-
-/** Klaim hemat per bulan dalam rupiah (angka display) — selalu dari katalog. */
-export function heroSavingPerMonth(): number {
-  return HERO_SAVING_D24.exact;
 }
