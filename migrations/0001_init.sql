@@ -886,6 +886,14 @@ create table if not exists public.meta_channels (
                    check (writer in ('qr','draining','validation','official','paused')),
   onboarding_mode  text not null default 'standard'
                    check (onboarding_mode in ('standard','coexistence')),
+  -- Self-hosted (BYO) onboarding metadata. The open-source deployment can
+  -- connect its own Meta Business portfolio (App ID + WABA ID + Phone Number
+  -- ID + System User token) without Meta Tech Provider approval. The encrypted
+  -- access token still lives in `encrypted_token`; these columns only carry
+  -- non-secret metadata used by the setup wizard.
+  app_id           text,
+  verify_token     text,
+  onboarding_source text not null default 'tech_provider',
   validation_peer  text,
   qr_seen_at       timestamptz,
   draining_at      timestamptz,
@@ -895,6 +903,21 @@ create table if not exists public.meta_channels (
   active_at        timestamptz,
   updated_at       timestamptz not null default now()
 );
+
+-- Databases created from the pre-consolidation baseline already contain
+-- `meta_channels`; re-applying this file must converge them onto the same
+-- columns instead of skipping the table wholesale.
+alter table public.meta_channels
+  add column if not exists app_id text,
+  add column if not exists verify_token text,
+  add column if not exists onboarding_source text not null default 'tech_provider';
+
+comment on column public.meta_channels.app_id is
+  'Meta App ID for self-hosted (BYO) onboarding';
+comment on column public.meta_channels.verify_token is
+  'Webhook verify token configured for this binding (non-secret metadata)';
+comment on column public.meta_channels.onboarding_source is
+  'tech_provider (managed) or byo (self-hosted)';
 
 create table if not exists public.meta_channel_peers (
   tenant_id            uuid not null references public.meta_channels on delete cascade,
@@ -1118,9 +1141,19 @@ create index if not exists idx_rag_chunks_body_trgm on public.rag_chunks using g
 
 -- Raw source documents live in a private storage bucket when the Supabase
 -- storage schema is available (it is not part of plain Postgres validation).
+-- The `public` column only exists on storage-api schemas that have been
+-- migrated past the legacy bucket layout, so guard on it instead of blindly
+-- assuming the modern shape.
 do $$
 begin
-  if to_regclass('storage.buckets') is not null then
+  if to_regclass('storage.buckets') is not null
+     and exists (
+       select 1
+         from information_schema.columns
+        where table_schema = 'storage'
+          and table_name = 'buckets'
+          and column_name = 'public'
+     ) then
     insert into storage.buckets (id, name, public)
     values ('documents', 'documents', false)
     on conflict (id) do nothing;

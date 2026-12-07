@@ -1,0 +1,44 @@
+# gitleaks configuration — Voice Now.
+#
+# The only allowlisted values are public, local-development demo credentials
+# that intentionally ship with the repository so `cp .env.example .env &&
+# docker compose up -d` works without an external Supabase project:
+#
+#   * the demo `anon` / `service_role` API keys (HS256, issuer
+#     "voicenow-local", expired 2035-01-01) — signed with the demo
+#     `JWT_SECRET` from .env.example, never valid outside a local stack;
+#   * the matching demo ES256 signing JWK in GOTRUE_JWT_KEYS;
+#   * `.env` files, which are git-ignored local copies of .env.example.
+#
+# Everything else is scanned with the full default ruleset.
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Voice Now local-development demo credentials (public by design)"
+paths = [
+  '''^\.env$''',
+  '''^\.env\..*\.local$''',
+  '''^\.env\.compose-test$''',
+  # Build outputs and installed dependencies are never committed; CI scans the
+  # git history, and the local `gitleaks dir` run should match that scope.
+  '''^\.venv/''',
+  '''^node_modules/''',
+  '''^web/node_modules/''',
+  '''^web/\.next/''',
+  '''^\.next/''',
+  '''^src/__pycache__/''',
+]
+regexes = [
+  # Demo anon key.
+  '''eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.eyJpc3MiOiJ2b2ljZW5vdy1sb2NhbCIsInJvbGUiOiJhbm9uIiwiZXhwIjoyMDUxMjIyNDAwfQ\.kGPv8U7RxpCvhzARIoW7ZfWIHYCx04dKPbJKKdLx5dA''',
+  # Demo service_role key.
+  '''eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.eyJpc3MiOiJ2b2ljZW5vdy1sb2NhbCIsInJvbGUiOiJzZXJ2aWNlX3JvbGUiLCJleHAiOjIwNTEyMjI0MDB9\.FEJIWoIGfl5UlBlE4z6W3GANzWqjIVzHcjXQXHSWk1w''',
+  # Demo ES256 private JWK (local development only, mirrors GOTRUE_JWT_KEYS).
+  '''ScRn_ru3mI5uqyV08VUDHXBiDq_tmWbEJjXasftWclo''',
+  # Demo Fernet key for META_TOKEN_ENCRYPTION_KEY (local development only).
+  '''msSdxwbfTMMTenScze8bfZBAvZkUUfiRcnqBlhNEtVk=''',
+  # Opaque localStorage key (not a credential) flagged by the generic-api-key heuristic.
+  '''vn_outreach_visit_v1''',
+]

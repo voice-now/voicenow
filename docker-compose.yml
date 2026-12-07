@@ -1,0 +1,285 @@
+# ---------------------------------------------------------------------------
+# Voice Now — self-hosted local stack (Option A: Supabase Self-Host).
+#
+#   cp .env.example .env
+#   docker compose up -d
+#
+# Services: db -> db-roles -> auth/rest -> kong, then db-init -> api -> web.
+# Every published port binds to 127.0.0.1 only. Change them in `.env`.
+#
+# The optional offline voice services (ollama, stt, tts) live in
+# compose.local.yml and only start with `--profile local`; they are heavy
+# model images and are never pulled by the default quickstart.
+# ---------------------------------------------------------------------------
+
+name: voicenow
+
+include:
+  - compose.local.yml
+
+services:
+  # -------------------------------------------------------------------------
+  # Postgres with pgvector + the Supabase roles/schemas the app relies on.
+  # `auth.users`, `auth.uid()`, `auth.role()` and the anon/authenticated/
+  # service_role roles ship with the image, so the baseline migration can be
+  # applied without a separate init container.
+  # -------------------------------------------------------------------------
+  db:
+    image: supabase/postgres:15.8.1.040
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-postgres}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXP: 3600
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-54322}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -h 127.0.0.1 -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  # -------------------------------------------------------------------------
+  # One-shot role bootstrap. The Supabase image creates the service roles but
+  # leaves `supabase_auth_admin` / `authenticator` passwordless, and GoTrue /
+  # PostgREST must authenticate over the Docker network. The superuser
+  # (`supabase_admin`) already has POSTGRES_PASSWORD from the image entrypoint.
+  # -------------------------------------------------------------------------
+  db-roles:
+    image: postgres:16-alpine
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        psql -v ON_ERROR_STOP=1 -h db -U supabase_admin -d postgres -v pw="$$POSTGRES_PASSWORD" <<'SQL'
+        alter role supabase_auth_admin with password :'pw';
+        alter role authenticator with password :'pw';
+        alter role supabase_storage_admin with password :'pw';
+        SQL
+
+  # -------------------------------------------------------------------------
+  # GoTrue (Supabase Auth). Signs user access tokens with the local ES256 demo
+  # key and publishes the matching public JWKS at
+  # /auth/v1/.well-known/jwks.json for the API and PostgREST.
+  # -------------------------------------------------------------------------
+  auth:
+    image: supabase/gotrue:v2.164.0
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      db-roles:
+        condition: service_completed_successfully
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: 9999
+      API_EXTERNAL_URL: http://localhost:${SUPABASE_PORT:-54321}
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-postgres}?sslmode=disable
+      GOTRUE_DB_NAMESPACE: auth
+      GOTRUE_SITE_URL: ${SITE_URL:-http://localhost:3001}
+      GOTRUE_URI_ALLOW_LIST: ${ADDITIONAL_REDIRECT_URLS:-}
+      GOTRUE_DISABLE_SIGNUP: "false"
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_MAILER_AUTOCONFIRM: "true"
+      GOTRUE_JWT_SECRET: ${JWT_SECRET}
+      GOTRUE_JWT_KEYS: ${GOTRUE_JWT_KEYS}
+      GOTRUE_JWT_ISSUER: ${GOTRUE_JWT_ISSUER:-http://kong:8000/auth/v1}
+      GOTRUE_JWT_EXP: 3600
+      GOTRUE_JWT_AUD: authenticated
+      # Populates `role` on new users; PostgREST and the API both require the
+      # `authenticated` role on user tokens.
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_LOG_LEVEL: info
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:9999/health || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 15s
+
+  # -------------------------------------------------------------------------
+  # PostgREST. `PGRST_JWT_SECRET` is a JWK set containing both GoTrue's public
+  # ES256 key (user tokens) and the demo symmetric key (anon/service_role).
+  # -------------------------------------------------------------------------
+  rest:
+    image: postgrest/postgrest:v12.2.3
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      db-roles:
+        condition: service_completed_successfully
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-postgres}
+      PGRST_DB_SCHEMAS: public,storage
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_JWT_SECRET: ${PGRST_JWT_SECRET}
+      PGRST_DB_USE_LEGACY_GUCS: "false"
+      PGRST_DB_POOL: "10"
+      PGRST_SERVER_PORT: "3000"
+      PGRST_LOG_LEVEL: info
+
+  # -------------------------------------------------------------------------
+  # Kong API gateway: /auth/v1/* -> GoTrue, /rest/v1/* -> PostgREST.
+  # -------------------------------------------------------------------------
+  kong:
+    image: kong:2.8.1
+    restart: unless-stopped
+    depends_on:
+      auth:
+        condition: service_healthy
+      rest:
+        condition: service_started
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /home/kong/kong.yml
+      KONG_DNS_ORDER: LAST,A,CNAME
+      KONG_PROXY_LISTEN: 0.0.0.0:8000
+      KONG_ADMIN_LISTEN: 127.0.0.1:8001
+      KONG_PROXY_ACCESS_LOG: /dev/stdout
+      KONG_ADMIN_ACCESS_LOG: /dev/stdout
+      KONG_PROXY_ERROR_LOG: /dev/stderr
+      KONG_ADMIN_ERROR_LOG: /dev/stderr
+    volumes:
+      - ./docker/kong.yml:/home/kong/kong.yml:ro
+    ports:
+      - "127.0.0.1:${SUPABASE_PORT:-54321}:8000"
+    healthcheck:
+      test: ["CMD", "kong", "health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  # -------------------------------------------------------------------------
+  # One-shot migration runner. Waits for GoTrue so `auth.users` (and the
+  # trigger the baseline installs on it) exists, then applies every file in
+  # migrations/ with ON_ERROR_STOP=1. Re-runs are safe: the baseline is
+  # idempotent.
+  # -------------------------------------------------------------------------
+  db-init:
+    image: postgres:16-alpine
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+      auth:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    volumes:
+      - ./migrations:/migrations:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        for sql in /migrations/*.sql; do
+          echo "[db-init] applying $$sql"
+          psql -v ON_ERROR_STOP=1 -h db -U postgres -d postgres -f "$$sql"
+        done
+
+  # -------------------------------------------------------------------------
+  # API (FastAPI/uvicorn). Talks to Postgres directly and to Kong internally.
+  # -------------------------------------------------------------------------
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      AGENT_TZ: ${AGENT_TZ:-UTC}
+      ALLOW_OPEN_API: ${ALLOW_OPEN_API:-0}
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-postgres}
+      SUPABASE_DB_HOST: db
+      SUPABASE_DB_PORT: "5432"
+      SUPABASE_DB_USER: postgres
+      SUPABASE_DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      SUPABASE_DB_NAME: ${POSTGRES_DB:-postgres}
+      SUPABASE_URL: http://kong:8000
+      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY}
+      JWT_SECRET: ${JWT_SECRET}
+      EVENT_INGEST_TOKEN: ${EVENT_INGEST_TOKEN:-dev-token}
+      META_WEBHOOK_VERIFY_TOKEN: ${META_WEBHOOK_VERIFY_TOKEN:-}
+      META_APP_SECRET: ${META_APP_SECRET:-}
+      META_GRAPH_VERSION: ${META_GRAPH_VERSION:-v21.0}
+      META_CALLING_ENABLED: ${META_CALLING_ENABLED:-0}
+      META_BYO_ENABLED: ${META_BYO_ENABLED:-1}
+      META_TOKEN_ENCRYPTION_KEY: ${META_TOKEN_ENCRYPTION_KEY:-}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_MAX_TOKENS: ${LLM_MAX_TOKENS:-240}
+      LLM_READ_TIMEOUT_S: ${LLM_READ_TIMEOUT_S:-8}
+      STT_BASE_URL: ${STT_BASE_URL:-}
+      STT_API_KEY: ${STT_API_KEY:-}
+      STT_MODEL: ${STT_MODEL:-whisper-1}
+      STT_TIMEOUT_S: ${STT_TIMEOUT_S:-30}
+      TTS_BASE_URL: ${TTS_BASE_URL:-}
+      TTS_API_KEY: ${TTS_API_KEY:-}
+      TTS_MODEL: ${TTS_MODEL:-kokoro}
+      TTS_VOICE: ${TTS_VOICE:-af_heart}
+      TTS_FORMAT: ${TTS_FORMAT:-opus}
+      TTS_TIMEOUT_S: ${TTS_TIMEOUT_S:-30}
+      EMBED_BASE_URL: ${EMBED_BASE_URL:-}
+      EMBED_API_KEY: ${EMBED_API_KEY:-}
+      EMBED_MODEL: ${EMBED_MODEL:-}
+      AI_CREDIT_QUOTA: ${AI_CREDIT_QUOTA:-100000}
+      AI_QUOTA_CYCLE_DAYS: ${AI_QUOTA_CYCLE_DAYS:-30}
+      AI_CONCURRENCY_CAP: ${AI_CONCURRENCY_CAP:-2}
+      AI_MAX_CONCURRENT_CALLS: ${AI_MAX_CONCURRENT_CALLS:-40}
+      PLUGIN_BOOKING_URL: ${PLUGIN_BOOKING_URL:-}
+      PLUGIN_BOOKING_SECRET: ${PLUGIN_BOOKING_SECRET:-}
+      BOOKING_TOOL_KEY: ${BOOKING_TOOL_KEY:-}
+      BOOKING_INTERNAL_API_KEY: ${BOOKING_INTERNAL_API_KEY:-}
+      AUTOMATION_ENABLED: ${AUTOMATION_ENABLED:-1}
+      AUTOMATION_SCHEDULER: ${AUTOMATION_SCHEDULER:-1}
+      AUTOMATION_WORKER: ${AUTOMATION_WORKER:-1}
+      TELEMETRY_ENABLED: ${TELEMETRY_ENABLED:-0}
+    ports:
+      - "127.0.0.1:${API_PORT:-3000}:3000"
+
+  # -------------------------------------------------------------------------
+  # Dashboard (Next.js standalone). /api and /control are proxied to `api`.
+  # -------------------------------------------------------------------------
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+      args:
+        # Baked into the browser bundle: must be reachable from the browser,
+        # not the Docker network.
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:-http://localhost:54321}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-}
+        API_INTERNAL_URL: http://api:3000
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      PORT: "3001"
+      HOSTNAME: 0.0.0.0
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3001}:3001"
+
+volumes:
+  db-data:

@@ -1,0 +1,62 @@
+# ---------------------------------------------------------------------------
+# Voice Now — optional offline AI stack (`profiles: ["local"]`).
+#
+#   docker compose --profile local up -d
+#
+# These images are large (multi-GB model weights) and are NOT part of the
+# default quickstart. They are only started when the `local` profile is
+# requested. The core stack (db, auth, rest, kong, db-init, api, web) is
+# published by docker-compose.yml and stays untouched.
+#
+# Point the API at these containers by setting, in `.env`:
+#
+#   LLM_BASE_URL=http://ollama:11434/v1
+#   LLM_API_KEY=ollama
+#   LLM_MODEL=llama3.2
+#   STT_BASE_URL=http://stt:8080/v1
+#   TTS_BASE_URL=http://tts:8880/v1
+#
+# Both speech services speak the OpenAI audio API
+# (/v1/audio/transcriptions and /v1/audio/speech), so no code changes are
+# needed — see src/providers/local_whisper.py and src/providers/local_kokoro.py.
+# ---------------------------------------------------------------------------
+
+services:
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["local"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama-data:/root/.ollama
+
+  stt:
+    image: fedirz/faster-whisper-server:latest-cpu
+    profiles: ["local"]
+    restart: unless-stopped
+    environment:
+      # The upstream image binds 8000; move it to the documented 8080 so the
+      # in-network URL is http://stt:8080/v1.
+      UVICORN_HOST: 0.0.0.0
+      UVICORN_PORT: "8080"
+      WHISPER__MODEL: ${STT_WHISPER_MODEL:-Systran/faster-whisper-small}
+      WHISPER__INFERENCE_DEVICE: cpu
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - whisper-data:/root/.cache/huggingface
+
+  tts:
+    image: ghcr.io/remsky/kokoro-fastapi-cpu:latest
+    profiles: ["local"]
+    restart: unless-stopped
+    environment:
+      USE_GPU: "false"
+      DEVICE: cpu
+    ports:
+      - "127.0.0.1:8880:8880"
+
+volumes:
+  ollama-data:
+  whisper-data:

@@ -1,0 +1,16 @@
+# Build context hygiene for the Next.js image (`docker build ./web`).
+node_modules
+.next
+out
+coverage
+*.tsbuildinfo
+next-env.d.ts
+
+.env
+.env.*
+!.env.example
+
+.git
+.gitignore
+npm-debug.log*
+.DS_Store

@@ -1,0 +1,39 @@
+# Build context hygiene for the API image (`docker build .`).
+# The Next.js image is built from `./web`, which has its own .dockerignore.
+
+# VCS & CI
+.git
+.gitignore
+.github
+
+# Python virtualenvs, caches, bytecode
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Secrets & local state
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.sqlite*
+*.db
+
+# Local data, recordings, run artifacts
+recordings/
+runs/
+*.log
+.DS_Store
+
+# Not needed to build the API image
+tests/
+web/
+docs/
+
+# Keep migrations even though the API image does not apply them: self-hosted
+# operators can run them from the image when debugging.

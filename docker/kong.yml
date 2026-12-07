@@ -1,0 +1,64 @@
+_format_version: "2.1"
+_transform: true
+
+# ---------------------------------------------------------------------------
+# Voice Now — minimal Supabase-compatible Kong gateway (DB-less declarative).
+#
+#   /auth/v1/*  ->  GoTrue  (auth:9999)  — path prefix stripped
+#   /rest/v1/*  ->  PostgREST (rest:3000) — path prefix stripped
+#
+# The two API keys below are LOCAL-DEVELOPMENT DEMO VALUES. They are signed
+# with the demo `JWT_SECRET` shipped in `.env.example`
+# ("voicenow-local-dev-jwt-secret-change-me") and expire on 2035-01-01. Never
+# deploy them: generate your own secret and re-sign matching anon /
+# service_role keys for any real deployment.
+#
+# NOTE: `/auth/v1` is intentionally not key-guarded. GoTrue performs its own
+# authentication and the public health probe (`/auth/v1/health`) must work
+# without an API key. The REST surface keeps Supabase's `apikey` + role
+# semantics.
+# ---------------------------------------------------------------------------
+
+consumers:
+  - username: anon
+    keyauth_credentials:
+      - key: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJ2b2ljZW5vdy1sb2NhbCIsInJvbGUiOiJhbm9uIiwiZXhwIjoyMDUxMjIyNDAwfQ.kGPv8U7RxpCvhzARIoW7ZfWIHYCx04dKPbJKKdLx5dA
+  - username: service_role
+    keyauth_credentials:
+      - key: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJ2b2ljZW5vdy1sb2NhbCIsInJvbGUiOiJzZXJ2aWNlX3JvbGUiLCJleHAiOjIwNTEyMjI0MDB9.FEJIWoIGfl5UlBlE4z6W3GANzWqjIVzHcjXQXHSWk1w
+
+acls:
+  - consumer: anon
+    group: anon
+  - consumer: service_role
+    group: admin
+
+services:
+  - name: auth-v1
+    url: http://auth:9999/
+    routes:
+      - name: auth-v1-all
+        strip_path: true
+        paths:
+          - /auth/v1/
+    plugins:
+      - name: cors
+
+  - name: rest-v1
+    url: http://rest:3000/
+    routes:
+      - name: rest-v1-all
+        strip_path: true
+        paths:
+          - /rest/v1/
+    plugins:
+      - name: cors
+      - name: key-auth
+        config:
+          hide_credentials: true
+      - name: acl
+        config:
+          hide_groups_header: true
+          allow:
+            - anon
+            - admin

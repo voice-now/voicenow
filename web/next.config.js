@@ -12,7 +12,7 @@ const API_ORIGIN = process.env.API_INTERNAL_URL || `http://127.0.0.1:${API_PORT}
 // DEV-TAILNET: origin tambahan untuk dev server (mis. IP LAN atau tailnet) agar
 // Next 16 tidak memblokir /_next dan HMR saat diakses dari perangkat lain.
 // Daftar host disimpan di web/.env.local (tidak di-commit) supaya nama mesin
-// developer tidak masuk repo. Contoh: DEV_ALLOWED_ORIGINS=100.88.92.124,host.tailnet.ts.net
+// developer tidak masuk repo. Contoh: DEV_ALLOWED_ORIGINS=192.0.2.10,dev.lan.example
 const extraDevOrigins = (process.env.DEV_ALLOWED_ORIGINS || '')
   .split(',')
   .map((origin) => origin.trim())
