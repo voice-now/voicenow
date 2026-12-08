@@ -5,7 +5,6 @@ import './globals.css';
 import { Providers } from '@/components/providers';
 import { LocaleProvider } from '@/lib/i18n/locale-context';
 import { chosenLocale, resolveServerLocale } from '@/lib/i18n/server-locale';
-import { SHARE_DEFAULTS } from '@/lib/seo';
 import { siteUrl } from '@/lib/site-url';
 import { PrelaunchStateProvider } from '@/components/prelaunch-state';
 import { CallSessionProvider } from '@/components/marketing/call-session-provider';
@@ -16,50 +15,32 @@ const rubik = localFont({ src: '../public/fonts/rubik-latin.woff2', weight: '300
 // Rubik dan marketing tetap Jakarta/Bricolage. Jangan tambah Google Fonts.
 const instrument = localFont({ src: '../public/fonts/instrument-sans-latin.woff2', weight: '400 700', display: 'swap', variable: '--font-instrument' });
 const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-mono' });
-// Marketing fonts — dipakai lewat .marketing-scope di (marketing)/layout.tsx
+// Brand faces, exposed as the `brand` family in tailwind.config.ts. The app's
+// own chrome is Rubik (`sans`); these stay opt-in for brand surfaces that use
+// `font-brand` — the demo-call widget and the placeholder screen still render
+// inside `.marketing-scope`.
 const jakarta = Plus_Jakarta_Sans({ subsets: ['latin'], variable: '--font-jakarta' });
 const bricolage = Bricolage_Grotesque({ subsets: ['latin'], variable: '--font-bricolage' });
 
-// SEO-01 (12 Nov 2026): metadata publik = kebenaran produk, BUKAN hasil gate runtime.
-// Sebelumnya generateMetadata() memanggil getPrelaunch() yang fail-closed: satu
-// fetch status yang gagal/timeout — atau status "belum tersinkron" di API — membuat
-// SELURUH situs yang tetap publik dan terindeks mendeskripsikan dirinya "sedang
-// dalam persiapan". Itu klaim salah terhadap halaman yang bisa dibaca crawler dan
-// calon pembeli, dan menekan CTR serta kutipan AI.
+// App-only build: this deployment is the product, not the public site. Metadata
+// describes the dashboard that is actually served here and marks the whole
+// origin `noindex`; the marketing pages (features, pricing questions, legal
+// documents) live on the project site and are no longer routes in this repo.
 //
-// Admission guard tidak berubah: ia mengatur AKSI (CTA, /signup, /onboarding) di
-// body dan API, bukan keberadaan produk. Metadata tidak boleh jadi turunan gate
-// fail-closed karena kegagalan sesaat akan menulis klaim permanen ke hasil pencarian.
-//
-// Canonical sengaja TIDAK dipasang di root: metadata layout diwariskan ke seluruh
-// route, sehingga canonical global akan menunjuk setiap halaman ke beranda. Setiap
-// halaman memasang canonical-nya sendiri (beranda di app/(marketing)/page.tsx).
+// `metadataBase` still matters: the auth flow builds absolute callback URLs from
+// it, so a deployment must set NEXT_PUBLIC_SITE_URL instead of shipping the
+// localhost fallback.
 export const metadata: Metadata = {
-  // Fallback = domain produksi: build produksi tidak boleh menghasilkan localhost.
   metadataBase: new URL(siteUrl()),
-  // SEO-EN-20261118 (keputusan pemilik): judul, deskripsi, dan kartu share berbahasa Inggris di
-  // semua halaman, walau isi halaman tetap Indonesia (lihat docs/01 D-20, catatan SEO).
-  title: 'Voice Now: AI Receptionist for WhatsApp Business',
+  title: 'Voice Now',
   description:
-    'An AI receptionist for calls and chats through the WhatsApp Business Platform. Connect your business number through Meta Embedded Signup.',
+    'Self-hosted AI receptionist for WhatsApp: voice calls, chats and a shared human inbox, running on your own infrastructure with your own model providers.',
   applicationName: 'Voice Now',
+  // Nothing behind this origin is meant for search results.
+  robots: { index: false, follow: false },
   icons: {
     icon: '/brand/favicon-navy.png',
     apple: '/brand/favicon-navy.png',
-  },
-  openGraph: {
-    type: 'website',
-    ...SHARE_DEFAULTS,
-    title: 'AI Receptionist for WhatsApp: Calls & Chats Answered 24/7',
-    description:
-      'Answer incoming calls and chats through the WhatsApp Business Platform. Connect through Meta Embedded Signup.',
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'AI Receptionist for WhatsApp: Calls & Chats Answered 24/7',
-    description:
-      'Answer incoming calls and chats through the WhatsApp Business Platform. Connect through Meta Embedded Signup.',
-    images: ['/brand/logo-horizontal-navy.png'],
   },
 };
 

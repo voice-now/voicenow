@@ -2,9 +2,20 @@
 
 import { useId } from 'react';
 import { Button } from '@/components/ui/button';
-import { usePrelaunch } from '@/components/prelaunch-state';
 import { useT } from '@/lib/i18n/use-t';
 import { LEGAL_ENTITY } from '@/lib/legal-entity';
+
+/**
+ * Sign-up CTA copy owned by this widget.
+ *
+ * Accounts are open in the self-hosted build, so the label is a plain "create
+ * an account" instead of a launch/trial funnel, and it no longer reads the
+ * shared marketing dictionary (that section is not part of an app-only build).
+ */
+const signupLabel = {
+  en: 'Create your account',
+  id: 'Buat akun Anda',
+} as const;
 
 const launchCopy = {
   en: {
@@ -20,9 +31,8 @@ const launchCopy = {
 };
 
 export function useMarketingSignup() {
-  const { t } = useT();
-  const closed = usePrelaunch();
-  return { closed, href: '/signup', label: closed ? t.hero.ctaTrial : t.hero.ctaTrial };
+  const { launchLocale } = useT();
+  return { href: '/signup', label: signupLabel[launchLocale] };
 }
 
 export function NotifyMe() {

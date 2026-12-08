@@ -29,6 +29,7 @@ import { useT } from '@/lib/i18n/use-t';
 // diarsip di docs/legal/archive/.
 import { POLICY_DEFAULT, policyFailureMessage, readPolicy, type AcknowledgedSnapshot, type PolicyResult } from '@/lib/policy';
 import { usePolicy } from '@/lib/queries';
+import { projectUrl } from '@/lib/project-site';
 
 export async function policySnapshot(): Promise<PolicyResult> {
   const read = await readPolicy();
@@ -281,11 +282,11 @@ export default function ConsentCard({ tenantId, onReadyChange, onSnapshotChange,
 
             <p className="pt-2">
               {tc.closingPre}
-              <Link href="/terms/v1.9" target="_blank" rel="noreferrer" className="font-medium text-primary underline underline-offset-2">
+              <Link href={projectUrl('/terms')} target="_blank" rel="noreferrer" className="font-medium text-primary underline underline-offset-2">
                 {tc.termsLink}
               </Link>
               {tc.closingMid}
-              <Link href="/privacy/v1.7" target="_blank" rel="noreferrer" className="font-medium text-primary underline underline-offset-2">
+              <Link href={projectUrl('/privacy')} target="_blank" rel="noreferrer" className="font-medium text-primary underline underline-offset-2">
                 {tc.privacyLink}
               </Link>
               {tc.closingPost}
