@@ -1,6 +1,6 @@
 'use client';
-import { Suspense, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { Check, CircleAlert } from 'lucide-react';
 import { Input } from '@/components/ui/input';
@@ -14,13 +14,23 @@ import { useT } from '@/lib/i18n/use-t';
 import { authErrorMessage } from '@/lib/i18n/errors';
 import { resolvePostAuthPath } from '@/lib/post-auth-routing';
 import { trackSignupCompleted } from '@/lib/analytics';
+import {
+  ensureInstallIdentity,
+  fetchInstallState,
+  installRefusalMessage,
+  signOutLocally,
+  type InstallState,
+} from '@/lib/install';
 
 // UI-P02: register 3 field (docs16 v3) — profil bisnis pindah ke onboarding langkah 1.
 function SignupInner() {
   const router = useRouter();
+  const params = useSearchParams();
   const { t } = useT();
   const ts = t.auth.signup;
   const checking = useReverseAuthGate();
+  const inviteToken = params.get('invite') || '';
+  const errorCode = params.get('error') || '';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [username, setUsername] = useState('');
@@ -28,9 +38,21 @@ function SignupInner() {
   const [msg, setMsg] = useState('');
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  // Single-business install: know who owns the install before creating an
+  // account, so a second signup gets a clear message instead of a dead end.
+  const [install, setInstall] = useState<InstallState | null>(null);
+  const [installChecked, setInstallChecked] = useState(false);
   // FORM-UX: error per-field (klik submit dengan field kosong/salah →
   // semua field bermasalah ditandai + fokus ke yang pertama).
   const [fieldErrs, setFieldErrs] = useState<{ username?: string; email?: string; password?: string }>({});
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchInstallState()
+      .then(state => { if (!cancelled) setInstall(state); })
+      .finally(() => { if (!cancelled) setInstallChecked(true); });
+    return () => { cancelled = true; };
+  }, []);
 
   function validateFields(): boolean {
     const errs: typeof fieldErrs = {};
@@ -74,11 +96,28 @@ function SignupInner() {
         setLoading(false); setSubmitting(false);
         return;
       }
+      // Single-business install: the server decides whether this account owns
+      // the business, joins as staff, or is refused. An invited account skips
+      // the install claim and is bound by its invitation token instead.
+      if (inviteToken) {
+        setMsg(ts.redirecting);
+        router.push(`/invite/${encodeURIComponent(inviteToken)}`);
+        return;
+      }
+      const ensured = await ensureInstallIdentity();
+      if (ensured && ['refused', 'disabled', 'needs_email'].includes(ensured.status)) {
+        await signOutLocally();
+        setErr(installRefusalMessage(ensured, install));
+        setLoading(false); setSubmitting(false);
+        return;
+      }
       if (typeof window !== 'undefined') {
         localStorage.removeItem('onboarding_business_name');
         localStorage.removeItem('onboarding_business_address');
       }
       setMsg(ts.redirecting);
+      if (ensured?.status === 'staff') { router.push('/reservations'); return; }
+      if (ensured?.status === 'invited') { router.push('/team-access'); return; }
       // email confirmation OFF → session returned directly; tujuan via
       // resolvePostAuthPath supaya sepakat dengan reverse gate (signup baru
       // tanpa agen → /onboarding, bukan /dashboard).
@@ -91,12 +130,36 @@ function SignupInner() {
     setTimeout(()=> { setSubmitting(false); setLoading(false); }, 1000);
   }
 
-  if (checking) {
+  const blockedMessage = !installChecked || checking ? '' : inviteToken ? '' :
+    errorCode === 'install_claimed' ? (install?.refusal_message || ts.closedBody) :
+    errorCode === 'signup_disabled' ? (install?.disabled_message || ts.closedDisabledBody) :
+    install && !install.signup_open
+      ? (install.signup_mode === 'disabled' ? ts.closedDisabledBody : ts.closedBody)
+      : '';
+
+  if (checking || !installChecked) {
     return (
       <div className="flex min-h-dvh items-center justify-center px-4">
         <div className="flex flex-col items-center gap-3">
           <div className="h-6 w-6 animate-spin motion-reduce:animate-none rounded-full border-2 border-muted-foreground/30 border-t-primary" aria-label={ts.loadingAria} />
           <p className="text-sm text-muted-foreground">{t.common.state.loading}</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (blockedMessage) {
+    return (
+      <div className="grid min-h-dvh place-items-center bg-background px-4 py-10">
+        <div className="w-full max-w-md rounded-xl border bg-card p-6 shadow-sm sm:p-8">
+          <h1 className="text-2xl font-semibold leading-tight tracking-tight">{ts.closedTitle}</h1>
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{blockedMessage}</p>
+          {install?.business_name && (
+            <p className="mt-3 text-sm font-medium">{install.business_name}</p>
+          )}
+          <div className="mt-6 space-y-3">
+            <Link href="/login" className="block text-sm font-medium text-primary hover:underline">{ts.haveAccount}</Link>
+          </div>
         </div>
       </div>
     );
@@ -123,6 +186,11 @@ function SignupInner() {
           <div className="rounded-xl border bg-card p-6 shadow-sm sm:p-8">
             <h1 className="text-2xl font-semibold leading-tight tracking-tight">{ts.title}</h1>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{ts.subtitle}</p>
+            {inviteToken ? (
+              <p className="mt-3 rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-sm text-foreground">{ts.inviteNote}</p>
+            ) : install?.claimed && install.signup_mode === 'staff' ? (
+              <p className="mt-3 rounded-md border bg-muted/40 px-3 py-2 text-sm text-foreground">{ts.staffNote}</p>
+            ) : null}
             {GOOGLE_OAUTH_ENABLED && (
               <div className="mt-6 space-y-5">
                 <AuthSocialButtons mode="signup" />

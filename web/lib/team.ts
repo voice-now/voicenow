@@ -5,9 +5,42 @@ export type TeamSelf = { actor: TeamActor | null; invitations: { id: string; bus
 export type TeamRoster = {
   actor: TeamActor;
   tenant_id: string;
+  /** The one business this install represents. */
+  business: string | null;
   members: { user_id: string; role: string; label: string }[];
-  invitations?: { id: string; email: string; state: 'invited' | 'active' }[];
+  invitations?: {
+    id: string;
+    email: string;
+    state: 'invited' | 'active';
+    has_link?: boolean;
+    expires_at?: string | null;
+  }[];
 };
+
+export type InvitationLink = {
+  ok?: boolean;
+  email?: string;
+  email_sent: boolean;
+  email_configured?: boolean;
+  invite_url: string;
+  expires_at: string;
+};
+
+/** Owner-only: create an invitation and return the copyable link. */
+export async function inviteStaff(email: string): Promise<InvitationLink> {
+  return apiFetch<InvitationLink>('/api/team/invitations', {
+    method: 'POST',
+    body: JSON.stringify({ email: email.trim() }),
+  });
+}
+
+/** Owner-only: rotate a pending invitation's single-use link. */
+export async function reissueInviteLink(invitationId: string): Promise<InvitationLink> {
+  return apiFetch<InvitationLink>(`/api/install/invitations/${encodeURIComponent(invitationId)}`, {
+    method: 'POST',
+    cache: 'no-store',
+  });
+}
 export async function fetchTeamSelf(): Promise<TeamSelf> {
   try {
     const data = await apiFetch<TeamSelf>('/api/team/self', { cache: 'no-store' });

@@ -320,7 +320,9 @@ class ApplyTemplateRequest(BaseModel):
 
 class OnboardingTemplateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    tenant_id: UUID
+    # Deprecated client field, accepted for old dashboard bundles but ignored:
+    # the business always comes from the verified session.
+    tenant_id: UUID | None = None
     template: str
     admin_phone: str = Field(max_length=32)
     request_id: UUID
@@ -462,8 +464,6 @@ def apply_template(request: Request, body: ApplyTemplateRequest) -> dict[str, An
 def apply_onboarding_template(request: Request, body: OnboardingTemplateRequest) -> dict[str, Any]:
     """Save the template and its team contact together for the business shown in setup."""
     tenant_id = _tid(request)
-    if tenant_id != str(body.tenant_id):
-        raise HTTPException(409, "onboarding_business_changed")
     # Accept a local Indonesian number, 62…, or an explicit international prefix.
     # The shared number parser handles common visual separators and length limits.
     raw = body.admin_phone.strip(" ")

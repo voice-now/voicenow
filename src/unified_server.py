@@ -143,6 +143,7 @@ app = FastAPI(title="Voice Now Unified Server", version="0.2.0", lifespan=lifesp
 # ---------- routers ---------------------------------------------------------
 
 from src.unified_server_booking_routes import router as booking_addon_router  # noqa: E402
+from src.unified_server_install_routes import router as install_router  # noqa: E402
 from src.unified_server_team_routes import router as team_router  # noqa: E402
 from src.unified_server_meta_routes import router as meta_router  # noqa: E402
 from src.unified_server_flow_routes import router as flow_router  # noqa: E402
@@ -151,6 +152,7 @@ from src.control_plane.admin import router as admin_router  # noqa: E402
 from src.control_plane.usage import router as usage_router  # noqa: E402
 
 app.include_router(booking_addon_router)
+app.include_router(install_router)
 app.include_router(meta_router)
 app.include_router(team_router)
 app.include_router(tickets_router)
@@ -231,6 +233,8 @@ async def _authenticate_http_request(request: Request, call_next):
     path = request.url.path
     is_exempt = (
         path in _EXEMPT
+        or (path == "/api/install/state" and request.method == "GET")
+        or (path.startswith("/api/invite/") and request.method == "GET")
         or (path == "/api/meta/webhook" and request.method in ("GET", "POST"))
         or path.startswith("/api/internal/events")
         or path.startswith("/api/internal/ai-inbox/")

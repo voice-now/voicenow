@@ -425,12 +425,14 @@ def test_onboarding_template_rejects_missing_or_malformed_phone_before_install(c
     assert installer == {}
 
 
-def test_onboarding_template_rejects_stale_business_before_install(client, routes, installer):
+def test_onboarding_template_derives_business_from_session_not_body(client, routes, installer):
+    # The body's tenant_id is a deprecated client hint: the verified session
+    # tenant wins, so a stale tab cannot target another business.
     payload = {"tenant_id": "00000000-0000-4000-8000-000000000090", "template": "blank",
                "request_id": "00000000-0000-4000-8000-000000000080", "admin_phone": "+12025550124"}
     response = client.post("/api/onboarding/template", headers=_auth(), json=payload)
-    assert response.status_code == 409
-    assert installer == {}
+    assert response.status_code == 200, response.text
+    assert installer["p_tenant"] == TENANT_ID
 
 
 def test_onboarding_cannot_finish_when_idempotent_storage_is_unavailable(client, routes, monkeypatch):

@@ -38,6 +38,11 @@ import { PromiseMetrics } from '@/components/operations/promise-metrics';
 import { PromiseQueue } from '@/components/operations/ticket-promise';
 import { TicketDrawer } from '@/components/board/ticket-drawer';
 import { SetupGuide } from '@/components/dashboard/setup-guide';
+import { InstallBusinessCard } from '@/components/dashboard/install-business-card';
+import { StaffDashboard } from '@/components/dashboard/staff-dashboard';
+import { useQuery } from '@tanstack/react-query';
+import { apiFetch } from '@/lib/api';
+import type { TeamRoster } from '@/lib/team';
 import { useActivation } from '@/lib/dashboard/use-activation';
 import { knowledgeChecks } from '@/lib/dashboard/activation';
 import { fetchAutomations } from '@/lib/flow/api';
@@ -126,6 +131,14 @@ export default function DashboardPage() {
   const integrationsQ = useIntegrations();
   const inboxQueueQ = useInboxQueue();
   const { waStatus, mode: waMode } = useWaStatus();
+  // Staff share the one business but do not administer it. This tiny read also
+  // feeds the install card, so the dashboard can show the right surface.
+  const teamQ = useQuery({
+    queryKey: ['team-roster'],
+    queryFn: () => apiFetch<TeamRoster>('/api/team/members', { cache: 'no-store' }),
+    retry: false,
+    staleTime: 30_000,
+  });
 
   const [openTicket, setOpenTicket] = useState<Ticket | null>(null);
   const [pauseOpen, setPauseOpen] = useState(false);
@@ -270,7 +283,15 @@ export default function DashboardPage() {
   }
 
   if (activation.loading && !agentQ.isError) return <ConsoleSkeleton label={opsCopy.loadingLabel} />;
-  if (activation.setup) return <SetupGuide hasDraftAutomations={pendingReview.length > 0} />;
+  if (teamQ.data?.actor?.role === 'staff') return <StaffDashboard business={teamQ.data.business} />;
+  if (activation.setup) {
+    return (
+      <div className="min-w-0 space-y-4">
+        <InstallBusinessCard />
+        <SetupGuide hasDraftAutomations={pendingReview.length > 0} />
+      </div>
+    );
+  }
 
   // 503 / gagal total: dua panel ringkas + ilustrasi, bukan layar kosong.
   if (agentQ.isError && failedQueries.length > 0) {
@@ -368,6 +389,8 @@ export default function DashboardPage() {
           ) : null}
         </div>
       </div>
+
+      <InstallBusinessCard />
 
       <Dialog
         open={pauseOpen}
