@@ -8,10 +8,8 @@ Produces the global answer-style example and the shorter S2S example. The
 
 from __future__ import annotations
 
-import os
-
 from src.prompts.locales import localized as _localized
-from src.prompts.locales import normalize_locale, normalize_locale as _locale
+from src.prompts.locales import normalize_locale
 _CONTOH_DIALOG: dict[str, str] = {
     "id": """\
 CONTOH GAYA MENJAWAB (tiru gayanya, bukan isi kalimatnya)
@@ -64,6 +62,7 @@ CONTOH_DIALOG = _CONTOH_DIALOG["en"]
 
 
 def contoh_dialog(locale: str = "en") -> str:
+    """Full answer-style example; ``locale`` selects English or Indonesian."""
     return _localized(_CONTOH_DIALOG, locale)
 
 # HUM-08R (§6.4 anggaran + §6.2 penutup): contoh dialog varian S2S yang lebih
@@ -125,6 +124,7 @@ CONTOH_DIALOG_S2S = _CONTOH_DIALOG_S2S["en"]
 
 
 def contoh_dialog_s2s(locale: str = "en") -> str:
+    """Short S2S answer-style example; ``locale`` selects the language."""
     return _localized(_CONTOH_DIALOG_S2S, locale)
 
 

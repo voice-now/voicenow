@@ -11,8 +11,6 @@ S2S variant, number reading and the language rule. Inputs that change output:
 
 from __future__ import annotations
 
-import os
-
 from src.prompts import knowledge
 from src.prompts.blocks.address import _ADDRESS_EN, _address_or_default, address_block
 from src.prompts.blocks.kb_identity import _kb_address
@@ -146,6 +144,7 @@ IF THE CALLER ASKS "are you a robot?"
 
 
 def situasi_rules(address: str | None = "kak", locale: str = "en") -> str:
+    """Special-situation guardrails for the ``address`` register and ``locale``."""
     loc = _locale(locale)
     s = address_block(address, loc)
     return _SITUASI_BODY[loc].format(repair=s["repair"], robot=s["robot"])
@@ -173,6 +172,7 @@ MARKUP_RULES = _MARKUP_RULES["en"]
 
 
 def markup_rules(locale: str = "en") -> str:
+    """TTS pause/sound-tag rule block in ``locale``."""
     return _localized(_MARKUP_RULES, locale)
 
 _ANGKA_RULES: dict[str, str] = {
@@ -201,6 +201,7 @@ ANGKA_RULES = _ANGKA_RULES["en"]
 
 
 def angka_rules(locale: str = "en") -> str:
+    """Full number-reading rules in ``locale`` (legacy variant)."""
     return _localized(_ANGKA_RULES, locale)
 
 
@@ -367,6 +368,7 @@ ATURAN_TOOL_S2S = _ATURAN_TOOL_S2S["en"]
 
 
 def aturan_tool_s2s(locale: str = "en") -> str:
+    """Short S2S tool rules (ack allowed while searching) in ``locale``."""
     return _localized(_ATURAN_TOOL_S2S, locale)
 
 # Angka ringkas untuk S2S (aturan legacy penuh tetap di ANGKA_RULES).
@@ -387,6 +389,7 @@ ANGKA_RULES_S2S = _ANGKA_RULES_S2S["en"]
 
 
 def angka_rules_s2s(locale: str = "en") -> str:
+    """Compact S2S number-reading rules in ``locale``."""
     return _localized(_ANGKA_RULES_S2S, locale)
 
 # Task 9 (G-12 sisa): repair mini S2S-only — SITUASI legacy tak muat di

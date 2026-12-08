@@ -49,7 +49,7 @@ def apply_agent_name(text, agent_name: str):
         return text
     nama = str(agent_name or "").strip()
     if not nama:
-        from src.prompts.templates import voice_agent_name
+        from src.prompts.blocks.persona import voice_agent_name
 
         nama = voice_agent_name()
     return text.replace(AGENT_NAME_TOKEN, nama)
@@ -98,7 +98,7 @@ _FROM = {"id": "dari", "en": "from"}
 
 def _loc(locale: str | None) -> str:
     """Unknown/None locale → ``en`` (English is the default prompt language)."""
-    return locale if locale in ("en", "id") else "en"
+    return normalize_locale(locale)
 
 
 def _greeting_now(tz):
@@ -130,7 +130,7 @@ def default_greeting(
     """
     from zoneinfo import ZoneInfo
 
-    from src.prompts.templates import agent_name_for_voice
+    from src.prompts.blocks.persona import agent_name_for_voice
     loc = _loc(locale)
     tz = ZoneInfo(os.environ.get("AGENT_TZ", "Asia/Makassar"))
     salam = time_salutation(_greeting_now(tz), loc).lower()
@@ -168,7 +168,7 @@ def greeting_variants_for_identity(
     g = str(explicit or "").strip()
     if g:
         return [g]
-    from src.prompts.templates import agent_name_for_voice
+    from src.prompts.blocks.persona import agent_name_for_voice
     nama = agent_name_for_voice(agent_name, business_name)
     bisnis = business_name_for_speech(business_name) or nama
     bait = _REGISTER_BAIT[_address_reg_or_default(register)][loc]
@@ -247,7 +247,7 @@ def build_tenant_greeting(
     (`agent_name_for_voice`: nama bisnis/"Asisten"/kosong → OMNI_AGENT_NAME,
     default Rizky).
     """
-    from src.prompts.templates import agent_name_for_voice
+    from src.prompts.blocks.persona import agent_name_for_voice
     cfg = agent_config if isinstance(agent_config, dict) else {}
     business_name = str(tenant_name or "").strip()
     # Nama ucap = nama yang cocok suara (persona dihormati bila ada namanya).
@@ -275,7 +275,7 @@ def greeting_from_kb_identity(locale: str = "en") -> str | None:
     try:
         from src.prompts.knowledge import identity
 
-        from src.prompts.templates import agent_name_for_voice
+        from src.prompts.blocks.persona import agent_name_for_voice
         ident = identity() or {}
         business_name = str(ident.get("name") or "").strip()
         raw_name = str(ident.get("agent_name") or "").strip()

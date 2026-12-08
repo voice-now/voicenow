@@ -2,8 +2,8 @@
 
 Historically this file held every raw template and builder. The text now lives
 in :mod:`src.prompts.blocks` (one module per block family) and in
-:mod:`src.prompts.locales` (locale selection); every name that callers import
-from ``src.prompts.templates`` is re-exported here unchanged.
+:mod:`src.prompts.locales` (locale selection); the public names that callers
+import from ``src.prompts.templates`` are re-exported here unchanged.
 
 Each builder's docstring in the owning block states what it produces and which
 inputs change the output.
@@ -14,31 +14,16 @@ from __future__ import annotations
 from src.prompts.blocks.address import (
     ADDRESS_REGISTERS,
     PERSONALITY_BLOCKS,
-    _ADDRESS,
-    _ADDRESS_EN,
-    _PERSONALITY_BLOCKS_ALT,
-    _VARIANTS,
-    _VARIANTS_EN,
-    _address_or_default,
     address_block,
     address_en,
     closing_variant,
     personality_block,
     pick_variant,
 )
-from src.prompts.blocks.capture import (
-    _KONFIRMASI_LEGACY_ASK,
-    _KONFIRMASI_LEGACY_HEAD,
-    _KONFIRMASI_S2S_ASK,
-    _KONFIRMASI_S2S_HEAD,
-    capture_followup_enabled,
-    konfirmasi_rules,
-)
+from src.prompts.blocks.capture import capture_followup_enabled, konfirmasi_rules
 from src.prompts.blocks.examples import (
     CONTOH_DIALOG,
     CONTOH_DIALOG_S2S,
-    _CONTOH_DIALOG,
-    _CONTOH_DIALOG_S2S,
     contoh_dialog,
     contoh_dialog_s2s,
 )
@@ -46,8 +31,6 @@ from src.prompts.blocks.persona import (
     DEFAULT_VOICE_AGENT_NAME,
     PERSONA_TEMPLATE,
     STAFF_PERSONA_S2S,
-    _PERSONA_TEMPLATE,
-    _STAFF_PERSONA_S2S,
     agent_name_for_voice,
     persona_template,
     staff_persona_s2s,
@@ -61,21 +44,6 @@ from src.prompts.blocks.speech import (
     BAHASA_RULES,
     BAHASA_RULES_S2S,
     PANDUAN_SUARA_S2S,
-    _ANGKA_RULES,
-    _ANGKA_RULES_S2S,
-    _ATURAN_TOOL_S2S,
-    _BAHASA_RULES,
-    _BAHASA_RULES_S2S,
-    _BICARA_BODY,
-    _MARKUP_RULES,
-    _PANDUAN_SUARA_S2S,
-    _PAREN_RULE,
-    _SAPAAN_S2S,
-    _SITUASI_BODY,
-    _SITUASI_MINI_S2S,
-    _TAG_RULE,
-    _TTS_BLOCK,
-    _VERBOSITY_S2S,
     angka_rules,
     angka_rules_s2s,
     aturan_tool_s2s,
@@ -92,15 +60,14 @@ from src.prompts.blocks.tools import (
     compact_tools_for_s2s,
     tool_desc_s2s,
 )
-from src.prompts.locales import LOCALES, localized as _localized, normalize_locale
-from src.prompts.locales import normalize_locale as _locale
+from src.prompts.locales import LOCALES, normalize_locale
 
 # Register-"kak" constants: raw consumers (tenant prompt, preview) rely on the
 # exact pre-refactor text, so they are computed from the same builders.
 BICARA_RULES = bicara_rules("kak")
 SITUASI_RULES = situasi_rules("kak")
 KONFIRMASI_RULES = konfirmasi_rules("kak")
-MARKUP_RULES = _MARKUP_RULES["en"]
+MARKUP_RULES = markup_rules("en")
 
 __all__ = [
     "LOCALES",

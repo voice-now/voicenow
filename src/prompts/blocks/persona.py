@@ -75,6 +75,7 @@ STAFF_PERSONA_S2S = _STAFF_PERSONA_S2S["en"]
 
 
 def staff_persona_s2s(locale: str = "en") -> str:
+    """Staff-shape persona template for the S2S variant in ``locale``."""
     return _localized(_STAFF_PERSONA_S2S, locale)
 
 

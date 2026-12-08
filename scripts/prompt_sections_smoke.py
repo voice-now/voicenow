@@ -11,8 +11,12 @@ the live KB rendering; failures print the offending prompt prefix.
 
 from __future__ import annotations
 
-from src.prompts.knowledge import load_yaml
-from src.prompts.sections import _kb_address, _render_waktu, build_system_prompt
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from src.prompts.sections import _kb_address, _render_waktu, build_system_prompt  # noqa: E402
 
 
 def main() -> None:

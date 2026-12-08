@@ -10,8 +10,6 @@ the deterministic closing-variant picker. Inputs that change output are
 
 from __future__ import annotations
 
-import os
-
 from src.prompts.locales import localized as _localized
 from src.prompts.locales import normalize_locale as _locale
 
@@ -229,6 +227,7 @@ _ADDRESS_EN: dict[str, dict[str, str]] = {
 
 
 def address_en(register: str | None = None) -> dict[str, str]:
+    """English register rows; an unknown register falls back to ``profesional``."""
     reg = register if register in _ADDRESS_EN else "profesional"
     return _ADDRESS_EN[reg]
 
@@ -289,6 +288,11 @@ def pick_variant(key: str, call_id: str | None = None, locale: str = "en") -> st
 def closing_variant(
     kind: str, register: str | None = "kak", call_id: str | None = None, locale: str = "en",
 ) -> str:
+    """Canonical closing line, or a deterministic paraphrase when ``call_id`` is set.
+
+    Only ``catat``/``unknown``/``staf`` have paraphrases; an unknown kind falls
+    back to the professional register's ``unknown`` line.
+    """
     # NFX-05-FIX: satu-satunya pemakaian pick_variant di jalur produksi.
     # Tanpa call_id → kanonis (golden aman).
     loc = _locale(locale)

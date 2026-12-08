@@ -9,8 +9,6 @@ parameters dropped). Inputs that change output: the incoming tool list and the
 
 from __future__ import annotations
 
-import os
-
 from src.prompts.blocks.speech import aturan_tool_s2s
 from src.prompts.locales import localized as _localized
 from src.prompts.locales import normalize_locale, normalize_locale as _locale
@@ -48,6 +46,7 @@ TOOL_PARAM_DROP_S2S: dict[str, tuple[str, ...]] = {
 
 
 def tool_desc_s2s(name: str, locale: str = "en") -> str | None:
+    """Short description for ``name``, or ``None`` when the tool has no override."""
     table = TOOL_DESC_S2S.get(name)
     return _localized(table, locale) if table else None
 

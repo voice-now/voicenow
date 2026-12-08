@@ -22,7 +22,6 @@ import hashlib
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 EXAMPLE_KB = REPO_ROOT / "data" / "knowledge.example.yaml"
