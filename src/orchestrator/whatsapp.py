@@ -530,7 +530,7 @@ async def reply(
 
     from src.meta_runtime import conversation_for
 
-    conversation = conversation_for(event.sender)
+    conversation = conversation_for(event.sender, channel=event.channel)
     if voice_in:
         # Text messages already went through booking_reply in meta_runtime; a transcript has not.
         try:

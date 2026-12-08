@@ -202,6 +202,9 @@ services:
     depends_on:
       db-init:
         condition: service_completed_successfully
+    volumes:
+      # Consent activation journal (outside the database, survives restarts).
+      - api-state:/app/cache
     environment:
       APP_ENV: ${APP_ENV:-development}
       AGENT_TZ: ${AGENT_TZ:-UTC}
@@ -224,9 +227,22 @@ services:
       META_BYO_ENABLED: ${META_BYO_ENABLED:-1}
       META_TOKEN_ENCRYPTION_KEY: ${META_TOKEN_ENCRYPTION_KEY:-}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      # First-party web chat: public widget + dashboard console. The default
+      # single-business site uses WEB_PORT for its local origin allow-list.
+      WEB_PORT: ${WEB_PORT:-3001}
+      WEBCHAT_SITE_KEY: ${WEBCHAT_SITE_KEY:-site-local}
+      WEBCHAT_ALLOWED_ORIGINS: ${WEBCHAT_ALLOWED_ORIGINS:-}
+      WEBCHAT_TENANT_ID: ${WEBCHAT_TENANT_ID:-}
+      WEBCHAT_DISPLAY_NAME: ${WEBCHAT_DISPLAY_NAME:-}
+      WEBCHAT_GREETING: ${WEBCHAT_GREETING:-}
+      WEBCHAT_SITES: ${WEBCHAT_SITES:-}
+      WEBCHAT_MAX_MESSAGE_CHARS: ${WEBCHAT_MAX_MESSAGE_CHARS:-2000}
+      WEBCHAT_RATE_LIMIT_PER_MINUTE: ${WEBCHAT_RATE_LIMIT_PER_MINUTE:-20}
+      WEBCHAT_RATE_LIMIT_PER_IP_PER_MINUTE: ${WEBCHAT_RATE_LIMIT_PER_IP_PER_MINUTE:-60}
       LLM_BASE_URL: ${LLM_BASE_URL:-}
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-}
+      DEMO_KNOWLEDGE_PATH: ${DEMO_KNOWLEDGE_PATH:-}
       LLM_MAX_TOKENS: ${LLM_MAX_TOKENS:-240}
       LLM_READ_TIMEOUT_S: ${LLM_READ_TIMEOUT_S:-8}
       STT_BASE_URL: ${STT_BASE_URL:-}
@@ -283,3 +299,4 @@ services:
 
 volumes:
   db-data:
+  api-state:

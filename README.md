@@ -32,7 +32,7 @@ environment variable or a small class.
 
 | Capability | What ships |
 | --- | --- |
-| **Omnichannel inbox** | WhatsApp / Messenger / Instagram / TikTok channel bindings, shared Human Inbox, ticket promises and handoff, consent evidence |
+| **Omnichannel inbox** | First-party web chat plus WhatsApp / Messenger / Instagram / TikTok channel bindings, shared Human Inbox, ticket promises and handoff, consent evidence |
 | **Voice notes** | STT → agent turn → TTS pipeline for WhatsApp audio messages, with a typed degraded path that routes audio to the inbox instead of guessing |
 | **Meta onboarding** | Self-hosted *bring your own* Meta app wizard (App ID, WABA ID, Phone Number ID, System User token). No Meta Tech Provider approval needed |
 | **Agent configuration** | Versioned prompts, knowledge base (RAG with pgvector), flows/automations, tools, and usage metering |
@@ -196,6 +196,51 @@ comparison and the [launch pack](docs/launch/README.md) for release materials.
 5. **Send a test message** to the bound WhatsApp number. Voice notes are
    transcribed, answered by the agent, and (when TTS is configured) answered with
    a voice note. Everything is visible in the Human Inbox.
+
+## Web chat (no third-party account)
+
+The first-party web chat channel proves the whole pipeline — inbound message,
+usage/consent gate, agent flow and knowledge base, Human Inbox, and staff
+handoff — without a Meta account:
+
+1. Copy `data/knowledge.example.yaml` to `data/knowledge.yaml` (optional) and
+   configure an OpenAI-compatible model (`LLM_BASE_URL`, `LLM_API_KEY`,
+   `LLM_MODEL`). Without a model the visitor gets a neutral message and the
+   thread lands in the inbox with `ai_seam_unavailable` as the handoff reason.
+2. Start the stack and sign in. Open **`/console`** for the web chat console:
+   it sends a visitor message, shows the streamed reply, shows the inbox thread
+   with `customer` / `ai` / `human` sender labels, and lets staff take over and
+   reply. Replies are delivered to the visitor over a server-sent-events stream.
+3. Open **`/webchat-demo.html`** to test the embeddable widget. To embed it on
+   another site, add that origin to the allow-list and copy the snippet:
+
+   ```html
+   <script src="https://your-app.example.com/webchat.js"
+           data-site-key="site-local" defer></script>
+   ```
+
+Configuration lives in the environment (see `.env.example`):
+
+- `WEBCHAT_SITE_KEY` — one public site key (default `site-local`).
+- `WEBCHAT_ALLOWED_ORIGINS` — comma-separated origins for that site; the
+  default is the local dashboard origin.
+- `WEBCHAT_TENANT_ID` — tenant for the site; empty means the first active
+  tenant, which is the right default for a single-business install.
+- `WEBCHAT_SITES` — JSON object when one install serves several sites, each
+  with its own origins and tenant.
+- `WEBCHAT_MAX_MESSAGE_CHARS`, `WEBCHAT_RATE_LIMIT_PER_MINUTE`,
+  `WEBCHAT_RATE_LIMIT_PER_IP_PER_MINUTE` — limits enforced by the public
+  endpoint before any database work.
+
+The public endpoints (`POST /api/webchat/message`, `GET /api/webchat/stream`,
+`GET /api/webchat/config`) verify the site key and the request origin against
+the site allow-list, deduplicate by client message id, and never return a tenant
+id or an internal error. Staff actions use the existing Human Inbox routes with
+`channel=webchat`.
+
+The SSE broker and the rate limiter are in-process, which matches the Compose
+stack's single API worker. A horizontally scaled deployment needs a shared bus
+and limiter (for example Redis) in front of these routes.
 
 ## Offline AI with `--profile local`
 

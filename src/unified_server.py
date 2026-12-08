@@ -33,6 +33,8 @@ from src.unified_server_promise_routes import maintain_promises, router as promi
 from src.ticket_promises import PromiseError
 from src.unified_server_template_routes import router as message_templates_router
 from src.unified_server_inbox_routes import router as inbox_router
+from src.unified_server_webchat_routes import WebchatCorsMiddleware
+from src.unified_server_webchat_routes import router as webchat_router
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
@@ -99,6 +101,12 @@ _EXEMPT = {
     "/api/policy",
     "/api/internal/events",
     "/api/meta/webhook",
+    # Public web chat: the visitor is anonymous. Each route verifies the site
+    # key and the request origin against that site's allow-list itself, and the
+    # response never names a tenant.
+    "/api/webchat/message",
+    "/api/webchat/stream",
+    "/api/webchat/config",
 }
 
 
@@ -149,6 +157,7 @@ app.include_router(tickets_router)
 app.include_router(promises_router)
 app.include_router(message_templates_router)
 app.include_router(inbox_router)
+app.include_router(webchat_router)
 app.include_router(knowledge_router)
 app.include_router(ops_router)
 app.include_router(rag_router)
@@ -275,6 +284,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+# Outermost: embed sites are configured at runtime, so their preflight cannot
+# be answered by the static CORS list above.
+app.add_middleware(WebchatCorsMiddleware)
 
 
 @app.get("/reservations")
