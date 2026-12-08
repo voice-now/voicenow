@@ -61,6 +61,11 @@ export const authEn = {
     termsAfter: '.',
     termsRequired: 'Tick the Terms of Service and Privacy Policy agreement before creating an account.',
     haveAccount: 'Already have an account? Sign in',
+    closedTitle: 'Sign-up is closed on this install',
+    closedBody: 'This install already has its one business. Ask the owner to send you an invitation link from the dashboard, then open that link to join as staff.',
+    closedDisabledBody: 'Public sign-up is disabled on this install. Ask the business owner for an invitation link.',
+    staffNote: 'This install already has its one business. Your new account will join as staff.',
+    inviteNote: 'You are accepting an invitation. Create an account with the invited email address.',
   },
   forgot: {
     title: 'Forgot your password?',

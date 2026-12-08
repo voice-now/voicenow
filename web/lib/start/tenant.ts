@@ -93,11 +93,30 @@ export async function saveBusinessBasics(input: {
     workflow_template: TEMPLATE_BY_VERTICAL[vertical] ?? 'kustom',
   };
 
-  if (input.existing?.id) {
+  // Single-business install: the tenant is claimed at signup, so onboarding
+  // edits the one business instead of creating another. When the install
+  // policy refuses the account we surface a typed error to the page.
+  let existingId = input.existing?.id;
+  if (!existingId) {
+    const { ensureInstallIdentity, InstallBlockedError } = await import('@/lib/install');
+    const ensured = await ensureInstallIdentity();
+    if (ensured && ['refused', 'disabled', 'needs_email'].includes(ensured.status)) {
+      const code = ensured.status === 'disabled'
+        ? 'signup_disabled'
+        : ensured.status === 'refused'
+          ? 'install_claimed'
+          : 'email_not_verified';
+      throw new InstallBlockedError(ensured.status, code, ensured.message ?? 'install-refused');
+    }
+    const claimed = await loadMyTenant(session.user.id).catch(() => null);
+    existingId = claimed?.id;
+  }
+
+  if (existingId) {
     const { data: fresh, error: fetchErr } = await supabase
       .from('tenants')
       .select('*')
-      .eq('id', input.existing.id)
+      .eq('id', existingId)
       .single();
     if (fetchErr) throw fetchErr;
     if (!fresh) throw new Error('tenant-not-found');
@@ -111,7 +130,7 @@ export async function saveBusinessBasics(input: {
         agent_config: agentConfig,
         updated_at: new Date().toISOString(),
       })
-      .eq('id', input.existing.id)
+      .eq('id', existingId)
       .select('id, name, vertical, status, agent_config')
       .single();
     if (error) throw error;

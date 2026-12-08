@@ -1,6 +1,7 @@
 'use client';
 import { getSupabase } from '@/lib/supabase';
 import { hasCompletedStart, loadMyTenant } from '@/lib/start/tenant';
+import { ensureInstallIdentity, signOutLocally } from '@/lib/install';
 
 /** Tujuan setelah login, signup, atau callback, berdasarkan peran dan data onboarding. */
 export async function resolvePostAuthPath(): Promise<string | null> {
@@ -21,6 +22,21 @@ export async function resolvePostAuthPath(): Promise<string | null> {
     .eq('id', session.user.id)
     .single();
   if (prof?.role === 'admin') return '/admin';
+
+  // Single-business install: claim the one business on the first authenticated
+  // landing, or apply the operator's signup policy (staff / refusal / disabled).
+  // Idempotent, so every post-auth entry point can call it.
+  const ensured = await ensureInstallIdentity();
+  if (ensured && ['refused', 'disabled', 'needs_email'].includes(ensured.status)) {
+    await signOutLocally();
+    const code = ensured.status === 'disabled'
+      ? 'signup_disabled'
+      : ensured.status === 'refused'
+        ? 'install_claimed'
+        : 'email_not_verified';
+    return `/signup?error=${code}`;
+  }
+
   const ownerId = session.user.id;
   try {
     const tenant = await loadMyTenant(ownerId);

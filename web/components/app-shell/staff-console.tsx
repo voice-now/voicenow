@@ -11,7 +11,9 @@ export function StaffConsole({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { locale } = useT();
   const en = locale === 'en';
-  const allowed = ['/reservations', '/inbox', '/tickets', '/operations'].includes(path);
+  // /dashboard is allowed so staff can see which one business they belong to;
+  // the page itself renders the staff view, not owner administration.
+  const allowed = ['/dashboard', '/reservations', '/inbox', '/tickets', '/operations'].includes(path);
   useEffect(() => {
     if (!allowed) router.replace('/reservations');
   }, [allowed, router]);
@@ -21,6 +23,7 @@ export function StaffConsole({ children }: { children: React.ReactNode }) {
         <nav className="mx-auto flex max-w-6xl items-center gap-5 px-4 py-3" aria-label={en ? 'Staff workspace' : 'Ruang kerja staf'}>
           <Link className="py-2 font-medium" aria-current={path === '/reservations' ? 'page' : undefined} href="/reservations">{en ? 'Requests' : 'Permintaan'}</Link>
           <Link className="py-2 font-medium" aria-current={path === '/inbox' ? 'page' : undefined} href="/inbox">Inbox</Link>
+          <Link className="py-2 font-medium" aria-current={path === '/dashboard' ? 'page' : undefined} href="/dashboard">{en ? 'My business' : 'Bisnis saya'}</Link>
           <button className="ml-auto min-h-11 underline" onClick={async () => {
             const { error } = await getSupabase().auth.signOut();
             if (!error) router.replace('/login');

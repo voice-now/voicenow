@@ -54,6 +54,13 @@ export type AuthDict = {
     termsAfter: string;
     termsRequired: string;
     haveAccount: string;
+    /** Install sudah punya bisnis: pendaftaran publik ditutup. */
+    closedTitle: string;
+    closedBody: string;
+    closedDisabledBody: string;
+    /** Mode staf/undangan: jelaskan tujuan akun baru. */
+    staffNote: string;
+    inviteNote: string;
   };
   forgot: {
     title: string;
@@ -157,6 +164,11 @@ export const authId: AuthDict = {
     termsAfter: '.',
     termsRequired: 'Centang persetujuan Syarat Layanan dan Kebijakan Privasi sebelum membuat akun.',
     haveAccount: 'Sudah punya akun? Masuk',
+    closedTitle: 'Pendaftaran ditutup di instalasi ini',
+    closedBody: 'Instalasi ini sudah memiliki satu bisnis. Minta pemilik mengirim tautan undangan dari dasbor, lalu buka tautan itu untuk bergabung sebagai staf.',
+    closedDisabledBody: 'Pendaftaran publik dinonaktifkan di instalasi ini. Minta tautan undangan dari pemilik bisnis.',
+    staffNote: 'Instalasi ini sudah memiliki satu bisnis. Akun baru Anda akan bergabung sebagai staf.',
+    inviteNote: 'Anda menerima undangan. Buat akun dengan alamat email yang diundang.',
   },
   forgot: {
     title: 'Lupa kata sandi?',
