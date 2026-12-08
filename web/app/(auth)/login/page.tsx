@@ -1,14 +1,12 @@
 'use client';
-import { usePrelaunch } from '@/components/prelaunch-state';
 import { useState } from 'react';
-import { ComingSoon } from '@/components/marketing/prelaunch';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { CircleAlert } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
-import { AuthAside, AuthBrand, AuthSocialButtons } from '@/components/auth/auth-brand';
+import { AuthAside, AuthBrand, AuthSocialButtons, GOOGLE_OAUTH_ENABLED } from '@/components/auth/auth-brand';
 import { focusFirstField, FieldError } from '@/components/ui/field-error';
 import { getSupabase } from '@/lib/supabase';
 import { useReverseAuthGate } from '@/components/auth/auth-gate';
@@ -21,20 +19,13 @@ import { resolvePostAuthPath } from '@/lib/post-auth-routing';
 // Alur auth identik dengan sebelumnya (signInWithPassword → redirect role).
 
 export default function LoginPage() {
-  const prelaunch = usePrelaunch();
-  const [existing, setExisting] = useState(false);
-  if (prelaunch && !existing) return <ComingSoon existingAccess={() => setExisting(true)} />;
   return <ExistingLogin />;
 }
 
 function ExistingLogin() {
-  const prelaunch = usePrelaunch();
   const router = useRouter();
-  const { t, locale } = useT();
+  const { t } = useT();
   const tl = t.auth.login;
-  const prelaunchFeatures = locale === 'en'
-    ? ['The voice demo remains available.', 'Registration and customer trials are not open yet.', 'This sign-in is for existing accounts.']
-    : ['Demo suara tetap dapat dicoba.', 'Pendaftaran dan trial pelanggan belum dibuka.', 'Jalur masuk ini untuk akun yang sudah ada.'];
   const checking = useReverseAuthGate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -89,9 +80,9 @@ function ExistingLogin() {
       <AuthAside
         ariaLabel={tl.asideLabel}
         tagline={t.auth.brand.tagline}
-        headline={prelaunch ? (locale === 'en' ? 'Voice Now is being prepared.' : 'Voice Now sedang disiapkan.') : tl.quote}
-        features={prelaunch ? prelaunchFeatures : tl.features}
-        footnote={prelaunch ? (locale === 'en' ? 'Coming Soon' : 'Segera Hadir') : tl.trust}
+        headline={tl.quote}
+        features={tl.features}
+        footnote={tl.trust}
       />
 
       <main className="flex min-h-dvh bg-background px-4 py-8 sm:px-8 sm:py-12">
@@ -103,10 +94,11 @@ function ExistingLogin() {
           <div className="rounded-xl border bg-card p-6 shadow-sm sm:p-8">
             <h1 className="text-2xl font-semibold leading-tight tracking-tight">{tl.title}</h1>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{tl.subtitle}</p>
-            {prelaunch && <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{locale === 'en' ? 'Sign in with an existing account. New accounts are not open yet.' : 'Masuk dengan akun yang sudah ada. Akun baru belum dibuka.'}</p>}
-            <div className="mt-7">
-              <AuthSocialButtons mode="login" />
-            </div>
+            {GOOGLE_OAUTH_ENABLED && (
+              <div className="mt-7">
+                <AuthSocialButtons mode="login" />
+              </div>
+            )}
             <form onSubmit={onSubmit} noValidate className="space-y-5">
               <div className="space-y-2.5">
                 <Label htmlFor="email">{tl.emailLabel} <span className="text-destructive" aria-hidden>*</span></Label>
@@ -122,7 +114,7 @@ function ExistingLogin() {
               <Button type="submit" className="h-11 w-full text-sm font-semibold" disabled={loading}>{loading ? tl.processing : tl.submit}</Button>
               <div className="flex min-h-[44px] flex-wrap items-center justify-center gap-x-5 gap-y-1 text-sm">
                 <Link href="/forgot-password" className="font-medium text-primary hover:underline" data-testid="forgot-password-link">{tl.forgot}</Link>
-                {!prelaunch && <Link href="/signup" className="font-medium text-primary hover:underline">{tl.noAccount}</Link>}
+                <Link href="/signup" className="font-medium text-primary hover:underline">{tl.noAccount}</Link>
                 <button type="button" onClick={async()=>{ await getSupabase().auth.signOut({ scope: 'local' }); location.reload(); }} className="min-h-[44px] text-muted-foreground hover:underline">{t.common.shell.logout}</button>
               </div>
             </form>

@@ -21,7 +21,7 @@ export type UseCaseSlug = keyof Dictionary['useCase']['pages'];
 const TRIAL_LINK = 'inline-flex min-h-11 items-center rounded-md font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 /**
- * LANDING-V3-T3 (D-20): halaman tujuan outreach per industri. Demo dimulai di sini
+ * LANDING-V3-T3 (D-20): halaman tujuan per industri. Demo dimulai di sini
  * (konteks use-case: agen langsung menawarkan main peran), bukti = rekaman + contoh
  * ringkasan industri ini, tanpa panel konfigurasi teknis.
  */

@@ -25,8 +25,7 @@ export type ClientEvent =
   // LANDING-V3-T1: jangkauan section beranda dan bukti yang disentuh pengunjung.
   | 'section_viewed'
   | 'calculator_used'
-  | 'sample_call_played'
-  | 'sales_contact_clicked';
+  | 'sample_call_played';
 
 type Props = Record<string, string | number | boolean | null | undefined>;
 
@@ -68,7 +67,6 @@ export function identifyUser(userId: string): void {
 export function resetAnalytics(): void {
   try {
     ph?.reset();
-    session()?.removeItem('vn_outreach_visit_v1');
     identified = null;
     session()?.removeItem(DEMO_FLAG);
     session()?.removeItem(LANDING_FLAG);
@@ -149,12 +147,6 @@ export function installCtaTracking(): void {
         const tagged = a.closest('[data-cta-section]')?.getAttribute('data-cta-section');
         const box = tagged ? null : a.closest('nav,header,footer,section[id]');
         const section = (tagged || (box ? box.id || box.tagName.toLowerCase() : '')).slice(0, 40) || null;
-        // Kontak sales lewat WhatsApp (Enterprise, bantuan) = lead, bukan trial.
-        if (u.hostname === 'wa.me') {
-          if (a.hasAttribute('data-launch-notice')) return;
-          track('sales_contact_clicked', { channel: 'whatsapp', cta_section: section });
-          return;
-        }
         if (!isSignup(u)) return;
         trialStart('link', u, section);
       } catch {}

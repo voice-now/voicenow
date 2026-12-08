@@ -6,6 +6,13 @@ import { Button } from '@/components/ui/button';
 import { getSupabase } from '@/lib/supabase';
 import { useT } from '@/lib/i18n/use-t';
 
+/**
+ * The Google provider lives in the deployment's own Supabase (GoTrue) config.
+ * A self-hoster without those credentials would only get a button that fails
+ * after the redirect, so it stays hidden unless this flag is set at build time.
+ */
+export const GOOGLE_OAUTH_ENABLED = process.env.NEXT_PUBLIC_GOOGLE_OAUTH_ENABLED === '1';
+
 function GoogleMark() {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden>
@@ -108,6 +115,8 @@ export function AuthSocialButtons({ mode, disabled = false }: { mode: 'login' | 
       setLoading(false);
     }
   }
+
+  if (!GOOGLE_OAUTH_ENABLED) return null;
 
   return (
     <div>
