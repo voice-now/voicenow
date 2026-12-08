@@ -1,8 +1,8 @@
-"""Read AI Inbox entitlement for the self-hosted core.
+"""Read AI Inbox access for the self-hosted core.
 
 There is no commercial snapshot in the open-source core: any existing, non
-deleted tenant owns its Human Inbox. The credit gate independently checks usage,
-so this module only answers "does this tenant exist and is it live?".
+deleted tenant owns its Human Inbox. The usage gate independently checks the
+limit, so this module only answers "does this tenant exist and is it live?".
 """
 from __future__ import annotations
 
@@ -27,8 +27,7 @@ def entitlement(*, tenant_id: str) -> dict:
     """Read the tenant state in one query; unknown/deleted tenants are refused."""
     tenant = _uuid(tenant_id)
     sql = ('SELECT json_build_object('
-           "'entitled', (t.status <> 'deleted'), "
-           "'plan_code', NULL)::text "
+           "'entitled', (t.status <> 'deleted'))::text "
            f"FROM public.tenants t WHERE t.id = '{tenant}'::uuid")
     try:
         result = json.loads(db.psql_service(sql).strip())
@@ -36,8 +35,7 @@ def entitlement(*, tenant_id: str) -> dict:
         raise
     except Exception as exc:
         raise EntitlementUnavailable('entitlement unavailable') from exc
-    if (not isinstance(result, dict) or not isinstance(result.get('entitled'), bool)
-            or not isinstance(result.get('plan_code'), (str, type(None)))):
+    if not isinstance(result, dict) or not isinstance(result.get('entitled'), bool):
         raise EntitlementUnavailable('unexpected entitlement response')
     return result
 

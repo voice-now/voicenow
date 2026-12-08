@@ -6,7 +6,7 @@ di-polling. Payload ditandatangani diverifikasi router, lalu:
 1. resolve tenant dari ``phone_number_id`` (satu tenant per nomor);
 2. adapter WhatsApp menormalkan payload (pesan/status/panggilan + field
    Coexistence yang masih menunggu izin Meta);
-3. event diproses :func:`src.meta_runtime.process_events` (gate kredit →
+3. event diproses :func:`src.meta_runtime.process_events` (gate usage →
    ElevenLabs atau Human Inbox);
 4. field yang belum boleh diproses dicatat sebagai bukti "menunggu izin" di
    ``meta_channel_events`` (kind ``sync``) supaya owner melihat statusnya.

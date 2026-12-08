@@ -2,7 +2,7 @@
 
 Semua struktur di sini bersifat *frozen contract*: sub-sistem boleh menambah
 fungsi pembantu, tetapi nama field/semantik tidak boleh berubah tanpa
-menyelaraskan seluruh lapisan (ElevenLabs adapter, ChannelAdapter, Credit Ledger,
+menyelaraskan seluruh lapisan (ElevenLabs adapter, ChannelAdapter, usage ledger,
 dan UI). Lihat [D-24](../../docs/01-context-and-decisions.md) dan
 [kebijakan komersial](../../docs/11-commercial-plan.md).
 """
@@ -19,8 +19,6 @@ from src.contracts.d24 import (
     LLM_PRESETS,
     MANAGED_TOOL_KINDS,
     PROCEDURE_MAX_STEPS,
-    TESTING_CREDIT_FEE,
-    TESTING_QUOTA_D24,
     TOOL_WEBHOOK_TIMEOUT_S,
     TTS_STYLE_PRESETS,
     WORKFLOW_MAX_EDGES,
@@ -58,14 +56,12 @@ from src.contracts.d24 import (
     ChannelCapability,
     ChannelInboundEvent,
     ChannelKind,
-    CreditKind,
-    CreditLedgerDelta,
     DataCollectionField,
     ElevenLabsAgentConfig,
     InboundKind,
     MediaRef,
     PostCallReport,
-    QuotaState,
+    UsageState,
     privacy_v17,
 )
 
@@ -81,8 +77,6 @@ __all__ = [
     "LLM_PRESETS",
     "MANAGED_TOOL_KINDS",
     "PROCEDURE_MAX_STEPS",
-    "TESTING_CREDIT_FEE",
-    "TESTING_QUOTA_D24",
     "TOOL_WEBHOOK_TIMEOUT_S",
     "TTS_STYLE_PRESETS",
     "WORKFLOW_MAX_EDGES",
@@ -120,13 +114,11 @@ __all__ = [
     "ChannelCapability",
     "ChannelInboundEvent",
     "ChannelKind",
-    "CreditKind",
-    "CreditLedgerDelta",
     "DataCollectionField",
     "ElevenLabsAgentConfig",
     "InboundKind",
     "MediaRef",
     "PostCallReport",
-    "QuotaState",
+    "UsageState",
     "privacy_v17",
 ]

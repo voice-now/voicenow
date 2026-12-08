@@ -8,7 +8,7 @@ Supabase dan semua pengiriman keluar lewat
 Perilaku kunci:
 
 * Idempotensi pesan masuk: ``unique (tenant_id, channel, idempotency_key)`` —
-  retry webhook tidak menggandakan baris (dan tidak menggandakan kredit chat).
+  retry webhook tidak menggandakan baris (dan tidak menggandakan baris usage).
 * Isolasi tenant: **setiap** query menyertakan ``tenant_id`` eksplisit.
 * Jendela 24 jam: staf yang membalas di luar jendela mendapat status
   ``template_required`` (bukan kegagalan senyap); pesan tidak dikirim.
@@ -17,7 +17,7 @@ Perilaku kunci:
 
 DDL tabel inbox ada di :data:`INBOX_SCHEMA_SQL`. Migrasi D-24 dimiliki sub-agen
 lain, jadi konstanta ini diekspor untuk ditempel ke
-``supabase/migrations/20261128090000_d24_pooled_credits.sql`` (lihat laporan).
+``migrations/0001_init.sql`` (lihat laporan).
 
 Bagian "kompatibilitas legacy" di bawah mempertahankan simbol yang masih
 di-import modul lain (tiket/promise/automation) tetapi **fail-closed**: jalur QR
@@ -142,7 +142,7 @@ class InboundRecord:
 def tenant_uuid(tenant_id: str) -> str:
     value = str(tenant_id or "").strip()
     if not _UUID_RE.match(value):
-        raise InboxError("tenant_id harus UUID")
+        raise InboxError("tenant_id must be a UUID")
     return str(UUID(value))
 
 
@@ -222,10 +222,10 @@ def record_inbound(
     tid = tenant_uuid(tenant_id)
     conversation = conversation_id_of(sender)
     if not conversation:
-        raise InboxError("pengirim tidak valid")
+        raise InboxError("invalid sender")
     key = str(event_id or "").strip()
     if not key:
-        raise InboxError("event_id wajib (idempotensi)")
+        raise InboxError("event_id is required (idempotency)")
     body = (text or "").strip()[:MAX_BODY] or None
     opt_out = bool(body and is_stop(body))
     media_rows = [dict(row) for row in media]
@@ -283,9 +283,9 @@ def record_outbound(
     tid = tenant_uuid(tenant_id)
     conversation = str(conversation or "").strip()
     if not conversation:
-        raise InboxError("percakapan tidak valid")
+        raise InboxError("invalid conversation")
     if status not in OUTBOUND_STATUSES:
-        raise InboxError("status pesan keluar tidak dikenal")
+        raise InboxError("unknown outbound message status")
     offer_column = ",booking_offer" if booking_offer else ""
     offer_value = "," + literal(booking_offer) if booking_offer else ""
     row = _json(
@@ -373,7 +373,7 @@ def thread(tenant_id: str, conversation: str, *, channel: str = CHANNEL) -> dict
 def has_ai_reply(tenant_id: str, inbound_event_id: str, *, channel: str = CHANNEL) -> bool:
     """True bila balasan AI untuk pesan masuk ini sudah pernah dikirim.
 
-    Mencegah retry webhook mengirim balasan (dan menagih kredit) dua kali.
+    Mencegah retry webhook mengirim balasan (dan mencatat usage) dua kali.
     """
     tid = tenant_uuid(tenant_id)
     raw = _query(
@@ -448,7 +448,7 @@ def set_mode(
 ) -> dict[str, Any]:
     """Ubah mode thread (``ai``/``human``) dan naikkan generation (fencing kirim)."""
     if mode not in ("ai", "human"):
-        raise InboxError("mode tidak dikenal")
+        raise InboxError("unknown mode")
     tid = tenant_uuid(tenant_id)
     opt_out_guard = "AND NOT opted_out" if mode == "ai" else ""
     row = _json(
@@ -465,7 +465,7 @@ def set_mode(
         None,
     )
     if not isinstance(row, dict):
-        raise InboxError("thread tidak ditemukan atau pelanggan opt-out")
+        raise InboxError("thread not found or the customer opted out")
     if actor_id:
         record_outbound(
             tid,
@@ -519,7 +519,7 @@ def set_ai_disabled(
         None,
     )
     if not isinstance(row, dict):
-        raise InboxError("thread tidak ditemukan")
+        raise InboxError("thread not found")
     return row
 
 
@@ -605,10 +605,10 @@ async def send_staff_reply(
     if not body:
         raise InboxError("pesan kosong")
     if len(body) > MAX_BODY:
-        raise InboxError("pesan terlalu panjang")
+        raise InboxError("message too long")
     key = str(idempotency_key or "").strip()
     if not key:
-        raise InboxError("idempotency_key wajib untuk balasan staf")
+        raise InboxError("idempotency_key is required for staff replies")
     prior = _existing_outbound(tid, "out:" + key, channel=channel)
     if prior:
         return {
@@ -620,7 +620,7 @@ async def send_staff_reply(
         }
     data = thread(tid, conversation, channel=channel)
     if not data:
-        raise InboxError("thread tidak ditemukan")
+        raise InboxError("thread not found")
     if data.get("opted_out"):
         record = record_outbound(
             tid,
@@ -710,7 +710,7 @@ def record_ai_reply(
     channel: str = CHANNEL,
     booking_offer: str | None = None,
 ) -> dict[str, Any]:
-    """Catat balasan AI (idempotensi mengikuti id pesan masuk → 1 kredit/balasan)."""
+    """Catat balasan AI (idempotensi mengikuti id pesan masuk → 1 unit usage/balasan)."""
     return record_outbound(
         tenant_id,
         conversation=conversation,
@@ -775,7 +775,7 @@ def admitted(title: Any, activation: dict | None) -> bool:
 
 
 def activation(tenant_id: str, *, max_age: float = 45.0, wait: bool = False) -> dict | None:
-    """Legacy compat: aktivasi sekarang diputuskan Credit Gate, bukan adapter DOM."""
+    """Legacy compat: aktivasi sekarang diputuskan usage gate, bukan adapter DOM."""
     return None
 
 

@@ -1,4 +1,4 @@
-"""Pipeline runtime stateless D-24: webhook → adapter → Credit Gate → ElevenLabs.
+"""Pipeline runtime stateless D-24: webhook → adapter → usage gate → ElevenLabs.
 
 Tidak ada container per-tenant, tidak ada `tenant_bridge`, tidak ada Docker/SSH,
 tidak ada QR/Playwright, dan tidak ada jalur Qwen. Satu proses control plane
@@ -8,9 +8,9 @@ memproses event masuk secara sinkron di request webhook:
 2. Adapter menormalkan event (`ChannelInboundEvent`).
 3. Pesan **selalu** disimpan ke Human Inbox (Supabase) sebelum AI diputuskan.
 4. :func:`src.channels.gate.preflight` menentukan AI boleh jalan atau tidak
-   (kredit habis → ``ai_paused_quota``; ledger mati → fail-closed).
+   (usage habis → ``ai_paused_quota``; ledger mati → fail-closed).
 5. Balasan/panggilan diserahkan ke :mod:`src.meta_voice` (seam ElevenLabs).
-6. Balasan chat didebit 1 kredit dengan id pesan masuk sebagai kunci idempotensi.
+6. Balasan chat mencatat 1 unit usage dengan id pesan masuk sebagai kunci idempotensi.
 
 Fungsi `managed`/`writer` dipertahankan sebagai kompatibilitas baca untuk modul
 lain (tiket/promise): sistem sekarang 100% official.
@@ -37,8 +37,9 @@ from src import inbox_wa, meta_voice
 log = logging.getLogger(__name__)
 
 _PEER = re.compile(r"[A-Za-z0-9._:+-]{1,128}")
-# Alasan handoff yang ditampilkan di Human Inbox.
-QUOTA_HANDOFF = "ai_paused_quota"
+# Alasan handoff yang ditampilkan di Human Inbox. Nilai string dipertahankan
+# karena baris inbox lama sudah menyimpannya (butuh migrasi data untuk ganti).
+USAGE_HANDOFF = "ai_paused_quota"
 LEDGER_HANDOFF = "ledger_unavailable"
 
 _worker = None  # kompatibilitas modul lama; runtime stateless tidak punya worker
@@ -164,7 +165,7 @@ def _chat_access_denial(tenant_id: str) -> str | None:
 
 
 async def process_event(tenant_id: str, event: ChannelInboundEvent) -> EventOutcome:
-    """Proses satu event kanal: simpan → gate → AI/panggilan → debit kredit."""
+    """Proses satu event kanal: simpan → gate → AI/panggilan → catat usage."""
     if tenant_id != event.tenant_id:
         return EventOutcome(event.event_id, event.kind, "denied", "tenant_mismatch")
     if event.kind == "status":
@@ -273,17 +274,17 @@ async def process_event(tenant_id: str, event: ChannelInboundEvent) -> EventOutc
         _handoff(tenant_id, event, binding_issue)
         return EventOutcome(event.event_id, event.kind, "human_inbox", binding_issue)
 
-    # Debit 1 credit per AI reply; idempotency key = inbound message id.
+    # Record 1 usage unit per AI reply; idempotency key = inbound message id.
     try:
-        from src.control_plane import quota as ledger
+        from src.control_plane import usage_limits as ledger
 
-        ledger.charge_chat_reply(
+        ledger.record_chat_reply(
             tenant_id,
             event.event_id,
             metadata={"channel": event.channel, "conversation": conversation},
         )
-    except Exception as exc:  # noqa: BLE001 — tanpa debit, AI tidak boleh mengirim
-        log.warning("chat debit failed (%s)", type(exc).__name__)
+    except Exception as exc:  # noqa: BLE001 — tanpa catat usage, AI tidak boleh mengirim
+        log.warning("chat usage record failed (%s)", type(exc).__name__)
         _handoff(tenant_id, event, LEDGER_HANDOFF)
         return EventOutcome(event.event_id, event.kind, "human_inbox", LEDGER_HANDOFF)
 
@@ -436,7 +437,7 @@ def _handoff_call(tenant_id: str, event: ChannelInboundEvent, call_id: str, reas
 
 
 async def _process_call(tenant_id: str, event: ChannelInboundEvent) -> EventOutcome:
-    """Verifikasi nomor dan gate kredit untuk event Calling yang belum punya media."""
+    """Verifikasi nomor dan gate usage untuk event Calling yang belum punya media."""
     call_id = event.raw.get("call_id")
     if not isinstance(call_id, str) or not call_id:
         return EventOutcome(event.event_id, event.kind, "denied", "invalid_call")
@@ -498,7 +499,7 @@ async def run() -> None:
 __all__ = [
     "EventOutcome",
     "LEDGER_HANDOFF",
-    "QUOTA_HANDOFF",
+    "USAGE_HANDOFF",
     "calling_unproven",
     "conversation_for",
     "managed",

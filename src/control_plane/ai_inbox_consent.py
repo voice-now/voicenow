@@ -17,30 +17,29 @@ from src.control_plane import db
 class Notice:
     version: str
     text: str
-    locale: str = 'id'
+    locale: str = 'en'
 
 
 # Version changes whenever the text changes. One version carries one canonical
 # text per supported locale; consent evidence records exactly the locale text
 # the owner saw. Since AIH-INBOX-20261103 this notice is the inbox section of
 # the combined WhatsApp-link consent (c1.5) — it no longer claims to be a
-# separate later opt-in — and activation is additionally gated by the plan
-# entitlement (Pro/Business) enforced elsewhere.
-_NOTICE_VERSION = 'ai-inbox-20261128-v1'
-# D-24 (28 Nov 2026): teks v1 menyebut "sesi WhatsApp Web" dan membatasi fitur ke
-# Pro/Business. Keduanya tidak lagi benar: kanal resmi adalah WhatsApp Business
-# Platform (Cloud API), dan katalog D-24 memberi AI Inbox pada semua paket
-# berbayar (Starter/Pro/Bisnis). Versi teks dinaikkan supaya persetujuan lama
-# tidak lolos verifikasi teks — pemilik nomor wajib menyetujui teks baru.
+# separate later opt-in — and activation is additionally gated by the tenant
+# access check enforced elsewhere.
+_NOTICE_VERSION = 'ai-inbox-20261209-v2'
+# v2 (9 Dec 2026, OSS de-commercialization): the v1 text tied AI Inbox to paid
+# subscription tiers. The self-hosted core has no tiers: every live tenant owns
+# its Human Inbox, so the version is raised and the owner must accept the new
+# text (old acceptance never satisfies the new text).
 _CURRENT_NOTICES: dict[str, Notice] = {
     'id': Notice(
         _NOTICE_VERSION,
-        'AI Inbox adalah bagian Voice Now yang membantu membalas chat pelanggan di nomor WhatsApp resmi yang Anda hubungkan melalui WhatsApp Business Platform. Dengan persetujuan ini Anda mengizinkan Voice Now membaca pesan pelanggan Anda, termasuk foto, audio, atau dokumen yang didukung, dan mengirim balasan teks otomatis yang disusun dari knowledge base bisnis yang Anda terbitkan, tanpa persetujuan staf untuk setiap balasan. AI menjawab dalam bahasa pelanggan; bila jawaban tidak tersedia atau tidak aman, percakapan diteruskan ke staf dan tiket dapat dibuat. Staf dapat mengambil alih percakapan kapan saja dan mengembalikannya ke AI. Pesan quick action tiket tetap harus ditinjau dan disetujui staf satu per satu sebelum dikirim. AI Inbox aktif pada langganan berbayar yang berjalan; pada paket lain fitur ini tetap nonaktif. Isi dan riwayat yang diperlukan untuk inbox, tiket, dan audit dapat disimpan sesuai Kebijakan Privasi. Anda dapat mencabut izin AI Inbox kapan saja di Pengaturan bagian Inbox; pencabutan menghentikan balasan otomatis dan tidak memengaruhi layanan panggilan suara.',
+        'AI Inbox adalah bagian Voice Now yang membantu membalas chat pelanggan di nomor WhatsApp resmi yang Anda hubungkan melalui WhatsApp Business Platform. Dengan persetujuan ini Anda mengizinkan Voice Now membaca pesan pelanggan Anda, termasuk foto, audio, atau dokumen yang didukung, dan mengirim balasan teks otomatis yang disusun dari knowledge base bisnis yang Anda terbitkan, tanpa persetujuan staf untuk setiap balasan. AI menjawab dalam bahasa pelanggan; bila jawaban tidak tersedia atau tidak aman, percakapan diteruskan ke staf dan tiket dapat dibuat. Staf dapat mengambil alih percakapan kapan saja dan mengembalikannya ke AI. Pesan quick action tiket tetap harus ditinjau dan disetujui staf satu per satu sebelum dikirim. AI Inbox aktif selama tenant Anda berjalan; menonaktifkannya di Pengaturan akan menghentikan balasan otomatis. Isi dan riwayat yang diperlukan untuk inbox, tiket, dan audit dapat disimpan sesuai Kebijakan Privasi. Anda dapat mencabut izin AI Inbox kapan saja di Pengaturan bagian Inbox; pencabutan menghentikan balasan otomatis dan tidak memengaruhi layanan panggilan suara.',
         'id',
     ),
     'en': Notice(
         _NOTICE_VERSION,
-        'AI Inbox is the Voice Now feature that helps reply to customer chats on the official WhatsApp number you connected through the WhatsApp Business Platform. With this consent you allow Voice Now to read your customer messages, including supported photos, audio, or documents, and to send automatic text replies composed from your published business knowledge base, without staff approval for each reply. The AI answers in the language the customer used; when no safe answer is available the conversation is handed to your staff and a ticket may be created. Staff can take over the conversation at any time and hand it back to the AI. Ticket quick-action messages still require staff review and approval one by one before sending. AI Inbox is active on any running paid subscription; on other plans the feature stays off. Content and history needed for the inbox, tickets, and audit may be stored per the Privacy Policy. You can revoke the AI Inbox permission at any time in Settings under Inbox; revocation stops automatic replies and does not affect the voice call service.',
+        'AI Inbox is the Voice Now feature that helps reply to customer chats on the official WhatsApp number you connected through the WhatsApp Business Platform. With this consent you allow Voice Now to read your customer messages, including supported photos, audio, or documents, and to send automatic text replies composed from your published business knowledge base, without staff approval for each reply. The AI answers in the language the customer used; when no safe answer is available the conversation is handed to your staff and a ticket may be created. Staff can take over the conversation at any time and hand it back to the AI. Ticket quick-action messages still require staff review and approval one by one before sending. AI Inbox is active for as long as your tenant is running; turning it off in Settings stops automatic replies. Content and history needed for the inbox, tickets, and audit may be stored per the Privacy Policy. You can revoke the AI Inbox permission at any time in Settings under Inbox; revocation stops automatic replies and does not affect the voice call service.',
         'en',
     ),
 }
@@ -66,7 +65,7 @@ def _literal(value: str) -> str:
     return "'" + value.replace("'", "''") + "'"
 
 
-def _current_notice(locale: str = 'id') -> Notice:
+def _current_notice(locale: str = 'en') -> Notice:
     notice = _CURRENT_NOTICES.get(locale)
     if (notice is None or not re.fullmatch(r'[A-Za-z0-9._-]{1,120}', notice.version)
             or not 1 <= len(notice.text) <= 20000):
@@ -260,7 +259,7 @@ def revocation_revision(*, tenant_id: str, owner_id: str) -> str:
 
 def compare_write(*, tenant_id: str, owner_id: str, expected_revision: str, action: str,
                   version: str = '', displayed_text: str = '', explicit_opt_in: bool = False,
-                  locale: str = 'id') -> str:
+                  locale: str = 'en') -> str:
     """Write only against the exact tenant revision the owner saw.
 
     An acceptance must quote the canonical notice text of the locale the owner

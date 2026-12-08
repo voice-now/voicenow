@@ -4,9 +4,10 @@ CLI: ``python -m src.control_plane.ops_alerts``
 
 Reads the same database path as :mod:`src.control_plane.usage` (superuser
 ``db.psql``; every query is a SELECT):
-  a. ``usage_24h`` — seconds per tenant over the last 24h versus the configured
-     ``AI_CREDIT_QUOTA`` (converted to minutes). Threshold ``OPS_USAGE_WARN_PCT``
-     (default 80); reaching 100% marks the alert critical.
+  a. ``usage_24h`` — seconds per tenant over the last 24h versus the operator's
+     24h allowance ``OPS_USAGE_ALLOWANCE_MINUTES`` (unset = no usage alert).
+     Threshold ``OPS_USAGE_WARN_PCT`` (default 80); reaching 100% marks the
+     alert critical.
   b. ``wa_awaiting_qr`` — tenants stuck in ``awaiting_qr`` longer than
      ``OPS_AWAITING_MAX_H`` (default 24h).
   c. ``deletion_request_pending`` / ``retention_due`` — self-serve deletion
@@ -50,15 +51,13 @@ def _awaiting_max_h() -> float:
     return _env_float("OPS_AWAITING_MAX_H", 24.0)
 
 
-def _quota_minutes() -> int | None:
-    """Configured credit allowance converted to minutes (``None`` = unlimited)."""
+def _allowance_minutes() -> int | None:
+    """Operator-configured 24h call-minute allowance (``None`` = no usage alert)."""
     try:
-        credits = int(os.environ.get("AI_CREDIT_QUOTA", "100000") or 0)
+        minutes = int(os.environ.get("OPS_USAGE_ALLOWANCE_MINUTES", "") or 0)
     except ValueError:
-        credits = 0
-    if credits <= 0:
-        return None
-    return credits // 20
+        minutes = 0
+    return minutes if minutes > 0 else None
 
 
 def _rows(sql: str) -> list[list[str]]:
@@ -92,7 +91,7 @@ def tenant_counts() -> tuple[int, int]:
 
 
 def usage_24h_per_tenant() -> list[dict]:
-    """Usage over the last 24h per tenant with the neutral minute allowance."""
+    """Usage over the last 24h per tenant with the operator minute allowance."""
     sql = (
         "SELECT u.tenant_id::text, COALESCE(t.name,''), u.sec "
         "FROM (SELECT tenant_id, SUM(seconds)::bigint AS sec FROM public.usage_events "
@@ -100,7 +99,7 @@ def usage_24h_per_tenant() -> list[dict]:
         "LEFT JOIN public.tenants t ON t.id = u.tenant_id "
         "ORDER BY u.sec DESC"
     )
-    quota = _quota_minutes()
+    allowance = _allowance_minutes()
     out: list[dict] = []
     for row in _rows(sql):
         out.append(
@@ -108,8 +107,7 @@ def usage_24h_per_tenant() -> list[dict]:
                 "tenant_id": row[0],
                 "name": row[1] if len(row) > 1 else "",
                 "seconds": _to_int(row[2] if len(row) > 2 else "0"),
-                "plan_code": None,
-                "minutes_quota": quota,
+                "allowance_minutes": allowance,
             }
         )
     return out
@@ -204,16 +202,16 @@ def build_alerts() -> dict:
     total_seconds = 0
     for row in usage_rows:
         total_seconds += row["seconds"]
-        quota = row["minutes_quota"]
-        if not quota or quota <= 0:
+        allowance = row["allowance_minutes"]
+        if not allowance or allowance <= 0:
             continue
         minutes = (row["seconds"] + 59) // 60 if row["seconds"] > 0 else 0
         if minutes <= 0:
             continue
-        threshold_minutes = -(-int(quota * warn_pct) // 100)
+        threshold_minutes = -(-int(allowance * warn_pct) // 100)
         if minutes < threshold_minutes:
             continue
-        pct = round(minutes * 100.0 / quota)
+        pct = round(minutes * 100.0 / allowance)
         name = row["name"] or row["tenant_id"]
         alerts.append(
             {
@@ -222,10 +220,10 @@ def build_alerts() -> dict:
                 "tenant_name": row["name"] or None,
                 "detail": (
                     f"Tenant '{name}': 24h usage {_fmt_minutes(minutes)} minutes of the "
-                    f"{_fmt_minutes(quota)}-minute allowance — {pct}% "
+                    f"{_fmt_minutes(allowance)}-minute allowance — {pct}% "
                     f"(threshold {int(warn_pct)}%)"
                 ),
-                "severity": "critical" if minutes >= quota else "warning",
+                "severity": "critical" if minutes >= allowance else "warning",
             }
         )
 
@@ -300,15 +298,14 @@ def live_summary() -> dict:
     per_tenant = []
     for row in rows:
         minutes = (row["seconds"] + 59) // 60 if row["seconds"] > 0 else 0
-        quota = row["minutes_quota"]
-        pct = round(minutes * 100.0 / quota) if quota and quota > 0 else None
+        allowance = row["allowance_minutes"]
+        pct = round(minutes * 100.0 / allowance) if allowance and allowance > 0 else None
         per_tenant.append(
             {
                 "tenant_id": row["tenant_id"],
                 "name": row["name"] or None,
                 "minutes": minutes,
-                "plan_code": row["plan_code"],
-                "minutes_quota": quota,
+                "allowance_minutes": allowance,
                 "percent": pct,
             }
         )

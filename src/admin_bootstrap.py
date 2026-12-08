@@ -150,7 +150,7 @@ def _ensure_default_admin_inner() -> str:
 
     user_id = _create_auth_user(email, password)
     if not user_id:
-        raise RuntimeError("GoTrue create user: response tanpa 'id'")
+        raise RuntimeError("GoTrue create user: response without 'id'")
     if _poll_profile(user_id) is None:
         raise RuntimeError(f"row profiles untuk {email} tidak muncul "
                            f"({_POLL_ATTEMPTS}x poll) — boot berikutnya promote otomatis")

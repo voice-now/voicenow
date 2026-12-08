@@ -397,7 +397,7 @@ class AutomationEngine:
             result.skipped_reason = 'request_date_unverified'
             return
         if due is None or due <= self.now:
-            result.steps.append(StepResult(step_id, "wait", "done", detail="tidak perlu menunggu"))
+            result.steps.append(StepResult(step_id, "wait", "done", detail="no wait needed"))
             return
         result.steps.append(StepResult(step_id, "wait", "waiting",
                                        detail="menunggu", text=due.isoformat()))
@@ -480,7 +480,7 @@ class AutomationEngine:
             return
         if self.dry_run:
             result.steps.append(StepResult(step_id, "webhook", "done", text=url,
-                                           detail="tidak dikirim saat uji"))
+                                           detail="not sent during the test"))
             self.transport.webhook(url, ctx.variables)
             return
         outcome = self.transport.webhook(url, ctx.variables) or {}
