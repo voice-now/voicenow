@@ -89,7 +89,9 @@ def _consent_activation(tenant: str, owner: str) -> bool:
 
 
 class ConsentAcceptance(BaseModel):
-    tenant_id: str = Field(min_length=1, max_length=36)
+    # Optional compatibility field. Authorization always comes from the session;
+    # the value is ignored so a client cannot point consent at another tenant.
+    tenant_id: str | None = Field(default=None, max_length=36)
     expected_revision: str = Field(min_length=1, max_length=19)
     version: str = Field(min_length=1, max_length=120)
     displayed_text: str = Field(min_length=1, max_length=20000)
@@ -98,7 +100,7 @@ class ConsentAcceptance(BaseModel):
 
 
 class ConsentRevocation(BaseModel):
-    tenant_id: str = Field(min_length=1, max_length=36)
+    tenant_id: str | None = Field(default=None, max_length=36)
     expected_revision: str = Field(min_length=1, max_length=19)
 
 
@@ -126,8 +128,6 @@ def consent_notice(request: Request, locale: str = "en"):
 def accept_consent(request: Request, body: ConsentAcceptance):
     owner = _owner(request)
     tenant = _tenant(request)
-    if body.tenant_id != tenant:
-        raise HTTPException(status_code=409, detail="tenant changed")
     try:
         receipt = ai_inbox_consent.compare_write(
             tenant_id=tenant,
@@ -150,8 +150,6 @@ def accept_consent(request: Request, body: ConsentAcceptance):
 def revoke_consent(request: Request, body: ConsentRevocation):
     owner = _owner(request)
     tenant = _tenant(request)
-    if body.tenant_id != tenant:
-        raise HTTPException(status_code=409, detail="tenant changed")
     try:
         receipt = ai_inbox_consent.compare_write(
             tenant_id=tenant, owner_id=owner, expected_revision=body.expected_revision, action="revoke"
