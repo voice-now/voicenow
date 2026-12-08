@@ -32,4 +32,16 @@ if rg --hidden --line-number --color never \
   exit 1
 fi
 
+# Commercial SaaS copy guard (fast path). The precise, allow-listed check runs
+# in tests/test_oss_copy_guard.py; this catches the unambiguous strings even
+# when only the shell gate is executed. The product is self-hosted and sells no
+# plans, trials or signup funnels, so these must never come back under src/.
+COMMERCIAL_PATTERN='(daftar-(trial|pro|bisnis)|/signup\?plan=|/tier-(starter|pro|business)|paket-(starter|pro|bisnis))'
+if rg --line-number --color never -g '*.py' -e "$COMMERCIAL_PATTERN" src/ ; then
+  echo
+  echo "ERROR: commercial plan/trial/signup copy found above. See tests/test_oss_copy_guard.py." >&2
+  exit 1
+fi
+
 echo "OK: no internal identifiers found."
+echo "OK: no commercial plan/trial/signup copy found in src/."

@@ -49,7 +49,7 @@ def _booking_pwa_url() -> str:
     if not url.hostname or not (
         url.scheme == "https" or (url.scheme == "http" and url.hostname in ("127.0.0.1", "localhost"))
     ):
-        raise HTTPException(503, "Alamat aplikasi Booking belum valid.")
+        raise HTTPException(503, "The Booking app address is not valid.")
     return value
 
 
@@ -77,9 +77,9 @@ def toggle_booking_addon_pilot(
     try:
         grant = set_pilot_override(tenant_id=_valid_uuid(tenant_id), enabled=body.enabled, note=body.note)
     except BookingPilotConflict:
-        raise HTTPException(409, "Grant Booking ini dikelola di luar pilot.") from None
+        raise HTTPException(409, "This Booking grant is managed outside the pilot.") from None
     if grant is None:
-        raise HTTPException(404, "Bisnis tidak ditemukan.")
+        raise HTTPException(404, "Business not found.")
     return grant
 
 
@@ -235,7 +235,7 @@ def agent_booking(
     if not tenant:
         raise HTTPException(403, "business agent unavailable")
     if not booking_conversation.agent_enabled(tenant, agent_id=body.agent_id):
-        raise HTTPException(403, "Booking belum aktif pada agen bisnis ini.")
+        raise HTTPException(403, "Booking is not active for this business agent.")
     # Read the last guest utterance transiently. No transcript is persisted or logged.
     reply, last_prompt = "", ""
     if body.operation == "confirm":
@@ -293,7 +293,7 @@ class BookingExchange(BaseModel):
 def issue_staff_handoff(body: BookingChallenge, request: Request):
     actor = resolve_staff_access(request)
     if not booking_entitled(tenant_id=actor.tenant_id):
-        raise HTTPException(403, "Booking belum aktif")
+        raise HTTPException(403, "Booking is not active yet")
     claims = getattr(request.state, "jwt_claims", {}) or {}
     expiry = min(int(claims.get("exp") or 0), int(time.time()) + 3600)
     if expiry <= time.time():
@@ -318,5 +318,5 @@ def exchange_staff_handoff(body: BookingExchange, authorization: str | None = He
     ) SELECT json_build_object('user_id',user_id,'tenant_id',tenant_id,
         'exp',floor(extract(epoch from session_expires_at))) FROM consumed""")
     if not row.strip():
-        raise HTTPException(401, "Tautan masuk kedaluwarsa. Buka kembali dari dashboard.")
+        raise HTTPException(401, "The sign-in link has expired. Open it again from the dashboard.")
     return json.loads(row)
