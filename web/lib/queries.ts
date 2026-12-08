@@ -625,8 +625,11 @@ export async function publishAgent() {
   const receipt = await apiFetch<{
     ok: boolean; provider_synced: boolean; published_at: string; dirty: boolean; published: AgentConfigDraft;
   }>('/api/agents/me/publish', { method: 'POST' });
-  if (!receipt.ok || receipt.provider_synced !== true || !receipt.published_at) {
-    throw new Error('Voice publication has not been confirmed');
+  // A self-hosted core ships without a realtime voice provider: the draft is
+  // still published locally (`provider_synced: false`) and the receipt carries
+  // published_at. Only a missing receipt means the publication did not land.
+  if (!receipt.ok || !receipt.published_at) {
+    throw new Error('Agent publication has not been confirmed');
   }
   return receipt;
 }

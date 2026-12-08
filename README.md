@@ -128,6 +128,19 @@ Then open:
 Ports are configurable in `.env` (`API_PORT`, `WEB_PORT`, `SUPABASE_PORT`,
 `POSTGRES_PORT`); every published port binds to `127.0.0.1` only.
 
+### Optional: knowledge base
+
+The agent answers from the RAG documents you upload in the dashboard. A static
+YAML knowledge base (offerings, policies, FAQ, legal, payment) is optional and
+rendered into the prompt when present:
+
+```bash
+cp data/knowledge.example.yaml data/knowledge.yaml   # or set DEMO_KNOWLEDGE_PATH
+```
+
+Without `data/knowledge.yaml` the agent starts with an empty knowledge block —
+no error, no placeholder text in the prompt.
+
 ### Local demo credentials
 
 `.env.example` ships **public, local-development-only** credentials so the

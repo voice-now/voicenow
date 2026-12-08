@@ -203,10 +203,12 @@ export function ConnectWhatsappDialog({ tenantId, reconnectMode }: { tenantId: s
       if (!reconnectMode && info.isDraft) await saveMarketingPlanIntent(tenantId);
       if (!reconnectMode && info.publishRequired) {
         phase = 'publish';
-        const receipt = await apiFetch<{ ok: boolean; provider_synced?: boolean }>('/api/agents/me/publish', {
+        const receipt = await apiFetch<{ ok: boolean; provider_synced?: boolean; published_at?: string }>('/api/agents/me/publish', {
           method: 'POST', headers: info.headers,
         });
-        if (!receipt.ok || receipt.provider_synced !== true) throw new SetupError('connectPublishFailed');
+        // Local publication without a realtime provider is valid: require the
+        // receipt (ok + published_at), not the provider hand-off.
+        if (!receipt.ok || !receipt.published_at) throw new SetupError('connectPublishFailed');
         setDetails(previous => previous ? { ...previous, publishRequired: false } : null);
       }
       phase = 'meta';

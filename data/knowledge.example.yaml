@@ -1,0 +1,70 @@
+# ---------------------------------------------------------------------------
+# Sample knowledge base for a self-hosted Voice Now install.
+#
+# The API renders this file into the agent system prompt (offerings, policies,
+# FAQ, legal, payment). It is OPTIONAL: without `data/knowledge.yaml` the agent
+# starts with an empty knowledge block and answers from the RAG documents in
+# the dashboard instead.
+#
+#   cp data/knowledge.example.yaml data/knowledge.yaml
+#   # or point the API at any file:
+#   DEMO_KNOWLEDGE_PATH=/app/data/acme.yaml
+#
+# Schema (all top-level keys required, contents optional):
+#   identity   { name*, agent_name, language: en|id|auto, verbosity, ... }
+#   offerings  [{ id*, name*, pax, price, unit, pool, desc }]
+#   policies   { ... free-form key/value }  — rendered as policy lines
+#   faq        [{ q*, a* }]                 — rendered as FAQ pairs
+#   legal      { terms: [str], privacy: [str], refund: [str] }     optional
+#   payment    { methods, billing_cycle, topup, refund_ref, ... }  optional
+#
+# Replace the sample values below with your own business facts, then edit it in
+# the dashboard (Knowledge) or via `PUT /api/knowledge`.
+# ---------------------------------------------------------------------------
+identity:
+  name: Example Business
+  agent_name: Assistant
+  language: auto
+  verbosity: seimbang
+  address: 1 Example Street, Example City
+  parking: Free on-site parking
+  services: Guided tours, equipment rental
+
+offerings:
+  - id: standard
+    name: Standard package
+    pax: 2
+    price: 750000
+    unit: night
+    desc: Includes breakfast and airport pickup.
+  - id: family
+    name: Family package
+    pax: 4
+    price: 1250000
+    unit: night
+    desc: Two bedrooms, private pool.
+
+policies:
+  checkin: Check-in from 14:00
+  checkout: Check-out before 12:00
+  cancellation_days: 3
+  children: Children of all ages are welcome
+
+faq:
+  - q: What time is breakfast?
+    a: Breakfast is served from 07:00 to 10:00 in the main pavilion.
+  - q: Do you offer airport transfers?
+    a: Yes, one round trip is included per booking; extras are charged separately.
+
+legal:
+  terms:
+    - Rates include applicable taxes and service charges.
+  privacy:
+    - Contact details are used only to manage your booking.
+  refund:
+    - Cancellations at least 3 days before arrival are refunded in full.
+
+payment:
+  methods: Bank transfer, card, QRIS
+  billing_cycle: Charged at confirmation
+  refund_ref: Refund policy section above

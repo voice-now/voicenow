@@ -146,6 +146,19 @@ def _validate(data: dict) -> None:
                 raise ValueError(f"knowledge.yaml: payment.{k} must be a string, got {type(v).__name__}")
 
 
+def empty_kb() -> dict:
+    """Valid, empty knowledge block for installs that have no demo KB yet.
+
+    A self-hosted deploy starts without `data/knowledge.yaml`; rendering an
+    empty block keeps the prompt free of error markers instead of leaking
+    ``(section gagal dirender)`` to the agent.
+    """
+    return {"identity": {}, "offerings": [], "policies": {}, "faq": []}
+
+
+_EMPTY_KB_WARNED = False
+
+
 def load_yaml(path: Path | str | None = None) -> dict:
     """Load + validate knowledge YAML. Raises ValueError on schema violation.
 
@@ -155,17 +168,36 @@ def load_yaml(path: Path | str | None = None) -> dict:
 
     UI-A10: bila `path` None dan `draft_scope` aktif di konteks ini, data
     draft dipakai langsung (sudah tervalidasi) — tanpa menyentuh disk/global.
+
+    Missing file: an *explicit* path (argument, `DEMO_KNOWLEDGE_PATH`, or a
+    swapped `DEFAULT_PATH`) still raises FileNotFoundError, because the
+    operator asked for that file. The bare default path missing is the normal
+    self-hosted start — it degrades to `empty_kb()`.
     """
     if path is None:
         draft = _draft_data.get()
         if draft is not None:
             return draft
+    explicit = path is not None or DEFAULT_PATH != Path("data/knowledge.yaml")
+    env_path = os.environ.get("DEMO_KNOWLEDGE_PATH")
     p = Path(path) if path is not None else default_path()
     if not p.exists():
-        raise FileNotFoundError(
-            f"knowledge file not found: {p} "
-            "(set DEMO_KNOWLEDGE_PATH ke file YAML KB yang valid)"
-        )
+        if explicit or env_path:
+            raise FileNotFoundError(
+                f"knowledge file not found: {p} "
+                "(set DEMO_KNOWLEDGE_PATH ke file YAML KB yang valid)"
+            )
+        global _EMPTY_KB_WARNED
+        if not _EMPTY_KB_WARNED:
+            import sys as _sys
+
+            print(
+                f"[prompts] knowledge file not found: {p} — rendering an empty "
+                "knowledge block (set DEMO_KNOWLEDGE_PATH to use a KB)",
+                file=_sys.stderr,
+            )
+            _EMPTY_KB_WARNED = True
+        return empty_kb()
     with p.open("r", encoding="utf-8") as f:
         data = yaml.safe_load(f) or {}
     _validate(data)

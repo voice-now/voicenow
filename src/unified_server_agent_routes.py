@@ -919,7 +919,13 @@ async def publish_agent(request: Request):
             raise HTTPException(422, "Periksa pengaturan identitas dan suara agen.") from exc
         raise HTTPException(503, "Publikasi belum dapat dikonfirmasi. Draf tersimpan dan dapat dicoba lagi.") from exc
     try:
-        receipt = await run_in_threadpool(_finish_console_publish, tid, attempt, agent_id)
+        # The open-source core ships no realtime provider, so `_publish_identity`
+        # returns None. Posting NULL to `finish_console_agent_publish` only
+        # releases the claim and publishes nothing, which used to make a
+        # provider-less install unable to publish at all. Promote the captured
+        # draft with a local marker instead; `provider_synced` stays false.
+        publication_ref = agent_id or "local"
+        receipt = await run_in_threadpool(_finish_console_publish, tid, attempt, publication_ref)
         if not receipt or not receipt.get("published_at"):
             raise ValueError("empty publication receipt")
     except Exception as exc:
