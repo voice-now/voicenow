@@ -16,7 +16,6 @@ const version = 'v1.9';
 const draftedDate = '24 November 2026';
 const draftedDateEn = '24 November 2026';
 const previousVersion = 'v1.8 (11 November 2026)';
-const salesUrl = 'https://wa.me/6289676949700';
 
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (

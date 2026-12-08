@@ -7,7 +7,6 @@ import { AuthBrand } from '@/components/auth/auth-brand';
 import { getSupabase } from '@/lib/supabase';
 import { resolvePostAuthPath } from '@/lib/post-auth-routing';
 import { useT } from '@/lib/i18n/use-t';
-import { signupVisit } from '@/lib/outreach-visit';
 import { trackSignupCompleted } from '@/lib/analytics';
 
 // Callback OAuth Google (PKCE): Supabase mengembalikan user ke halaman ini
@@ -62,10 +61,6 @@ export default function AuthCallbackPage() {
           if (provider && provider !== 'email' && first) {
             try {
               trackSignupCompleted(u.id, provider, false);
-              const visit = signupVisit();
-              if (visit) {
-                void supabase.rpc('record_outreach_oauth_signup', { p_visit: visit }).then(() => {}, () => {});
-              }
             } catch { /* Analytics does not delay navigation. */ }
           }
         }

@@ -39,6 +39,4 @@ regexes = [
   '''ScRn_ru3mI5uqyV08VUDHXBiDq_tmWbEJjXasftWclo''',
   # Demo Fernet key for META_TOKEN_ENCRYPTION_KEY (local development only).
   '''msSdxwbfTMMTenScze8bfZBAvZkUUfiRcnqBlhNEtVk=''',
-  # Opaque localStorage key (not a credential) flagged by the generic-api-key heuristic.
-  '''vn_outreach_visit_v1''',
 ]

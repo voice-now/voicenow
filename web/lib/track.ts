@@ -15,8 +15,6 @@ import { getApiBase } from './env';
 import { trackLanding } from './analytics';
 import type { DemoContext } from './demo-context';
 
-import { observeLanding, observeMode, type OutreachDemo, type OutreachVisit } from './outreach-visit';
-
 const SESSION_KEY_STORAGE = 'vn_anon_sid';
 const UTM_STORAGE = 'vn_anon_utm';
 const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign'] as const;
@@ -159,8 +157,6 @@ export function trackPageview(): void {
       } catch {}
     }
     Object.assign(payload, readUtm());
-    const visit = observeLanding();
-    if (visit) Object.assign(payload, { utm_source: 'wa_sales', utm_medium: 'call', utm_campaign: 'outreach', utm_content: visit.token, outreach: visit });
     sendJson(`${getApiBase()}/api/track/pageview`, payload);
     // POSTHOG-01: titik masuk marketing yang sama, sekali per sesi tab.
     trackLanding(path, referrerHost);
@@ -188,25 +184,4 @@ export function trackDemoEvent(
     }
     sendJson(`${getApiBase()}/api/track/event`, body);
   } catch {}
-}
-
-
-function sendAttributedLanding(visit: OutreachVisit): void {
-  sendJson(`${getApiBase()}/api/track/pageview`, {
-    path: '/', utm_source: 'wa_sales', utm_medium: 'call', utm_campaign: 'outreach',
-    utm_content: visit.token, session_key: visit.session_id, outreach: visit, attribution_only: true,
-  });
-}
-
-/** Called only after a fresh explicit public admission observation. */
-export function trackOutreachMode(closed: boolean): void {
-  try { const visit = observeMode(closed); if (visit) sendAttributedLanding(visit); } catch {}
-}
-
-export function trackOutreachDemo(kind: 'demo_started' | 'demo_failed', attempt?: OutreachDemo | null): void {
-  if (!attempt) return;
-  sendJson(`${getApiBase()}/api/track/event`, {
-    event: kind, outreach: attempt.visit, utm_content: attempt.visit.token,
-    session_id: attempt.session_id, occurred_at: new Date().toISOString(),
-  });
 }

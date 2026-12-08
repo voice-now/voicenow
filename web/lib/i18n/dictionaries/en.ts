@@ -399,7 +399,6 @@ export const enDict = {
       middleEast: 'Middle East',
     },
     cta: {
-      contactSales: 'Contact sales',
       tryItOut: 'Try it out',
     },
     navLabel: 'Languages',

@@ -83,8 +83,8 @@ export default function SecurityPage() {
           bisnis Meta.
         </p>
         <p>
-          Fitur pesan dan panggilan bergantung pada kelayakan nomor di Meta dan opsi koneksi yang dipilih. Biaya Voice Now
-          mengikuti paket Starter / Pro / Bisnis. Cakupan Enterprise dibahas bersama tim.
+          Fitur pesan dan panggilan bergantung pada kelayakan nomor di Meta dan opsi koneksi yang dipilih. Voice Now
+          adalah perangkat lunak Apache-2.0: Anda hanya menanggung infrastruktur dan penyedia model pilihan Anda sendiri.
         </p>
         <a href={EMBEDDED_SIGNUP_DOCS} className="inline-block underline">Dokumentasi Meta Embedded Signup</a>
       </Section>
@@ -99,7 +99,7 @@ export default function SecurityPage() {
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Masih ragu? Dengar sendiri.</h2>
         <div className="mt-5 flex flex-wrap items-center gap-4">
           <DemoStartButton />
-          <Link href="/signup?plan=trial" className="inline-flex min-h-11 items-center rounded-md font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Get started</Link>
+          <Link href="/signup" className="inline-flex min-h-11 items-center rounded-md font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Get started</Link>
         </div>
       </section>
 
@@ -122,8 +122,8 @@ export default function SecurityPage() {
           <p>
             In Meta Embedded Signup, you choose your business account and number, review the requested permissions,
             and decide what access to grant. You can revoke access in your Meta business settings. Messaging and calling
-            depend on number eligibility and the available connection options. Pricing follows the Starter / Pro / Business
-            plans, with Enterprise scope agreed with our team.{' '}
+            depend on number eligibility and the available connection options. Voice Now is Apache-2.0 software: you
+            only pay for your own infrastructure and the model providers you choose.{' '}
             <a href={EMBEDDED_SIGNUP_DOCS} className="underline">Meta Embedded Signup documentation</a>
           </p>
           <p className="text-xs">

@@ -54,8 +54,9 @@ test('track is a silent no-op until the SDK is bound', () => {
   assert.deepEqual(sent, [['demo_started', { context: 'hero' }]]);
 });
 
-// LANDING-V3-T1: CTA hero/penutup kini punya id section; tautan wa.me = kontak sales, bukan trial.
-test('CTA clicks carry their section id; wa.me links count as sales contact', () => {
+// LANDING-V3-T1: CTA hero/penutup kini punya id section; hanya tautan /signup
+// yang dihitung sebagai trial, tautan lain tidak mengirim event.
+test('CTA clicks carry their section id; only /signup is a trial start', () => {
   const handlers = {};
   globalThis.document = { addEventListener: (type, fn) => { handlers[type] = fn; } };
   globalThis.window = {
@@ -80,7 +81,6 @@ test('CTA clicks carry their section id; wa.me links count as sales contact', ()
   click('/signup?plan=trial', 'hero', 'post_call');
   assert.deepEqual(sent, [
     ['trial_start_clicked', { source: 'link', plan: 'trial', cta_section: 'hero', after_demo: false }],
-    ['sales_contact_clicked', { channel: 'whatsapp', cta_section: 'harga' }],
     ['trial_start_clicked', { source: 'link', plan: 'trial', cta_section: 'post_call', after_demo: false }],
   ]);
 });

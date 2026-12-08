@@ -221,7 +221,7 @@ export default function SupportPage() {
           <p>
             Open Meta Embedded Signup from the dashboard, choose your WhatsApp account and business number, and review
             the permissions you grant. Messaging and calling through the WhatsApp Business Platform depend on number
-            eligibility, your Meta permissions, and your plan. To disconnect, revoke access in your Meta business settings.
+            eligibility, your Meta permissions, and your own configuration. To disconnect, revoke access in your Meta business settings.
             Contact support to connect an eligible replacement number while keeping your Voice Now settings and records.
           </p>
           <p>
@@ -244,9 +244,9 @@ export default function SupportPage() {
           </p>
           <p>
             Report missed calls with your business number, call date, time and time zone, caller number if available, and connection status.
-            Missed-call reports are included in Starter, Pro, Business and Enterprise.
-            For duplicate charges or activation failures, email your account email, transaction ID and payment evidence.
-            Refund requests must be submitted within 30 days of the transaction and follow the{' '}
+            Missed-call reports are included in every self-hosted install.
+            For activation failures, email your account email and connection details.
+            {' '}
             The <Link href="/terms" className="underline">Terms</Link> and{' '}
             <Link href="/privacy" className="underline">Privacy Policy</Link> govern if this operational summary differs.
           </p>

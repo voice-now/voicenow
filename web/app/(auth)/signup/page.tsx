@@ -1,21 +1,18 @@
 'use client';
-import { usePrelaunch } from '@/components/prelaunch-state';
 import { Suspense, useState } from 'react';
-import { ComingSoon } from '@/components/marketing/prelaunch';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Check, CircleAlert } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
-import { AuthAside, AuthBrand, AuthSocialButtons } from '@/components/auth/auth-brand';
+import { AuthAside, AuthBrand, AuthSocialButtons, GOOGLE_OAUTH_ENABLED } from '@/components/auth/auth-brand';
 import { focusFirstField, FieldError } from '@/components/ui/field-error';
 import { getSupabase } from '@/lib/supabase';
 import { useReverseAuthGate } from '@/components/auth/auth-gate';
 import { useT } from '@/lib/i18n/use-t';
 import { authErrorMessage } from '@/lib/i18n/errors';
 import { resolvePostAuthPath } from '@/lib/post-auth-routing';
-import { signupVisit } from '@/lib/outreach-visit';
 import { trackSignupCompleted } from '@/lib/analytics';
 
 // UI-P02: register 3 field (docs16 v3) — profil bisnis pindah ke onboarding langkah 1.
@@ -55,7 +52,6 @@ function SignupInner() {
     if (!validateFields()) return;
     setLoading(true); setSubmitting(true);
     try {
-      const visit = signupVisit();
       // Keep the confirmation and PKCE verifier in the same local browser origin.
       const localEmailRedirect = process.env.NODE_ENV === 'development' &&
         ['localhost', '127.0.0.1'].includes(window.location.hostname)
@@ -66,7 +62,7 @@ function SignupInner() {
         password,
         options: {
           emailRedirectTo: localEmailRedirect,
-          data: { full_name: username, ...(visit ? { vn_outreach_visit: visit } : {}) },
+          data: { full_name: username },
         },
       });
       if (error) throw error;
@@ -127,9 +123,11 @@ function SignupInner() {
           <div className="rounded-xl border bg-card p-6 shadow-sm sm:p-8">
             <h1 className="text-2xl font-semibold leading-tight tracking-tight">{ts.title}</h1>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{ts.subtitle}</p>
-            <div className="mt-6 space-y-5">
-              <AuthSocialButtons mode="signup" />
-            </div>
+            {GOOGLE_OAUTH_ENABLED && (
+              <div className="mt-6 space-y-5">
+                <AuthSocialButtons mode="signup" />
+              </div>
+            )}
             <form onSubmit={onSubmit} noValidate className="space-y-5">
               <div className="space-y-2.5">
                 <Label htmlFor="username">{ts.nameLabel} <span className="text-destructive" aria-hidden>*</span></Label>
@@ -160,9 +158,7 @@ function SignupInner() {
 }
 
 export default function SignupPage() {
-  const prelaunch = usePrelaunch();
   const { t } = useT();
-  if (prelaunch) return <ComingSoon />;
   return (
     <Suspense fallback={
       <div className="flex min-h-dvh items-center justify-center px-4"><div className="flex flex-col items-center gap-3"><div className="h-6 w-6 animate-spin motion-reduce:animate-none rounded-full border-2 border-muted-foreground/30 border-t-primary" aria-label={t.auth.signup.loadingAria} /><p className="text-sm text-muted-foreground">{t.common.state.loading}</p></div></div>
