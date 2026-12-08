@@ -370,6 +370,14 @@ npm run build
 docker compose --profile local config -q
 ```
 
+End-to-end check of a running stack (signup → tenant → consent → agent
+template → publish → prompt → dashboard routes), against a local Compose stack:
+
+```bash
+docker compose up -d
+python3 scripts/smoke-compose.py
+```
+
 See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the full workflow, branch/commit
 conventions and the provider/plugin guidelines.
 
