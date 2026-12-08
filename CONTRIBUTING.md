@@ -14,6 +14,7 @@ This guide covers:
 - [Plugin guidelines](#plugin-guidelines)
 - [Database migrations](#database-migrations)
 - [Commit and pull-request checklist](#commit-and-pull-request-checklist)
+- [Code of conduct](#code-of-conduct)
 
 ## Development setup
 
@@ -165,12 +166,15 @@ Full protocol, signing examples and a reference FastAPI server:
 
 ## Database migrations
 
-There is exactly **one** baseline migration: `migrations/0001_init.sql`. It is
-idempotent (`IF NOT EXISTS` / `OR REPLACE` / guarded `DO` blocks) and must apply
-cleanly on a fresh database *and* on a database created by an earlier version of
-the same file.
+`migrations/` is an ordered, append-only set. `0001_init.sql` is the baseline and
+is idempotent (`IF NOT EXISTS` / `OR REPLACE` / guarded `DO` blocks); later files
+(`0002`–`0004`) are idempotent as well and must apply cleanly on a fresh database
+*and* on one created by an earlier release.
 
-- Add schema to the baseline; do not add `0002_*.sql` files.
+- Never edit a migration that has shipped. Add the next number instead, and keep
+  it re-runnable.
+- Add table and policy shape for a new install to the baseline only while the
+  baseline has not shipped; the release is tagged from the tip of `main`.
 - Guard Supabase-owned objects (`auth.users`, `storage.buckets`) with
   `to_regclass(...)` checks; the baseline must also run on plain Postgres with
   the pgvector extension.
@@ -197,5 +201,17 @@ the same file.
 - Do not reference internal repositories, private hosts or customer data in
   code, tests, docs or commit messages. `./scripts/check-internal-identifiers.sh`
   enforces this.
+
+## Reporting a vulnerability
+
+Do not open a public issue for a vulnerability — follow
+[`SECURITY.md`](SECURITY.md).
+
+## Code of conduct
+
+This project follows the [Contributor Covenant](CODE_OF_CONDUCT.md), version 2.1.
+Be respectful in issues, pull requests and discussions. Report unacceptable
+behavior to the maintainers at `support@voicenow.id` with the subject prefix
+`[conduct]`; reports are handled privately.
 
 By contributing you agree that your work is licensed under Apache-2.0.
