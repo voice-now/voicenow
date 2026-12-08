@@ -27,10 +27,6 @@ const FAQ_LINKS: Record<HelpFaqId, string> = {
   whatsappSwitch: '/settings#set-channels',
   whatsappLimits: '/guide/menghubungkan-whatsapp',
   notifications: '/settings#set-team',
-  trial: '/billing',
-  plans: '/billing',
-  quota: '/billing',
-  cancel: '/refund',
   recording: '/calls',
   deletion: '/privacy',
 };
@@ -145,8 +141,8 @@ export function SettingsHelpSection() {
               variant={AGENT_VARIANT[agentState]}
               value={h.status.agentState[agentState].label}
               help={h.status.agentState[agentState].help}
-              href={agentState === 'expired' ? '/billing' : '/agents/config'}
-              link={agentState === 'expired' ? h.status.billingLink : h.status.agentLink}
+              href="/agents/config"
+              link={h.status.agentLink}
             />
           ) : agentQ.isError ? null : (
             <StatusRow
@@ -215,7 +211,6 @@ export function SettingsHelpSection() {
             {([
               ['/terms', h.docs.terms],
               ['/privacy', h.docs.privacy],
-              ['/refund', h.docs.refund],
             ] as const).map(([href, label]) => (
               <li key={href}>
                 <Link

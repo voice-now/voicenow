@@ -1,9 +1,8 @@
 'use client';
-import { TRIAL_D24 } from '@/lib/d24';
 import { usePrelaunch } from '@/components/prelaunch-state';
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useState } from 'react';
 import { ComingSoon } from '@/components/marketing/prelaunch';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Check, CircleAlert } from 'lucide-react';
 import { Input } from '@/components/ui/input';
@@ -19,20 +18,11 @@ import { resolvePostAuthPath } from '@/lib/post-auth-routing';
 import { signupVisit } from '@/lib/outreach-visit';
 import { trackSignupCompleted } from '@/lib/analytics';
 
-const VALID_PLANS = ['trial', 'starter', 'pro', 'business'] as const;
-type Plan = typeof VALID_PLANS[number];
-
-function isValidPlan(v: string | null): v is Plan {
-  return !!v && (VALID_PLANS as readonly string[]).includes(v);
-}
-
 // UI-P02: register 3 field (docs16 v3) — profil bisnis pindah ke onboarding langkah 1.
 function SignupInner() {
   const router = useRouter();
   const { t } = useT();
   const ts = t.auth.signup;
-  const trialTerms = ts.trial.replace('{credits}', String(TRIAL_D24.credits)).replace('{days}', String(TRIAL_D24.days));
-  const searchParams = useSearchParams();
   const checking = useReverseAuthGate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -57,21 +47,6 @@ function SignupInner() {
     if (firstId) focusFirstField([firstId]);
     return Object.keys(errs).length === 0;
   }
-
-  // Marketing passes a display preference. Signup still starts the normal trial flow.
-  useEffect(() => {
-    const plan = searchParams.get('plan')?.toLowerCase() ?? null;
-    if (!isValidPlan(plan)) return;
-    const cycle = searchParams.get('cycle');
-    try {
-      localStorage.setItem('plan_intent', plan);
-      if (plan !== 'trial' && (cycle === 'monthly' || cycle === 'annual')) {
-        localStorage.setItem('plan_billing_cycle', cycle);
-      } else {
-        localStorage.removeItem('plan_billing_cycle');
-      }
-    } catch { /* Storage is optional for signup. */ }
-  }, [searchParams]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -141,7 +116,6 @@ function SignupInner() {
         tagline={t.auth.brand.tagline}
         headline={ts.headline}
         features={ts.features}
-        footnote={trialTerms}
       />
 
       <main className="flex min-h-dvh bg-background px-4 py-8 sm:px-8 sm:py-12">
@@ -153,7 +127,6 @@ function SignupInner() {
           <div className="rounded-xl border bg-card p-6 shadow-sm sm:p-8">
             <h1 className="text-2xl font-semibold leading-tight tracking-tight">{ts.title}</h1>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{ts.subtitle}</p>
-            <p className="mt-3 text-sm leading-relaxed text-muted-foreground lg:hidden">{trialTerms}</p>
             <div className="mt-6 space-y-5">
               <AuthSocialButtons mode="signup" />
             </div>

@@ -301,8 +301,11 @@ def test_registered_replier_wins_over_mode(seams, monkeypatch):
 
 
 def test_default_mode_keeps_the_local_turn_pipeline(seams, monkeypatch):
-    # In this repository the `elevenlabs` default maps to the existing local
-    # turn pipeline: no LLM bound means no replier, never the orchestrator.
+    # In this repository the `pipeline` default (and its `elevenlabs` alias)
+    # maps to the existing local turn pipeline: no LLM bound means no replier,
+    # never the orchestrator.
+    monkeypatch.setenv("AGENT_ORCHESTRATOR", "pipeline")
+    assert seams._resolve_replier() is None
     monkeypatch.setenv("AGENT_ORCHESTRATOR", "elevenlabs")
     assert seams._resolve_replier() is None
 
@@ -382,7 +385,7 @@ def test_voice_note_end_to_end_with_standalone_orchestrator(runtime, seams, monk
     outcome = _process(_event(None, media=VOICE))
 
     adapter = runtime["adapter"]
-    assert outcome.action == "ai_replied" and outcome.credits_charged == 1
+    assert outcome.action == "ai_replied" and outcome.units_charged == 1
     # The stub TTS returns WAV; the fake adapter accepts it (the real adapter
     # rejects it and falls back to text).
     assert adapter.audios and adapter.audios[0]["mime_type"] == "audio/wav" and adapter.audios[0]["audio"]

@@ -9,7 +9,6 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sh
 import { AppSidebar } from '@/components/app-shell/app-sidebar';
 import { AppHeader } from '@/components/app-shell/app-header';
 import { MobileTabBar } from '@/components/app-shell/mobile-tab-bar';
-import { TrialBanner } from '@/components/app-shell/trial-banner';
 import { SupportWidget } from '@/components/support/support-widget';
 
 /** Ambang shell tunggal (OPS-24). Sebelumnya 1024; prototype Operational
@@ -34,7 +33,8 @@ const SHELL_BREAKPOINT = '(min-width: 901px)';
  * Perilaku yang dipertahankan:
  * - `data-testid="app-sidebar"` tetap `<aside>` (dipakai tes).
  * - Cetak: rail/bottom nav disembunyikan, kanvas putih.
- * - AuthGate, TrialBanner, SupportWidget tetap dipasang di tempatnya.
+ * - AuthGate dan SupportWidget tetap dipasang di tempatnya. A self-hosted
+ *   install has no trial or plan, so the shell renders no status banner.
  */
 export function ConsoleShell({ children }: { children: React.ReactNode }) {
   const team = useQuery({ queryKey: ['team-self'], queryFn: fetchTeamSelf, retry: false, refetchOnWindowFocus: true });
@@ -94,7 +94,6 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
 
       <div className="vn-shell-main">
         <AppHeader onOpenDrawer={() => setDrawerOpen(true)} menuButtonRef={menuButtonRef} />
-        <TrialBanner />
         <main className="vn-main print:!bg-white">
           <div className="vn-main-inner">{children}</div>
         </main>

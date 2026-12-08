@@ -84,7 +84,7 @@ export function AutomatedTestingPanel() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
-  const [creditsCharged, setCreditsCharged] = useState(0);
+  const [unitsCharged, setUnitsCharged] = useState(0);
 
   const [editing, setEditing] = useState<Editing | null>(null);
   const [saveError, setSaveError] = useState('');
@@ -210,11 +210,11 @@ export function AutomatedTestingPanel() {
       const result = await runTests(ids, true);
       setResults(result.results ?? []);
       setQuota(result.quota ?? quota);
-      setCreditsCharged(result.credits_charged ?? 0);
+      setUnitsCharged(result.units_charged ?? 0);
       const completed = (result.results ?? []).filter((row) => row.status !== 'menunggu');
       const failed = completed.filter((row) => row.status === 'gagal' || row.status === 'perlu_perbaikan').length;
-      if (result.credits_charged > 0) {
-        toast.message(`Simulasi memakai ${result.credits_charged} kredit di luar kuota bulanan.`);
+      if (result.units_charged > 0) {
+        toast.message(`Simulasi memakai ${result.units_charged} unit pemakaian.`);
       }
       if (completed.length > 0) {
         toast.success(failed ? `${completed.length} skenario diproses. ${failed} perlu ditinjau.` : `${completed.length} skenario diuji.`);
@@ -383,7 +383,7 @@ export function AutomatedTestingPanel() {
                 Hasil datang dari server. “Menunggu” berarti simulasi belum berjalan karena agen belum terhubung ke layanan suara.
               </p>
             </div>
-            {creditsCharged > 0 ? <span className="vn-chip">{creditsCharged} kredit terpakai</span> : null}
+            {unitsCharged > 0 ? <span className="vn-chip">{unitsCharged} unit pemakaian terpakai</span> : null}
           </div>
 
           {quotaReached && results.length === 0 ? (

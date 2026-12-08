@@ -117,7 +117,7 @@ def test_message_is_stored_before_ai_and_reply_is_charged_once(pipeline):
 
     outcome = asyncio.run(meta_runtime.process_event(TENANT, _event()))
     assert outcome.action == "ai_replied"
-    assert outcome.credits_charged == 1
+    assert outcome.units_charged == 1
     assert state["stored"][0]["event_id"] == "wamid.A"
     assert adapter.sent[0]["to"] == "628111222333"
     assert adapter.sent[0]["key"] == "wamid.A"
@@ -131,7 +131,7 @@ def test_same_inbound_message_id_debits_only_once(pipeline):
     first = asyncio.run(meta_runtime.process_event(TENANT, _event()))
     second = asyncio.run(meta_runtime.process_event(TENANT, _event()))
 
-    assert first.credits_charged == 1
+    assert first.units_charged == 1
     assert second.action == "stored" and second.reason == "already_replied"
     assert state["charges"] == ["wamid.A"]  # satu debit untuk satu pesan masuk
     assert len(adapter.sent) == 1  # tidak ada balasan ganda
@@ -185,7 +185,7 @@ def test_zero_balance_stops_ai_and_keeps_human_inbox_fallback(pipeline, monkeypa
         "preflight",
         lambda tenant, call_id, **kwargs: GateDecision(
             False,
-            "ai_paused_quota",
+            "ai_paused_usage_limit",
             state["usage"],
             human_inbox_fallback=True,
             channel="whatsapp",
@@ -193,10 +193,10 @@ def test_zero_balance_stops_ai_and_keeps_human_inbox_fallback(pipeline, monkeypa
     )
     outcome = asyncio.run(meta_runtime.process_event(TENANT, _event("wamid.B")))
     assert outcome.action == "human_inbox"
-    assert outcome.reason == "ai_paused_quota"
-    assert outcome.credits_charged == 0
+    assert outcome.reason == "ai_paused_usage_limit"
+    assert outcome.units_charged == 0
     assert state["stored"][0]["event_id"] == "wamid.B"  # pesan tetap tersimpan
-    assert state["handoffs"] == ["ai_paused_quota"]
+    assert state["handoffs"] == ["ai_paused_usage_limit"]
     assert state["replies"] == 0 and adapter.sent == [] and state["charges"] == []
 
 
@@ -320,7 +320,7 @@ def test_call_started_does_not_reserve_or_report_connected_without_media(allowed
 
     def preflight(tenant, call_id, **kwargs):
         admissions.append((tenant, call_id, kwargs))
-        return GateDecision(allowed, "ok" if allowed else "ai_paused_quota", _usage(), human_inbox_fallback=True)
+        return GateDecision(allowed, "ok" if allowed else "ai_paused_usage_limit", _usage(), human_inbox_fallback=True)
 
     monkeypatch.setenv("META_CALLING_ENABLED", "1")
     monkeypatch.setattr(meta_runtime.gate, "preflight", preflight)
@@ -341,7 +341,7 @@ def test_call_started_does_not_reserve_or_report_connected_without_media(allowed
         outcome = asyncio.run(meta_runtime.process_event(TENANT, event))
     finally:
         meta_voice.reset_seams()
-    expected = "calling_unproven" if allowed else "ai_paused_quota"
+    expected = "calling_unproven" if allowed else "ai_paused_usage_limit"
     assert (outcome.action, outcome.reason) == ("staff_ticket", expected)
     assert meta_runtime.calling_unproven() is True
     assert admissions == [(TENANT, "call-2", {"channel": "whatsapp", "reserve_call": False})]

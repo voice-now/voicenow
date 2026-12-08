@@ -8,7 +8,7 @@ memproses event masuk secara sinkron di request webhook:
 2. Adapter menormalkan event (`ChannelInboundEvent`).
 3. Pesan **selalu** disimpan ke Human Inbox (Supabase) sebelum AI diputuskan.
 4. :func:`src.channels.gate.preflight` menentukan AI boleh jalan atau tidak
-   (usage habis → ``ai_paused_quota``; ledger mati → fail-closed).
+   (usage habis → ``ai_paused_usage_limit``; ledger mati → fail-closed).
 5. Balasan/panggilan diserahkan ke :mod:`src.meta_voice` (seam ElevenLabs).
 6. Balasan chat mencatat 1 unit usage dengan id pesan masuk sebagai kunci idempotensi.
 
@@ -30,7 +30,7 @@ from typing import Any, Mapping
 from src.channels import gate
 from src.channels.base import ChannelSendResult
 from src.channels.registry import get_adapter
-from src.contracts.d24 import ChannelInboundEvent, MediaRef
+from src.contracts.d24 import PAUSED_USAGE_LIMIT, ChannelInboundEvent, MediaRef
 from src.providers.base import AudioClip
 from src import inbox_wa, meta_voice
 from src.orchestrator.whatsapp import orchestrator_handles_audio
@@ -38,9 +38,10 @@ from src.orchestrator.whatsapp import orchestrator_handles_audio
 log = logging.getLogger(__name__)
 
 _PEER = re.compile(r"[A-Za-z0-9._:+-]{1,128}")
-# Alasan handoff yang ditampilkan di Human Inbox. Nilai string dipertahankan
-# karena baris inbox lama sudah menyimpannya (butuh migrasi data untuk ganti).
-USAGE_HANDOFF = "ai_paused_quota"
+# Alasan handoff yang ditampilkan di Human Inbox. Baris lama masih menyimpan
+# ejaan komersial sebelumnya; migration 0004 menulis ulang dan pembacaan
+# memakai ``normalize_handoff_reason`` selama satu rilis.
+USAGE_HANDOFF = PAUSED_USAGE_LIMIT
 LEDGER_HANDOFF = "ledger_unavailable"
 
 _worker = None  # kompatibilitas modul lama; runtime stateless tidak punya worker
@@ -54,7 +55,7 @@ class EventOutcome:
     kind: str
     action: str
     reason: str = "ok"
-    credits_charged: int = 0
+    units_charged: int = 0
     provider_message_id: str | None = None
     detail: str = ""
 
@@ -64,7 +65,7 @@ class EventOutcome:
             "kind": self.kind,
             "action": self.action,
             "reason": self.reason,
-            "credits_charged": self.credits_charged,
+            "units_charged": self.units_charged,
             "provider_message_id": self.provider_message_id,
             "detail": self.detail,
         }
@@ -155,7 +156,7 @@ def _chat_access_denial(tenant_id: str) -> str | None:
     from src.postgrest import tenant_owner
 
     if not inbox_entitlement.inbox_entitled(tenant_id=tenant_id):
-        return "plan_not_entitled"
+        return "not_entitled"
     try:
         owner = tenant_owner(tenant_id)
         if ai_inbox_consent.activation_allowed(tenant_id=tenant_id, owner_id=owner):
@@ -322,7 +323,7 @@ async def process_event(tenant_id: str, event: ChannelInboundEvent) -> EventOutc
         event.kind,
         "ai_replied" if result.ok else "human_inbox",
         result.status,
-        credits_charged=1 if result.ok else 0,
+        units_charged=1 if result.ok else 0,
         provider_message_id=result.provider_message_id,
         detail=result.detail,
     )

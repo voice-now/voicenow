@@ -15,8 +15,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { ApiError, deleteDocument, listDocuments, testRetrieval, uploadDocuments, type RagDoc } from '@/lib/api';
-import { qk, useBusinessSettings, usePatchBusinessSettings, useQuota } from '@/lib/queries';
-import { planKbLimit } from '@/lib/d24';
+import { qk, useBusinessSettings, usePatchBusinessSettings } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { useT } from '@/lib/i18n/use-t';
 import { useFmt } from '@/lib/i18n/use-fmt';
@@ -83,10 +82,8 @@ export default function KnowledgePage() {
   const list = useQuery({ queryKey: qk.knowledge(), queryFn: listDocuments });
   const docs = list.data?.documents ?? [];
   const hasDocs = docs.length > 0;
-  // D-24 — batas knowledge base mengikuti paket (Starter 5 · Pro 20 · Bisnis lanjutan).
-  const { data: quota } = useQuota();
-  const kbLimit = planKbLimit(quota?.plan_code);
-  const kbLimitReached = kbLimit != null && docs.length >= kbLimit;
+  // A self-hosted install has no plan: the page reports how many documents the
+  // agent reads instead of a plan quota.
   const settingsQ = useBusinessSettings();
   const patchSettings = usePatchBusinessSettings();
   const [hoursDraft, setHoursDraft] = useState<string | null>(null);
@@ -229,14 +226,9 @@ export default function KnowledgePage() {
             <div className="px-5 pb-3 pt-5 xl:px-6 xl:pt-6">
               <h2 className="text-[17px] font-semibold">{k.docs.title}{list.data ? ` (${docs.length})` : ''}</h2>
               {list.data ? (
-                <p className="mt-1 text-xs text-muted-foreground" data-testid="kb-limit">
-                  {kbLimit != null
-                    ? k.docs.limit.replace('{used}', String(docs.length)).replace('{limit}', String(kbLimit))
-                    : k.docs.limitAdvanced.replace('{used}', String(docs.length))}
+                <p className="mt-1 text-xs text-muted-foreground" data-testid="kb-count">
+                  {k.docs.count.replace('{used}', String(docs.length))}
                 </p>
-              ) : null}
-              {kbLimitReached ? (
-                <p role="status" data-testid="kb-limit-reached" className="mt-1 text-xs text-warning">{k.docs.limitReached}</p>
               ) : null}
             </div>
             {list.data ? (

@@ -116,13 +116,16 @@ export type DashboardDict = {
     statusSuspended: string;
     statusQr: string;
     statusOffline: string;
-    statusQuotaExhausted: string;
-    /** D-24 — hard-stop AI karena kredit habis. */
-    statusAiPaused: string;
     statusChecking: string;
     statusPaused: string;
     statusExpired: string;
-    choosePlan: string;
+    /** Pemakaian & batas keras dari operator (tanpa saldo atau langganan). */
+    usageTitle: string;
+    usageSub: string;
+    usageCalls: string;
+    usageAnswered: string;
+    usageAvg: string;
+    usageLimitNote: string;
     pause: string;
     resume: string;
     pauseTitle: string;
@@ -135,10 +138,8 @@ export type DashboardDict = {
     mAnswered: string;
     mInbound: string;
     mNeedConfirm: string;
-    mMinutes: string;
     last7Days: string;
     byTeam: string;
-    activePeriod: string;
     queueTitle: string;
     openQueue: string;
     queueEmpty: string;
@@ -153,8 +154,6 @@ export type DashboardDict = {
     noConversation: string;
     testBody: string;
     tryAnswers: string;
-    planUsage: string;
-    seeUsage: string;
     knowledgeCta: string;
   };
   /** OPS-24 — ringkasan operasional: pemilih periode, strip KPI, antrean
@@ -282,8 +281,8 @@ export const dashboardId: DashboardDict = {
       knowledge: 'Jam buka, layanan, dan dokumen yang dipakai {persona} untuk menjawab.',
       flow: 'Apa yang ditanyakan {persona} dan kapan diteruskan ke staf.',
       test: 'Dengar {persona} menjawab dari browser sebelum pelanggan mendengarnya.',
-      publish: 'Terbitkan agen, lalu hubungkan nomor WhatsApp lewat pendaftaran resmi Meta. Trial 7 hari dimulai saat terhubung.',
-      connect: 'Hubungkan nomor WhatsApp sebelum {date}. Trial 7 hari dimulai saat terhubung.',
+      publish: 'Terbitkan agen, lalu hubungkan nomor WhatsApp lewat pendaftaran resmi Meta.',
+      connect: 'Hubungkan nomor WhatsApp sebelum {date}.',
     },
     ctas: {
       tugas: 'Ubah',
@@ -341,12 +340,16 @@ export const dashboardId: DashboardDict = {
     statusSuspended: 'Layanan ditangguhkan',
     statusQr: 'Menunggu koneksi WhatsApp',
     statusOffline: 'WhatsApp terputus',
-    statusQuotaExhausted: 'Kredit habis',
-    statusAiPaused: 'AI berhenti, kredit habis, pesan masuk tetap ke Inbox',
     statusChecking: 'Memeriksa layanan…',
     statusPaused: 'Agen dijeda, panggilan dan chat tidak dijawab',
-    statusExpired: 'Masa aktif berakhir, pilih paket untuk menyalakan agen lagi',
-    choosePlan: 'Pilih paket',
+    statusExpired: 'Agen tidak aktif. Operator dapat menyalakannya lagi.',
+    usageTitle: 'Pemakaian periode ini',
+    usageSub: 'Aktivitas terukur, bukan saldo',
+    usageCalls: 'Panggilan ditangani',
+    usageAnswered: 'Panggilan terjawab',
+    usageAvg: 'Rata-rata durasi panggilan',
+    usageLimitNote:
+      'Operator menetapkan batas keras lewat AI_USAGE_UNIT_LIMIT (unit pemakaian per siklus) dan AI_CONCURRENCY_CAP (panggilan serentak). Saat batas tercapai, AI berhenti dan pesan masuk tetap di Inbox untuk tim Anda.',
     pause: 'Jeda agen',
     resume: 'Lanjutkan agen',
     pauseTitle: 'Jeda agen?',
@@ -354,8 +357,7 @@ export const dashboardId: DashboardDict = {
     pauseEffects: [
       'Agen berhenti menjawab panggilan dan chat.',
       'Panggilan masuk berdering di ponsel bisnis Anda.',
-      'Tim Anda tetap bisa membalas chat dari Inbox bila paket Anda mencakupnya.',
-      'Masa trial atau paket Anda tetap berjalan.',
+      'Tim Anda tetap bisa membalas chat dari Inbox.',
     ],
     pauseDone: 'Agen dijeda. Berlaku dalam 1 menit.',
     resumeDone: 'Agen dilanjutkan. Berlaku dalam 1 menit.',
@@ -363,10 +365,8 @@ export const dashboardId: DashboardDict = {
     mAnswered: 'Panggilan terjawab',
     mInbound: 'Permintaan masuk',
     mNeedConfirm: 'Perlu konfirmasi',
-    mMinutes: 'Kredit terpakai',
     last7Days: '7 hari terakhir',
     byTeam: 'Keputusan tim Anda',
-    activePeriod: 'Periode paket aktif',
     queueTitle: 'Papan permintaan',
     openQueue: 'Buka antrean',
     queueEmpty: 'Tidak ada permintaan menunggu. Agen mencatat permintaan baru di sini.',
@@ -381,8 +381,6 @@ export const dashboardId: DashboardDict = {
     noConversation: 'Tanpa percakapan',
     testBody: 'Dengarkan cara agen menjawab pelanggan lewat panggilan uji dari browser.',
     tryAnswers: 'Coba jawaban agen',
-    planUsage: 'Paket',
-    seeUsage: 'Lihat pemakaian',
     knowledgeCta: 'Lengkapi pengetahuan',
   },
   ops: {

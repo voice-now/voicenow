@@ -4,7 +4,6 @@ import { useRouter } from 'next/navigation';
 import { getSupabase } from '@/lib/supabase';
 import { useT } from '@/lib/i18n/use-t';
 import { resolvePostAuthPath } from '@/lib/post-auth-routing';
-import { invoiceReturnPath } from '@/lib/checkout';
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const { t } = useT();
@@ -34,14 +33,14 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     getSupabase().auth.getSession().then(({ data }) => {
       if (cancelled) return;
       if (!data.session) {
-        router.replace(invoiceReturnPath('/login'));
+        router.replace('/login');
       } else {
         setAuthed(true);
       }
       setReady(true);
     });
     const { data: sub } = getSupabase().auth.onAuthStateChange((event) => {
-      if (event === 'SIGNED_OUT') router.replace(invoiceReturnPath('/login'));
+      if (event === 'SIGNED_OUT') router.replace('/login');
     });
     return () => {
       cancelled = true;

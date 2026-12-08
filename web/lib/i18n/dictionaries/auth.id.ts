@@ -33,7 +33,6 @@ export type AuthDict = {
     asideLabel: string;
     headline: string;
     features: string[];
-    trial: string;
     title: string;
     subtitle: string;
     nameLabel: string;
@@ -138,7 +137,6 @@ export const authId: AuthDict = {
     headline: 'Siapkan agen WhatsApp Anda',
     subtitle: 'Buat akun, lalu isi profil bisnis Anda.',
     features: [],
-    trial: '{credits} kredit selama {days} hari, sekali per nomor. Mulai saat WhatsApp terhubung. Tanpa kartu atau tagihan otomatis.',
     title: 'Buat akun Voice Now',
     nameLabel: 'Nama Anda',
     namePlaceholder: 'Nama yang ingin kami sapa',

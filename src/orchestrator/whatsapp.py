@@ -7,10 +7,13 @@ through :mod:`src.channels.whatsapp_meta`.
 
 Mode is read per call from ``AGENT_ORCHESTRATOR``:
 
-* ``elevenlabs`` (default, and for unknown values): the deployment's default
+* ``pipeline`` (default, and for unknown values): the deployment's default
   seam — in this repository that is the local turn pipeline.
 * ``standalone``: this orchestrator is always used.
 * ``auto``: this orchestrator is used only when an LLM provider is configured.
+
+``elevenlabs`` is still accepted as an alias for ``pipeline`` so an existing
+``.env`` keeps working; it is not the canonical value name any more.
 
 Failures are always typed ``AgentReply(ok=False, reason=...)``; ``meta_runtime``
 hands the conversation to the Human Inbox.
@@ -28,7 +31,7 @@ import os
 import re
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import Any, Final, Literal
 
 from src.contracts.d24 import ChannelInboundEvent, MediaRef
 from src.providers.base import AgentReply, AudioClip, ProviderError, ProviderNotConfigured
@@ -39,7 +42,10 @@ from src.providers.tts import TTSRequest, VoiceSpec
 
 log = logging.getLogger(__name__)
 
-OrchestratorMode = Literal["elevenlabs", "standalone", "auto"]
+OrchestratorMode = Literal["pipeline", "standalone", "auto"]
+
+# Values accepted by ``AGENT_ORCHESTRATOR``; ``elevenlabs`` is a rename alias.
+_MODE_ALIASES: Final = {"elevenlabs": "pipeline"}
 
 MAX_TOOL_ROUNDS = 3
 # Total budget for one turn (the webhook is processed synchronously). A voice
@@ -89,8 +95,9 @@ BookingHook = Callable[[str, str, ChannelInboundEvent], "AgentReply | None"]
 
 
 def orchestrator_mode() -> OrchestratorMode:
-    value = os.environ.get("AGENT_ORCHESTRATOR", "elevenlabs").strip().lower()
-    return value if value in ("standalone", "auto") else "elevenlabs"  # type: ignore[return-value]
+    value = os.environ.get("AGENT_ORCHESTRATOR", "pipeline").strip().lower()
+    value = _MODE_ALIASES.get(value, value)
+    return value if value in ("standalone", "auto") else "pipeline"  # type: ignore[return-value]
 
 
 def standalone_active(registry: ProviderRegistry | None = None) -> bool:

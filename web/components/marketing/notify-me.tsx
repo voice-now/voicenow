@@ -22,7 +22,7 @@ const launchCopy = {
 export function useMarketingSignup() {
   const { t } = useT();
   const closed = usePrelaunch();
-  return { closed, href: closed ? '/signup' : '/signup?plan=trial', label: closed ? t.pricing.display.launchUpdates : t.hero.ctaTrial };
+  return { closed, href: '/signup', label: closed ? t.hero.ctaTrial : t.hero.ctaTrial };
 }
 
 export function NotifyMe() {

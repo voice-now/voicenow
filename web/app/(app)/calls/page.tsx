@@ -16,7 +16,7 @@ import { useActivation } from '@/lib/dashboard/use-activation';
 import { useFmt } from '@/lib/i18n/use-fmt';
 import { useT } from '@/lib/i18n/use-t';
 
-import { useAnalyticsSummary, useCallDetail, useCallsList, useCredits, type CallSource, type CallItem, type CallsPage as CallsResponse } from '@/lib/queries';
+import { useAnalyticsSummary, useCallDetail, useCallsList, type CallSource, type CallItem, type CallsPage as CallsResponse } from '@/lib/queries';
 
 const PAGE_SIZE = 10;
 /** Server membatasi limit=100 per respons; arsip pencarian & CSV berjalan per 100. */
@@ -161,8 +161,6 @@ function CallsWorkspace() {
   });
 
   // LF-038 (pola dashboard): ringkasan gagal tanpa data = "—" + Coba lagi, tidak pernah 0.
-  const creditsQ = useCredits();
-  const credits = creditsQ.data ?? null;
   const isDesktop = useIsDesktop();
   const d = t.ops.calls.detail;
   const providerHistory = source === 'elevenlabs';
@@ -173,8 +171,6 @@ function CallsWorkspace() {
 
   // Empty state 17 Nov: selama tenant belum aktif, halaman kerja menunjuk ke langkah persiapan.
   if (setupPhase) return <SetupEmptyState kind="calls" pageTitle={t.common.nav.items.calls} />;
-
-  const creditsUsed = credits?.used ?? null;
 
   return (
     <div className="min-w-0 space-y-4">
@@ -266,9 +262,6 @@ function CallsWorkspace() {
         </div>
         <div className="toolbar__spacer" />
         <span className="text-xs text-muted-foreground vn-tnum">{d.countSummary.replace('{n}', String(total))}</span>
-        {creditsUsed != null ? (
-          <span className="pill" data-tone="neutral">{d.creditsSummary.replace('{n}', fmt.num(creditsUsed))}</span>
-        ) : null}
         <button
           type="button"
           className="btn"

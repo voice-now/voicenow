@@ -132,9 +132,6 @@ function OperationalInbox({ identity, owner, ownerWa, setupLoading = false, busi
 }) {
   const { t, locale } = useT();
   const en = locale === 'en';
-  // Plan name, never the raw database code ('pro' → 'Pro'); 'trial' has no pricing tier.
-  const planLabel = (code: string | null) =>
-    code === 'trial' ? 'Trial' : t.pricing.tiers.find((x) => x.code === code)?.tier ?? '';
   const c: Copy = t.chats;
   const fmt = useFmt();
   const sp = useSearchParams();
@@ -165,11 +162,11 @@ function OperationalInbox({ identity, owner, ownerWa, setupLoading = false, busi
     if (!Array.isArray(value?.items)) throw new Error('Invalid pending list');
     return value;
   }, enabled: owner && capability.data?.ready === true && capability.data?.history_complete === true && capability.data?.can_reconcile === true, retry: false, refetchInterval: 15000 });
-  const status = useQuery({ queryKey: ['inbox-plan-status', identity.userId], queryFn: async ({ signal }) => {
+  const status = useQuery({ queryKey: ['inbox-access-status', identity.userId], queryFn: async ({ signal }) => {
     const value = await apiFetch<unknown>('/api/inbox/status', { signal, headers: auth });
     const item = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
-    if (typeof item.plan_entitled !== 'boolean') throw new Error('Invalid plan status');
-    return { plan_entitled: item.plan_entitled, plan_code: typeof item.plan_code === 'string' && item.plan_code ? item.plan_code : null, consent_accepted: item.consent_accepted === true };
+    if (typeof item.entitled !== 'boolean') throw new Error('Invalid access status');
+    return { entitled: item.entitled, consent_accepted: item.consent_accepted === true };
   }, enabled: owner, retry: false, refetchInterval: 30000 });
   const ready = !capability.isError && capability.data?.ready === true && capability.data?.history_complete === true;
   const conversations = useQuery({ queryKey: ['inbox-conversations', identity.userId], queryFn: async () => {
@@ -245,8 +242,8 @@ function OperationalInbox({ identity, owner, ownerWa, setupLoading = false, busi
     : ready && (listener === 'stale' || listener === 'unknown' || listener === 'detached') ? { title: c.health.staleTitle, body: capability.data?.listener_seen_at && listener !== 'unknown' ? c.health.stale.replace('{t}', fmt.dateTime(capability.data.listener_seen_at)) : c.health.staleUnknown }
     : null;
   const plan = owner ? status.data : undefined;
-  // Alasan Inbox tertutup diambil dari status paket/persetujuan nyata; tanpa data itu tidak ditebak.
-  const why = !plan ? 'default' : !plan.plan_entitled ? 'plan' : !plan.consent_accepted ? 'consent' : 'default';
+  // Alasan Inbox tertutup diambil dari status akses/persetujuan nyata; tanpa data itu tidak ditebak.
+  const why = !plan ? 'default' : !plan.entitled ? 'notEntitled' : !plan.consent_accepted ? 'consent' : 'default';
   const channelReason = capability.data?.reason;
   const readinessFailed = channelReason === 'store_unavailable' || channelReason === 'credential_storage_unavailable';
   const showSetupIllustration = !setupLoading && !readinessFailed && !conversations.isError && items.length === 0 && (
@@ -268,7 +265,7 @@ function OperationalInbox({ identity, owner, ownerWa, setupLoading = false, busi
           </p>
           <p className="hidden flex-wrap items-center gap-x-2 text-xs text-muted-foreground lg:flex" aria-live="polite" data-testid="inbox-health">
             <span>{listener === 'paused_call' ? c.health.paused : (official || waStatus === 'logged_in') && ready && listener === 'active' ? c.health.ok : ''}</span>
-            {plan && <span>{plan.plan_entitled ? `${c.plan.replace('{p}', planLabel(plan.plan_code))}, ${plan.consent_accepted ? c.consentOk : c.consentMissing}` : c.planMissing.replace('{p}', planLabel(plan.plan_code ?? 'trial'))}</span>}
+            {plan && <span>{plan.entitled ? (plan.consent_accepted ? c.consentOk : c.consentMissing) : c.notEntitled}</span>}
             {plan && !plan.consent_accepted && (
               <button type="button" className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4 [@media(pointer:fine)]:min-h-0" onClick={() => setConsentOpen(true)} disabled={!business?.tenant_id}>
                 {c.manage}
@@ -351,7 +348,6 @@ function OperationalInbox({ identity, owner, ownerWa, setupLoading = false, busi
               <div className="mt-4 flex flex-wrap gap-2">
                 <Button variant="outline" className="min-h-11" onClick={() => capability.refetch()}><RefreshCw aria-hidden />{c.retry}</Button>
                 {why === 'consent' && <Button className="min-h-11" onClick={() => setConsentOpen(true)} disabled={!business?.tenant_id}>{c.manage}</Button>}
-                {why === 'plan' && <Button className="min-h-11" asChild><Link href="/billing">{c.viewPlans}</Link></Button>}
               </div>
             </div>
           </div>
@@ -544,7 +540,7 @@ function OperationalInbox({ identity, owner, ownerWa, setupLoading = false, busi
         </section>
       )}
       {owner && <ConsentDialog open={consentOpen} onOpenChange={setConsentOpen} tenantId={business?.tenant_id ?? null}
-        onAccepted={() => { void client.invalidateQueries({ queryKey: ['inbox-capabilities', identity.userId] }); void client.invalidateQueries({ queryKey: ['inbox-plan-status', identity.userId] }); void client.invalidateQueries({ queryKey: ['inbox-conversations', identity.userId] }); }} />}
+        onAccepted={() => { void client.invalidateQueries({ queryKey: ['inbox-capabilities', identity.userId] }); void client.invalidateQueries({ queryKey: ['inbox-access-status', identity.userId] }); void client.invalidateQueries({ queryKey: ['inbox-conversations', identity.userId] }); }} />}
     </div>
   );
 }

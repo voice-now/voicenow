@@ -22,6 +22,7 @@ from src import inbox_wa
 from src.channels import gate
 from src.channels.registry import channel_catalog
 from src.control_plane import ai_inbox_consent
+from src.contracts.d24 import normalize_handoff_reason
 from src.tenant_scope import TenantResolutionError, _sub_from_request, resolve_tenant_strict
 
 router = APIRouter(prefix="/api/inbox", tags=["inbox"])
@@ -192,17 +193,17 @@ def inbox_status(request: Request):
 
     try:
         access = inbox_entitlement.entitlement(tenant_id=tenant)
-        # Response keys stay stable for the shipped dashboard; `plan_code` is
-        # always null in the self-hosted core (tenants are not sold in tiers).
-        access_state = {"plan_entitled": bool(access["entitled"]), "plan_code": None}
+        # Neutral keys: a self-hosted install has access or it does not, and it
+        # sells no tiers, so no plan name or plan code is part of the response.
+        access_state = {"entitled": bool(access["entitled"])}
     except Exception:  # noqa: BLE001
-        access_state = {"plan_entitled": False, "plan_code": None}
+        access_state = {"entitled": False}
     try:
         accepted, revision = ai_inbox_consent.snapshot(tenant_id=tenant, owner_id=owner)
         consent_state = {"consent_accepted": bool(accepted), "consent_revision": revision}
     except ai_inbox_consent.ConsentUnavailable:
         consent_state = {"consent_accepted": False, "consent_revision": None}
-    entitled = bool(access_state["plan_entitled"])
+    entitled = bool(access_state["entitled"])
     try:
         authorized = ai_inbox_consent.activation_allowed(tenant_id=tenant, owner_id=owner)
     except ai_inbox_consent.ConsentUnavailable:
@@ -211,7 +212,7 @@ def inbox_status(request: Request):
     reason = (
         "ready"
         if entitled and authorized and channel_ready
-        else "plan_not_entitled"
+        else "not_entitled"
         if not entitled
         else "consent_unverified"
         if not authorized
@@ -289,7 +290,10 @@ def conversations(request: Request):
                 "opt_out": bool(row.get("opted_out")),
                 "ambiguous": False,
                 "handoff": (
-                    {"reason": row.get("handoff_reason"), "created_at": row.get("last_message_at")}
+                    {
+                        "reason": normalize_handoff_reason(row.get("handoff_reason")),
+                        "created_at": row.get("last_message_at"),
+                    }
                     if row.get("handoff_reason")
                     else None
                 ),

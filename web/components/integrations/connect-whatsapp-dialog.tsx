@@ -8,7 +8,6 @@ import ConsentCard, { recordConsent } from '@/components/onboarding/consent-card
 import { MetaSignup, metaSignupPublicError, prepareMetaSignup, useMetaSignupStatus, type PreparedMetaSignup } from '@/components/integrations/meta-signup';
 import type { MetaSignupMode } from '@/components/integrations/meta-channel-mode';
 import { ApiError, apiFetch, getAuthHeader } from '@/lib/api';
-import { PLAN_ORDER_D24 } from '@/lib/d24';
 import { metaSignupError, metaSignupLabel, type MetaSignupLabel } from '@/lib/i18n/dictionaries/meta-signup';
 import { useT } from '@/lib/i18n/use-t';
 import type { AcknowledgedSnapshot } from '@/lib/policy';
@@ -62,20 +61,6 @@ async function readSetup(tenantId: string, mode: MetaSignupMode): Promise<Setup>
 
 function matchesBinding(info: Setup, reconnectMode?: MetaSignupMode) {
   return reconnectMode ? info.binding === 'reconnect' && info.reconnectMode === reconnectMode : info.binding === 'unbound';
-}
-
-async function saveMarketingPlanIntent(tenantId: string) {
-  let stored: string | null;
-  try {
-    stored = localStorage.getItem('plan_intent');
-  } catch {
-    return;
-  }
-  const intent = PLAN_ORDER_D24.find(plan => plan === stored);
-  if (!intent) return;
-  const { error } = await getSupabase().from('tenants').update({ plan_intent: intent })
-    .eq('id', tenantId).eq('status', 'draft').is('plan_intent', null);
-  if (error) throw new SetupError('connectPlanRetry');
 }
 
 const modeCopy = [
@@ -200,7 +185,6 @@ export function ConnectWhatsappDialog({ tenantId, reconnectMode }: { tenantId: s
         setDetails({ ...info, consentCurrent: true });
       }
       phase = 'check';
-      if (!reconnectMode && info.isDraft) await saveMarketingPlanIntent(tenantId);
       if (!reconnectMode && info.publishRequired) {
         phase = 'publish';
         const receipt = await apiFetch<{ ok: boolean; provider_synced?: boolean; published_at?: string }>('/api/agents/me/publish', {

@@ -39,7 +39,7 @@ def test_conversations_maps_thread_rows(patched, monkeypatch):
                     "generation": 4,
                     "ai_disabled": False,
                     "opted_out": False,
-                    "handoff_reason": "ai_paused_quota",
+                    "handoff_reason": "ai_paused_usage_limit",
                     "last_message": "halo",
                     "last_message_at": "2026-11-28T00:00:00+00:00",
                     "last_sender": "customer",
@@ -53,7 +53,7 @@ def test_conversations_maps_thread_rows(patched, monkeypatch):
     assert item["conversation_id"] == "628111222333"
     assert item["title"] == "628111222333"
     assert item["key_kind"] == "number"
-    assert item["handoff"]["reason"] == "ai_paused_quota"
+    assert item["handoff"]["reason"] == "ai_paused_usage_limit"
     assert result["complete"] is True
 
 

@@ -8,11 +8,10 @@ export const chatsEn = {
   unavailable: 'Chat inbox is not available for this business yet',
   unavailableReason: {
     consent: 'AI Inbox consent is not recorded. Open the consent here to read and approve it so the agent may read and answer chats.',
-    plan: 'AI Inbox is included in the Pro/Business plans. Choose a plan in Billing to use it.',
+    notEntitled: 'Chat inbox has not been enabled for this business. Ask the operator of this install to enable it.',
     default: "The chat inbox isn't active for this business right now. Try again later, or contact support if it continues.",
   },
   manage: 'Agree now',
-  viewPlans: 'View plans',
   health: {
     identityTitle: 'Sending is on hold',
     identityBody: 'The WhatsApp account has not been verified for this business. Contact support to check it before sending messages. History and takeover remain available.',
@@ -26,7 +25,6 @@ export const chatsEn = {
     waQr: 'The WhatsApp channel is waiting for Meta activation',
     reconnect: 'Open WhatsApp connection',
   },
-  plan: 'Plan {p}',
   binding: {
     title: 'WhatsApp account',
     connected: 'Account connected',
@@ -57,7 +55,7 @@ export const chatsEn = {
   },
   consentOk: 'consent recorded',
   consentMissing: 'Consent not recorded',
-  planMissing: 'Plan {p}, AI Inbox is on Pro/Business',
+  notEntitled: 'Chat inbox has not been enabled',
   agentPaused: 'The agent is paused, AI is not answering chats. Your team can still read and reply here.',
   search: 'Search name, number, or last message',
   filters: { needs_human: 'Needs team', human: 'Team handling', ai: 'AI', all: 'All' },
