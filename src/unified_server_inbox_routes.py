@@ -70,7 +70,7 @@ def _tenant_scope(request: Request) -> str:
 
 
 def _consent_activation(tenant: str, owner: str) -> bool:
-    """Konsen tercatat + paket berhak. Gagal baca = tidak aktif (fail-closed)."""
+    """Konsen tercatat + tenant aktif. Gagal baca = tidak aktif (fail-closed)."""
     from src.control_plane import inbox_entitlement
 
     try:
@@ -93,7 +93,7 @@ class ConsentAcceptance(BaseModel):
     version: str = Field(min_length=1, max_length=120)
     displayed_text: str = Field(min_length=1, max_length=20000)
     explicit_opt_in: StrictBool
-    locale: str = Field(default="id", pattern="^(id|en)$")
+    locale: str = Field(default="en", pattern="^(id|en)$")
 
 
 class ConsentRevocation(BaseModel):
@@ -102,7 +102,7 @@ class ConsentRevocation(BaseModel):
 
 
 @router.get("/consent")
-def consent_notice(request: Request, locale: str = "id"):
+def consent_notice(request: Request, locale: str = "en"):
     owner = _owner(request)
     tenant = _tenant(request)
     try:
@@ -180,7 +180,7 @@ def revocation_state(request: Request):
 
 @router.get("/status")
 def inbox_status(request: Request):
-    """Status paket + consent; tetap terbaca walau kanal belum terhubung."""
+    """Tenant access + consent; tetap terbaca walau kanal belum terhubung."""
     owner = _owner(request)
     tenant = _tenant(request)
     actor = getattr(request.state, "team_actor", None)
@@ -191,16 +191,18 @@ def inbox_status(request: Request):
     from src.control_plane import inbox_entitlement
 
     try:
-        plan = inbox_entitlement.entitlement(tenant_id=tenant)
-        plan_state = {"plan_entitled": bool(plan["entitled"]), "plan_code": plan["plan_code"]}
+        access = inbox_entitlement.entitlement(tenant_id=tenant)
+        # Response keys stay stable for the shipped dashboard; `plan_code` is
+        # always null in the self-hosted core (tenants are not sold in tiers).
+        access_state = {"plan_entitled": bool(access["entitled"]), "plan_code": None}
     except Exception:  # noqa: BLE001
-        plan_state = {"plan_entitled": False, "plan_code": None}
+        access_state = {"plan_entitled": False, "plan_code": None}
     try:
         accepted, revision = ai_inbox_consent.snapshot(tenant_id=tenant, owner_id=owner)
         consent_state = {"consent_accepted": bool(accepted), "consent_revision": revision}
     except ai_inbox_consent.ConsentUnavailable:
         consent_state = {"consent_accepted": False, "consent_revision": None}
-    entitled = bool(plan_state["plan_entitled"])
+    entitled = bool(access_state["plan_entitled"])
     try:
         authorized = ai_inbox_consent.activation_allowed(tenant_id=tenant, owner_id=owner)
     except ai_inbox_consent.ConsentUnavailable:
@@ -217,7 +219,7 @@ def inbox_status(request: Request):
     )
     return {
         "tenant_id": tenant,
-        **plan_state,
+        **access_state,
         **consent_state,
         "channel_ready": channel_ready,
         "channel_reason": channel_reason,

@@ -114,7 +114,7 @@ class PluginClient:
         """Panggil satu tool plugin; tidak pernah melempar untuk kegagalan upstream."""
         tenant = str(tenant_id or "").strip()
         if not tenant:
-            return _client_error("tenant_required", "tenant_id wajib untuk isolasi tenant")
+            return _client_error("tenant_required", "tenant_id is required for tenant isolation")
         spec: PluginToolSpec | None = self.manifest.tool(tool_name)
         if spec is None:
             return _client_error("unknown_tool", f"tool {tool_name!r} tidak ada di manifest")

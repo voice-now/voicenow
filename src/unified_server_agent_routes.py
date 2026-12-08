@@ -58,7 +58,7 @@ def _tid_or_http(request: Request) -> str:
         return resolve_tenant_strict(request)
     except TenantResolutionError as exc:
         if exc.kind == "infra":
-            raise HTTPException(status_code=503, detail="tenant store tidak terjangkau — coba muat ulang halaman")
+            raise HTTPException(status_code=503, detail="tenant store unreachable — reload the page")
         raise HTTPException(status_code=403, detail="no tenant")
 
 _AGENT_CONFIG_SECTIONS = ("persona", "greeting", "voice", "rules")
@@ -193,17 +193,17 @@ def _begin_console_publish(tenant_id: str, attempt: str, token: str) -> dict[str
     try:
         response = httpx.post(url, headers=headers, json={"p_tenant": tenant_id, "p_attempt": attempt}, timeout=10)
     except httpx.HTTPError as exc:
-        raise HTTPException(503, "Gerbang publikasi belum terjangkau.") from exc
+        raise HTTPException(503, "The publish gate is unreachable.") from exc
     if response.is_success:
         return response.json()
     for reason in ("consent_required", "publish_in_progress"):
         if reason in response.text:
             raise HTTPException(409, reason)
     if "publish_not_permitted" in response.text:
-        raise HTTPException(403, "Akses publikasi ditolak.")
+        raise HTTPException(403, "Publish access denied.")
     if response.status_code in (401, 403):
-        raise HTTPException(response.status_code, "Akses publikasi ditolak.")
-    raise HTTPException(503, "Draf belum dapat disiapkan untuk diterbitkan.")
+        raise HTTPException(response.status_code, "Publish access denied.")
+    raise HTTPException(503, "The draft could not be prepared for publishing.")
 
 
 def _finish_console_publish(tenant_id: str, attempt: str, agent_id: str | None) -> dict[str, Any] | None:
@@ -516,7 +516,7 @@ def _official_call_page(tenant_id: str, limit: int, offset: int, result: str, ca
     try:
         return json.loads(db.psql_service(sql))
     except (db.DatabaseError, ValueError) as exc:
-        raise HTTPException(status_code=503, detail="Riwayat panggilan belum dapat dimuat.") from exc
+        raise HTTPException(status_code=503, detail="Call history could not be loaded.") from exc
 
 
 @router.get("/api/calls")
@@ -588,7 +588,7 @@ def analytics(request: Request, range: Literal["7d", "30d"] = "7d"):
 # ---------- integrations & settings (INT-08) -----------------------------------
 
 class SettingsBusinessPatch(BaseModel):
-    """Allowlist ketat — kolom lain (status, plan_intent, trial_ends_at) ditolak 422."""
+    """Allowlist ketat — kolom lain (mis. status) ditolak 422."""
     model_config = ConfigDict(extra="forbid")
     name: str | None = Field(default=None, min_length=1, max_length=120)
     # B-02: + retail/properti/logistik — taksonomi vertical = 6 use case /use-case.
@@ -601,7 +601,7 @@ class SettingsBusinessPatch(BaseModel):
     # Knowledge prototype: service labels are part of kb_basic. Additive field;
     # old clients omit it and keep working.
     services: list[str] | None = Field(default=None, max_length=50)
-    # LF-011: owner email notifications (escalation / wa_disconnected / quota); missing = on.
+    # LF-011: owner email notifications (escalation / wa_disconnected / usage); missing = on.
     notify_prefs: dict[Literal["escalation", "wa_disconnected", "quota"], bool] | None = None
     # Batch 3: "Jeda agen" (calls + chats) and which chats AI Inbox may answer.
     agent_paused: bool | None = None
@@ -694,7 +694,7 @@ def integrations(request: Request):
 def get_settings_business(request: Request):
     tid = _tid_or_http(request)
     if not _supabase_ready():
-        raise HTTPException(status_code=503, detail="SUPABASE_URL tidak diset (mode dev)")
+        raise HTTPException(status_code=503, detail="SUPABASE_URL is not set (dev mode)")
     row = _fetch_tenant_row(tid)
     if row is None:
         raise HTTPException(status_code=404, detail="tenant not found")
@@ -716,12 +716,12 @@ def get_settings_business(request: Request):
 def patch_settings_business(request: Request, body: SettingsBusinessPatch):
     tid = _tid_or_http(request)
     if not _supabase_ready():
-        raise HTTPException(status_code=503, detail="SUPABASE_URL tidak diset (mode dev)")
+        raise HTTPException(status_code=503, detail="SUPABASE_URL is not set (dev mode)")
     if body.name is None and body.vertical is None and body.address is None \
             and body.address_register is None and body.business_hours is None and body.notify_prefs is None \
             and body.agent_paused is None and body.inbox_reply_scope is None \
             and body.services is None:
-        raise HTTPException(status_code=422, detail="tidak ada field yang dikirim")
+        raise HTTPException(status_code=422, detail="no fields were sent")
 
     row = _fetch_tenant_row(tid)
     if row is None:
@@ -755,7 +755,7 @@ def patch_settings_business(request: Request, body: SettingsBusinessPatch):
         cols["inbox_reply_scope"] = body.inbox_reply_scope
 
     if not _update_tenant_cols(tid, cols):
-        raise HTTPException(status_code=502, detail="gagal menyimpan pengaturan")
+        raise HTTPException(status_code=502, detail="could not save the settings")
 
     row = _fetch_tenant_row(tid) or row
     draft = row.get("agent_config_draft") or {}
@@ -812,10 +812,10 @@ def patch_agent_config(request: Request, body: PatchBody):
             and body.exemplars is None and body.language is None \
             and body.address_register is None \
             and not persona_id_sent and not exemplars_sent:
-        raise HTTPException(status_code=422, detail="tidak ada section yang dikirim")
+        raise HTTPException(status_code=422, detail="no sections were sent")
     tid = _tid_or_http(request)
     if not _supabase_ready():
-        raise HTTPException(status_code=503, detail="SUPABASE_URL tidak diset (mode dev)")
+        raise HTTPException(status_code=503, detail="SUPABASE_URL is not set (dev mode)")
 
     row = _fetch_tenant_row(tid)
     if row is None:
@@ -859,7 +859,7 @@ def patch_agent_config(request: Request, body: PatchBody):
             # disabled → simpan apa adanya (state off tetap tercatat).
             cal = body.calendar.model_dump(exclude_none=True)
             if cal.get("enabled") and not str(cal.get("calendar_id") or "").strip():
-                raise HTTPException(status_code=422, detail="calendar_id wajib saat enabled")
+                raise HTTPException(status_code=422, detail="calendar_id is required when enabled")
             draft["calendar"] = cal
         if exemplars_sent:
             # KB-03: exemplars milik user — null (dikirim eksplisit) = hapus;
@@ -870,7 +870,7 @@ def patch_agent_config(request: Request, body: PatchBody):
             else:
                 ex = body.exemplars.model_dump()
                 if not (str(ex.get("id") or "").strip() or str(ex.get("en") or "").strip()):
-                    raise HTTPException(status_code=422, detail="exemplars butuh minimal satu dari id/en berisi teks")
+                    raise HTTPException(status_code=422, detail="exemplars need at least one of id/en to contain text")
                 draft["exemplars"] = ex
         cols["agent_config_draft"] = draft
     if body.workflow is not None:
@@ -880,14 +880,14 @@ def patch_agent_config(request: Request, body: PatchBody):
         if _tenant_flow_of(row) is not None:
             raise HTTPException(
                 status_code=409,
-                detail="Alur agen tenant ini sudah aktif. Perubahan perilaku agen "
-                       "dilakukan di Alur agen (/agents/alur), bukan di sini.",
+                detail="This tenant's agent flow is already active. Change agent behaviour "
+                       "in the agent flow (/agents/alur), not here.",
             )
         wf_patch = body.workflow.model_dump(exclude_none=True)
         cols["workflow_config"] = _merge_dicts(row.get("workflow_config") or {}, wf_patch)
 
     if not _update_tenant_cols(tid, cols):
-        raise HTTPException(status_code=502, detail="gagal menyimpan draft")
+        raise HTTPException(status_code=502, detail="could not save the draft")
 
     row = _fetch_tenant_row(tid) or row
     return {"ok": True, **{k: _payload_from_row(row, _read_wa_status(request))[k] for k in
@@ -904,7 +904,7 @@ async def publish_agent(request: Request):
     if not token:
         raise HTTPException(401, "missing bearer token")
     if not _supabase_ready():
-        raise HTTPException(503, "Penyimpanan agen belum terhubung.")
+        raise HTTPException(503, "Agent storage is not connected yet.")
     attempt = str(uuid4())
     snapshot = await run_in_threadpool(_begin_console_publish, tid, attempt, token)
     try:
@@ -916,8 +916,8 @@ async def publish_agent(request: Request):
         except Exception:
             logging.getLogger(__name__).exception("Failed to release console publication claim")
         if isinstance(exc, (ValueError, ProviderError)):
-            raise HTTPException(422, "Periksa pengaturan identitas dan suara agen.") from exc
-        raise HTTPException(503, "Publikasi belum dapat dikonfirmasi. Draf tersimpan dan dapat dicoba lagi.") from exc
+            raise HTTPException(422, "Check the agent identity and voice settings.") from exc
+        raise HTTPException(503, "Publication could not be confirmed. The draft is saved and you can try again.") from exc
     try:
         # The open-source core ships no realtime provider, so `_publish_identity`
         # returns None. Posting NULL to `finish_console_agent_publish` only
@@ -929,7 +929,7 @@ async def publish_agent(request: Request):
         if not receipt or not receipt.get("published_at"):
             raise ValueError("empty publication receipt")
     except Exception as exc:
-        raise HTTPException(503, "Layanan suara menerima perubahan; konfirmasi penyimpanan belum selesai. Muat ulang sebelum mencoba lagi.") from exc
+        raise HTTPException(503, "The voice service accepted the change; the save confirmation did not finish. Reload before trying again.") from exc
     return {"ok": True, **receipt, "provider_synced": agent_id is not None, "agent_id": agent_id,
             "published": snapshot["agent_config"]}
 
@@ -988,7 +988,7 @@ def _demo_summary_payload(days: int, status: str | None = None, ctx: str | None 
             "top_pages": storage.demo_top_pages(days),
         }
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"gagal membaca data demo: {e}")
+        raise HTTPException(status_code=500, detail=f"could not read demo data: {e}")
 
 
 @router.get("/api/admin/demo/traffic", dependencies=[Depends(_require_admin)])
@@ -1044,7 +1044,7 @@ def demo_sessions(
             q=(q or "").strip() or None,
         )
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"gagal membaca sesi demo: {e}")
+        raise HTTPException(status_code=500, detail=f"could not read demo sessions: {e}")
     page["limit"] = limit
     page["offset"] = offset
     return page
@@ -1071,7 +1071,7 @@ def demo_session_detail_endpoint(request: Request, session_id: str):
     try:
         detail = storage.demo_session_detail(session_id)
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"gagal membaca detail sesi: {e}")
+        raise HTTPException(status_code=500, detail=f"could not read the session detail: {e}")
     if not detail.get("session"):
         raise HTTPException(status_code=404, detail="session not found")
     from src.storage.demo_transcripts import read
@@ -1126,7 +1126,7 @@ def demo_export_csv(request: Request, days: int = 7, date_from: str | None = Non
                 q=(q or "").strip() or None,
             )
         except Exception as e:
-            raise HTTPException(status_code=500, detail=f"gagal menyiapkan ekspor: {e}")
+            raise HTTPException(status_code=500, detail=f"could not prepare the export: {e}")
     rows: list[dict] = data.get("rows", [])
 
     buf = _io.StringIO()

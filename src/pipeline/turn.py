@@ -143,7 +143,7 @@ async def _resolve_user_text(
     audio_data = media_bytes
     if audio_data is None:
         if not audio_ref.provider_id:
-            return TurnResult(False, reason="audio_unavailable", detail="media tanpa provider_id")
+            return TurnResult(False, reason="audio_unavailable", detail="media without provider_id")
         token = (access_token or "").strip() or _binding_token(binding)
         if not token:
             token = (await asyncio.to_thread(_tenant_access_token, tenant_id)) or ""
@@ -151,7 +151,7 @@ async def _resolve_user_text(
             return TurnResult(
                 False,
                 reason="access_token_missing",
-                detail="token Graph tenant tidak tersedia",
+                detail="the tenant Graph token is not available",
             )
         try:
             fetched = await fetch_meta_media(audio_ref.provider_id, token)
@@ -175,7 +175,7 @@ async def _resolve_user_text(
         user_text = caption or transcript_text
     if not user_text:
         return TurnResult(
-            False, reason="empty_transcript", detail="STT tidak menghasilkan teks"
+            False, reason="empty_transcript", detail="STT produced no text"
         )
     return user_text, transcript_text or None, transcript.usage
 
@@ -224,7 +224,7 @@ async def run_turn(
         return TurnResult(
             False,
             reason="unsupported_media",
-            detail="pesan tidak memuat teks maupun audio yang bisa diproses",
+            detail="the message contains neither text nor processable audio",
         )
 
     try:
@@ -244,7 +244,7 @@ async def run_turn(
 
     reply_text = (response.text or "").strip()
     if not reply_text:
-        return TurnResult(False, reason="empty_reply", detail="provider tidak menghasilkan teks")
+        return TurnResult(False, reason="empty_reply", detail="the provider produced no text")
 
     audio: AudioClip | None = None
     tts_usage: Usage | None = None

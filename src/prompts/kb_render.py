@@ -83,13 +83,13 @@ def render_knowledge_yaml(
 
     def _normalize_exemplars(ex: dict) -> dict[str, str]:
         if not isinstance(ex, dict):
-            raise ValueError(f"exemplars harus mapping, got {type(ex).__name__}")
+            raise ValueError(f"exemplars must be a mapping, got {type(ex).__name__}")
         out = {k: v for k, v in ex.items() if k in ("id", "en") and isinstance(v, str) and v.strip()}
         if not out:
-            raise ValueError("exemplars butuh minimal satu dari id/en berisi teks")
+            raise ValueError("exemplars need at least one of id/en to contain text")
         for k, v in out.items():
             if len(v) > 8000:
-                raise ValueError(f"exemplars.{k} melebihi 8000 karakter")
+                raise ValueError(f"exemplars.{k} exceeds 8000 characters")
         return out
 
     def _fill_placeholders(ex: dict[str, str]) -> dict[str, str]:

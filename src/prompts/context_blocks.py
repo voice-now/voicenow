@@ -8,7 +8,8 @@ body /offer. Blok berisi FAKTA situasi + arah alur; aturan fakta persona
 R7: frasa profesional sesuai kaidah — pola tawaran navigasi yang santun
 ("Apakah Anda ingin saya bawa ke halaman harga?").
 
-locale fallback: id → en → None (prompt demo default Indonesia).
+locale fallback: en → id → None (English is the default prompt language; the
+Indonesian strings remain available behind the locale switch).
 """
 
 from __future__ import annotations
@@ -31,9 +32,9 @@ CONTEXT_BLOCKS: dict[str, dict[str, str]] = {
             "utamanya.\n"
             "- Halaman utama berisi: klaim hemat sekitar sembilan koma delapan "
             "juta per bulan beserta cara hitungnya, dua pekerjaan resepsionis "
-            "(telepon di semua paket, chat di Pro dan Bisnis), kalkulator "
-            "kerugian, cara kerja tiga langkah, contoh per industri, harga, "
-            "keamanan, dan FAQ. Tunjukkan bagian yang relevan di layar."
+            "(telepon dan balasan chat WhatsApp), kalkulator kerugian, cara "
+            "kerja tiga langkah, contoh per industri, keamanan, dan FAQ. "
+            "Tunjukkan bagian yang relevan di layar."
         ),
         "en": (
             "CALL CONTEXT\n"
@@ -48,10 +49,9 @@ CONTEXT_BLOCKS: dict[str, dict[str, str]] = {
             "- Your voice and responsiveness right now are the proof.\n"
             "- The landing page shows: the claim of saving about nine point "
             "eight million rupiah a month with its calculation, the two "
-            "receptionist jobs (calls on every plan, chats on Pro and "
-            "Business), the loss calculator, the three-step setup, industry "
-            "examples, pricing, security and FAQ. Show the relevant part on "
-            "screen."
+            "receptionist jobs (calls and WhatsApp chat replies), the loss "
+            "calculator, the three-step setup, industry examples, security and "
+            "FAQ. Show the relevant part on screen."
         ),
     },
     "pricing": {
@@ -59,31 +59,26 @@ CONTEXT_BLOCKS: dict[str, dict[str, str]] = {
             "KONTEKS PANGGILAN\n"
             "- Penelepon memulai panggilan dari halaman harga; mereka sudah "
             "memahami produk dasarnya.\n"
-            "- Jangan menjelaskan ulang dari awal, utamakan perbandingan paket "
-            "(Starter/Pro/Bisnis/Enterprise), kuota menit, dan uji coba 7 hari; "
-            "Pro dan Bisnis termasuk balasan chat WhatsApp, Starter hanya telepon; "
-            "gali kebutuhan dan tanggapi keberatan biaya dengan fakta billing. "
-            "Sebelum menyebut status aktif atau sisa slot FOUNDING, wajib "
-            "search_business_info untuk hasil terbaru; aturan promo statis "
-            "bukan jaminan promo aktif. Bila siap dan berminat, tawarkan "
-            "langkah relevan tanpa menunggu jumlah giliran. Setelah penolakan "
-            "pertama, hentikan CTA proaktif sampai penelepon meminta lagi. "
-            "Minta izin sebelum navigasi."
+            "- Jangan menjelaskan ulang dari awal: utamakan dua pekerjaan "
+            "resepsionis (telepon dan balasan chat WhatsApp), cara menjalankan "
+            "sendiri agennya, dan apa yang dibutuhkan untuk self-host; gali "
+            "kebutuhan dan tanggapi keberatan biaya dengan fakta yang ada di "
+            "knowledge base. Bila siap dan berminat, tawarkan langkah relevan "
+            "tanpa menunggu jumlah giliran. Setelah penolakan pertama, hentikan "
+            "CTA proaktif sampai penelepon meminta lagi. Minta izin sebelum "
+            "navigasi."
         ),
         "en": (
             "CALL CONTEXT\n"
             "- The caller started from the pricing page; they already understand "
             "the product basics.\n"
-            "- Do not re-explain from zero, focus on plan comparison "
-            "(Starter/Pro/Business/Enterprise), minute quotas, and the 7-day trial; "
-            "Pro and Business include WhatsApp chat replies, Starter is calls only; "
-            "discover their need and answer cost objections with billing facts. "
-            "Before stating current FOUNDING activity or remaining slots, use "
-            "search_business_info for a fresh result; static rules do not "
-            "guarantee an active promotion. When ready and interested, offer a "
-            "relevant next step without waiting for a turn count. After the "
-            "first refusal, stop proactive CTAs until the caller asks again. "
-            "Ask permission before navigation."
+            "- Do not re-explain from zero: focus on the two receptionist jobs "
+            "(calls and WhatsApp chat replies), how to run the agent yourself, "
+            "and what self-hosting needs; discover their need and answer cost "
+            "objections with the facts that are in the knowledge base. When "
+            "ready and interested, offer a relevant next step without waiting "
+            "for a turn count. After the first refusal, stop proactive CTAs "
+            "until the caller asks again. Ask permission before navigation."
         ),
     },
     "language": {
@@ -148,40 +143,97 @@ CONTEXT_BLOCKS: dict[str, dict[str, str]] = {
 
 
 # DEMO-V2: catatan layar live (enum klien → teks kaleng server). Disuntik ke sesi
-# S2S sebagai item "(Konteks layar: …)" saat penelepon menggulir/pindah halaman;
-# klien hanya mengirim kunci enum, tidak pernah teks bebas.
-SCREEN_NOTES: dict[str, str] = {
-    "beranda": "penelepon melihat bagian atas halaman utama (klaim hemat dan tombol coba gratis).",
-    "fitur": "penelepon melihat bagian tiga pekerjaan resepsionis: telepon di semua paket, chat di Pro dan Bisnis, serta pilah kebutuhan dan buat booking lewat Add-on Booking Engine.",
-    "kalkulator": "penelepon melihat kalkulator kerugian (pesanan terlewat per minggu dan nilai satu pesanan).",
-    "cara-kerja": "penelepon melihat cara kerja tiga langkah: scan QR, ceritakan bisnis, selesai.",
-    "industri": "penelepon melihat contoh per industri.",
-    "harga": "penelepon melihat kartu harga Starter, Pro, dan Bisnis.",
-    "keamanan": "penelepon melihat bagian keamanan.",
-    "faq": "penelepon melihat pertanyaan yang sering diajukan.",
-    "booking": "penelepon melihat halaman Voice Now Booking (add-on booking engine: triage kebutuhan, aturan kapasitas AI, papan reservasi, dan pengingat WhatsApp).",
-    "halaman-harga": "penelepon di halaman harga lengkap.",
-    "use-case": "penelepon di halaman contoh pemakaian per industri.",
-    "signup": (
-        "penelepon di halaman pendaftaran. Pandu singkat: isi nama pengguna, email, dan kata sandi lalu tekan Daftar; "
-        "jangan minta data itu diucapkan. Daftar dengan Google memutus panggilan, jadi pamit dulu bila ia memilihnya."
-    ),
-    "onboarding": (
-        "penelepon di wizard penyiapan agen: info bisnis, pengaturan agen, info layanan, persona, panggilan uji, terbitkan, "
-        "lalu scan QR WhatsApp. Bantu singkat langkah yang sedang dilihat; panggilan demo berakhir saat ia memulai panggilan uji."
-    ),
+# S2S sebagai item "(Screen context: …)" saat penelepon menggulir/pindah halaman;
+# klien hanya mengirim kunci enum, tidak pernah teks bebas. English adalah
+# default; teks Indonesia tetap ada di balik locale switch.
+SCREEN_NOTES: dict[str, dict[str, str]] = {
+    "beranda": {
+        "en": "the caller is looking at the top of the landing page (the saving claim and the start-free button).",
+        "id": "penelepon melihat bagian atas halaman utama (klaim hemat dan tombol coba gratis).",
+    },
+    "fitur": {
+        "en": "the caller is looking at the three receptionist jobs: calls, WhatsApp chat replies, and triage plus booking through the Booking Engine add-on.",
+        "id": "penelepon melihat bagian tiga pekerjaan resepsionis: telepon, balasan chat WhatsApp, serta pilah kebutuhan dan buat booking lewat Add-on Booking Engine.",
+    },
+    "kalkulator": {
+        "en": "the caller is looking at the loss calculator (missed orders per week and the value of one order).",
+        "id": "penelepon melihat kalkulator kerugian (pesanan terlewat per minggu dan nilai satu pesanan).",
+    },
+    "cara-kerja": {
+        "en": "the caller is looking at the three-step setup: scan the QR, describe the business, done.",
+        "id": "penelepon melihat cara kerja tiga langkah: scan QR, ceritakan bisnis, selesai.",
+    },
+    "industri": {
+        "en": "the caller is looking at the per-industry examples.",
+        "id": "penelepon melihat contoh per industri.",
+    },
+    "harga": {
+        "en": "the caller is looking at the pricing page (cost details and how to get started).",
+        "id": "penelepon melihat halaman harga (rincian biaya dan cara memulai).",
+    },
+    "keamanan": {
+        "en": "the caller is looking at the security section.",
+        "id": "penelepon melihat bagian keamanan.",
+    },
+    "faq": {
+        "en": "the caller is looking at the frequently asked questions.",
+        "id": "penelepon melihat pertanyaan yang sering diajukan.",
+    },
+    "booking": {
+        "en": "the caller is looking at the Voice Now Booking page (booking engine add-on: request triage, AI capacity rules, the booking board, and WhatsApp reminders).",
+        "id": "penelepon melihat halaman Voice Now Booking (add-on booking engine: triage kebutuhan, aturan kapasitas AI, papan reservasi, dan pengingat WhatsApp).",
+    },
+    "halaman-harga": {
+        "en": "the caller is on the full pricing page.",
+        "id": "penelepon di halaman harga lengkap.",
+    },
+    "use-case": {
+        "en": "the caller is on the per-industry use-case page.",
+        "id": "penelepon di halaman contoh pemakaian per industri.",
+    },
+    "signup": {
+        "en": (
+            "the caller is on the sign-up page. Guide briefly: enter username, email, and password, then press Sign up; "
+            "never ask them to say that data aloud. Signing up with Google leaves the site and ends the call, so say goodbye first if they choose it."
+        ),
+        "id": (
+            "penelepon di halaman pendaftaran. Pandu singkat: isi nama pengguna, email, dan kata sandi lalu tekan Daftar; "
+            "jangan minta data itu diucapkan. Daftar dengan Google memutus panggilan, jadi pamit dulu bila ia memilihnya."
+        ),
+    },
+    "onboarding": {
+        "en": (
+            "the caller is in the agent setup wizard: business info, agent settings, service info, persona, test call, publish, "
+            "then scan the WhatsApp QR. Help briefly with the step on screen; the demo call ends when they start the test call."
+        ),
+        "id": (
+            "penelepon di wizard penyiapan agen: info bisnis, pengaturan agen, info layanan, persona, panggilan uji, terbitkan, "
+            "lalu scan QR WhatsApp. Bantu singkat langkah yang sedang dilihat; panggilan demo berakhir saat ia memulai panggilan uji."
+        ),
+    },
 }
 
 
-def screen_note(screen: str | None) -> str | None:
-    """Enum tertutup → item teks "(Konteks layar: …)". Unknown/None → None."""
-    note = SCREEN_NOTES.get(screen or "")
-    return f"(Konteks layar: {note} Ini info sistem, bukan ucapan penelepon; jangan dijawab.)" if note else None
+def screen_note(screen: str | None, locale: str = "en") -> str | None:
+    """Enum tertutup → item teks "(Screen context: …)". Unknown/None → None."""
+    notes = SCREEN_NOTES.get(screen or "")
+    if not notes:
+        return None
+    note = notes.get(locale) or notes.get("en") or notes.get("id")
+    if not note:
+        return None
+    prefix = "(Screen context: " if locale != "id" else "(Konteks layar: "
+    suffix = (
+        " This is system information, not something the caller said; do not answer it.)"
+        if locale != "id"
+        else " Ini info sistem, bukan ucapan penelepon; jangan dijawab.)"
+    )
+    return f"{prefix}{note}{suffix}"
 
 
-def context_block(context: str | None, locale: str = "id") -> str | None:
+def context_block(context: str | None, locale: str = "en") -> str | None:
     """Enum tertutup → teks kaleng. Unknown/None → None (section di-skip)."""
     if context not in CONTEXT_BLOCKS:
         return None
     blocks = CONTEXT_BLOCKS[context]
-    return blocks.get(locale) or blocks.get("id") or blocks.get("en")
+    return blocks.get(locale) or blocks.get("en") or blocks.get("id")

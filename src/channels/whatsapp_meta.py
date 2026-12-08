@@ -540,7 +540,7 @@ class WhatsAppMetaAdapter(ChannelAdapter):
         tenant = binding.get("tenant_id")
         if not isinstance(tenant, str) or not tenant.strip():
             raise ChannelSendError(
-                "kredensial kanal belum tersedia", code="credentials_missing"
+                "channel credentials are not available yet", code="credentials_missing"
             )
         try:
             from src import meta_channel
@@ -548,7 +548,7 @@ class WhatsAppMetaAdapter(ChannelAdapter):
             waba, phone, decrypted = meta_channel.channel_credentials(tenant)
         except Exception as exc:  # noqa: BLE001 — dipetakan ke hasil kirim bertipe
             raise ChannelSendError(
-                "kredensial kanal tidak dapat didekripsi", code="credentials_unavailable"
+                "channel credentials could not be decrypted", code="credentials_unavailable"
             ) from exc
         expected_waba = binding.get("waba_id")
         if phone != phone_id or (expected_waba and expected_waba != waba):

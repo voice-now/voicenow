@@ -1096,7 +1096,7 @@ def test_registry_turn_replier_degrades_without_llm():
 def runtime(monkeypatch):
     """Runtime dengan Graph/inbox/ledger palsu; AI pipeline asli tetap dipakai."""
     from src.channels import gate
-    from src.control_plane import quota as ledger
+    from src.control_plane import usage_limits as ledger
     from src import inbox_wa, meta_runtime
 
     state = {
@@ -1189,8 +1189,8 @@ def runtime(monkeypatch):
     )
     monkeypatch.setattr(
         ledger,
-        "charge_chat_reply",
-        lambda tenant, ref, **kwargs: state["charges"].append(ref) or {"credits": 1},
+        "record_chat_reply",
+        lambda tenant, ref, **kwargs: state["charges"].append(ref) or {"units": 1},
     )
     monkeypatch.setattr(
         meta_runtime,

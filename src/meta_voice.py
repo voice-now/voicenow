@@ -118,7 +118,7 @@ def registry_replier(*, system_prompt: str = "", max_tokens: int = 256) -> Messa
 
     async def _reply(tenant_id: str, event: ChannelInboundEvent) -> AgentReply:
         if not event.has_text:
-            return AgentReply(False, reason="empty_message", detail="tidak ada teks untuk dibalas")
+            return AgentReply(False, reason="empty_message", detail="there is no text to reply to")
         try:
             provider = get_registry().resolve("llm")
         except ProviderNotConfigured as exc:
@@ -136,7 +136,7 @@ def registry_replier(*, system_prompt: str = "", max_tokens: int = 256) -> Messa
             return AgentReply(False, reason="provider_error", detail=type(exc).__name__)
         text = (response.text or "").strip()
         if not text:
-            return AgentReply(False, reason="empty_reply", detail="provider tidak menghasilkan teks")
+            return AgentReply(False, reason="empty_reply", detail="the provider produced no text")
         return AgentReply(True, text=text[:4096])
 
     return _reply
@@ -185,7 +185,7 @@ def registry_turn_replier(
 
 
 def _resolve_starter() -> ConversationStarter | None:
-    """Registered starter, else a bound realtime provider's ``start_conversation``."""
+    """Registered start function, else a bound realtime provider's ``start_conversation``."""
     if _starter is not None:
         return _starter
     try:
@@ -246,7 +246,7 @@ def _normalize_start(result: Any) -> ConversationStart:
                     data = produced
                     break
     if not data:
-        return ConversationStart(False, reason="seam_invalid", detail="bentuk hasil seam tidak dikenal")
+        return ConversationStart(False, reason="seam_invalid", detail="unknown seam result shape")
     conversation_id = data.get("conversation_id") or data.get("id")
     ok = bool(data.get("ok", conversation_id is not None))
     return ConversationStart(
@@ -303,7 +303,7 @@ async def start_conversation(
             detail="voice seam is not wired (register_starter)",
         )
     if channel is not None and str(channel) != event.channel:
-        return ConversationStart(False, reason="channel_mismatch", detail="kanal event tidak cocok")
+        return ConversationStart(False, reason="channel_mismatch", detail="the event channel does not match")
     try:
         return _normalize_start(await _call(starter, tenant_id, event))
     except Exception as exc:  # noqa: BLE001 — seam pihak lain tidak boleh memutus webhook
@@ -340,14 +340,14 @@ async def reply_to_message(tenant_id: str, event: ChannelInboundEvent) -> AgentR
                     data = produced
                     break
     if not data:
-        return AgentReply(False, reason="seam_invalid", detail="bentuk balasan seam tidak dikenal")
+        return AgentReply(False, reason="seam_invalid", detail="unknown seam reply shape")
     text = data.get("text")
     if not isinstance(text, str) or not text.strip():
         return AgentReply(
             False,
             conversation_id=str(data["conversation_id"]) if data.get("conversation_id") else None,
             reason=str(data.get("reason") or "empty_reply"),
-            detail="agen tidak menghasilkan teks",
+            detail="the agent produced no text",
         )
     # Audio balasan hanya bisa dibawa objek hasil (bytes tidak masuk payload JSON).
     audio = getattr(result, "audio", None)
@@ -367,7 +367,7 @@ async def start_call_conversation(
 ) -> ConversationStart:
     """Khusus ``call_started``: fail-closed sampai Calling API terbukti."""
     if event.kind != "call_started":
-        return ConversationStart(False, reason="not_a_call", detail="event bukan panggilan masuk")
+        return ConversationStart(False, reason="not_a_call", detail="event is not an inbound call")
     return ConversationStart(False, reason="calling_unproven", detail=calling_status()["reason"])
 
 

@@ -86,26 +86,3 @@ def set_pilot_override(*, tenant_id: str, enabled: bool, note: str | None = None
     ).strip():
         raise BookingPilotConflict
     return None
-
-
-def agent_features(plan_code: str | None, booking_access: bool | None = None) -> dict:
-    """Neutral feature preview: every managed tool, with Booking gated by access."""
-    from src.contracts.d24 import MANAGED_TOOL_KINDS
-
-    enabled = booking_access
-    if enabled is None:
-        try:
-            from src.plugins.registry import is_enabled
-
-            enabled = bool(is_enabled("booking"))
-        except Exception:  # noqa: BLE001 - plugin registry is optional
-            enabled = False
-    tools = tuple(
-        kind for kind in MANAGED_TOOL_KINDS
-        if kind != "booking" or enabled
-    )
-    return {
-        "plan_code": (plan_code or "").strip().lower() or None,
-        "tools": tools,
-        "booking": bool(enabled),
-    }

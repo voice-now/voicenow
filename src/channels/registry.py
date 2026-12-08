@@ -34,7 +34,7 @@ def get_adapter(kind: str) -> ChannelAdapter:
     """
     adapter = _ADAPTERS.get(str(kind))  # type: ignore[arg-type]
     if adapter is None:
-        raise ChannelNotEnabled(str(kind), detail="kanal tidak dikenal")
+        raise ChannelNotEnabled(str(kind), detail="unknown channel")
     return adapter
 
 
