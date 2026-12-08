@@ -58,6 +58,10 @@ class EventOutcome:
     units_charged: int = 0
     provider_message_id: str | None = None
     detail: str = ""
+    # True when the same message can simply be sent again (slow/unreachable
+    # provider). The web chat route exposes it so the UI can offer a retry
+    # instead of a dead conversation.
+    retryable: bool = False
 
     def to_payload(self) -> dict[str, Any]:
         return {
@@ -68,6 +72,7 @@ class EventOutcome:
             "units_charged": self.units_charged,
             "provider_message_id": self.provider_message_id,
             "detail": self.detail,
+            "retryable": self.retryable,
         }
 
 
@@ -268,7 +273,12 @@ async def process_event(tenant_id: str, event: ChannelInboundEvent) -> EventOutc
     if not reply.ok:
         _handoff(tenant_id, event, f"ai_{reply.reason}")
         return EventOutcome(
-            event.event_id, event.kind, "human_inbox", reply.reason, detail=reply.detail
+            event.event_id,
+            event.kind,
+            "human_inbox",
+            reply.reason,
+            detail=reply.detail,
+            retryable=reply.retryable,
         )
 
     # Staff takeover or revoked consent can land while the provider is completing the turn.

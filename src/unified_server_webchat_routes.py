@@ -129,12 +129,20 @@ async def inbound_message(request: Request, body: InboundMessage):
             event.event_id,
             outcome.reason,
         )
-    return {
+    response = {
         "ok": True,
         "duplicate": outcome.reason == "already_recorded",
         "ai_replied": outcome.action == "ai_replied",
         "handoff": handoff,
     }
+    if handoff:
+        # `retryable` means the same message can be sent again (a slow local
+        # model or a briefly unreachable provider), not that the conversation
+        # is dead. Only the boolean crosses the wire: the internal reason code
+        # stays in the inbox/audit trail, and no tenant or provider detail is
+        # ever returned to the browser.
+        response["retryable"] = outcome.retryable
+    return response
 
 
 def _stream_payload(event: Mapping[str, Any]) -> str:

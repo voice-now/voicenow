@@ -31,3 +31,8 @@ recordings/
 runs/
 *.log
 .DS_Store
+
+# Per-install knowledge base created by the quickstart from the example file
+data/knowledge.yaml
+data/knowledge_versions/
+data/knowledge.bak

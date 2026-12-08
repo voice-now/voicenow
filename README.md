@@ -32,13 +32,20 @@ disk for the core stack. Nothing else — no cloud account, no API keys.
 git clone https://github.com/voice-now/voicenow.git
 cd voicenow
 cp .env.example .env
-docker compose --profile local up
+docker compose --profile local up -d
 ```
 
 `--profile local` also starts the optional offline AI services (Ollama, a
 faster-whisper STT server and a Kokoro TTS server), so the stack can answer
-without any external API key. Drop the flag for the leaner stack and supply your
-own provider keys instead:
+without any external API key and without editing `.env`: the API's provider
+defaults already point at those containers (`http://ollama:11434/v1`,
+`http://stt:8080/v1`, `http://tts:8880/v1`). The `ollama-pull` service fetches
+the default model (`llama3.2`) on the first start, so there is no manual
+`ollama pull` step; follow it with `docker compose logs -f ollama-pull` if you
+want the very first message answered. Until the model is ready the turn fails
+with a typed, retryable error instead of a dead conversation.
+
+Drop the flag for the leaner stack and supply your own provider keys instead:
 
 ```bash
 docker compose up -d
@@ -55,16 +62,19 @@ Then open:
 | `localhost:54322` | Postgres, published for `psql` (loopback only) |
 
 Every published port binds to `127.0.0.1` and is configurable in `.env`
-(`API_PORT`, `WEB_PORT`, `SUPABASE_PORT`, `POSTGRES_PORT`). For the offline
-profile, pull a model once:
-
-```bash
-docker compose exec ollama ollama pull llama3.2
-```
+(`API_PORT`, `WEB_PORT`, `SUPABASE_PORT`, `POSTGRES_PORT`). The offline profile
+also exposes `OLLAMA_PORT`, `STT_PORT` and `TTS_PORT` on loopback for debugging;
+each default is a small range (`11434-11443`, `8090-8099`, `8880-8889`) so a
+port that is already busy — `8080` is a common one — falls through to the next
+free port instead of aborting the whole `up`. The API always uses the container
+port, so the host mapping never changes how the stack talks to its services.
 
 Stop the stack with `docker compose down`, or `docker compose down -v` to drop the
-Postgres volume as well. While `--profile local` is running, the compose file
-also exposes `11434` (Ollama), `8080` (STT) and `8880` (TTS) on loopback.
+Postgres volume as well.
+
+A second `docker compose up -d` on the same volume is a no-op: migrations are
+recorded in `public.schema_migrations` and the SQL under `migrations/` is not
+replayed.
 
 ## What is in the box
 
@@ -128,9 +138,13 @@ Request paths in one line each:
 ## Bring your own model keys
 
 Providers are chosen with environment variables; nothing is baked into the
-image. The default stack ships **no** model credentials on purpose — a provider
-that is not configured degrades in a typed way instead of failing a
-conversation.
+image. The default stack ships **no** model credentials on purpose — its
+provider defaults are the offline services from `compose.local.yml`, which need
+no key. When one of those services is not running (the lean `docker compose up`
+without a key) the turn degrades in a typed way instead of failing a
+conversation. Set `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` (and
+`STT_BASE_URL` / `TTS_BASE_URL`) to point at a hosted OpenAI-compatible
+provider.
 
 ## Web chat (no third-party account)
 
@@ -138,7 +152,8 @@ The first-party web chat channel proves the whole pipeline — inbound message,
 usage/consent gate, agent flow and knowledge base, Human Inbox, and staff
 handoff — without a Meta account:
 
-1. Copy `data/knowledge.example.yaml` to `data/knowledge.yaml` (optional) and
+1. Copy `data/knowledge.example.yaml` to `data/knowledge.yaml` (optional; see
+   “Optional: knowledge base” below) and, unless you use `--profile local`,
    configure an OpenAI-compatible model (`LLM_BASE_URL`, `LLM_API_KEY`,
    `LLM_MODEL`). Without a model the visitor gets a neutral message and the
    thread lands in the inbox with `ai_seam_unavailable` as the handoff reason.
@@ -146,6 +161,10 @@ handoff — without a Meta account:
    it sends a visitor message, shows the streamed reply, shows the inbox thread
    with `customer` / `ai` / `human` sender labels, and lets staff take over and
    reply. Replies are delivered to the visitor over a server-sent-events stream.
+   The AI replies only after the install has an accepted AI Inbox consent;
+   onboarding records it when the wizard is completed, and **Settings → Privacy
+   & data → WhatsApp AI consent** does it later. If the assistant is still
+   starting up, the console says so and keeps the message ready to send again.
 3. Open **`/webchat-demo.html`** to test the embeddable widget. To embed it on
    another site, add that origin to the allow-list and copy the snippet:
 
@@ -276,8 +295,8 @@ src/                 FastAPI API, agents, inbox, automations, providers, plugins
 src/providers/       LLM / STT / TTS / realtime contracts + adapters
 src/plugins/         manifest, HMAC signing, HTTP client, registry
 web/                 Next.js 16 dashboard (App Router, shadcn/ui) — the whole UI
-migrations/          Idempotent migrations (0001 baseline → 0004)
-docker/              Kong declarative config
+migrations/          Migration files (0001 baseline → 0006), applied once by docker/db-init.sh
+docker/              Kong config, the migration ledger runner and the API entrypoint
 Dockerfile           API image (python:3.13-slim, uv, non-root)
 web/Dockerfile       Dashboard image (node:22-alpine, standalone)
 docker-compose.yml   Core self-hosted stack
@@ -312,11 +331,21 @@ The agent answers from the RAG documents you upload in the dashboard. A static
 YAML knowledge base is optional and rendered into the prompt when present:
 
 ```bash
-cp data/knowledge.example.yaml data/knowledge.yaml   # or set DEMO_KNOWLEDGE_PATH
+cp data/knowledge.example.yaml data/knowledge.yaml   # before `docker compose up`
 ```
 
+Compose mounts the clone's `data/` directory read-only at `/app/data-seed`, and
+the API entrypoint seeds the writable `/app/data` copy on first boot, so the
+file reaches the running agent without a rebuild. The seed never overwrites a
+knowledge base you edited in the dashboard afterwards; to push a new host copy
+into a running container use
+`docker compose cp data/knowledge.yaml api:/app/data/knowledge.yaml` and
+restart the API. You can also point at any file with `DEMO_KNOWLEDGE_PATH`.
+
 Without `data/knowledge.yaml` the agent starts with an empty knowledge block — no
-error, no placeholder text in the prompt.
+error, no placeholder text in the prompt — and logs one line saying the file was
+not found. An explicit path (`DEMO_KNOWLEDGE_PATH`) that does not exist is an
+operator error and fails the prompt build instead of silently degrading.
 
 ## Development
 

@@ -97,6 +97,41 @@ def test_message_runs_the_shared_pipeline_and_leaks_nothing(client, monkeypatch)
     assert event.event_id == "test-site:" + MESSAGE_ID
 
 
+def test_message_marks_a_slow_model_handoff_retryable_without_leaking_the_reason(
+    client, monkeypatch
+):
+    outcome = EventOutcome(
+        "test-site:" + MESSAGE_ID, "message", "human_inbox", "llm_timeout", retryable=True
+    )
+    _fake_pipeline(monkeypatch, outcome)
+    monkeypatch.setattr(
+        webchat, "deliver_blocked", lambda tenant, conversation, event_id, reason: None
+    )
+    response = client.post("/api/webchat/message", json=_body(), headers={"Origin": ORIGIN})
+    assert response.status_code == 200
+    assert response.json() == {
+        "ok": True,
+        "duplicate": False,
+        "ai_replied": False,
+        "handoff": True,
+        "retryable": True,
+    }
+    # The internal reason code still never reaches the browser.
+    assert "llm_timeout" not in response.text
+    assert TENANT not in response.text
+
+
+def test_message_does_not_mark_an_ordinary_handoff_retryable(client, monkeypatch):
+    outcome = EventOutcome("test-site:" + MESSAGE_ID, "message", "human_inbox", "consent_unverified")
+    _fake_pipeline(monkeypatch, outcome)
+    monkeypatch.setattr(
+        webchat, "deliver_blocked", lambda tenant, conversation, event_id, reason: None
+    )
+    response = client.post("/api/webchat/message", json=_body(), headers={"Origin": ORIGIN})
+    assert response.status_code == 200
+    assert response.json()["retryable"] is False
+
+
 def test_message_rejects_a_bad_origin_and_an_unknown_site(client, monkeypatch):
     _fake_pipeline(monkeypatch, EventOutcome("x", "message", "ai_replied", "sent"))
     bad_origin = client.post(

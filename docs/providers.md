@@ -135,6 +135,13 @@ works with OpenAI, DashScope/Qwen, DeepSeek, vLLM and Ollama.
 | `LLM_MAX_TOKENS` | no | `240` |
 | `LLM_READ_TIMEOUT_S` | no | `8` |
 
+`docker-compose.yml` sets `LLM_READ_TIMEOUT_S=120` for the offline profile: a
+CPU-only Ollama can take 25-30 s to load the model on the first turn. A provider
+timeout is reported as the typed, retryable `llm_timeout` (an unreachable
+endpoint as `llm_unavailable`), so the caller can retry the same message instead
+of treating the conversation as dead. Hosted providers that stream promptly can
+lower the value back to `8`.
+
 Transient transport failures (connection reset, remote protocol error, connect
 timeout) are retried **once**, before the first token. HTTP 4xx/5xx are never
 retried and map to the typed errors above. A reasoning model's `</think>` block

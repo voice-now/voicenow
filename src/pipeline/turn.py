@@ -29,6 +29,8 @@ from src.providers.base import (
     AudioClip,
     ProviderError,
     ProviderNotConfigured,
+    ProviderTimeout,
+    ProviderUnavailable,
     Usage,
 )
 from src.providers.llm import LLMMessage, LLMRequest
@@ -66,6 +68,10 @@ class TurnResult:
     audio: AudioClip | None = None
     reason: str = ""
     detail: str = ""
+    # A slow-but-alive model (the first turn of a CPU-only Ollama) is worth
+    # retrying; the caller keeps the message instead of treating the turn as
+    # a dead conversation.
+    retryable: bool = False
     usage: Usage | None = None
 
     def to_payload(self) -> dict[str, Any]:
@@ -76,6 +82,7 @@ class TurnResult:
             "transcript": self.transcript,
             "reason": self.reason,
             "detail": self.detail,
+            "retryable": self.retryable,
             "audio": None if self.audio is None else {
                 "mime": self.audio.mime,
                 "bytes": len(self.audio.data),
@@ -124,6 +131,25 @@ def _merge_usage(*items: Usage | None) -> Usage | None:
     )
 
 
+def _provider_failure(exc: ProviderError, prefix: str) -> TurnResult:
+    """Map a provider error onto a typed turn result.
+
+    A timeout or a temporarily unreachable endpoint is retryable: the model is
+    slow/starting, not broken. The caller can therefore keep the message and
+    try again instead of treating the conversation as dead. Auth/format errors
+    (and any other provider failure) stay non-retryable ``<prefix>_failed``.
+    """
+    if isinstance(exc, ProviderTimeout):
+        return TurnResult(
+            False, reason=f"{prefix}_timeout", detail=type(exc).__name__, retryable=True
+        )
+    if isinstance(exc, ProviderUnavailable):
+        return TurnResult(
+            False, reason=f"{prefix}_unavailable", detail=type(exc).__name__, retryable=True
+        )
+    return TurnResult(False, reason=f"{prefix}_failed", detail=type(exc).__name__)
+
+
 async def _resolve_user_text(
     tenant_id: str,
     event: ChannelInboundEvent,
@@ -166,7 +192,7 @@ async def _resolve_user_text(
             STTRequest(audio=AudioClip(data=audio_data, mime=mime_type))
         )
     except ProviderError as exc:
-        return TurnResult(False, reason="stt_failed", detail=type(exc).__name__)
+        return _provider_failure(exc, "stt")
     transcript_text = (transcript.text or "").strip()
     caption = (event.text or "").strip()
     if caption and transcript_text:
@@ -240,7 +266,7 @@ async def run_turn(
     try:
         response = await llm.complete(LLMRequest(messages=messages))
     except ProviderError as exc:
-        return TurnResult(False, reason="llm_failed", detail=type(exc).__name__)
+        return _provider_failure(exc, "llm")
 
     reply_text = (response.text or "").strip()
     if not reply_text:

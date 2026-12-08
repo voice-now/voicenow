@@ -112,7 +112,12 @@ def registry_replier(*, system_prompt: str = "", max_tokens: int = 256) -> Messa
     Provider yang belum dikonfigurasi menghasilkan ``AgentReply`` bertipe
     (``provider_not_configured``), bukan exception di webhook.
     """
-    from src.providers.base import ProviderError, ProviderNotConfigured
+    from src.providers.base import (
+        ProviderError,
+        ProviderNotConfigured,
+        ProviderTimeout,
+        ProviderUnavailable,
+    )
     from src.providers.llm import LLMMessage, LLMRequest
     from src.providers.registry import get_registry
 
@@ -133,7 +138,18 @@ def registry_replier(*, system_prompt: str = "", max_tokens: int = 256) -> Messa
             )
         except ProviderError as exc:
             log.warning("Provider reply failed (%s)", type(exc).__name__)
-            return AgentReply(False, reason="provider_error", detail=type(exc).__name__)
+            if isinstance(exc, ProviderTimeout):
+                reason = "provider_timeout"
+            elif isinstance(exc, ProviderUnavailable):
+                reason = "provider_unavailable"
+            else:
+                reason = "provider_error"
+            return AgentReply(
+                False,
+                reason=reason,
+                detail=type(exc).__name__,
+                retryable=reason != "provider_error",
+            )
         text = (response.text or "").strip()
         if not text:
             return AgentReply(False, reason="empty_reply", detail="the provider produced no text")
@@ -172,7 +188,10 @@ def registry_turn_replier(
         )
         if not result.ok:
             return AgentReply(
-                False, reason=result.reason or "agent_error", detail=result.detail
+                False,
+                reason=result.reason or "agent_error",
+                detail=result.detail,
+                retryable=result.retryable,
             )
         return AgentReply(True, text=result.text, audio=result.audio)
 
@@ -196,7 +215,9 @@ def standalone_replier() -> MessageReplier:
                 return await reply(tenant_id, event)
         except TimeoutError:
             log.warning("standalone reply exceeded %.0fs budget", budget)
-            return AgentReply(False, reason="orchestrator_timeout", detail=f"> {budget:.0f}s")
+            return AgentReply(
+                False, reason="orchestrator_timeout", detail=f"> {budget:.0f}s", retryable=True
+            )
 
     return _reply
 
@@ -374,6 +395,9 @@ async def reply_to_message(tenant_id: str, event: ChannelInboundEvent) -> AgentR
             conversation_id=str(data["conversation_id"]) if data.get("conversation_id") else None,
             reason=str(data.get("reason") or "empty_reply"),
             detail="the agent produced no text",
+            # `retryable` is not part of the JSON payload, so read it off the
+            # typed reply object (slow/unreachable provider) when present.
+            retryable=bool(getattr(result, "retryable", False)),
         )
     reply = AgentReply(
         True,

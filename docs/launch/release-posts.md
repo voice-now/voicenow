@@ -232,12 +232,14 @@ The pipeline is deliberately plain HTTP and OpenAI-compatible:
 - LLM: any `/v1/chat/completions` endpoint (bundled profile uses Ollama)
 - TTS: any `/v1/audio/speech` endpoint (bundled profile uses Kokoro)
 
-So the local stack is one profile:
+So the local stack is one profile, and it points the API at its own services
+(no `.env` edits, no API key):
 
+    cp .env.example .env
     docker compose --profile local up -d
-    docker compose exec ollama ollama pull llama3.2
 
-and in .env:
+The profile pulls `llama3.2` on first start. These are the defaults it wires;
+set them in `.env` only to use another provider:
 
     LLM_BASE_URL=http://ollama:11434/v1
     LLM_API_KEY=ollama
