@@ -139,14 +139,18 @@ def runtime(monkeypatch):
 
     monkeypatch.setattr(inbox_wa, "record_inbound", record_inbound)
     monkeypatch.setattr(inbox_wa, "record_ai_reply", record_ai_reply)
-    monkeypatch.setattr(inbox_wa, "has_ai_reply", lambda tenant, event_id: False)
+    monkeypatch.setattr(inbox_wa, "has_ai_reply", lambda tenant, event_id, **kw: False)
     monkeypatch.setattr(
         inbox_wa,
         "ai_allowed",
         lambda tenant, conversation, **kw: {"allowed": True, "reason": "ok", "window_open": True},
     )
-    monkeypatch.setattr(inbox_wa, "last_inbound_at", lambda tenant, conversation: datetime.now(timezone.utc))
-    monkeypatch.setattr(inbox_wa, "handoff", lambda tenant, conversation, reason: state["handoffs"].append(reason))
+    monkeypatch.setattr(
+        inbox_wa, "last_inbound_at", lambda tenant, conversation, **kw: datetime.now(timezone.utc)
+    )
+    monkeypatch.setattr(
+        inbox_wa, "handoff", lambda tenant, conversation, reason, **kw: state["handoffs"].append(reason)
+    )
     monkeypatch.setattr(meta_voice, "reply_to_message", reply_to_message)
     monkeypatch.setattr(ledger, "record_chat_reply", lambda tenant, ref, **kw: state["charges"].append(ref))
     monkeypatch.setattr(
@@ -157,7 +161,7 @@ def runtime(monkeypatch):
     monkeypatch.setattr(
         meta_runtime,
         "_binding",
-        lambda tenant: {"tenant_id": TENANT, "phone_number_id": "1234567890", "access_token": "tok"},
+        lambda tenant, *args: {"tenant_id": TENANT, "phone_number_id": "1234567890", "access_token": "tok"},
     )
     monkeypatch.setattr(meta_runtime, "get_adapter", lambda kind: state["adapter"])
     monkeypatch.setattr(meta_runtime, "_chat_access_denial", lambda tenant: None)

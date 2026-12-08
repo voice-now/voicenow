@@ -47,7 +47,7 @@ INBOX_SCHEMA_SQL = """
 create table if not exists public.inbox_threads (
   tenant_id       uuid not null references public.tenants(id) on delete cascade,
   channel         text not null default 'whatsapp'
-                  check (channel in ('whatsapp','messenger','instagram','tiktok')),
+  check (channel in ('whatsapp','webchat','messenger','instagram','tiktok')),
   conversation_id text not null,
   display_name    text,
   mode            text not null default 'ai' check (mode in ('ai','human')),
@@ -495,9 +495,15 @@ def handoff(
     )
 
 
-def hand_back(tenant_id: str, conversation: str, *, actor_id: str | None = None) -> dict[str, Any]:
+def hand_back(
+    tenant_id: str,
+    conversation: str,
+    *,
+    actor_id: str | None = None,
+    channel: str = CHANNEL,
+) -> dict[str, Any]:
     """Kembalikan percakapan ke AI (ditolak bila pelanggan sudah opt-out)."""
-    return set_mode(tenant_id, conversation, "ai", actor_id=actor_id, channel=CHANNEL)
+    return set_mode(tenant_id, conversation, "ai", actor_id=actor_id, channel=channel)
 
 
 def set_ai_disabled(
@@ -555,7 +561,9 @@ def ai_allowed(
     if not data:
         return {"allowed": False, "reason": "thread_unknown", "window_open": False}
     inbound = _parse_ts(data.get("last_inbound_at"))
-    window_open = service_window_open(inbound)
+    # A web chat thread has no provider session window: the visitor is on the
+    # page right now. WhatsApp keeps its 24-hour service window.
+    window_open = True if channel == "webchat" else service_window_open(inbound)
     if data.get("opted_out"):
         return {"allowed": False, "reason": "opted_out", "window_open": window_open}
     if data.get("ai_disabled"):
@@ -644,9 +652,16 @@ async def send_staff_reply(
     inbound = _parse_ts(data.get("last_inbound_at"))
     binding: Mapping[str, Any] | None = None
     try:
-        from src.meta_channel import binding_for_tenant
+        if channel == "webchat":
+            from src import webchat
 
-        binding = binding_for_tenant(tid)
+            binding = webchat.binding_for_tenant(tid)
+            if binding is not None:
+                binding = {**binding, "sender": "human"}
+        else:
+            from src.meta_channel import binding_for_tenant
+
+            binding = binding_for_tenant(tid)
     except Exception:  # noqa: BLE001 — binding tak terbaca = status bertipe, bukan 500
         binding = None
     if binding is None:
@@ -669,11 +684,18 @@ async def send_staff_reply(
             "duplicate": False,
         }
 
-    from src.channels.whatsapp_meta import send_text
+    if channel == "webchat":
+        from src.channels.webchat import send_text as webchat_send_text
 
-    result = await send_text(
-        binding, conversation, body, last_inbound_at=inbound, idempotency_key=key
-    )
+        result = await webchat_send_text(
+            binding, conversation, body, last_inbound_at=inbound, idempotency_key=key
+        )
+    else:
+        from src.channels.whatsapp_meta import send_text
+
+        result = await send_text(
+            binding, conversation, body, last_inbound_at=inbound, idempotency_key=key
+        )
     status = "sent" if result.ok else result.status
     record = record_outbound(
         tid,
@@ -725,8 +747,15 @@ def record_ai_reply(
     )
 
 
-def readiness(tenant_id: str) -> tuple[bool, str]:
+def readiness(tenant_id: str, *, channel: str = CHANNEL) -> tuple[bool, str]:
     """Siap tidaknya Human Inbox tenant: binding resmi + kredensial terenkripsi."""
+    if channel == "webchat":
+        try:
+            from src import webchat
+
+            return webchat.channel_ready(tenant_id)
+        except Exception:  # noqa: BLE001 — status dibaca UI, jangan 500
+            return False, "store_unavailable"
     try:
         from src.meta_channel import binding_for_tenant, credential_storage_ready
 

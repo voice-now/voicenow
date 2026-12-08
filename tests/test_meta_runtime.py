@@ -94,10 +94,16 @@ def pipeline(monkeypatch):
 
     monkeypatch.setattr(inbox_wa, "record_inbound", record_inbound)
     monkeypatch.setattr(inbox_wa, "record_ai_reply", record_ai_reply)
-    monkeypatch.setattr(inbox_wa, "has_ai_reply", lambda tenant, event_id: event_id in state["replied"])
+    monkeypatch.setattr(
+        inbox_wa, "has_ai_reply", lambda tenant, event_id, **kwargs: event_id in state["replied"]
+    )
     monkeypatch.setattr(inbox_wa, "ai_allowed", lambda tenant, conversation, **kwargs: {"allowed": True, "reason": "ok", "window_open": True})
-    monkeypatch.setattr(inbox_wa, "last_inbound_at", lambda tenant, conversation: datetime.now(timezone.utc))
-    monkeypatch.setattr(inbox_wa, "handoff", lambda tenant, conversation, reason: state["handoffs"].append(reason))
+    monkeypatch.setattr(
+        inbox_wa, "last_inbound_at", lambda tenant, conversation, **kwargs: datetime.now(timezone.utc)
+    )
+    monkeypatch.setattr(
+        inbox_wa, "handoff", lambda tenant, conversation, reason, **kwargs: state["handoffs"].append(reason)
+    )
     monkeypatch.setattr(meta_voice, "reply_to_message", reply_to_message)
     monkeypatch.setattr(ledger, "record_chat_reply", record_chat_reply)
     monkeypatch.setattr(ledger, "usage_state", lambda tenant: state["usage"])
@@ -105,7 +111,7 @@ def pipeline(monkeypatch):
     monkeypatch.setattr(ledger, "alert_due", lambda tenant, threshold, cycle: False)
     monkeypatch.setattr(ledger, "current_cycle_key", lambda tenant: "cycle-1")
     monkeypatch.setattr(gate, "preflight", lambda tenant, call_id, **kwargs: GateDecision(True, "ok", _usage(), channel="whatsapp", alerts=()))
-    monkeypatch.setattr(meta_runtime, "_binding", lambda tenant: {"tenant_id": TENANT, "phone_number_id": "1234567890", "access_token": "tok"})
+    monkeypatch.setattr(meta_runtime, "_binding", lambda tenant, *args: {"tenant_id": TENANT, "phone_number_id": "1234567890", "access_token": "tok"})
     monkeypatch.setattr(meta_runtime, "get_adapter", lambda kind: adapter)
     monkeypatch.setattr(meta_runtime, "_chat_access_denial", lambda tenant: None)
     return state, adapter
@@ -153,7 +159,7 @@ def test_rebound_number_during_reply_cannot_send_or_debit(pipeline, monkeypatch)
     state, adapter = pipeline
 
     async def rebound(_tenant, _event):
-        monkeypatch.setattr(meta_runtime, "_binding", lambda _: {"phone_number_id": "1234567891"})
+        monkeypatch.setattr(meta_runtime, "_binding", lambda *_: {"phone_number_id": "1234567891"})
         return meta_voice.AgentReply(True, text="Balasan untuk nomor semula")
 
     monkeypatch.setattr(meta_voice, "reply_to_message", rebound)
@@ -324,7 +330,7 @@ def test_call_started_does_not_reserve_or_report_connected_without_media(allowed
 
     monkeypatch.setenv("META_CALLING_ENABLED", "1")
     monkeypatch.setattr(meta_runtime.gate, "preflight", preflight)
-    monkeypatch.setattr(meta_runtime, "_binding", lambda _: {"phone_number_id": "1234567890", "mode": "standard"})
+    monkeypatch.setattr(meta_runtime, "_binding", lambda *_: {"phone_number_id": "1234567890", "mode": "standard"})
     monkeypatch.setattr(meta_runtime, "_handoff_call", lambda *args: handoffs.append(args) or True, raising=False)
     meta_voice.register_starter(lambda *_: pytest.fail("a conversation ID cannot provide call audio"))
     event = ChannelInboundEvent(
@@ -357,7 +363,7 @@ def test_invalid_call_binding_is_denied_before_usage_check(mode, phone, reason, 
     from src import meta_runtime
 
     monkeypatch.setenv("META_CALLING_ENABLED", "1")
-    monkeypatch.setattr(meta_runtime, "_binding", lambda _: {"phone_number_id": phone, "mode": mode})
+    monkeypatch.setattr(meta_runtime, "_binding", lambda *_: {"phone_number_id": phone, "mode": mode})
     monkeypatch.setattr(meta_runtime.gate, "preflight", lambda *a, **k: pytest.fail("unexpected usage admission"))
     event = replace(_event(kind="call_started", text=None), raw={"call_id": "call-3"})
     outcome = asyncio.run(meta_runtime.process_event(TENANT, event))
@@ -406,7 +412,7 @@ def test_staff_can_take_over_during_elevenlabs_chat(pipeline, monkeypatch):
         {"allowed": False, "reason": "human_mode", "window_open": True},
     ])
 
-    def observe(_tenant, _conversation, *, expected_generation):
+    def observe(_tenant, _conversation, *, expected_generation, **kwargs):
         assert expected_generation == 0  # Generation saved with the inbound message.
         return next(observations)
 

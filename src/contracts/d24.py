@@ -36,8 +36,13 @@ LLM_DEEP_CANDIDATES: Final = (
     "gemini-3-pro-preview",
 )
 
-ChannelKind = Literal["whatsapp", "messenger", "instagram", "tiktok"]
-"""Kanal yang dikenal. Hanya ``whatsapp`` yang aktif pada D-24 v1."""
+ChannelKind = Literal["webchat", "whatsapp", "messenger", "instagram", "tiktok"]
+"""Kanal yang dikenal. ``webchat`` dan ``whatsapp`` aktif pada D-24 v1.
+
+``webchat`` is the first-party channel: the embeddable widget on the operator's
+own site talks to :mod:`src.unified_server_webchat_routes`, so a fresh install
+can prove the whole pipeline without a Meta account.
+"""
 
 InboundKind = Literal["message", "call_started", "call_ended", "status", "unknown"]
 
@@ -404,6 +409,15 @@ class ChannelCapability:
 
 CHANNEL_CAPABILITIES: Final = MappingProxyType(
     {
+        "webchat": ChannelCapability(
+            kind="webchat",
+            label="Web chat",
+            active=True,
+            voice=False,
+            messaging=True,
+            coexistence=False,
+            notes="Embeddable widget on your own site. No third-party account required.",
+        ),
         "whatsapp": ChannelCapability(
             kind="whatsapp",
             label="WhatsApp",

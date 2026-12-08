@@ -21,7 +21,7 @@ def patched(monkeypatch):
     monkeypatch.setattr(routes, "_tenant_scope", lambda request: TENANT)
     monkeypatch.setattr(routes, "_tenant", lambda request: TENANT)
     monkeypatch.setattr(routes, "_owner", lambda request: "owner-1")
-    monkeypatch.setattr(routes, "_inbox_ready", lambda tenant: None)
+    monkeypatch.setattr(routes, "_inbox_ready", lambda tenant, channel="whatsapp": None)
     return True
 
 
@@ -31,7 +31,7 @@ def test_conversations_maps_thread_rows(patched, monkeypatch):
     monkeypatch.setattr(
         inbox_wa,
         "list_threads",
-        lambda tenant, limit=100: {
+        lambda tenant, limit=100, **kwargs: {
             "items": [
                 {
                     "conversation_id": "628111222333",
@@ -63,7 +63,7 @@ def test_messages_maps_direction_and_sender(patched, monkeypatch):
     monkeypatch.setattr(
         inbox_wa,
         "list_messages",
-        lambda tenant, conversation, limit=200: {
+        lambda tenant, conversation, limit=200, **kwargs: {
             "items": [
                 {
                     "id": "in-1",
@@ -99,7 +99,7 @@ def test_messages_maps_direction_and_sender(patched, monkeypatch):
 def test_change_mode_fences_generation(patched, monkeypatch):
     from src import inbox_wa
 
-    monkeypatch.setattr(inbox_wa, "thread", lambda tenant, conversation: {"generation": 3})
+    monkeypatch.setattr(inbox_wa, "thread", lambda tenant, conversation, **kwargs: {"generation": 3})
     with pytest.raises(HTTPException) as exc:
         routes.change_mode(None, routes.ModeChange(conversation_id="628111", mode="human", expected_generation=2))
     assert exc.value.status_code == 409
@@ -120,7 +120,7 @@ def test_change_mode_fences_generation(patched, monkeypatch):
 def test_change_mode_rejects_unknown_conversation(patched, monkeypatch):
     from src import inbox_wa
 
-    monkeypatch.setattr(inbox_wa, "thread", lambda tenant, conversation: None)
+    monkeypatch.setattr(inbox_wa, "thread", lambda tenant, conversation, **kwargs: None)
     with pytest.raises(HTTPException) as exc:
         routes.change_mode(None, routes.ModeChange(conversation_id="628111", mode="ai", expected_generation=0))
     assert exc.value.status_code == 404
@@ -129,14 +129,14 @@ def test_change_mode_rejects_unknown_conversation(patched, monkeypatch):
 def test_staff_reply_success_and_window_closed(patched, monkeypatch):
     from src import inbox_wa
 
-    async def sent(tenant, conversation, text, *, actor_id, idempotency_key=None):
+    async def sent(tenant, conversation, text, *, actor_id, idempotency_key=None, **kwargs):
         return {"ok": True, "status": "sent", "message_id": "m1", "duplicate": False}
 
     monkeypatch.setattr(inbox_wa, "send_staff_reply", sent)
     result = asyncio.run(routes.staff_reply(None, routes.StaffReply(conversation_id="628111", text="halo")))
     assert result["status"] == "sent"
 
-    async def window_closed(tenant, conversation, text, *, actor_id, idempotency_key=None):
+    async def window_closed(tenant, conversation, text, *, actor_id, idempotency_key=None, **kwargs):
         return {"ok": False, "status": "template_required", "message_id": "m2"}
 
     monkeypatch.setattr(inbox_wa, "send_staff_reply", window_closed)
@@ -149,7 +149,7 @@ def test_staff_reply_success_and_window_closed(patched, monkeypatch):
 def test_staff_reply_opted_out_is_409(patched, monkeypatch):
     from src import inbox_wa
 
-    async def blocked(tenant, conversation, text, *, actor_id, idempotency_key=None):
+    async def blocked(tenant, conversation, text, *, actor_id, idempotency_key=None, **kwargs):
         return {"ok": False, "status": "blocked", "message_id": "m3"}
 
     monkeypatch.setattr(inbox_wa, "send_staff_reply", blocked)
@@ -165,7 +165,7 @@ def test_ai_switch_toggles_flag(patched, monkeypatch):
     monkeypatch.setattr(
         inbox_wa,
         "set_ai_disabled",
-        lambda tenant, conversation, disabled: {"conversation_id": conversation, "ai_disabled": disabled},
+        lambda tenant, conversation, disabled, **kwargs: {"conversation_id": conversation, "ai_disabled": disabled},
     )
     out = routes.ai_switch(None, routes.AiSwitch(conversation_id="628111", disabled=True))
     assert out == {"conversation_id": "628111", "ai_disabled": True}

@@ -51,9 +51,17 @@ def _owner(request: Request) -> str:
     return owner
 
 
-def _inbox_ready(tenant: str) -> None:
-    """Prasyarat kanal resmi; tanpa binding/kredensial inbox tidak boleh menulis."""
-    ready, reason = inbox_wa.readiness(tenant)
+def _channel(value: str | None) -> str:
+    """Channel for inbox reads/writes; unknown values are rejected, not guessed."""
+    channel = str(value or "whatsapp").strip().lower()
+    if channel not in ("whatsapp", "webchat", "messenger", "instagram", "tiktok"):
+        raise HTTPException(status_code=422, detail="invalid channel")
+    return channel
+
+
+def _inbox_ready(tenant: str, channel: str = "whatsapp") -> None:
+    """Prasyarat kanal; tanpa binding/kredensial inbox tidak boleh menulis."""
+    ready, reason = inbox_wa.readiness(tenant, channel=channel)
     if ready:
         return
     if reason == "store_unavailable":
@@ -270,11 +278,12 @@ def _runtime_health() -> dict:
 
 
 @router.get("/conversations")
-def conversations(request: Request):
+def conversations(request: Request, channel: str = "whatsapp"):
     tenant = _tenant_scope(request)
-    _inbox_ready(tenant)
+    kind = _channel(channel)
+    _inbox_ready(tenant, kind)
     try:
-        data = inbox_wa.list_threads(tenant)
+        data = inbox_wa.list_threads(tenant, channel=kind)
     except inbox_wa.InboxStoreUnavailable:
         raise HTTPException(status_code=503, detail="inbox unavailable") from None
     items = []
@@ -282,6 +291,7 @@ def conversations(request: Request):
         items.append(
             {
                 "conversation_id": row["conversation_id"],
+                "channel": kind,
                 "mode": row["mode"],
                 "generation": row["generation"],
                 "title": row["conversation_id"],
@@ -307,11 +317,17 @@ def conversations(request: Request):
 
 
 @router.get("/messages")
-def messages(request: Request, conversation_id: str, include_team: str = ""):
+def messages(
+    request: Request,
+    conversation_id: str,
+    include_team: str = "",
+    channel: str = "whatsapp",
+):
     tenant = _tenant_scope(request)
-    _inbox_ready(tenant)
+    kind = _channel(channel)
+    _inbox_ready(tenant, kind)
     try:
-        data = inbox_wa.list_messages(tenant, conversation_id)
+        data = inbox_wa.list_messages(tenant, conversation_id, channel=kind)
     except inbox_wa.InboxStoreUnavailable:
         raise HTTPException(status_code=503, detail="inbox unavailable") from None
     rows = sorted(data["items"], key=lambda row: str(row.get("created_at") or ""), reverse=True)
@@ -350,17 +366,20 @@ class ModeChange(BaseModel):
     conversation_id: str
     mode: str
     expected_generation: int = Field(ge=0, strict=True)
+    channel: str = Field(default="whatsapp", pattern="^(whatsapp|webchat|messenger|instagram|tiktok)$")
 
 
 class StaffReply(BaseModel):
     conversation_id: str = Field(min_length=1, max_length=256)
     text: str = Field(min_length=1, max_length=4000)
     idempotency_key: str | None = Field(default=None, min_length=1, max_length=128)
+    channel: str = Field(default="whatsapp", pattern="^(whatsapp|webchat|messenger|instagram|tiktok)$")
 
 
 class AiSwitch(BaseModel):
     conversation_id: str = Field(min_length=1, max_length=256)
     disabled: StrictBool
+    channel: str = Field(default="whatsapp", pattern="^(whatsapp|webchat|messenger|instagram|tiktok)$")
 
 
 class Reconciliation(BaseModel):
@@ -374,11 +393,12 @@ def change_mode(request: Request, body: ModeChange):
     """Ambil alih (``human``) / kembalikan ke AI (``ai``) dengan fencing generation."""
     tenant = _tenant_scope(request)
     actor = _owner(request)
-    _inbox_ready(tenant)
+    kind = _channel(body.channel)
+    _inbox_ready(tenant, kind)
     if body.mode not in ("ai", "human"):
         raise HTTPException(status_code=422, detail="invalid mode")
     try:
-        current = inbox_wa.thread(tenant, body.conversation_id)
+        current = inbox_wa.thread(tenant, body.conversation_id, channel=kind)
     except inbox_wa.InboxStoreUnavailable:
         raise HTTPException(status_code=503, detail="inbox unavailable") from None
     if not current:
@@ -392,6 +412,7 @@ def change_mode(request: Request, body: ModeChange):
             body.mode,
             actor_id=actor,
             reason="staff_takeover" if body.mode == "human" else None,
+            channel=kind,
         )
     except inbox_wa.InboxError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -402,7 +423,8 @@ async def staff_reply(request: Request, body: StaffReply):
     """Balas sebagai staf lewat adapter WhatsApp resmi (jendela 24 jam dijaga)."""
     tenant = _tenant_scope(request)
     actor = _owner(request)
-    _inbox_ready(tenant)
+    kind = _channel(body.channel)
+    _inbox_ready(tenant, kind)
     text = body.text.strip()
     if not text:
         raise HTTPException(status_code=422, detail="empty message")
@@ -411,7 +433,12 @@ async def staff_reply(request: Request, body: StaffReply):
     key = body.idempotency_key or f"staff-{uuid.uuid4().hex}"
     try:
         result = await inbox_wa.send_staff_reply(
-            tenant, body.conversation_id, text, actor_id=actor, idempotency_key=key
+            tenant,
+            body.conversation_id,
+            text,
+            actor_id=actor,
+            idempotency_key=key,
+            channel=kind,
         )
     except inbox_wa.InboxStoreUnavailable:
         raise HTTPException(status_code=503, detail="inbox unavailable") from None
@@ -434,9 +461,12 @@ def ai_switch(request: Request, body: AiSwitch):
     """Saklar "AI tidak membalas" per percakapan; staf tetap bisa membalas."""
     tenant = _tenant_scope(request)
     _owner(request)
-    _inbox_ready(tenant)
+    kind = _channel(body.channel)
+    _inbox_ready(tenant, kind)
     try:
-        row = inbox_wa.set_ai_disabled(tenant, body.conversation_id, body.disabled)
+        row = inbox_wa.set_ai_disabled(
+            tenant, body.conversation_id, body.disabled, channel=kind
+        )
     except inbox_wa.InboxError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except inbox_wa.InboxStoreUnavailable:

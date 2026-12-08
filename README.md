@@ -70,11 +70,11 @@ also exposes `11434` (Ollama), `8080` (STT) and `8880` (TTS) on loopback.
 
 | Capability | What ships |
 | --- | --- |
-| **Inbox** | WhatsApp / Messenger / Instagram / TikTok channel bindings, shared human inbox, ticket promises and handoff, consent evidence |
-| **Voice notes** | STT → agent turn → TTS pipeline for WhatsApp audio, with a typed degraded path that routes audio to the inbox instead of guessing |
-| **Meta onboarding** | Self-hosted *bring your own* Meta app wizard (App ID, WABA ID, Phone Number ID, System User token). No Meta Tech Provider review needed |
-| **Agent configuration** | Versioned prompts, knowledge base (RAG with pgvector), flows/automations, tools |
-| **Providers** | One neutral seam for LLM, STT, TTS and realtime voice. OpenAI-compatible LLM, faster-whisper STT, Kokoro TTS, Qwen realtime/TTS adapters and deterministic stubs for tests |
+| **Omnichannel inbox** | First-party web chat plus WhatsApp / Messenger / Instagram / TikTok channel bindings, shared Human Inbox, ticket promises and handoff, consent evidence |
+| **Voice notes** | STT → agent turn → TTS pipeline for WhatsApp audio messages, with a typed degraded path that routes audio to the inbox instead of guessing |
+| **Meta onboarding** | Self-hosted *bring your own* Meta app wizard (App ID, WABA ID, Phone Number ID, System User token). No Meta Tech Provider approval needed |
+| **Agent configuration** | Versioned prompts, knowledge base (RAG with pgvector), flows/automations, tools, and usage metering |
+| **Providers** | One neutral provider seam for LLM, STT, TTS and realtime voice. Ships OpenAI-compatible LLM, faster-whisper STT, Kokoro TTS and stubs for tests |
 | **Plugins** | Manifest-driven HTTP plugins with HMAC-SHA256 signing, SSRF protection and a `capture_only` fail-safe |
 | **Stack** | Docker Compose for Postgres + pgvector, GoTrue, PostgREST, Kong, the API and the dashboard, plus an optional offline AI profile |
 | **Deploy** | Templates for Coolify, Railway and Render that read the same environment variables |
@@ -131,6 +131,52 @@ Providers are chosen with environment variables; nothing is baked into the
 image. The default stack ships **no** model credentials on purpose — a provider
 that is not configured degrades in a typed way instead of failing a
 conversation.
+
+## Web chat (no third-party account)
+
+The first-party web chat channel proves the whole pipeline — inbound message,
+usage/consent gate, agent flow and knowledge base, Human Inbox, and staff
+handoff — without a Meta account:
+
+1. Copy `data/knowledge.example.yaml` to `data/knowledge.yaml` (optional) and
+   configure an OpenAI-compatible model (`LLM_BASE_URL`, `LLM_API_KEY`,
+   `LLM_MODEL`). Without a model the visitor gets a neutral message and the
+   thread lands in the inbox with `ai_seam_unavailable` as the handoff reason.
+2. Start the stack and sign in. Open **`/console`** for the web chat console:
+   it sends a visitor message, shows the streamed reply, shows the inbox thread
+   with `customer` / `ai` / `human` sender labels, and lets staff take over and
+   reply. Replies are delivered to the visitor over a server-sent-events stream.
+3. Open **`/webchat-demo.html`** to test the embeddable widget. To embed it on
+   another site, add that origin to the allow-list and copy the snippet:
+
+   ```html
+   <script src="https://your-app.example.com/webchat.js"
+           data-site-key="site-local" defer></script>
+   ```
+
+Configuration lives in the environment (see `.env.example`):
+
+- `WEBCHAT_SITE_KEY` — one public site key (default `site-local`).
+- `WEBCHAT_ALLOWED_ORIGINS` — comma-separated origins for that site; the
+  default is the local dashboard origin.
+- `WEBCHAT_TENANT_ID` — tenant for the site; empty means the first active
+  tenant, which is the right default for a single-business install.
+- `WEBCHAT_SITES` — JSON object when one install serves several sites, each
+  with its own origins and tenant.
+- `WEBCHAT_MAX_MESSAGE_CHARS`, `WEBCHAT_RATE_LIMIT_PER_MINUTE`,
+  `WEBCHAT_RATE_LIMIT_PER_IP_PER_MINUTE` — limits enforced by the public
+  endpoint before any database work.
+
+The public endpoints (`POST /api/webchat/message`, `GET /api/webchat/stream`,
+`GET /api/webchat/config`) verify the site key and the request origin against
+the site allow-list, deduplicate by client message id, and never return a tenant
+id or an internal error. Staff actions use the existing Human Inbox routes with
+`channel=webchat`.
+
+The SSE broker and the rate limiter are in-process, which matches the Compose
+stack's single API worker. A horizontally scaled deployment needs a shared bus
+and limiter (for example Redis) in front of these routes.
+
 
 ```dotenv
 # Any OpenAI-compatible chat endpoint

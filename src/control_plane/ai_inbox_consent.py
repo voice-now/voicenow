@@ -119,10 +119,16 @@ def current_evidence(*, tenant_id: str, owner_id: str) -> bool:
                'AND e.event_sequence > COALESCE((SELECT MAX(r.event_sequence) '
                'FROM public.ai_inbox_consent_revocations r WHERE r.tenant_id=e.tenant_id '
                'AND r.owner_id=e.owner_id), 0))')
-        result = db.psql_service(sql).strip()
-        if result not in ('t', 'f'):
-            raise ConsentUnavailable('unexpected evidence response')
-        return result == 't'
+        result = db.psql_service(sql).strip().lower()
+        # The psql transport renders booleans as ``t``/``f`` while the psycopg
+        # transport used by this server renders ``True``/``False``. Both are
+        # the same answer; accepting only one spelling made every chat fail
+        # closed with ``consent_unverified`` even after a valid acceptance.
+        if result in ('t', 'true'):
+            return True
+        if result in ('f', 'false'):
+            return False
+        raise ConsentUnavailable('unexpected evidence response')
     except Exception as exc:
         raise ConsentUnavailable('evidence unavailable') from exc
 

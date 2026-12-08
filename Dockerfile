@@ -48,10 +48,17 @@ COPY --chown=voicenow:voicenow shared ./shared
 COPY --chown=voicenow:voicenow data ./data
 COPY --chown=voicenow:voicenow migrations ./migrations
 
+# Consent activation keeps an independent journal outside the database (a
+# restore must not resurrect old consent). The API runs unprivileged, so the
+# state directory has to exist and be writable, and Compose mounts a named
+# volume here to keep it across container recreation.
+RUN mkdir -p /app/cache && chown voicenow:voicenow /app/cache
+
 ENV PATH="/app/.venv/bin:$PATH" \
     APP_ENV=production \
     DASHBOARD_HOST=0.0.0.0 \
-    DASHBOARD_PORT=3000
+    DASHBOARD_PORT=3000 \
+    VOICE_NOW_STATE_DIR=/app/cache
 
 USER voicenow
 

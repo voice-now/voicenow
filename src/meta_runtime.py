@@ -82,9 +82,15 @@ def _peer(value: Any) -> str | None:
     return None
 
 
-def conversation_for(peer: str) -> str:
-    """Identitas percakapan Human Inbox: digit nomor, atau ``meta:<id>``."""
+def conversation_for(peer: str, *, channel: str = "whatsapp") -> str:
+    """Identitas percakapan Human Inbox: digit nomor, ``meta:<id>``, atau id web chat.
+
+    Web chat conversation ids are already canonical (``site:session``): the
+    widget generates an opaque, site-scoped session id and the inbox keys on it.
+    """
     value = str(peer or "").strip()
+    if channel == "webchat":
+        return value
     digits = re.sub(r"\D", "", value)
     if 8 <= len(digits) <= 15:
         return digits
@@ -124,13 +130,14 @@ def calling_unproven() -> bool:
 
 
 def _store_inbound(event: ChannelInboundEvent) -> inbox_wa.InboundRecord:
-    conversation = conversation_for(event.sender)
+    conversation = conversation_for(event.sender, channel=event.channel)
     return inbox_wa.record_inbound(
         event.tenant_id,
         event_id=event.event_id,
         sender=conversation,
         text=event.text,
         occurred_at=event.occurred_at,
+        channel=event.channel,
         media=[
             {
                 "kind": media.kind,
@@ -146,7 +153,10 @@ def _store_inbound(event: ChannelInboundEvent) -> inbox_wa.InboundRecord:
 def _handoff(tenant_id: str, event: ChannelInboundEvent, reason: str) -> None:
     """Simpan pesan terlihat staf + alasan handoff (AI tidak menjawab)."""
     try:
-        inbox_wa.handoff(tenant_id, conversation_for(event.sender), reason)
+        inbox_wa.handoff(
+            tenant_id, conversation_for(event.sender, channel=event.channel), reason,
+            channel=event.channel,
+        )
     except Exception as exc:  # noqa: BLE001 — handoff gagal tidak boleh 500 di webhook
         log.warning("Human Inbox handoff failed (%s)", type(exc).__name__)
 
@@ -219,9 +229,14 @@ async def process_event(tenant_id: str, event: ChannelInboundEvent) -> EventOutc
             detail=decision.detail,
         )
 
-    conversation = conversation_for(event.sender)
+    conversation = conversation_for(event.sender, channel=event.channel)
     try:
-        allowed = inbox_wa.ai_allowed(tenant_id, conversation, expected_generation=record.generation)
+        allowed = inbox_wa.ai_allowed(
+            tenant_id,
+            conversation,
+            channel=event.channel,
+            expected_generation=record.generation,
+        )
     except Exception as exc:  # noqa: BLE001
         return EventOutcome(event.event_id, event.kind, "stored", "inbox_unreadable", detail=type(exc).__name__)
     if not allowed["allowed"]:
@@ -230,7 +245,7 @@ async def process_event(tenant_id: str, event: ChannelInboundEvent) -> EventOutc
         _handoff(tenant_id, event, "unsupported_media")
         return EventOutcome(event.event_id, event.kind, "human_inbox", "unsupported_media")
     try:
-        if inbox_wa.has_ai_reply(tenant_id, event.event_id):
+        if inbox_wa.has_ai_reply(tenant_id, event.event_id, channel=event.channel):
             return EventOutcome(event.event_id, event.kind, "stored", "already_replied")
     except Exception:
         _handoff(tenant_id, event, "inbox_unreadable")
@@ -240,7 +255,7 @@ async def process_event(tenant_id: str, event: ChannelInboundEvent) -> EventOutc
         _handoff(tenant_id, event, denial)
         return EventOutcome(event.event_id, event.kind, "human_inbox", denial)
 
-    initial_binding = await asyncio.to_thread(_binding, tenant_id)
+    initial_binding = await asyncio.to_thread(_binding, tenant_id, event.channel)
     binding_issue = _binding_issue(initial_binding, event.recipient)
     if binding_issue:
         _handoff(tenant_id, event, binding_issue)
@@ -259,7 +274,11 @@ async def process_event(tenant_id: str, event: ChannelInboundEvent) -> EventOutc
     # Staff takeover or revoked consent can land while the provider is completing the turn.
     try:
         dispatch = await asyncio.to_thread(
-            inbox_wa.ai_allowed, tenant_id, conversation, expected_generation=record.generation
+            inbox_wa.ai_allowed,
+            tenant_id,
+            conversation,
+            channel=event.channel,
+            expected_generation=record.generation,
         )
     except Exception:
         return EventOutcome(event.event_id, event.kind, "stored", "inbox_unreadable")
@@ -270,7 +289,7 @@ async def process_event(tenant_id: str, event: ChannelInboundEvent) -> EventOutc
         _handoff(tenant_id, event, denial)
         return EventOutcome(event.event_id, event.kind, "human_inbox", denial)
 
-    binding = await asyncio.to_thread(_binding, tenant_id)
+    binding = await asyncio.to_thread(_binding, tenant_id, event.channel)
     binding_issue = _binding_issue(binding, event.recipient)
     if binding_issue:
         _handoff(tenant_id, event, binding_issue)
@@ -291,7 +310,7 @@ async def process_event(tenant_id: str, event: ChannelInboundEvent) -> EventOutc
         return EventOutcome(event.event_id, event.kind, "human_inbox", LEDGER_HANDOFF)
 
     adapter = get_adapter(event.channel)
-    inbound_at = _last_inbound(tenant_id, conversation)
+    inbound_at = _last_inbound(tenant_id, conversation, channel=event.channel)
     result = await _dispatch_reply(
         adapter,
         binding,
@@ -306,6 +325,7 @@ async def process_event(tenant_id: str, event: ChannelInboundEvent) -> EventOutc
             conversation=conversation,
             text=reply.text or "",
             inbound_event_id=event.event_id,
+            channel=event.channel,
             **({"booking_offer": reply.booking_offer} if getattr(reply, "booking_offer", None) and result.ok else {}),
             provider_message_id=result.provider_message_id,
             status="sent" if result.ok else result.status,
@@ -399,7 +419,14 @@ async def _dispatch_reply(
     )
 
 
-def _binding(tenant_id: str) -> Mapping[str, Any] | None:
+def _binding(tenant_id: str, channel: str = "whatsapp") -> Mapping[str, Any] | None:
+    if channel == "webchat":
+        try:
+            from src import webchat
+
+            return webchat.binding_for_tenant(tenant_id)
+        except Exception:  # noqa: BLE001
+            return None
     try:
         from src.meta_channel import binding_for_tenant
 
@@ -417,9 +444,11 @@ def _binding_issue(binding: Mapping[str, Any] | None, recipient: str) -> str | N
     return None
 
 
-def _last_inbound(tenant_id: str, conversation: str) -> datetime | None:
+def _last_inbound(
+    tenant_id: str, conversation: str, *, channel: str = "whatsapp"
+) -> datetime | None:
     try:
-        return inbox_wa.last_inbound_at(tenant_id, conversation)
+        return inbox_wa.last_inbound_at(tenant_id, conversation, channel=channel)
     except Exception:  # noqa: BLE001
         return None
 
@@ -452,7 +481,7 @@ async def _process_call(tenant_id: str, event: ChannelInboundEvent) -> EventOutc
         await asyncio.to_thread(gate.release_call, tenant_id, call_id)
         return EventOutcome(event.event_id, event.kind, "call_ended", "release_requested")
 
-    binding = await asyncio.to_thread(_binding, tenant_id)
+    binding = await asyncio.to_thread(_binding, tenant_id, event.channel)
     binding_issue = _binding_issue(binding, event.recipient)
     if binding_issue:
         return EventOutcome(event.event_id, event.kind, "denied", binding_issue)
