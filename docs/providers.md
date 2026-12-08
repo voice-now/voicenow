@@ -18,6 +18,7 @@ This guide covers:
 - [TTSProvider](#ttsprovider)
 - [RealtimeVoiceProvider](#realtimevoiceprovider)
 - [ProviderRegistry](#providerregistry)
+- [Selecting an adapter](#selecting-an-adapter)
 - [Writing a custom adapter](#writing-a-custom-adapter)
 - [Testing adapters](#testing-adapters)
 - [Checklist](#checklist)
@@ -50,7 +51,7 @@ This guide covers:
 | `llm` | `LLMProvider` | Chat completion, tools, JSON mode, streaming | OpenAI-compatible HTTP (`LLM_BASE_URL`) |
 | `stt` | `STTProvider` | Speech-to-text for inbound voice notes | faster-whisper server (`STT_BASE_URL`) |
 | `tts` | `TTSProvider` | Text-to-speech voice notes | Kokoro-FastAPI / Piper-HTTP (`TTS_BASE_URL`) |
-| `realtime` | `RealtimeVoiceProvider` | Full-duplex live calls (v1.1) | None in the core; bind your own |
+| `realtime` | `RealtimeVoiceProvider` | Full-duplex live calls (v1.1) | None unless selected: `REALTIME_PROVIDER=qwen_realtime` or bind your own |
 
 ## Typed errors
 
@@ -199,11 +200,38 @@ language, style, speed, ref_text, ref_audio)`), and `capabilities()` uses
 | `TTS_FORMAT` | no | `opus` |
 | `TTS_TIMEOUT_S` | no | `30` |
 
+### Bundled Qwen Audio adapter
+
+`src/providers/qwen_tts.py` speaks DashScope's `SpeechSynthesizer` over both
+HTTP (`POST {base}/api/v1/services/audio/tts/SpeechSynthesizer`) and WebSocket
+(`{base}/api-ws/v1/inference`, `run-task` → `continue-task` → `finish-task`).
+Choose it with `TTS_PROVIDER=qwen_tts`; the local adapter stays the default.
+
+| Variable | Required | Notes |
+| --- | --- | --- |
+| `TTS_API_KEY` | one of the three | Highest precedence |
+| `DASHSCOPE_API_KEY` | one of the three | Shared with realtime |
+| `OMNI_API_KEY` | one of the three | Realtime-oriented alias |
+| `QWEN_TTS_URL` | no | Explicit base URL; wins over the workspace form |
+| `DASHSCOPE_WORKSPACE_ID` | no | Builds `https://<workspace>.<region>.maas.aliyuncs.com` |
+| `DASHSCOPE_REGION` | no | Default `ap-southeast-1` |
+| `QWEN_TTS_MODEL` | no | Default `qwen-audio-3.1-tts-plus` |
+
+`VoiceSpec.style` may carry a known model id to override the model for one
+call; an ordinary style such as `cheerful` is ignored. HTTP status mapping is
+shared with every other HTTP adapter (`401/403` → `ProviderAuthError`, `429` →
+`ProviderRateLimited`, `5xx`/transport → `ProviderUnavailable`).
+
+**TODO(verify):** the DashScope TTS endpoint, payload shape, default voice and
+24 kHz sample rate have not been probed against a live account. Treat them as
+unverified until a live probe is recorded in this repository.
+
 ## RealtimeVoiceProvider
 
-`src/providers/realtime.py` models full-duplex voice sessions (v1.1). There is no
-bundled implementation: bind an adapter explicitly and the agent runtime will
-use it (`resolve_or_none("realtime")` is `None` until then).
+`src/providers/realtime.py` models full-duplex voice sessions (v1.1). There is
+no default adapter: bind one explicitly, or select the bundled Qwen adapter.
+`resolve_or_none("realtime")` stays `None` until then, so a shared vendor key
+cannot silently turn realtime on.
 
 ```python
 from src.providers.realtime import (
@@ -225,6 +253,26 @@ class MyRealtime:
 default: `False`). Sessions emit `RealtimeEvent`s of type `session.ready`,
 `audio.in`, `audio.out`, `transcript.in`, `transcript.out`, `tool.call`,
 `tool.result`, `turn.end`, `error`, `closed`.
+
+### Bundled Qwen realtime adapter
+
+`src/providers/qwen_realtime.py` connects to
+`wss://dashscope-intl.aliyuncs.com/api-ws/v1/realtime`, performs the
+`session.created` → `session.update` → `session.updated` handshake, and maps
+server events onto `RealtimeEvent`s (audio deltas, transcripts, barge-in,
+tool calls with de-duplication, turn end, errors). Qwen-Audio 3.x models use
+flat session fields with `smart_turn_v2`; rollback Omni models use a nested
+`audio` object with `semantic_vad`. Server VAD is the only supported turn
+detection mode.
+
+| Variable | Required | Notes |
+| --- | --- | --- |
+| `OMNI_API_KEY` | one of the two | Highest precedence |
+| `DASHSCOPE_API_KEY` | one of the two | Shared with TTS |
+| `QWEN_REALTIME_URL` | no | Default `wss://dashscope-intl.aliyuncs.com/api-ws/v1/realtime` |
+| `QWEN_REALTIME_MODEL` | no | Default `qwen-audio-3.1-realtime-flash` |
+
+Enable it with `REALTIME_PROVIDER=qwen_realtime` (or `registry.bind("realtime", ...)`).
 
 ## ProviderRegistry
 
@@ -253,6 +301,33 @@ registry.env("LLM_MODEL")                  # env source (injectable in tests)
 
 The authenticated endpoint `GET /api/providers/status` exposes `status()` plus
 non-secret `env_hints` for operators.
+
+## Selecting an adapter
+
+Resolution order per kind: a runtime `bind()` → `configure()` → the
+`<KIND>_PROVIDER` env variable → the built-in default. Defaults preserve the
+configuration-free install:
+
+```text
+LLM_PROVIDER=openai_compat      (env: LLM_BASE_URL)
+STT_PROVIDER=local_whisper      (env: STT_BASE_URL)
+TTS_PROVIDER=local_kokoro       (env: TTS_BASE_URL)
+REALTIME_PROVIDER=              (none by default)
+```
+
+Each adapter still raises `ProviderNotConfigured` when its own endpoint or key
+is empty, and an unknown `<KIND>_PROVIDER` value degrades to the same typed
+error instead of crashing at boot. `realtime` has no default on purpose: it is
+active only when selected or bound.
+
+```python
+registry = get_registry()
+registry.selected("tts")                 # "local_kokoro" when nothing is set
+registry.configure("tts", "qwen_tts")    # runtime choice, overrides env
+registry.configure("tts", model="qwen-audio-3.1-tts-flash")
+registry.configure("tts")                # back to env/default
+registry.with_model("llm", "qwen3.8-plus")  # one-shot, selection unchanged
+```
 
 ## Writing a custom adapter
 

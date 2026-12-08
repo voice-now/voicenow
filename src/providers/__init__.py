@@ -47,7 +47,7 @@ from src.providers.registry import (
     resolve,
 )
 from src.providers.stt import STTProvider, STTRequest, Transcript, TranscriptSegment
-from src.providers.tts import TTSFormat, TTSProvider, TTSRequest, TTSResult, VoiceSpec
+from src.providers.tts import TTS_MIME, TTSFormat, TTSProvider, TTSRequest, TTSResult, VoiceSpec
 
 _REALTIME_EXPORTS = frozenset(
     {
@@ -94,6 +94,7 @@ __all__ = [
     "Role",
     "STTProvider",
     "STTRequest",
+    "TTS_MIME",
     "TTSFormat",
     "TTSProvider",
     "TTSRequest",

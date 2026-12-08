@@ -1,18 +1,33 @@
-"""Registry provider: bind runtime + degradasi bertipe tanpa env AI.
+"""Provider registry: runtime bindings + adapter selection via env + typed fallback.
 
-Aturan: pemanggil **tidak** mengimpor adapter vendor. Ia meminta jenis provider
-(``llm``/``stt``/``tts``/``realtime``) dan menerima :class:`ProviderNotConfigured`
-bila belum ada binding/kredensial — bukan exception liar dan bukan 500.
+Callers never import a vendor adapter. They ask for a provider kind
+(``llm``/``stt``/``tts``/``realtime``) and either get the bound runtime object or a
+:class:`ProviderNotConfigured` — not a stray exception and not a 500.
 
-Default bawaan: ``llm`` (OpenAI-compatible), ``stt`` (faster-whisper server
-lokal), dan ``tts`` (Kokoro/Piper lokal). Ketiganya tetap **terdegradasi
-bertipe** tanpa env: ``STT_BASE_URL``/``TTS_BASE_URL`` kosong berarti
-:class:`ProviderNotConfigured`, bukan adapter setengah jadi. ``realtime`` masih
-tanpa implementasi core sampai ada adapter yang dibind eksplisit.
+Resolution order per kind: :meth:`ProviderRegistry.bind` →
+:meth:`ProviderRegistry.configure` → env ``<KIND>_PROVIDER`` → built-in default.
+The built-in defaults keep a configuration-free install working exactly as
+before (``llm`` = OpenAI-compatible, ``stt`` = local Whisper HTTP, ``tts`` =
+local Kokoro HTTP); each still degrades to :class:`ProviderNotConfigured` when
+its endpoint/credentials are absent. ``realtime`` has no default: it is active
+only when chosen explicitly, so a demo API key cannot silently turn it on.
+
+Known adapter names:
+
+* ``LLM_PROVIDER``: ``openai_compat`` (model ``LLM_MODEL``)
+* ``STT_PROVIDER``: ``local_whisper`` (``STT_BASE_URL``)
+* ``TTS_PROVIDER``: ``qwen_tts`` (model ``QWEN_TTS_MODEL``), ``local_kokoro`` (``TTS_BASE_URL``)
+* ``REALTIME_PROVIDER``: ``qwen_realtime`` (model ``QWEN_REALTIME_MODEL``)
+
+Adapters read their own env. Runtime overrides go through
+``configure(kind, model=...)`` or the one-shot ``with_model(kind, model)``.
+Providers are rebuilt on every resolve (cheap constructors, no connections) so a
+changed selection takes effect immediately.
 """
 
 from __future__ import annotations
 
+import importlib
 import os
 from collections.abc import Callable, Mapping
 from typing import Any
@@ -29,43 +44,36 @@ from src.providers.tts import TTSProvider
 
 _KINDS: tuple[ProviderKind, ...] = ("llm", "stt", "tts", "realtime")
 
-
-def _default_llm(registry: ProviderRegistry) -> Any:
-    """Adapter OpenAI-compatible bila env AI terisi; selain itu degradasi."""
-    from src.providers.openai_compat import OpenAICompatConfig, OpenAICompatProvider
-
-    config = OpenAICompatConfig.from_env(registry.environ)  # ProviderNotConfigured bila kosong
-    return OpenAICompatProvider(config)
+AdapterFactory = Callable[[Mapping[str, str]], Any]
 
 
-def _default_stt(registry: ProviderRegistry) -> Any:
-    """Adapter STT lokal bila ``STT_BASE_URL`` terisi; selain itu degradasi."""
-    from src.providers.local_whisper import LocalWhisperConfig, LocalWhisperSTT
+def _adapter(module: str, provider: str, config: str) -> AdapterFactory:
+    """Lazy factory: the vendor module is imported only when selected (avoids import cycles)."""
 
-    config = LocalWhisperConfig.from_env(registry.environ)  # ProviderNotConfigured bila kosong
-    return LocalWhisperSTT(config)
+    def build(environ: Mapping[str, str]) -> Any:
+        mod = importlib.import_module(f"src.providers.{module}")
+        # Config.from_env raises ProviderNotConfigured when credentials are empty.
+        return getattr(mod, provider)(getattr(mod, config).from_env(environ))
 
-
-def _default_tts(registry: ProviderRegistry) -> Any:
-    """Adapter TTS lokal bila ``TTS_BASE_URL`` terisi; selain itu degradasi."""
-    from src.providers.local_kokoro import LocalKokoroConfig, LocalKokoroTTS
-
-    config = LocalKokoroConfig.from_env(registry.environ)  # ProviderNotConfigured bila kosong
-    return LocalKokoroTTS(config)
+    return build
 
 
-def _missing(kind: ProviderKind) -> Callable[[ProviderRegistry], Any]:
-    def _factory(_registry: ProviderRegistry) -> Any:
-        raise ProviderNotConfigured(f"provider {kind} belum dikonfigurasi")
+_ADAPTERS: dict[ProviderKind, dict[str, AdapterFactory]] = {
+    "llm": {"openai_compat": _adapter("openai_compat", "OpenAICompatProvider", "OpenAICompatConfig")},
+    "stt": {"local_whisper": _adapter("local_whisper", "LocalWhisperSTT", "LocalWhisperConfig")},
+    "tts": {
+        "qwen_tts": _adapter("qwen_tts", "QwenTTSProvider", "QwenTTSConfig"),
+        "local_kokoro": _adapter("local_kokoro", "LocalKokoroTTS", "LocalKokoroConfig"),
+    },
+    "realtime": {"qwen_realtime": _adapter("qwen_realtime", "QwenRealtimeProvider", "QwenRealtimeConfig")},
+}
 
-    return _factory
-
-
-_DEFAULT_FACTORIES: dict[ProviderKind, Callable[[ProviderRegistry], Any]] = {
-    "llm": _default_llm,
-    "stt": _default_stt,
-    "tts": _default_tts,
-    "realtime": _missing("realtime"),
+# Defaults preserve the pre-existing self-hosted behaviour. `realtime` is absent
+# on purpose: it must be selected or bound explicitly.
+_DEFAULT_ADAPTER: dict[ProviderKind, str] = {
+    "llm": "openai_compat",
+    "stt": "local_whisper",
+    "tts": "local_kokoro",
 }
 
 
@@ -76,27 +84,33 @@ def _protocol_for(kind: ProviderKind) -> type:
         return STTProvider
     if kind == "tts":
         return TTSProvider
-    # Impor lazy: realtime mengimpor contracts.d24, yang mengimpor paket ini saat import.
+    # Lazy import: realtime imports contracts.d24, which imports this package at import time.
     from src.providers.realtime import RealtimeVoiceProvider
 
     return RealtimeVoiceProvider
 
 
 class ProviderRegistry:
-    """Binding provider per jenis. ``environ`` bisa diinjek untuk test deterministik."""
+    """Per-kind provider binding. ``environ`` can be injected for deterministic tests."""
 
     def __init__(self, environ: Mapping[str, str] | None = None) -> None:
         self._bindings: dict[ProviderKind, Any] = {}
+        self._selected: dict[ProviderKind, str] = {}
+        self._models: dict[ProviderKind, str] = {}
         self._environ = environ
+
+    @staticmethod
+    def _check(kind: ProviderKind) -> None:
+        if kind not in _KINDS:
+            raise ProviderUnsupported(f"unknown provider kind: {kind}")
 
     # -- binding ----------------------------------------------------------
 
     def bind(self, kind: ProviderKind, provider: Any, *, validate: bool = True) -> Any:
-        """Bind provider runtime; melempar :class:`ProviderUnsupported` bila tidak cocok."""
-        if kind not in _KINDS:
-            raise ProviderUnsupported(f"jenis provider tidak dikenal: {kind}")
+        """Bind a runtime provider; raises :class:`ProviderUnsupported` on a protocol mismatch."""
+        self._check(kind)
         if validate and not isinstance(provider, _protocol_for(kind)):
-            raise ProviderUnsupported(f"objek tidak memenuhi kontrak provider {kind}")
+            raise ProviderUnsupported(f"object does not satisfy the {kind} provider contract")
         self._bindings[kind] = provider
         return provider
 
@@ -106,18 +120,60 @@ class ProviderRegistry:
     def bound(self, kind: ProviderKind) -> bool:
         return kind in self._bindings
 
-    # -- resolusi ---------------------------------------------------------
+    def configure(
+        self, kind: ProviderKind, provider: str | None = None, *, model: str | None = None
+    ) -> None:
+        """Choose the adapter/model at runtime (overrides env). ``None`` = back to env.
+
+        A bound instance for this kind is released so the new choice applies.
+        """
+        self._check(kind)
+        if provider is not None and provider not in _ADAPTERS[kind]:
+            raise ProviderUnsupported(f"unknown {kind} adapter: {provider}")
+        self.unbind(kind)
+        for store, value in ((self._selected, provider), (self._models, model)):
+            if value:
+                store[kind] = value
+            else:
+                store.pop(kind, None)
+
+    def selected(self, kind: ProviderKind) -> str:
+        """Selected adapter name: ``configure()`` → env ``<KIND>_PROVIDER`` → default."""
+        self._check(kind)
+        return (
+            self._selected.get(kind)
+            or self.env(f"{kind.upper()}_PROVIDER").strip().lower()
+            or _DEFAULT_ADAPTER.get(kind, "")
+        )
+
+    # -- resolution -------------------------------------------------------
 
     def resolve(self, kind: ProviderKind) -> Any:
-        """Provider terikat, atau default, atau :class:`ProviderNotConfigured`."""
-        if kind not in _KINDS:
-            raise ProviderUnsupported(f"jenis provider tidak dikenal: {kind}")
+        """Bound provider, or the selected adapter, or :class:`ProviderNotConfigured`."""
+        self._check(kind)
         if kind in self._bindings:
             return self._bindings[kind]
-        return _DEFAULT_FACTORIES[kind](self)
+        name = self.selected(kind)
+        if not name:
+            raise ProviderNotConfigured(f"provider {kind} is not configured")
+        factory = _ADAPTERS[kind].get(name)
+        if factory is None:
+            # Env typo = typed degradation, not a boot crash.
+            raise ProviderNotConfigured(f"provider {kind} '{name}' is not known")
+        provider = factory(self.environ)
+        model = self._models.get(kind)
+        return provider.with_model(model) if model else provider
+
+    def with_model(self, kind: ProviderKind, model: str) -> Any:
+        """Provider ``kind`` with another model, one shot (does not change the selection)."""
+        provider = self.resolve(kind)
+        swap = getattr(provider, "with_model", None)
+        if not callable(swap):
+            raise ProviderUnsupported(f"provider {kind} does not support changing models")
+        return swap(model)
 
     def resolve_or_none(self, kind: ProviderKind) -> Any | None:
-        """Degradasi aman: ``None`` bila belum dikonfigurasi, bukan exception."""
+        """Safe degradation: ``None`` when unconfigured, not an exception."""
         try:
             return self.resolve(kind)
         except ProviderNotConfigured:
@@ -129,7 +185,7 @@ class ProviderRegistry:
     # -- observability ----------------------------------------------------
 
     def status(self) -> dict[str, dict[str, Any]]:
-        """Ringkasan untuk /health. Tanpa kredensial/URL rahasia."""
+        """Summary for /health. No credentials or secret URLs."""
         out: dict[str, dict[str, Any]] = {}
         for kind in _KINDS:
             try:
@@ -159,7 +215,7 @@ class ProviderRegistry:
 
     @property
     def environ(self) -> Mapping[str, str]:
-        """Sumber env efektif (injek atau proses); dipakai factory default."""
+        """Effective env source (injected or process); used by the default factory."""
         return self._environ if self._environ is not None else os.environ
 
 
@@ -174,7 +230,7 @@ def get_registry() -> ProviderRegistry:
 
 
 def reset_registry() -> None:
-    """Kembalikan singleton ke kosong (dipakai test)."""
+    """Return the singleton to an empty state (used by tests)."""
     global _REGISTRY
     _REGISTRY = None
 

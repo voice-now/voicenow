@@ -23,12 +23,15 @@ modul ini tidak membuka jalur kripto kedua.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import hmac
+import json
 import os
 import re
 from datetime import datetime, timedelta, timezone
 from typing import Any, Mapping
+from urllib.parse import urlsplit
 
 from src.channels.base import (
     ChannelAdapter,
@@ -51,6 +54,15 @@ GRAPH_BASE = "https://graph.facebook.com"
 DEFAULT_GRAPH_VERSION = "v27.0"
 SERVICE_WINDOW = timedelta(hours=24)
 MAX_BODY_CHARS = 4096
+
+# TODO(verify): not in docs/03-verified-api-reference.md yet. Media audio list
+# from the public Cloud API docs (AAC/AMR/MP3/MP4/OGG-Opus, max 16 MB).
+AUDIO_MIME_TYPES: frozenset[str] = frozenset(
+    {"audio/aac", "audio/amr", "audio/mpeg", "audio/mp4", "audio/ogg"}
+)
+MAX_AUDIO_BYTES = 16 * 1024 * 1024
+# Media-download hosts that may receive the Graph token.
+_MEDIA_HOST_SUFFIXES = (".fbsbx.com", ".facebook.com", ".whatsapp.net")
 
 # Field Coexistence yang sudah dipetakan tetapi masih menunggu izin Meta.
 PENDING_COEXISTENCE_FIELDS: tuple[str, ...] = (
@@ -91,6 +103,11 @@ def _audio_mime(value: str) -> str:
     """MIME audio dasar tanpa parameter; nilai asing diamankan ke ``audio/ogg``."""
     base = str(value or "").split(";")[0].strip().lower()
     return base if base.startswith("audio/") else "audio/ogg"
+
+
+def _callback_of(idempotency_key: str) -> str:
+    """Meta has no idempotency key; an opaque 64-hex callback ties the receipt to the intent."""
+    return hashlib.sha256(str(idempotency_key).encode("utf-8")).hexdigest()
 
 
 def graph_version() -> str:
@@ -192,7 +209,7 @@ def _post_multipart(
     *,
     files: Mapping[str, tuple[str, bytes, str]],
     data: Mapping[str, str],
-    timeout: float = 7.0,
+    timeout: float = 20.0,
 ) -> tuple[int, dict[str, Any]]:
     """POST multipart ke Graph (unggah media). Titik jaringan kedua — test mem-patch ini."""
     import httpx
@@ -210,6 +227,51 @@ def _post_multipart(
     except ValueError:
         body = {}
     return response.status_code, body if isinstance(body, dict) else {}
+
+
+def _get_bytes(
+    url: str, token: str, *, max_bytes: int, timeout: float = 15.0
+) -> tuple[int, str, bytes]:
+    """GET Graph/CDN media with a size cap. Third network point — tests patch this.
+
+    Raises ``ValueError`` when the body exceeds ``max_bytes`` (it is not read fully).
+    """
+    import httpx
+
+    with httpx.stream(
+        "GET",
+        url,
+        headers={"Authorization": f"Bearer {token}"},
+        timeout=timeout,
+        follow_redirects=False,
+    ) as response:
+        chunks: list[bytes] = []
+        size = 0
+        for chunk in response.iter_bytes():
+            size += len(chunk)
+            if size > max_bytes:
+                raise ValueError("media too large")
+            chunks.append(chunk)
+        return response.status_code, response.headers.get("content-type", ""), b"".join(chunks)
+
+
+def _media_url_allowed(url: Any) -> bool:
+    """Only an https URL on a Meta host may receive the Graph token."""
+    if not isinstance(url, str):
+        return False
+    try:
+        parts = urlsplit(url)
+        port = parts.port  # a malformed port raises ValueError
+    except ValueError:
+        return False
+    host = (parts.hostname or "").lower()
+    return (
+        parts.scheme == "https"
+        and not parts.username
+        and not parts.password
+        and port in (None, 443)
+        and any(host.endswith(suffix) for suffix in _MEDIA_HOST_SUFFIXES)
+    )
 
 
 def _error_of(body: Mapping[str, Any]) -> tuple[str | None, str]:
@@ -620,9 +682,7 @@ class WhatsAppMetaAdapter(ChannelAdapter):
         if idempotency_key:
             # Meta tidak punya idempotency key untuk pesan; callback opaque 64 hex
             # dipakai untuk mengikat receipt ke intent lokal (sama seperti meta_actions).
-            payload["biz_opaque_callback_data"] = hashlib.sha256(
-                str(idempotency_key).encode("utf-8")
-            ).hexdigest()
+            payload["biz_opaque_callback_data"] = _callback_of(idempotency_key)
         url = f"{GRAPH_BASE}/{graph_version()}/{phone_id}/messages"
         return self._send(url, token, payload, action="messages")
 
@@ -645,7 +705,14 @@ class WhatsAppMetaAdapter(ChannelAdapter):
         kredensial ditegakkan sama dengan :meth:`send_text`; token tidak masuk log.
         """
         if not isinstance(audio, (bytes, bytearray)) or not audio:
-            return ChannelSendResult.failed("audio kosong", error_code="empty_audio")
+            return ChannelSendResult.failed("empty audio", error_code="empty_audio")
+        if len(audio) > MAX_AUDIO_BYTES:
+            return ChannelSendResult.failed("audio exceeds 16 MB", error_code="audio_too_large")
+        if str(mime_type or "").split(";", 1)[0].strip().lower() not in AUDIO_MIME_TYPES:
+            return ChannelSendResult.failed(
+                "unsupported audio format for WhatsApp", error_code="unsupported_audio_mime"
+            )
+        media_type = _audio_mime(mime_type)
         recipient = normalize_recipient(to)
         if not recipient:
             return ChannelSendResult.failed(
@@ -655,7 +722,6 @@ class WhatsAppMetaAdapter(ChannelAdapter):
             return ChannelSendResult.template_required(
                 "jendela layanan 24 jam tertutup: kirim template yang disetujui Meta"
             )
-        media_type = _audio_mime(mime_type)
         phone_id = self._phone_number_id(binding)
         if not phone_id:
             return ChannelSendResult.not_enabled(
@@ -701,10 +767,57 @@ class WhatsAppMetaAdapter(ChannelAdapter):
             "audio": {"id": media_id, "voice": bool(voice_note)},
         }
         if idempotency_key:
-            payload["biz_opaque_callback_data"] = hashlib.sha256(
-                str(idempotency_key).encode("utf-8")
-            ).hexdigest()
+            payload["biz_opaque_callback_data"] = _callback_of(idempotency_key)
         return self._send(f"{base}/messages", token, payload, action="messages")
+
+    async def download_media(
+        self,
+        binding: Mapping[str, Any],
+        media_id: str,
+        *,
+        max_bytes: int = MAX_AUDIO_BYTES,
+    ) -> tuple[bytes, str]:
+        """Download inbound media (e.g. a voice note) → ``(bytes, mime)``.
+
+        ``GET /{media_id}`` returns a temporary URL; that URL is fetched with the
+        same token. Failures raise a typed :class:`ChannelSendError` without the
+        URL or token in the message. TODO(verify): the response shape has not
+        been probed on the staging number.
+        """
+        media = _text(media_id, 128)
+        if not media or not re.fullmatch(r"[0-9A-Za-z_-]{1,128}", media):
+            raise ChannelSendError("invalid media id", code="invalid_media")
+        phone_id = self._phone_number_id(binding)
+        if not phone_id:
+            raise ChannelSendError("WhatsApp binding is not ready", code="not_enabled")
+        token = self._resolve_token(binding, phone_id)
+        try:
+            status, _ctype, raw = await asyncio.to_thread(
+                _get_bytes, f"{GRAPH_BASE}/{graph_version()}/{media}", token, max_bytes=64_000
+            )
+        except Exception as exc:
+            raise ChannelSendError("media info could not be read", code="media_lookup_failed") from exc
+        if not (200 <= status < 300):
+            raise ChannelSendError("media info could not be read", code="media_lookup_failed")
+        try:
+            info = json.loads(raw or b"{}")
+        except ValueError:
+            info = {}
+        url = info.get("url") if isinstance(info, dict) else None
+        if not _media_url_allowed(url):
+            raise ChannelSendError("media URL is not allowed", code="media_url_invalid")
+        try:
+            status, ctype, data = await asyncio.to_thread(
+                _get_bytes, url, token, max_bytes=max_bytes
+            )
+        except ValueError as exc:
+            raise ChannelSendError("media too large", code="media_too_large") from exc
+        except Exception as exc:
+            raise ChannelSendError("media download failed", code="media_download_failed") from exc
+        if not (200 <= status < 300) or not data:
+            raise ChannelSendError("media download failed", code="media_download_failed")
+        mime = _text(info.get("mime_type"), 120) or ctype.split(";", 1)[0].strip()
+        return data, mime or "application/octet-stream"
 
     async def answer_call(
         self,
@@ -859,8 +972,10 @@ def sort_key(event: ChannelInboundEvent) -> tuple[int, datetime]:
 
 __all__ = [
     "ADAPTER",
+    "AUDIO_MIME_TYPES",
     "DEFAULT_GRAPH_VERSION",
     "GRAPH_BASE",
+    "MAX_AUDIO_BYTES",
     "PENDING_COEXISTENCE_FIELDS",
     "SERVICE_WINDOW",
     "WhatsAppMetaAdapter",

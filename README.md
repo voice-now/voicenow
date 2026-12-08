@@ -319,7 +319,9 @@ agent falls back to capturing the request in the Human Inbox.
 
 Read the full wire protocol, signing examples and a reference FastAPI plugin in
 [`docs/plugins.md`](docs/plugins.md). Provider adapters (LLM/STT/TTS/realtime)
-are documented in [`docs/providers.md`](docs/providers.md).
+are documented in [`docs/providers.md`](docs/providers.md); the opt-in
+standalone WhatsApp reply path is described in
+[`docs/whatsapp-orchestrator.md`](docs/whatsapp-orchestrator.md).
 
 ## Repository layout
 
