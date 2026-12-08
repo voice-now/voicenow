@@ -461,6 +461,125 @@ def _section_cases() -> list[Case]:
 
 
 # --------------------------------------------------------------------------- #
+# Knowledge-file variants: register, verbosity, exemplars, legal/payment.
+# Rendered through ``knowledge.draft_scope`` so the file on disk is untouched.
+# --------------------------------------------------------------------------- #
+
+_KB_VARIANTS = {
+    "kak": {
+        "identity": {
+            "name": "Warung Sari",
+            "agent_name": "Sari",
+            "address_register": "kak",
+            "verbosity": "ringkas",
+            "address": "Jl. Danau Tamblingan 21",
+            "description": "Warung keluarga.",
+        },
+        "offerings": [{"id": "nasi", "name": "Nasi Campur", "price": 45000}],
+        "policies": {
+            "business_hours": "10.00-22.00",
+            "checkin": "14.00",
+            "checkout": "12.00",
+            "cancellation_days": 2,
+            "breakfast_included": True,
+        },
+        "faq": [{"q": "Buka jam berapa?", "a": "Pukul 10.00."}],
+        "legal": {"terms": ["Syarat layanan."], "privacy": ["Data dipakai untuk booking."]},
+        "payment": {"methods": "Tunai, QRIS", "billing_cycle": "Saat konfirmasi"},
+        "exemplars": {
+            "id": 'Caller: Halo\nAgent: "Halo."\n[tool: create_ticket(kebutuhan="meja")]',
+            "en": 'Caller: Hello\nAgent: "Hello."',
+        },
+    },
+    "netral": {
+        "identity": {
+            "name": "Klinik Sehat",
+            "agent_name": "Dewi",
+            "address_register": "netral",
+            "verbosity": "seimbang",
+            "address": "Jl. Melati 5",
+            "services": "Pemeriksaan umum",
+        },
+        "offerings": [],
+        "policies": {},
+        "faq": [],
+        "legal": {},
+        "payment": {},
+    },
+    "bapak": {
+        "identity": {
+            "name": "PT Villa Demo, S.Pd.",
+            "agent_name": "Villa Demo",
+            "address_register": "bapak_ibu",
+            "verbosity": "hangat",
+            "location": "Seminyak",
+            "parking": "Gratis",
+        },
+        "offerings": [{"id": "std", "name": "Standard", "pax": 2, "price": 750000, "pool": "private"}],
+        "policies": {"business_hours": "09.00-21.00"},
+        "faq": [],
+    },
+    "empty": {
+        "identity": {},
+        "offerings": [],
+        "policies": {},
+        "faq": [],
+    },
+}
+
+
+def _draft_cases() -> list[Case]:
+    from src.prompts import knowledge, sections
+    from src.prompts.tenant_prompt import build_tenant_system_prompt
+
+    def in_draft(fn, data):
+        def render():
+            from src.prompts import knowledge as kb
+
+            with kb.draft_scope(data):
+                return fn()
+
+        return render
+
+    cases: list[Case] = []
+    for variant, data in _KB_VARIANTS.items():
+        for section in ("offerings", "policies", "faq", "legal", "payment"):
+            cases.append(Case(
+                f"draft.{variant}.render_section[{section}]",
+                in_draft(lambda section=section: knowledge.render_section(section), data),
+            ))
+        cases.append(Case(f"draft.{variant}.info_inti",
+                          in_draft(knowledge.render_info_inti, data)))
+        for loc in ("en", "id"):
+            for mode in ("legacy", "s2s"):
+                cases.append(Case(
+                    f"draft.{variant}.persona[{mode},{loc}]",
+                    in_draft(lambda mode=mode, loc=loc: sections._render_persona(
+                        mode=mode, locale=loc), data),
+                ))
+                cases.append(Case(
+                    f"draft.{variant}.bicara[{mode},{loc}]",
+                    in_draft(lambda mode=mode, loc=loc: sections._render_bicara(mode, loc), data),
+                ))
+                cases.append(Case(
+                    f"draft.{variant}.contoh[{mode},{loc}]",
+                    in_draft(lambda mode=mode, loc=loc:
+                             sections._render_contoh_dialog(mode, loc), data),
+                ))
+                cases.append(Case(
+                    f"draft.{variant}.system[{mode},{loc}]",
+                    in_draft(lambda mode=mode, loc=loc: sections.build_system_prompt(
+                        mode=mode, locale=loc), data),
+                ))
+                cases.append(Case(
+                    f"draft.{variant}.tenant[{mode},{loc}]",
+                    in_draft(lambda mode=mode, loc=loc: build_tenant_system_prompt(
+                        dict(_TENANT_OLD), "Villa Demo", mode=mode, locale=loc), data),
+                ))
+    return cases
+
+
+# --------------------------------------------------------------------------- #
 # System prompt matrix
 # --------------------------------------------------------------------------- #
 
@@ -821,6 +940,7 @@ def all_cases() -> list[Case]:
     return [
         *_template_cases(),
         *_section_cases(),
+        *_draft_cases(),
         *_system_prompt_cases(),
         *_tenant_prompt_cases(),
         *_greeting_cases(),
