@@ -12,6 +12,7 @@ import { apiErrorMessage } from '@/lib/i18n/errors';
 import { useT } from '@/lib/i18n/use-t';
 import { useAgentMe } from '@/lib/queries';
 import { useWaStatus } from '@/lib/use-wa-status';
+import { projectUrl } from '@/lib/project-site';
 
 const BUILD_SHA = process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? '';
 
@@ -28,7 +29,7 @@ const FAQ_LINKS: Record<HelpFaqId, string> = {
   whatsappLimits: '/guide/menghubungkan-whatsapp',
   notifications: '/settings#set-team',
   recording: '/calls',
-  deletion: '/privacy',
+  deletion: projectUrl('/privacy'),
 };
 
 const AGENT_VARIANT: Record<HelpAgentState, StatusBadgeVariant> = {
@@ -209,8 +210,9 @@ export function SettingsHelpSection() {
           <h3 className="text-sm font-semibold">{h.docs.title}</h3>
           <ul className="divide-y divide-[hsl(var(--hairline))]">
             {([
-              ['/terms', h.docs.terms],
-              ['/privacy', h.docs.privacy],
+              // Legal documents live on the project site, not in this app.
+              [projectUrl('/terms'), h.docs.terms],
+              [projectUrl('/privacy'), h.docs.privacy],
             ] as const).map(([href, label]) => (
               <li key={href}>
                 <Link
