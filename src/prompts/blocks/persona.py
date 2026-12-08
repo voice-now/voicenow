@@ -163,3 +163,10 @@ def _render_persona(
 
 
 _PERSONA_FN: Callable[[], str] = _render_persona
+
+
+# Heading used when the tenant adds free-text personality on top of the persona.
+EXTRA_PERSONA_HEAD: dict[str, str] = {
+    "en": "Personality: ",
+    "id": "Kepribadian: ",
+}

@@ -169,3 +169,22 @@ def konfirmasi_rules(
         followup_line=followup_line,
         ask_block=_KONFIRMASI_S2S_ASK[loc][bool(followup)],
     )
+
+
+_COLLECT_LABELS: dict[str, tuple[tuple[str, str], ...]] = {
+    "id": (("name", "nama"), ("phone", "nomor telepon"), ("pax", "jumlah orang (pax)")),
+    "en": (("name", "name"), ("phone", "phone number"), ("pax", "number of people (pax)")),
+}
+
+
+# DATA_DICATAT: only fields the caller mentions, never an interrogation.
+_COLLECT_TEMPLATES: dict[str, tuple[str, str]] = {
+    "en": (
+        "## DATA_DICATAT\n- When recording a request, include these if the caller mentions them: ",
+        ". Do not ask for them one by one; the caller's number is recorded automatically.",
+    ),
+    "id": (
+        "## DATA_DICATAT\n- Saat mencatat permintaan, sertakan bila penelepon menyebutnya: ",
+        ". Jangan menanyakannya satu per satu; nomor penelepon tercatat otomatis.",
+    ),
+}

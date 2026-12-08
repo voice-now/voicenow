@@ -13,20 +13,45 @@ section rendering and token substitution.
 
 from __future__ import annotations
 
+import os
 import sys
 from dataclasses import dataclass
 from typing import Callable
 
 from src.prompts import knowledge
 from src.prompts.blocks.address import PERSONALITY_BLOCKS, personality_block
-from src.prompts.blocks.business_info import _render_info_inti
-from src.prompts.blocks.capture import konfirmasi_rules
+from src.prompts.blocks.business_info import (
+    BUSINESS_INFO_LABELS,
+    _render_info_inti,
+)
+from src.prompts.blocks.capture import (
+    _COLLECT_LABELS,
+    _COLLECT_TEMPLATES,
+    konfirmasi_rules,
+)
 from src.prompts.blocks.demo import (
     _demo_sales_section,
     _effective_persona,
     render_objections,
 )
-from src.prompts.blocks.examples import _render_contoh_dialog
+from src.prompts.blocks.examples import (
+    _render_contoh_dialog,
+    contoh_dialog_s2s,
+    render_contoh_dialog,
+)
+from src.prompts.blocks.flow import _render_flow_sections, tenant_has_flow
+from src.prompts.blocks.greeting import (
+    GREETING_HEAD,
+    S2S_GREETING_LINE,
+    apply_agent_name,
+    resolve_agent_name,
+)
+from src.prompts.blocks.guardrails import (
+    _AFTER_HOURS_LINES,
+    _HUMAN_REQUEST_LINES,
+    _RETRIEVAL_RULES,
+    _UNSURE_LINES,
+)
 from src.prompts.blocks.kb_identity import (
     _kb_address,
     _kb_agent_name,
@@ -34,16 +59,27 @@ from src.prompts.blocks.kb_identity import (
     _kb_location,
 )
 from src.prompts.blocks.objective import _render_goal
-from src.prompts.blocks.persona import _render_persona
+from src.prompts.blocks.persona import (
+    EXTRA_PERSONA_HEAD,
+    _render_persona,
+    agent_name_s2s,
+    persona_template,
+    staff_persona_s2s,
+    strip_location_clause,
+)
 from src.prompts.blocks.speech import (
     _render_angka,
     _render_bicara,
     angka_rules,
     bahasa_rules,
+    bicara_rules,
+    markup_rules,
     situasi_rules,
 )
 from src.prompts.blocks.time import _render_tanggal_s2s, _render_waktu
 from src.prompts.blocks.tools import _build_tools_section
+from src.prompts.blocks.workflow import _render_workflow_sections
+from src.prompts.composition import compose_contoh_dialog
 from src.prompts.context_blocks import context_block
 from src.prompts.intent_router import select_sections
 from src.prompts.locales import normalize_locale
@@ -336,8 +372,6 @@ def _substitute_identity_tokens(prompt: str, agent_name: str | None, mode: str) 
     a missing location also removes the " in {location}" clause that would
     otherwise leave a dangling preposition (NR-08 parity).
     """
-    from src.prompts.tenant_prompt import apply_agent_name
-
     prompt = apply_agent_name(prompt, (agent_name or "").strip() or _kb_agent_name(mode))
     business_name = _kb_business_name()
     if business_name:
@@ -407,3 +441,357 @@ def build_system_prompt(
         provenance.record(name, source)
         parts.append(f"## {name}\n{content}")
     return _substitute_identity_tokens("\n\n".join(parts), opts.agent_name, opts.mode)
+
+
+# --------------------------------------------------------------------------- #
+# Tenant prompt: agent_config-driven system prompt
+# --------------------------------------------------------------------------- #
+
+# Fallback location phrase when the tenant has no address.
+_TENANT_LOCATION_FALLBACK: dict[str, str] = {
+    "en": "our business",
+    "id": "bisnis kami",
+}
+
+
+def _clean_exemplars(raw) -> dict[str, str] | None:
+    """Keep only non-empty ``id``/``en`` exemplar strings; ``None`` if empty."""
+    if not isinstance(raw, dict):
+        return None
+    cleaned = {
+        key: value
+        for key, value in raw.items()
+        if key in ("id", "en") and isinstance(value, str) and value.strip()
+    }
+    return cleaned or None
+
+
+def _load_vertical_profile(vertical: str) -> tuple[str | None, dict, dict[str, str] | None]:
+    """Read persona template, call goal and exemplars from a vertical profile.
+
+    A missing/broken profile is recorded in provenance and degrades to the
+    generic persona instead of failing the build.
+    """
+    from src import prompt_provenance as provenance
+
+    try:
+        from src.booking import load_profile
+
+        profile = load_profile(vertical)
+        if not profile:
+            provenance.record("PROFIL", "fallback", "profil_tidak_ditemukan")
+            profile = {}
+        prompt_layer = profile.get("prompt_layer") or {}
+        template = prompt_layer.get("persona_template")
+        template = template if isinstance(template, str) and template.strip() else None
+        goal = profile.get("call_goal") if isinstance(profile.get("call_goal"), dict) else {}
+        return template, goal, _clean_exemplars(prompt_layer.get("exemplars"))
+    except Exception:  # noqa: BLE001 - a broken profile must not kill the prompt
+        provenance.record("PROFIL", "fallback", "profil_tidak_tersedia")
+        return None, {}, None
+
+
+def _resolve_tenant_persona(
+    cfg: dict, vertical: str | None, loc: str,
+) -> tuple[str, dict, dict[str, str] | None]:
+    """Pick the persona template, call goal and exemplars for this tenant.
+
+    The vertical profile supplies defaults; tenant-owned exemplars win over the
+    profile's examples (same precedence as the KB provisioning renderer).
+    """
+    template = persona_template(loc)
+    goal: dict = {}
+    exemplars: dict[str, str] | None = None
+    if vertical:
+        profile_template, goal, exemplars = _load_vertical_profile(vertical)
+        if profile_template:
+            template = profile_template
+    own_exemplars = _clean_exemplars(cfg.get("exemplars"))
+    if own_exemplars:
+        exemplars = own_exemplars
+    return template, goal, exemplars
+
+
+def _build_tenant_persona(
+    cfg: dict,
+    template: str,
+    agent_name: str,
+    business_name: str,
+    location: str,
+    mode: str,
+    loc: str,
+) -> tuple[str, str]:
+    """Render the PERSONA text; returns ``(text, spoken_agent_name)``.
+
+    ``mode="s2s"`` swaps in the staff shape and the voice-aligned name and drops
+    the personality block; an address-less tenant loses the location clause.
+    """
+    has_address = bool(str(cfg.get("address") or "").strip())
+    if not has_address:
+        template = strip_location_clause(template, loc)
+    if mode == "s2s":
+        agent_name = agent_name_s2s(agent_name, business_name)
+        template = staff_persona_s2s(loc)
+        if not has_address:
+            template = strip_location_clause(template, loc)
+    persona = template.format(
+        agent_name=agent_name, business_name=business_name, location=location,
+    )
+    register = cfg.get("address_register") or "profesional"
+    personality = cfg.get("personality")
+    if mode != "s2s" and isinstance(personality, str) and personality in PERSONALITY_BLOCKS:
+        persona += "\n" + personality_block(personality, register, locale=loc)
+    extra_persona = cfg.get("persona")
+    if isinstance(extra_persona, str) and extra_persona.strip():
+        head = EXTRA_PERSONA_HEAD[loc]
+        persona += f"\n{head}{apply_agent_name(extra_persona.strip(), agent_name)}"
+    return persona, agent_name
+
+
+def _tenant_base_parts(
+    persona: str, register: str, mode: str, call_id: str | None, loc: str,
+) -> list[str]:
+    """The always-rendered tenant sections: persona, speech, language, capture."""
+    from src.prompts.tts import tts_markup_allowed
+
+    markup = tts_markup_allowed() and mode != "s2s"
+    return [
+        f"## PERSONA\n{persona}",
+        "## ATURAN_BICARA\n" + bicara_rules(register, markup=markup, mode=mode, locale=loc)
+        + (f"\n{markup_rules(loc)}" if markup else ""),
+        f"## BAHASA\n{bahasa_rules(mode, locale=loc)}",
+        f"## SITUASI\n{situasi_rules(register, locale=loc)}",
+        f"## KONFIRMASI\n{konfirmasi_rules(register, mode=mode, call_id=call_id, locale=loc)}",
+        f"## ANGKA\n{angka_rules(loc)}",
+    ]
+
+
+def _tenant_goal_section(goal: dict) -> str | None:
+    """TUJUAN_PANGGILAN block from a profile ``call_goal``; ``None`` when absent."""
+    if not goal.get("output_id"):
+        return None
+    lines = [f"- {str(goal['output_id']).strip()}"]
+    for rule in goal.get("rules_id") or []:
+        if isinstance(rule, str) and rule.strip():
+            lines.append(f"- {rule.strip()}")
+    return "## TUJUAN_PANGGILAN\n" + "\n".join(lines)
+
+
+def _tenant_examples_section(
+    exemplars: dict[str, str] | None, mode: str, loc: str,
+) -> str | None:
+    """CONTOH_DIALOG block, budgeted by the shared composer; ``None`` when empty."""
+    if not exemplars:
+        return None
+    rendered = render_contoh_dialog(exemplars, mode=mode, locale=loc)
+    if not rendered:
+        return None
+    text, decisions = compose_contoh_dialog(
+        rendered, contoh_dialog_s2s(loc) if mode == "s2s" else None,
+        global_mandatory=(mode == "s2s"),
+    )
+    if not text:
+        return None
+    from src import prompt_provenance as provenance
+
+    provenance.record(
+        "CONTOH_DIALOG", "kb",
+        "; ".join(
+            f"{decision['name']}={'ikut' if decision['included'] else 'skip'}"
+            + (f" ({decision['reason']})" if decision.get("reason") else "")
+            for decision in decisions
+        ),
+    )
+    return "## CONTOH_DIALOG\n" + text
+
+
+def _tenant_kb_basic(cfg: dict) -> dict:
+    """Narrow ``agent_config.kb_basic`` to a dict (anything else is empty)."""
+    raw = cfg.get("kb_basic")
+    return raw if isinstance(raw, dict) else {}
+
+
+def _tenant_business_info_section(cfg: dict, loc: str) -> str | None:
+    """INFO_DASAR_BISNIS block from description/hours/services.
+
+    Includes the closed-days note next to the opening hours. ``None`` when the
+    tenant supplied none of the three fields.
+    """
+    kb = _tenant_kb_basic(cfg)
+    hours = str(kb.get("business_hours") or "").strip()
+    services = str(kb.get("services") or "").strip()
+    about = str(cfg.get("description") or "").strip()
+    if not (hours or services or about):
+        return None
+    labels = BUSINESS_INFO_LABELS[loc]
+    lines = ["## INFO_DASAR_BISNIS"]
+    if about:
+        lines.append(f"- {labels['about']}: {about}")
+    if hours:
+        from src.prompts.hours import closed_days_note
+
+        note = closed_days_note(hours, loc)
+        lines.append(f"- {labels['hours']}: {hours}" + (f" ({note})" if note else ""))
+    if services:
+        lines.append(f"- {labels['services']}: {services}")
+    return "\n".join(lines)
+
+
+def _tenant_collect_section(rules: dict, loc: str) -> str | None:
+    """DATA_DICATAT block: only the enabled fields the caller mentions."""
+    collect = rules.get("collect")
+    if not isinstance(collect, dict):
+        return None
+    wanted = [
+        label
+        for key, label in _COLLECT_LABELS[loc]
+        if collect.get(key) is True and key != "phone"
+    ]
+    if not wanted:
+        return None
+    head, tail = _COLLECT_TEMPLATES[loc]
+    return head + ", ".join(wanted) + tail
+
+
+def _tenant_escalation_section(rules: dict, loc: str) -> str | None:
+    """ATURAN_ESKALASI block for the configured unsure/human-request policy."""
+    lines = []
+    unsure = _UNSURE_LINES[loc].get(
+        rules.get("unsure") if isinstance(rules.get("unsure"), str) else ""
+    )
+    if unsure:
+        lines.append(unsure)
+    human = _HUMAN_REQUEST_LINES[loc].get(
+        rules.get("human_request") if isinstance(rules.get("human_request"), str) else ""
+    )
+    if human:
+        lines.append(human)
+    return "## ATURAN_ESKALASI\n" + "\n".join(lines) if lines else None
+
+
+def _tenant_after_hours_section(rules: dict, hours: str, loc: str) -> str | None:
+    """LUAR_JAM_OPERASIONAL block, only when the hours evaluator says closed.
+
+    ``NFX_NOW_ISO`` injects the clock for tests; an open or unknown state keeps
+    the previous fail-open behaviour (no section).
+    """
+    after = _AFTER_HOURS_LINES[loc].get(
+        rules.get("after_hours") if isinstance(rules.get("after_hours"), str) else ""
+    )
+    if not after:
+        return None
+    try:
+        from src.prompts.hours import evaluate_hours
+
+        now_test = os.environ.get("NFX_NOW_ISO")
+        now_dt = None
+        if now_test:
+            from datetime import datetime as _dt
+
+            now_dt = _dt.fromisoformat(now_test)
+        if evaluate_hours(hours, now_dt) == "closed":
+            return "## LUAR_JAM_OPERASIONAL\n" + after
+    except Exception:  # noqa: BLE001 - hours evaluation is best-effort
+        pass
+    return None
+
+
+def _tenant_rule_sections(rules: dict, hours: str, loc: str) -> list[str]:
+    """All ``rules``-driven sections that apply for this tenant, in order."""
+    sections = (
+        _tenant_collect_section(rules, loc),
+        _tenant_escalation_section(rules, loc),
+        _tenant_after_hours_section(rules, hours, loc),
+    )
+    return [section for section in sections if section]
+
+
+def _tenant_greeting_section(cfg: dict, mode: str, loc: str) -> str | None:
+    """SAPAAN block: stored greeting, or the S2S already-greeted notice."""
+    greeting = cfg.get("greeting")
+    if isinstance(greeting, str) and greeting.strip():
+        if mode == "s2s":
+            return S2S_GREETING_LINE[loc]
+        return f'## SAPAAN\n- {GREETING_HEAD[loc]} "{greeting.strip()}"'
+    if mode == "s2s":
+        return S2S_GREETING_LINE[loc]
+    return None
+
+
+def _tenant_workflow_config(cfg: dict, workflow_config: dict | None) -> dict | None:
+    """Explicit workflow config, else the one embedded in ``agent_config``."""
+    if isinstance(workflow_config, dict):
+        return workflow_config
+    embedded = cfg.get("workflow_config")
+    return embedded if isinstance(embedded, dict) else None
+
+
+def _substitute_tenant_tokens(
+    prompt: str, agent_name: str, business_name: str, location: str,
+) -> str:
+    """Fill the tenant tokens once and drop a dangling location clause."""
+    prompt = apply_agent_name(prompt, agent_name)
+    prompt = prompt.replace("{business_name}", business_name).replace("{location}", location)
+    return prompt.replace(" in {location}", "").replace(" di {location}", "")
+
+
+def build_tenant_system_prompt(
+    agent_config: dict,
+    tenant_name: str,
+    workflow_config: dict | None = None,
+    vertical: str | None = None,
+    persona_name: str | None = None,
+    mode: str = "legacy",
+    call_id: str | None = None,
+    locale: str = "en",
+) -> str:
+    """System prompt for one tenant from ``agent_config`` (preview/test-call).
+
+    ``mode="s2s"`` uses the S2S wording (no TTS markup, staff persona,
+    per-turn language rule); ``mode="legacy"`` is byte-identical to the old
+    behaviour. ``locale`` selects the instruction language. ``vertical`` pulls
+    the persona template, call goal and exemplars from that profile, and tenant
+    exemplars win over the profile's. ``workflow_config`` (or the embedded one)
+    renders the legacy workflow sections unless the tenant has a published flow.
+    """
+    loc = normalize_locale(locale)
+    cfg = agent_config if isinstance(agent_config, dict) else {}
+    agent_name = resolve_agent_name(cfg, persona_name)
+    business_name = str(tenant_name or "").strip() or agent_name
+    location = str(cfg.get("address") or "").strip() or _TENANT_LOCATION_FALLBACK[loc]
+    from src import prompt_provenance as provenance
+
+    provenance.start(mode, "tenant")
+    template, goal, exemplars = _resolve_tenant_persona(cfg, vertical, loc)
+    persona, agent_name = _build_tenant_persona(
+        cfg, template, agent_name, business_name, location, mode, loc,
+    )
+    register = cfg.get("address_register") or "profesional"
+    parts = _tenant_base_parts(persona, register, mode, call_id, loc)
+    goal_section = _tenant_goal_section(goal)
+    if goal_section:
+        parts.append(goal_section)
+    examples_section = _tenant_examples_section(exemplars, mode, loc)
+    if examples_section:
+        parts.append(examples_section)
+    business_info = _tenant_business_info_section(cfg, loc)
+    if business_info:
+        parts.append(business_info)
+    parts.append(_RETRIEVAL_RULES[loc])
+    rules = cfg.get("rules")
+    if isinstance(rules, dict):
+        hours = str(_tenant_kb_basic(cfg).get("business_hours") or "").strip()
+        parts.extend(_tenant_rule_sections(rules, hours, loc))
+    greeting_section = _tenant_greeting_section(cfg, mode, loc)
+    if greeting_section:
+        parts.insert(0, greeting_section)
+    wf = _tenant_workflow_config(cfg, workflow_config)
+    # D-19 §4.2: one source. A tenant with a flow uses ALUR AGEN only; the
+    # legacy intent/fallback/closing shape is for tenants without one.
+    if not tenant_has_flow(cfg):
+        parts.extend(_render_workflow_sections(wf, loc))
+    parts.extend(_render_flow_sections(
+        cfg, wf, vertical=vertical, agent_name=agent_name,
+        tenant_name=tenant_name, locale=loc,
+    ))
+    return _substitute_tenant_tokens("\n\n".join(parts), agent_name, business_name, location)
