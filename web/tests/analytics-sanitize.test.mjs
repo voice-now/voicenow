@@ -42,7 +42,7 @@ test('URLs keep only origin+path; referrer only origin; click ids dropped', () =
 test('admin/internal pages and malformed events are dropped', () => {
   at('/admin/tenants/1');
   assert.equal(sanitizeEvent({ event: '$pageview', properties: {} }), null);
-  at('/pricing');
+  at('/settings');
   assert.equal(sanitizeEvent({ event: 'x', get properties() { throw new Error('boom'); } }), null);
 });
 
@@ -76,7 +76,7 @@ test('CTA clicks carry their section id; only /signup is a trial start', () => {
   click('/signup?plan=trial', 'hero');
   click('https://wa.me/6289676949700?text=halo', 'harga');
   click('https://wa.me/6289676949700?text=launch', 'harga', null, true);
-  click('/pricing', 'faq');
+  click('/settings', 'faq');
   // LANDING-V3-T2: kartu pasca-demo di dalam hero tetap terpisah dari tombol hero.
   click('/signup?plan=trial', 'hero', 'post_call');
   assert.deepEqual(sent, [

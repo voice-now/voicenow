@@ -1,9 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
 import { toast } from 'sonner';
-import { AlertTriangle, Check, ListChecks, Loader2, Lock, Plus, RefreshCw, Send, Trash2 } from 'lucide-react';
+import { Check, ListChecks, Loader2, Plus, RefreshCw, Send, Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -25,7 +24,6 @@ import {
   saveProcedure,
 } from '@/lib/elevenagents-api';
 import type { BlueprintResponse, Procedure } from '@/lib/elevenagents-api';
-import { planLabel } from '@/lib/agent-features';
 import { apiErrorMessage } from '@/lib/i18n/errors';
 import { useT } from '@/lib/i18n/use-t';
 
@@ -162,11 +160,8 @@ export function GuidedProceduresPanel() {
     void load();
   }, [load]);
 
-  const planCode = blueprintInfo?.plan_code ?? 'starter';
-  const features = blueprintInfo?.features;
   const published = blueprintInfo?.published ?? null;
   const limitReached = limit > 0 && procedures.length >= limit;
-  const locked = limit <= 0;
   const [hasDraft, setHasDraft] = useState(false);
   useEffect(() => {
     if (!editing) return;
@@ -309,101 +304,69 @@ export function GuidedProceduresPanel() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="vn-chip">Paket {planLabel(planCode)}</span>
           <span className="vn-chip">
             {published ? `Published ${new Date(published.published_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : 'Not published yet'}
           </span>
-          {!locked ? (
-            <>
-              <Button variant="outline" size="sm" onClick={() => void applyToAgent()} loading={compiling}>
-                {compiling ? null : <Send className="mr-1.5 size-3.5" aria-hidden />} Terapkan ke agen
-              </Button>
-              <Button size="sm" onClick={() => void publish()} loading={publishing}>
-                {publishing ? null : <Check className="mr-1.5 size-3.5" aria-hidden />} Terbitkan
-              </Button>
-            </>
-          ) : null}
+          <Button variant="outline" size="sm" onClick={() => void applyToAgent()} loading={compiling}>
+            {compiling ? null : <Send className="mr-1.5 size-3.5" aria-hidden />} Terapkan ke agen
+          </Button>
+          <Button size="sm" onClick={() => void publish()} loading={publishing}>
+            {publishing ? null : <Check className="mr-1.5 size-3.5" aria-hidden />} Terbitkan
+          </Button>
         </div>
       </div>
 
-      {locked ? (
-        <Card className="border-dashed">
-          <CardContent className="flex flex-col items-start gap-2 p-4">
-            <p className="inline-flex items-center gap-2 text-sm font-semibold text-foreground">
-              <Lock className="size-4" aria-hidden /> SOP tersedia untuk paket Pro dan Bisnis
-            </p>
-            <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-              Paket {planLabel(planCode)} belum mencakup SOP. Anda tetap bisa memakai alur percakapan dan template.
-              Halaman Tagihan menjelaskan paket yang memuat SOP.
-            </p>
-            <Button variant="outline" size="sm" asChild>
-              <Link className="rounded-sm underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]" href="/billing">Lihat paket</Link>
-            </Button>
-          </CardContent>
-        </Card>
+      <div className="rounded-[10px] border border-[hsl(var(--border))] bg-card p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-muted-foreground">
+            <span className="font-medium tabular-nums text-foreground">{procedures.length}</span> dari {limit} SOP
+          </p>
+          <p className="text-[11px] text-muted-foreground">
+            {synced ? 'Sudah terhubung ke agen suara.' : 'Tersimpan di VoiceNow; menunggu agen terhubung ke layanan suara.'}
+          </p>
+        </div>
+        <Progress
+          className="mt-2"
+          ariaLabel="Pemakaian SOP"
+          value={limit > 0 ? (procedures.length / limit) * 100 : 0}
+        />
+      </div>
+
+      {procedures.length === 0 ? (
+        <EmptyState
+          icon={ListChecks}
+          title="Belum ada SOP"
+          description="SOP membuat jawaban agen tetap sama setiap kali pelanggan menanyakan hal yang sama."
+          action={<Button onClick={openCreate}><Plus className="mr-1.5 size-4" aria-hidden /> Tambah SOP</Button>}
+        />
       ) : (
         <>
-          <div className="rounded-[10px] border border-[hsl(var(--border))] bg-card p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs text-muted-foreground">
-                <span className="font-medium tabular-nums text-foreground">{procedures.length}</span> dari {limit} SOP
-              </p>
+          <ul className="flex flex-col gap-2">
+            {procedures.map((procedure) => (
+              <ProcedureCard
+                key={procedure.procedure_id}
+                procedure={procedure}
+                busy={busy}
+                onEdit={() => openEdit(procedure)}
+                onDelete={() => void remove(procedure)}
+              />
+            ))}
+          </ul>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" size="sm" onClick={openCreate} disabled={limitReached}>
+              <Plus className="mr-1.5 size-4" aria-hidden /> Tambah SOP
+            </Button>
+            {limitReached ? (
               <p className="text-[11px] text-muted-foreground">
-                {synced ? 'Sudah terhubung ke agen suara.' : 'Tersimpan di VoiceNow; menunggu agen terhubung ke layanan suara.'}
+                You have reached the SOP limit ({limit}).
               </p>
-            </div>
-            <Progress
-              className="mt-2"
-              ariaLabel="Pemakaian SOP"
-              value={limit > 0 ? (procedures.length / limit) * 100 : 0}
-            />
+            ) : null}
+            <Button variant="ghost" size="sm" onClick={() => void load()}>
+              <RefreshCw className="mr-1.5 size-3.5" aria-hidden /> Muat ulang
+            </Button>
           </div>
-
-          {procedures.length === 0 ? (
-            <EmptyState
-              icon={ListChecks}
-              title="Belum ada SOP"
-              description="SOP membuat jawaban agen tetap sama setiap kali pelanggan menanyakan hal yang sama."
-              action={<Button onClick={openCreate}><Plus className="mr-1.5 size-4" aria-hidden /> Tambah SOP</Button>}
-            />
-          ) : (
-            <>
-              <ul className="flex flex-col gap-2">
-                {procedures.map((procedure) => (
-                  <ProcedureCard
-                    key={procedure.procedure_id}
-                    procedure={procedure}
-                    busy={busy}
-                    onEdit={() => openEdit(procedure)}
-                    onDelete={() => void remove(procedure)}
-                  />
-                ))}
-              </ul>
-              <div className="flex flex-wrap items-center gap-2">
-                <Button variant="outline" size="sm" onClick={openCreate} disabled={limitReached}>
-                  <Plus className="mr-1.5 size-4" aria-hidden /> Tambah SOP
-                </Button>
-                {limitReached ? (
-                  <p className="text-[11px] text-muted-foreground">
-                    Batas paket tercapai: {limit} SOP. Upgrade untuk menambah.
-                  </p>
-                ) : null}
-                <Button variant="ghost" size="sm" onClick={() => void load()}>
-                  <RefreshCw className="mr-1.5 size-3.5" aria-hidden /> Muat ulang
-                </Button>
-              </div>
-            </>
-          )}
         </>
       )}
-
-      {features && features.procedures_max > 0 && features.procedures_max !== limit ? (
-        <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-muted-foreground">
-          <AlertTriangle className="mt-0.5 size-3 shrink-0" aria-hidden />
-          Server menyebut batas {features.procedures_max} SOP untuk paket ini; angka di atas berasal dari daftar SOP Anda.
-        </p>
-      ) : null}
-
       <Dialog open={!!editing} onOpenChange={(open) => { if (!open) setEditing(null); }}>
         <DialogContent className={DIALOG_CLS}>
           <DialogHeader>

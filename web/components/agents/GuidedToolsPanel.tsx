@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
-import { Check, Loader2, Lock, RefreshCw, ShieldAlert } from 'lucide-react';
+import { Check, Loader2, RefreshCw, ShieldAlert } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -21,7 +21,7 @@ import {
   validateWebhookUrl,
 } from '@/lib/elevenagents-api';
 import type { TenantTool, ToolCatalogItem } from '@/lib/elevenagents-api';
-import { ACCESS_KEY_HELP, MANAGED_TOOL_COPY, planLabel } from '@/lib/agent-features';
+import { ACCESS_KEY_HELP, MANAGED_TOOL_COPY } from '@/lib/agent-features';
 import { apiErrorMessage } from '@/lib/i18n/errors';
 import { useT } from '@/lib/i18n/use-t';
 import { cn } from '@/lib/utils';
@@ -36,20 +36,9 @@ import { qk } from '@/lib/queries';
  * ditampilkan kembali, dan tidak disimpan di state setelah berhasil.
  */
 
-const PLAN_RANK: Record<string, number> = { starter: 1, trial: 1, pro: 2, business: 3 };
-
 const ORDER = ['handoff', 'note', 'booking', 'notify', 'webhook'];
 
 const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2';
-
-function rank(plan: string | null | undefined): number {
-  return PLAN_RANK[plan ?? 'starter'] ?? 1;
-}
-
-function planBadge(plan: string | null | undefined): string {
-  if (!plan || plan === 'starter' || plan === 'trial') return 'Semua paket';
-  return `Paket ${planLabel(plan)}`;
-}
 
 function defaultTool(kind: string): TenantTool {
   return {
@@ -75,7 +64,6 @@ export function GuidedToolsPanel() {
   const { t } = useT();
   const queryClient = useQueryClient();
   const [catalog, setCatalog] = useState<ToolCatalogItem[]>([]);
-  const [planCode, setPlanCode] = useState<string>('starter');
   const [original, setOriginal] = useState<TenantTool[] | null>(null);
   const [tools, setTools] = useState<TenantTool[] | null>(null);
   const [loading, setLoading] = useState(true);
@@ -98,7 +86,6 @@ export function GuidedToolsPanel() {
       const [catalogData, tenantData] = await Promise.all([fetchToolsCatalog(), fetchTenantTools()]);
       const merged = mergeTools(catalogData.tools ?? [], tenantData.tools ?? []);
       setCatalog(catalogData.tools ?? []);
-      setPlanCode(catalogData.plan_code ?? 'starter');
       setTools(merged);
       setOriginal(JSON.parse(JSON.stringify(merged)) as TenantTool[]);
       const webhook = merged.find((tool) => tool.kind === 'webhook');
@@ -149,10 +136,9 @@ export function GuidedToolsPanel() {
     });
   }
 
-  function entitled(item: ToolCatalogItem | undefined, kind: string): boolean {
+  function entitled(item: ToolCatalogItem | undefined): boolean {
     if (item) return item.available !== false;
-    const required = MANAGED_TOOL_COPY[kind]?.requires_plan ?? 'starter';
-    return rank(planCode) >= rank(required);
+    return true;
   }
 
   async function checkUrl() {
@@ -284,10 +270,9 @@ export function GuidedToolsPanel() {
         {tools.map((tool) => {
           const item = catalogByKind.get(tool.kind);
           const copy = MANAGED_TOOL_COPY[tool.kind];
-          const allowed = entitled(item, tool.kind);
+          const allowed = entitled(item);
           const label = item?.label || copy?.label || tool.kind;
           const description = item?.description || copy?.description || '';
-          const required = item?.requires_plan ?? copy?.requires_plan ?? 'starter';
           return (
             <li key={tool.kind}>
               <Card>
@@ -296,8 +281,7 @@ export function GuidedToolsPanel() {
                     <div className="min-w-0">
                       <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground">
                         {label}
-                        <span className="vn-chip">{tool.kind === 'booking' && allowed ? 'Akses aktif' : planBadge(required)}</span>
-                        {!allowed ? <Lock className="size-3.5 text-muted-foreground" aria-hidden /> : null}
+                        {tool.kind === 'booking' && allowed ? <span className="vn-chip">Akses aktif</span> : null}
                       </p>
                       <p className="mt-0.5 max-w-prose text-xs leading-relaxed text-muted-foreground">{description}</p>
                     </div>
@@ -308,15 +292,6 @@ export function GuidedToolsPanel() {
                       onCheckedChange={(checked) => patch(tool.kind, (next) => { next.enabled = checked; })}
                     />
                   </div>
-
-                  {!allowed ? (
-                    <p className="text-[11px] leading-relaxed text-muted-foreground">
-                      {tool.kind === 'booking'
-                        ? 'Perlu paket Pro atau Bisnis, trial aktif, atau hak Booking yang tercatat.'
-                        : `Tersedia di paket ${planLabel(required)}.`}{' '}
-                      <Link className="underline" href="/billing">Lihat paket</Link>
-                    </p>
-                  ) : null}
 
                   {allowed && tool.enabled && tool.kind === 'notify' ? (
                     <div className="grid gap-2 border-t border-[hsl(var(--border))] pt-2 sm:grid-cols-[160px_minmax(0,1fr)]">
@@ -369,76 +344,63 @@ export function GuidedToolsPanel() {
                 Kirim ringkasan percakapan ke sistem bisnis Anda setelah panggilan selesai.
               </p>
             </div>
-            <span className="vn-chip">{planBadge('business')}</span>
           </div>
 
-          {rank(planCode) < rank('business') ? (
-            <div className="flex flex-col items-start gap-2 rounded-[10px] border border-dashed border-[hsl(var(--border))] p-3">
-              <p className="inline-flex items-center gap-2 text-sm font-medium text-foreground">
-                <Lock className="size-4" aria-hidden /> Konektor tersedia di paket Bisnis
-              </p>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Paket {planLabel(planCode)} belum mencakup pengiriman data ke sistem lain. Semua aksi lain tetap bisa dipakai.
-              </p>
-              <Button variant="outline" size="sm" asChild><Link className="rounded-sm underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]" href="/billing">Lihat paket</Link></Button>
+          <div className="grid gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="webhook-name">Nama konektor</Label>
+              <Input
+                id="webhook-name"
+                value={webhookName}
+                placeholder="Contoh: CRM penjualan"
+                onChange={(event) => setWebhookName(event.target.value)}
+              />
             </div>
-          ) : (
-            <div className="grid gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="webhook-name">Nama konektor</Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="webhook-url">Alamat tujuan</Label>
+              <div className="flex flex-wrap gap-2">
                 <Input
-                  id="webhook-name"
-                  value={webhookName}
-                  placeholder="Contoh: CRM penjualan"
-                  onChange={(event) => setWebhookName(event.target.value)}
+                  id="webhook-url"
+                  value={webhookUrl}
+                  placeholder="https://"
+                  inputMode="url"
+                  className="min-w-0 flex-1"
+                  onChange={(event) => { setWebhookUrl(event.target.value); setUrlState('idle'); setUrlMessage(''); }}
                 />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="webhook-url">Alamat tujuan</Label>
-                <div className="flex flex-wrap gap-2">
-                  <Input
-                    id="webhook-url"
-                    value={webhookUrl}
-                    placeholder="https://"
-                    inputMode="url"
-                    className="min-w-0 flex-1"
-                    onChange={(event) => { setWebhookUrl(event.target.value); setUrlState('idle'); setUrlMessage(''); }}
-                  />
-                  <Button variant="outline" onClick={() => void checkUrl()} loading={checking}>
-                    {checking ? null : <ShieldAlert className="mr-1.5 size-4" aria-hidden />} Periksa alamat
-                  </Button>
-                </div>
-                {urlMessage ? (
-                  <p className={cn('inline-flex items-start gap-1.5 text-[11px]', urlState === 'ok' ? 'text-[hsl(var(--primary))]' : 'text-destructive')}>
-                    {urlState === 'ok' ? <Check className="mt-0.5 size-3 shrink-0" aria-hidden /> : null}
-                    {urlMessage}
-                  </p>
-                ) : (
-                  <p className="text-[11px] leading-relaxed text-muted-foreground">
-                    Harus diawali https://. Alamat internal jaringan kantor tidak bisa dipakai.
-                  </p>
-                )}
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="webhook-key">Kunci akses</Label>
-                <Input
-                  id="webhook-key"
-                  type="password"
-                  autoComplete="new-password"
-                  value={accessKey}
-                  placeholder="Opsional, sesuai sistem tujuan"
-                  onChange={(event) => setAccessKey(event.target.value)}
-                />
-                <p className="text-[11px] leading-relaxed text-muted-foreground">{ACCESS_KEY_HELP}</p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Button onClick={() => void saveWebhook()} loading={savingWebhook} disabled={savingWebhook || !webhookUrl.trim()}>
-                  {savingWebhook ? null : <Loader2 className="mr-1.5 size-4 animate-spin motion-reduce:animate-none" aria-hidden />} Simpan konektor
+                <Button variant="outline" onClick={() => void checkUrl()} loading={checking}>
+                  {checking ? null : <ShieldAlert className="mr-1.5 size-4" aria-hidden />} Periksa alamat
                 </Button>
-                <p className="text-[11px] text-muted-foreground">Data dikirim hanya setelah panggilan selesai.</p>
               </div>
+              {urlMessage ? (
+                <p className={cn('inline-flex items-start gap-1.5 text-[11px]', urlState === 'ok' ? 'text-[hsl(var(--primary))]' : 'text-destructive')}>
+                  {urlState === 'ok' ? <Check className="mt-0.5 size-3 shrink-0" aria-hidden /> : null}
+                  {urlMessage}
+                </p>
+              ) : (
+                <p className="text-[11px] leading-relaxed text-muted-foreground">
+                  Harus diawali https://. Alamat internal jaringan kantor tidak bisa dipakai.
+                </p>
+              )}
             </div>
-          )}
+            <div className="space-y-1.5">
+              <Label htmlFor="webhook-key">Kunci akses</Label>
+              <Input
+                id="webhook-key"
+                type="password"
+                autoComplete="new-password"
+                value={accessKey}
+                placeholder="Opsional, sesuai sistem tujuan"
+                onChange={(event) => setAccessKey(event.target.value)}
+              />
+              <p className="text-[11px] leading-relaxed text-muted-foreground">{ACCESS_KEY_HELP}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button onClick={() => void saveWebhook()} loading={savingWebhook} disabled={savingWebhook || !webhookUrl.trim()}>
+                {savingWebhook ? null : <Loader2 className="mr-1.5 size-4 animate-spin motion-reduce:animate-none" aria-hidden />} Simpan konektor
+              </Button>
+              <p className="text-[11px] text-muted-foreground">Data dikirim hanya setelah panggilan selesai.</p>
+            </div>
+          </div>
         </CardContent>
       </Card>
 

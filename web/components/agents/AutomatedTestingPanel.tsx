@@ -1,9 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
 import { toast } from 'sonner';
-import { AlertTriangle, Check, Loader2, Play, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { Check, Loader2, Play, Plus, RefreshCw, Trash2 } from 'lucide-react';
 
 import { StatusBadge } from '@/components/vn/status-badge';
 import { Button } from '@/components/ui/button';
@@ -13,7 +12,6 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import {
@@ -23,7 +21,7 @@ import {
   runTests,
   saveTest,
 } from '@/lib/elevenagents-api';
-import type { TestQuota, TestResultRow, TestScenario } from '@/lib/elevenagents-api';
+import type { TestResultRow, TestScenario } from '@/lib/elevenagents-api';
 import { testStatusMeta } from '@/lib/agent-features';
 import { apiErrorMessage } from '@/lib/i18n/errors';
 import { useT } from '@/lib/i18n/use-t';
@@ -35,7 +33,6 @@ import { cn } from '@/lib/utils';
  * Skenario disimpan sebagai harapan bisnis (ucapan pelanggan + perilaku yang
  * diharapkan), lalu simulasi dijalankan lewat server. Hasil memakai empat status
  * yang jujur — termasuk "Menunggu" saat agen belum terhubung ke layanan suara.
- * Kuota bulanan dan biaya kredit ditampilkan dari respons server, bukan dikarang.
  */
 
 const DIALOG_CLS = 'vn-console !bg-card sm:max-w-[560px]';
@@ -75,8 +72,6 @@ export function AutomatedTestingPanel() {
   const { t } = useT();
   const [scenarios, setScenarios] = useState<TestScenario[]>([]);
   const [suggested, setSuggested] = useState<TestScenario[]>([]);
-  const [quota, setQuota] = useState<TestQuota | null>(null);
-  const [creditFee, setCreditFee] = useState(0);
   const [results, setResults] = useState<TestResultRow[]>([]);
   const [history, setHistory] = useState<TestResultRow[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -97,13 +92,10 @@ export function AutomatedTestingPanel() {
       const data = await fetchTests();
       setScenarios(data.scenarios ?? []);
       setSuggested(data.suggested ?? []);
-      setQuota(data.quota ?? null);
-      setCreditFee(data.credit_fee ?? 0);
       setSelected(new Set((data.scenarios ?? []).map((item) => item.test_id)));
       try {
         const past = await fetchTestResults(30);
         setHistory(past.results ?? []);
-        if (past.quota) setQuota(past.quota);
       } catch {
         setHistory([]);
       }
@@ -119,8 +111,6 @@ export function AutomatedTestingPanel() {
   }, [load]);
 
   const selectedIds = useMemo(() => scenarios.filter((item) => selected.has(item.test_id)).map((item) => item.test_id), [scenarios, selected]);
-  const quotaReached = !!quota && quota.limit > 0 && quota.remaining <= 0;
-
   function toggle(id: string) {
     setSelected((current) => {
       const next = new Set(current);
@@ -209,7 +199,6 @@ export function AutomatedTestingPanel() {
     try {
       const result = await runTests(ids, true);
       setResults(result.results ?? []);
-      setQuota(result.quota ?? quota);
       setUnitsCharged(result.units_charged ?? 0);
       const completed = (result.results ?? []).filter((row) => row.status !== 'menunggu');
       const failed = completed.filter((row) => row.status === 'gagal' || row.status === 'perlu_perbaikan').length;
@@ -227,12 +216,7 @@ export function AutomatedTestingPanel() {
         /* riwayat bersifat tambahan; hasil run tetap tampil */
       }
     } catch (e) {
-      const status = (e as { status?: number } | null)?.status;
-      toast.error(
-        status === 402
-          ? 'Kuota uji bulan ini habis dan kredit tidak cukup. Top-up kredit atau tunggu siklus berikutnya.'
-          : apiErrorMessage(e, t.common.httpError),
-      );
+      toast.error(apiErrorMessage(e, t.common.httpError));
     } finally {
       setRunning(false);
     }
@@ -272,28 +256,6 @@ export function AutomatedTestingPanel() {
           </Button>
         </div>
       </div>
-
-      {quota ? (
-        <div className="rounded-[10px] border border-[hsl(var(--border))] bg-card p-3">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <p className="text-xs text-muted-foreground">
-              Sisa uji bulan ini: <span className="font-semibold tabular-nums text-foreground">{quota.remaining}</span> dari {quota.limit}
-            </p>
-            <span className="vn-chip">Siklus mulai {quota.cycle_key}</span>
-          </div>
-          <Progress
-            className="mt-2"
-            ariaLabel="Pemakaian kuota uji bulan ini"
-            value={quota.limit > 0 ? ((quota.limit - quota.remaining) / quota.limit) * 100 : 0}
-          />
-          <p className="mt-2 inline-flex items-start gap-1.5 text-[11px] leading-relaxed text-muted-foreground">
-            <AlertTriangle className="mt-0.5 size-3 shrink-0" aria-hidden />
-            {creditFee > 0
-              ? `Kuota habis tidak memblokir uji: setiap simulasi berikutnya memakai ${creditFee} kredit.`
-              : 'Simulasi memakai kuota bulanan paket Anda.'}
-          </p>
-        </div>
-      ) : null}
 
       {scenarios.length === 0 ? (
         <EmptyState
@@ -386,12 +348,6 @@ export function AutomatedTestingPanel() {
             {unitsCharged > 0 ? <span className="vn-chip">{unitsCharged} unit pemakaian terpakai</span> : null}
           </div>
 
-          {quotaReached && results.length === 0 ? (
-            <p className="rounded-[10px] border border-[hsl(var(--border))] bg-[hsl(var(--secondary))] px-3 py-2 text-xs leading-relaxed text-muted-foreground">
-              Kuota uji bulan ini habis. Simulasi berikutnya memakai kredit; bila kredit tidak cukup, top-up kredit atau tunggu siklus berikutnya.
-            </p>
-          ) : null}
-
           {shownResults.length === 0 ? (
             <p className="text-xs text-muted-foreground">Belum ada hasil. Pilih skenario lalu tekan “Jalankan simulasi”.</p>
           ) : (
@@ -425,8 +381,7 @@ export function AutomatedTestingPanel() {
       </Card>
 
       <p className="text-[11px] leading-relaxed text-muted-foreground">
-        Simulasi memakai data contoh dan tidak menelepon nomor sungguhan. Kuota dan kredit mengikuti paket Anda;{' '}
-        <Link className="underline" href="/billing">halaman Tagihan</Link> menjelaskan sisa kuota.
+        Simulasi memakai data contoh dan tidak menelepon nomor sungguhan.
       </p>
 
       <Dialog open={!!editing} onOpenChange={(open) => { if (!open) setEditing(null); }}>

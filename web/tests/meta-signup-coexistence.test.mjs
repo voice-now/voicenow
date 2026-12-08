@@ -70,7 +70,7 @@ test('the mode picker shows both ways with the copy pack §1 wording in ID and E
       'modeCoexistenceWarning', 'modeCoexistenceAction', 'modeHelpLink', 'modeRequirement']) {
       assert.ok(html.includes(escapeHtml(label(key, locale))), `${locale}:${key}`);
     }
-    assert.match(html, /href="\/guide\/menghubungkan-whatsapp"/);
+    assert.match(html, /href="\/setup"/);
     // Two cards, one choice: no checkboxes and no "both" state.
     assert.equal((html.match(/aria-pressed="false"/g) || []).length, 2);
     assert.doesNotMatch(html, /type="checkbox"/);
