@@ -63,7 +63,7 @@ export function MetaChannelMode({ value, onSelect }: {
       </div>
       <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-4">
         <Link
-          href="/guide/menghubungkan-whatsapp"
+          href="/setup"
           className="text-sm font-medium text-primary underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           {label('modeHelpLink')}

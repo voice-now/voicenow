@@ -9,7 +9,6 @@ import {
   Check,
   ChevronDown,
   Loader2,
-  Lock,
   Plus,
   RefreshCw,
   Save,
@@ -42,9 +41,6 @@ import { useT } from '@/lib/i18n/use-t';
  * Pemilik mengisi tujuan tiap langkah dalam bahasa bisnis; VoiceNow menyusun
  * nodes/edges resmi saat disimpan. Tidak ada editor graf bebas, tidak ada JSON.
  * Diagram di atas bersifat baca-saja; perubahan hanya lewat kartu langkah.
- *
- * Starter hanya boleh satu jalur utama + alihkan ke staf (`workflow_branches: 1`);
- * cabang tambahan tampil terkunci dengan penjelasan paket.
  */
 
 const MAX_NODES = 20;
@@ -295,7 +291,6 @@ export function GuidedWorkflowPanel() {
     void load();
   }, [load]);
 
-  const multiBranch = data ? data.features.workflow_branches !== 1 : false;
   const blueprint = data?.blueprint ?? null;
 
   const update = useCallback((key: string, patch: Partial<StepDraft>) => {
@@ -377,8 +372,6 @@ export function GuidedWorkflowPanel() {
       />
     );
   }
-
-  const branchesLocked = !multiBranch;
 
   return (
     <div className="flex flex-col gap-4" data-testid="alur-langkah-panel">
@@ -589,26 +582,19 @@ export function GuidedWorkflowPanel() {
                           </div>
                         ))}
 
-                        {branchesLocked ? (
-                          <p className="flex items-start gap-1.5 text-[11px] text-muted-foreground">
-                            <Lock className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
-                            Paket Anda memakai satu jalur utama dan alihkan ke staf. Cabang tambahan tersedia di paket Pro.
-                          </p>
-                        ) : (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() =>
-                              update(step.key, {
-                                routes: [...step.routes, { condition: '', target: '' }],
-                              })
-                            }
-                            className={FOCUS_RING}
-                          >
-                            <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden />
-                            Tambah cabang
-                          </Button>
-                        )}
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            update(step.key, {
+                              routes: [...step.routes, { condition: '', target: '' }],
+                            })
+                          }
+                          className={FOCUS_RING}
+                        >
+                          <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                          Tambah cabang
+                        </Button>
                       </div>
                     ) : null}
 

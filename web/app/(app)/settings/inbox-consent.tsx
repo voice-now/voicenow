@@ -317,7 +317,7 @@ export function InboxConsent() {
               <p className="text-sm font-medium" role="status">{data.activation_allowed
                 ? (en ? 'Activation status cannot yet be confirmed here.' : 'Status pengaktifan belum dapat dipastikan di sini.')
                 : (en ? 'WhatsApp Inbox AI is not active.' : 'WhatsApp Inbox AI belum aktif.')}</p>
-              <p className="text-sm text-muted-foreground">{en ? 'Consent is recorded separately. AI Inbox still needs an active Pro/Business plan and a healthy WhatsApp session.' : 'Persetujuan dicatat terpisah. AI Inbox tetap memerlukan paket Pro/Bisnis yang aktif dan sesi WhatsApp yang sehat.'}</p>
+              <p className="text-sm text-muted-foreground">{en ? 'Consent is recorded separately. AI Inbox still needs a healthy WhatsApp session.' : 'Persetujuan dicatat terpisah. AI Inbox tetap memerlukan sesi WhatsApp yang sehat.'}</p>
               <div className="rounded-lg border bg-muted/30 p-3 sm:p-4">
                 <p className="mb-2 text-xs font-medium text-muted-foreground">{en ? 'Notice version' : 'Versi pemberitahuan'}: {data.version}</p>
                 <p className="whitespace-pre-wrap break-words text-sm leading-relaxed" data-testid="inbox-consent-notice">{data.text}</p>

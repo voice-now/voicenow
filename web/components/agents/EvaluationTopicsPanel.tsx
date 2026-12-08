@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { Check, Loader2, Lock, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { Check, Loader2, Plus, RefreshCw, Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -25,7 +25,6 @@ import {
   DATA_FIELD_PRESETS,
   EVALUATION_CRITERIA_PRESETS,
   EVALUATION_MAX_CRITERIA,
-  planLabel,
 } from '@/lib/agent-features';
 import { apiErrorMessage } from '@/lib/i18n/errors';
 import { useT } from '@/lib/i18n/use-t';
@@ -35,7 +34,7 @@ import { cn } from '@/lib/utils';
  * Evaluasi & topik (fitur 4, 5, 10).
  *
  * Tiga bagian yang saling melengkapi:
- * 1. Data yang dicatat agen — preset singkat, batas jumlah per paket.
+ * 1. Data yang dicatat agen — preset singkat dengan batas jumlah data.
  * 2. Pertanyaan evaluasi — daftar periksa yang dinilai pada setiap panggilan.
  * 3. Ringkasan topik, nada percakapan, dan skor evaluasi — selalu menyebut
  *    sumber datanya supaya pemilik tahu dari mana angka berasal.
@@ -172,10 +171,7 @@ export function EvaluationTopicsPanel() {
   }, [dirty]);
 
   const features = data?.features;
-  const planCode = data?.plan_code ?? 'starter';
   const fieldLimit = features?.data_collection_fields ?? 3;
-  const evaluationAllowed = features?.evaluation !== false;
-  const topicsAllowed = features?.topics !== false;
 
   function addPresetField(key: string) {
     if (!fields) return;
@@ -186,7 +182,7 @@ export function EvaluationTopicsPanel() {
       return;
     }
     if (fields.length >= fieldLimit) {
-      toast.error(`Paket ${planLabel(planCode)} mendukung ${fieldLimit} data.`);
+      toast.error(`You can add up to ${fieldLimit} data fields.`);
       return;
     }
     setFields([...fields, { key: preset.key, type: preset.type, description: preset.description, required: false }]);
@@ -200,7 +196,7 @@ export function EvaluationTopicsPanel() {
       return;
     }
     if (fields.length >= fieldLimit) {
-      toast.error(`Paket ${planLabel(planCode)} mendukung ${fieldLimit} data.`);
+      toast.error(`You can add up to ${fieldLimit} data fields.`);
       return;
     }
     const base = slug(label) || `data_${fields.length + 1}`;
@@ -235,15 +231,11 @@ export function EvaluationTopicsPanel() {
   async function save() {
     if (!blueprint || !fields || !criteria || saving) return;
     if (fields.length > fieldLimit) {
-      toast.error(`Kurangi data menjadi ${fieldLimit} agar sesuai paket.`);
+      toast.error(`Reduce the data fields to ${fieldLimit}.`);
       return;
     }
     if (criteria.length > EVALUATION_MAX_CRITERIA) {
       toast.error(`Kurangi pertanyaan evaluasi menjadi ${EVALUATION_MAX_CRITERIA}.`);
-      return;
-    }
-    if (criteria.length > 0 && !evaluationAllowed) {
-      toast.error('Evaluasi tersedia di paket Pro dan Bisnis.');
       return;
     }
     setSaving(true);
@@ -413,8 +405,7 @@ export function EvaluationTopicsPanel() {
           </div>
           {fields.length >= fieldLimit ? (
             <p className="text-[11px] text-muted-foreground">
-              Batas paket {planLabel(planCode)} tercapai ({fieldLimit} data).{' '}
-              <Link className="underline" href="/billing">Lihat paket</Link>
+              The {fieldLimit}-field limit has been reached.
             </p>
           ) : null}
         </CardContent>
@@ -432,96 +423,82 @@ export function EvaluationTopicsPanel() {
             <span className="vn-chip">{criteria.length} dari {EVALUATION_MAX_CRITERIA}</span>
           </div>
 
-          {!evaluationAllowed ? (
-            <div className="flex flex-col items-start gap-2 rounded-[10px] border border-dashed border-[hsl(var(--border))] p-3">
-              <p className="inline-flex items-center gap-2 text-sm font-medium text-foreground">
-                <Lock className="size-4" aria-hidden /> Evaluasi tersedia di paket Pro dan Bisnis
-              </p>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Paket {planLabel(planCode)} belum menghitung skor kualitas. Data yang dicatat tetap bisa dipakai.
-              </p>
-              <Button variant="outline" size="sm" asChild><Link className="rounded-sm underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]" href="/billing">Lihat paket</Link></Button>
-            </div>
-          ) : (
-            <>
-              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Preset pertanyaan evaluasi">
-                {EVALUATION_CRITERIA_PRESETS.map((preset) => {
-                  const active = selectedPresetIds.has(preset.criterion_id);
-                  return (
-                    <button
-                      key={preset.criterion_id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => {
-                        if (active) {
-                          setCriteria(criteria.filter((item) => item.criterion_id !== preset.criterion_id));
-                        } else if (criteria.length >= EVALUATION_MAX_CRITERIA) {
-                          toast.error(`Maksimal ${EVALUATION_MAX_CRITERIA} pertanyaan evaluasi.`);
-                        } else {
-                          setCriteria([...criteria, { ...preset }]);
-                        }
-                      }}
-                      className={cn('vn-chip', active && 'border-[hsl(var(--primary))] text-foreground', FOCUS_RING)}
-                    >
-                      {active ? <Check className="mr-1 size-3" aria-hidden /> : null}
-                      {preset.name}
-                    </button>
-                  );
-                })}
-              </div>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Preset pertanyaan evaluasi">
+            {EVALUATION_CRITERIA_PRESETS.map((preset) => {
+              const active = selectedPresetIds.has(preset.criterion_id);
+              return (
+                <button
+                  key={preset.criterion_id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    if (active) {
+                      setCriteria(criteria.filter((item) => item.criterion_id !== preset.criterion_id));
+                    } else if (criteria.length >= EVALUATION_MAX_CRITERIA) {
+                      toast.error(`Maksimal ${EVALUATION_MAX_CRITERIA} pertanyaan evaluasi.`);
+                    } else {
+                      setCriteria([...criteria, { ...preset }]);
+                    }
+                  }}
+                  className={cn('vn-chip', active && 'border-[hsl(var(--primary))] text-foreground', FOCUS_RING)}
+                >
+                  {active ? <Check className="mr-1 size-3" aria-hidden /> : null}
+                  {preset.name}
+                </button>
+              );
+            })}
+          </div>
 
-              {criteria.length > 0 ? (
-                <ul className="flex flex-col divide-y divide-[hsl(var(--border))] rounded-[10px] border border-[hsl(var(--border))]">
-                  {criteria.map((criterion, index) => (
-                    <li key={criterion.criterion_id} className="flex flex-wrap items-start justify-between gap-2 px-3 py-2">
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-foreground">{criterion.name}</p>
-                        <p className="text-[11px] leading-relaxed text-muted-foreground">
-                          {criterion.pass_condition ? `Lulus bila: ${criterion.pass_condition}` : 'Belum ada syarat lulus khusus.'}
-                        </p>
-                      </div>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Hapus pertanyaan ${criterion.name}`}
-                        onClick={() => setCriteria(criteria.filter((_, position) => position !== index))}
-                      >
-                        <Trash2 className="size-4" aria-hidden />
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-xs text-muted-foreground">Belum ada pertanyaan evaluasi.</p>
-              )}
-
-              <div className="grid gap-2 border-t border-[hsl(var(--border))] pt-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
-                <div className="space-y-1">
-                  <Label htmlFor="criterion-name">Pertanyaan baru</Label>
-                  <Input
-                    id="criterion-name"
-                    value={newCriterion}
-                    placeholder="Contoh: Menawarkan bantuan lanjutan?"
-                    onChange={(event) => setNewCriterion(event.target.value)}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="criterion-pass">Syarat lulus</Label>
-                  <Input
-                    id="criterion-pass"
-                    value={newPass}
-                    placeholder="Contoh: Menawarkan langkah berikutnya"
-                    onChange={(event) => setNewPass(event.target.value)}
-                  />
-                </div>
-                <div className="flex items-end">
-                  <Button variant="outline" onClick={addCustomCriterion} disabled={criteria.length >= EVALUATION_MAX_CRITERIA}>
-                    <Plus className="mr-1.5 size-4" aria-hidden /> Tambah
+          {criteria.length > 0 ? (
+            <ul className="flex flex-col divide-y divide-[hsl(var(--border))] rounded-[10px] border border-[hsl(var(--border))]">
+              {criteria.map((criterion, index) => (
+                <li key={criterion.criterion_id} className="flex flex-wrap items-start justify-between gap-2 px-3 py-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-foreground">{criterion.name}</p>
+                    <p className="text-[11px] leading-relaxed text-muted-foreground">
+                      {criterion.pass_condition ? `Lulus bila: ${criterion.pass_condition}` : 'Belum ada syarat lulus khusus.'}
+                    </p>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Hapus pertanyaan ${criterion.name}`}
+                    onClick={() => setCriteria(criteria.filter((_, position) => position !== index))}
+                  >
+                    <Trash2 className="size-4" aria-hidden />
                   </Button>
-                </div>
-              </div>
-            </>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-xs text-muted-foreground">Belum ada pertanyaan evaluasi.</p>
           )}
+
+          <div className="grid gap-2 border-t border-[hsl(var(--border))] pt-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+            <div className="space-y-1">
+              <Label htmlFor="criterion-name">Pertanyaan baru</Label>
+              <Input
+                id="criterion-name"
+                value={newCriterion}
+                placeholder="Contoh: Menawarkan bantuan lanjutan?"
+                onChange={(event) => setNewCriterion(event.target.value)}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="criterion-pass">Syarat lulus</Label>
+              <Input
+                id="criterion-pass"
+                value={newPass}
+                placeholder="Contoh: Menawarkan langkah berikutnya"
+                onChange={(event) => setNewPass(event.target.value)}
+              />
+            </div>
+            <div className="flex items-end">
+              <Button variant="outline" onClick={addCustomCriterion} disabled={criteria.length >= EVALUATION_MAX_CRITERIA}>
+                <Plus className="mr-1.5 size-4" aria-hidden /> Tambah
+              </Button>
+            </div>
+          </div>
         </CardContent>
       </Card>
 
@@ -540,17 +517,7 @@ export function EvaluationTopicsPanel() {
             </div>
           </div>
 
-          {!topicsAllowed ? (
-            <div className="flex flex-col items-start gap-2 rounded-[10px] border border-dashed border-[hsl(var(--border))] p-3">
-              <p className="inline-flex items-center gap-2 text-sm font-medium text-foreground">
-                <Lock className="size-4" aria-hidden /> Ringkasan topik tersedia di paket Pro dan Bisnis
-              </p>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Paket {planLabel(planCode)} belum merangkum topik dan nada percakapan.
-              </p>
-              <Button variant="outline" size="sm" asChild><Link className="rounded-sm underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]" href="/billing">Lihat paket</Link></Button>
-            </div>
-          ) : topicsError ? (
+          {topicsError ? (
             <ErrorState message={topicsError} onRetry={() => void load()} />
           ) : !topics || topics.topics.length === 0 ? (
             <p className="text-xs text-muted-foreground">{topics?.note || 'Belum ada topik yang bisa dirangkum.'}</p>
@@ -594,9 +561,7 @@ export function EvaluationTopicsPanel() {
             <span className="vn-chip">{evaluations?.conversations_checked ?? 0} percakapan</span>
           </div>
 
-          {!evaluationAllowed ? (
-            <p className="text-xs text-muted-foreground">Evaluasi belum termasuk paket Anda.</p>
-          ) : evaluationsError ? (
+          {evaluationsError ? (
             <ErrorState message={evaluationsError} onRetry={() => void load()} />
           ) : !evaluations || evaluations.criteria.length === 0 ? (
             <EmptyState

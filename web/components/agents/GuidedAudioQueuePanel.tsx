@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { AlertTriangle, Check, Clock3, Loader2, Lock, Music2, RefreshCw, Volume2 } from 'lucide-react';
+import { AlertTriangle, Check, Clock3, Loader2, Music2, RefreshCw, Volume2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -17,7 +17,6 @@ import { fetchBlueprint, fetchLlmPresets, saveBlueprint } from '@/lib/elevenagen
 import type { Blueprint, BlueprintResponse, LlmPreset } from '@/lib/elevenagents-api';
 import {
   LLM_PRESET_COPY,
-  planLabel,
   QUEUE_HOLD_AUDIO_COPY,
   TTS_STYLE_PRESETS,
   TURN_STYLE_COPY,
@@ -186,8 +185,6 @@ export function GuidedAudioQueuePanel() {
   const personas = (personasQ.data?.personas ?? [])
     .filter((persona) => persona.is_active && persona.scope !== 'demo')
     .slice(0, VOICE_LIMIT);
-  const features = data?.features;
-  const planCode = data?.plan_code ?? 'starter';
   const published = data?.published ?? null;
 
   const audio = bp?.audio;
@@ -450,14 +447,11 @@ export function GuidedAudioQueuePanel() {
             <span>
               Sesuaikan dengan suara sekitar
               <span className="block text-[11px] text-muted-foreground">
-                {features?.audio_advanced
-                  ? 'Agen lebih sabar mendengar bila sekitar ramai.'
-                  : `Tersedia di paket Pro dan Bisnis. Paket ${planLabel(planCode)} belum mencakup.`}
+                Agen lebih sabar mendengar bila sekitar ramai.
               </span>
             </span>
             <Switch
               checked={turn.noisy_environment_detection}
-              disabled={!features?.audio_advanced}
               onCheckedChange={(checked) => patch((next) => { next.turn = { ...(next.turn ?? turn), noisy_environment_detection: checked }; })}
             />
           </label>
@@ -475,32 +469,23 @@ export function GuidedAudioQueuePanel() {
                 className={cn(
                   'flex flex-col gap-1 rounded-[10px] border px-3 py-2.5',
                   active ? 'border-[hsl(var(--primary))] bg-[hsl(var(--accent))]' : 'border-[hsl(var(--border))]',
-                  !preset.available && 'opacity-80',
                 )}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-semibold text-foreground">{preset.label || copy?.label}</span>
                   {active ? <Check className="size-4 text-[hsl(var(--primary))]" aria-hidden /> : null}
-                  {!preset.available ? <Lock className="size-3.5 text-muted-foreground" aria-hidden /> : null}
                 </div>
                 <p className="text-[11px] leading-relaxed text-muted-foreground">{preset.description || copy?.description}</p>
-                {!preset.available ? (
-                  <p className="text-[11px] text-muted-foreground">
-                    Paket {planLabel(planCode)} belum mencakup profil ini.{' '}
-                    <Link className="underline" href="/billing">Lihat paket</Link>
-                  </p>
-                ) : (
-                  <div className="mt-1">
-                    <Button
-                      variant={active ? 'outline' : 'secondary'}
-                      size="sm"
-                      aria-pressed={active}
-                      onClick={() => patch((next) => { next.llm_preset = preset.code; })}
-                    >
-                      {active ? 'Dipakai' : 'Pakai profil ini'}
-                    </Button>
-                  </div>
-                )}
+                <div className="mt-1">
+                  <Button
+                    variant={active ? 'outline' : 'secondary'}
+                    size="sm"
+                    aria-pressed={active}
+                    onClick={() => patch((next) => { next.llm_preset = preset.code; })}
+                  >
+                    {active ? 'Dipakai' : 'Pakai profil ini'}
+                  </Button>
+                </div>
                 {preset.note ? <p className="text-[11px] text-muted-foreground">{preset.note}</p> : null}
               </div>
             );
@@ -511,19 +496,7 @@ export function GuidedAudioQueuePanel() {
       <SectionCard
         title="Antrean panggilan"
         description="Saat semua saluran sedang dipakai, penelepon menunggu alih-alih langsung ditutup."
-        aside={<span className="vn-chip">{features?.queue ? `${features.queue_slots} penelepon bisa menunggu` : 'Belum tersedia di paket Anda'}</span>}
       >
-        {!features?.queue ? (
-          <div className="flex flex-col items-start gap-2 rounded-[10px] border border-dashed border-[hsl(var(--border))] p-3">
-            <p className="inline-flex items-center gap-2 text-sm font-medium">
-              <Lock className="size-4" aria-hidden /> Antrean tersedia untuk paket Pro dan Bisnis
-            </p>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              Paket {planLabel(planCode)} melayani panggilan tanpa antrean. Halaman Tagihan menjelaskan paket yang memuat antrean.
-            </p>
-            <Button variant="outline" size="sm" asChild><Link className="rounded-sm underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]" href="/billing">Lihat paket</Link></Button>
-          </div>
-        ) : (
           <div className="flex flex-col gap-4">
             <label className="flex items-center justify-between gap-3 text-sm">
               <span>
@@ -575,19 +548,11 @@ export function GuidedAudioQueuePanel() {
                       <option
                         key={item.code}
                         value={item.code}
-                        disabled={item.code === 'custom' && !features?.queue_custom_hold_audio}
                       >
                         {item.label}
-                        {item.code === 'custom' && !features?.queue_custom_hold_audio ? ' (paket Bisnis)' : ''}
                       </option>
                     ))}
                   </select>
-                  {!features?.queue_custom_hold_audio ? (
-                    <p className="inline-flex items-start gap-1.5 text-[11px] leading-relaxed text-muted-foreground">
-                      <Lock className="mt-0.5 size-3 shrink-0" aria-hidden />
-                      Musik tunggu milik sendiri tersedia di paket Bisnis. Bawaan VoiceNow bisa dipakai sekarang.
-                    </p>
-                  ) : null}
                 </div>
 
                 {queue.hold_audio === 'custom' ? (
@@ -614,7 +579,6 @@ export function GuidedAudioQueuePanel() {
               </p>
             )}
           </div>
-        )}
       </SectionCard>
 
       <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[hsl(var(--border))] bg-card px-3 py-2.5">
