@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import AsyncIterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import httpx
@@ -137,6 +137,13 @@ class LocalKokoroTTS:
     def config(self) -> LocalKokoroConfig:
         """Konfigurasi efektif; tanpa override dibaca dari env setiap panggilan."""
         return self._config or LocalKokoroConfig.from_env()
+
+    def with_model(self, model: str) -> LocalKokoroTTS:
+        """Copy of this adapter with another model (shared injected client)."""
+        return LocalKokoroTTS(
+            replace(self.config(), model=model),
+            client=None if self._owns_client else self._client,
+        )
 
     def _http(self) -> httpx.AsyncClient:
         if self._client is None:

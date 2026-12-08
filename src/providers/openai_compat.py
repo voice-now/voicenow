@@ -21,16 +21,18 @@ import json
 import os
 import sys
 from collections.abc import AsyncIterator, Iterator, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import httpx
 
 from src.providers.base import (
+    ProviderAuthError,
     ProviderError,
     ProviderNotConfigured,
     ProviderRateLimited,
     ProviderTimeout,
+    ProviderUnavailable,
     Usage,
 )
 from src.providers.llm import (
@@ -222,6 +224,27 @@ def _retry_after_s(resp: httpx.Response) -> float | None:
         return None
 
 
+def raise_for_status(resp: httpx.Response, what: str = "LLM") -> None:
+    """Map a vendor HTTP status onto the typed provider errors.
+
+    Shared by every HTTP adapter so 401/403, 429, timeouts and 5xx behave the
+    same everywhere. Response bodies are never included, so credentials and
+    vendor payloads cannot leak through messages.
+    """
+    code = resp.status_code
+    if code < 400:
+        return
+    if code in (401, 403):
+        raise ProviderAuthError(f"{what} rejected (HTTP {code})")
+    if code == 429:
+        raise ProviderRateLimited(f"{what} rate limited (HTTP 429)", retry_after_s=_retry_after_s(resp))
+    if code in (408, 504):
+        raise ProviderTimeout(f"{what} timeout (HTTP {code})")
+    if code >= 500:
+        raise ProviderUnavailable(f"{what} upstream HTTP {code}")
+    raise ProviderError(f"{what} upstream HTTP {code}")
+
+
 class OpenAICompatProvider(LLMProvider):
     """Adapter standar OpenAI-compatible. ``name`` = ``openai_compat``."""
 
@@ -244,6 +267,14 @@ class OpenAICompatProvider(LLMProvider):
     def config(self) -> OpenAICompatConfig:
         """Konfigurasi efektif; tanpa override dibaca dari env setiap panggilan."""
         return self._config or OpenAICompatConfig.from_env()
+
+    def with_model(self, model: str) -> OpenAICompatProvider:
+        """Copy of this adapter with another model (shared injected clients)."""
+        return OpenAICompatProvider(
+            replace(self.config(), model=model),
+            http_client=self._sync_client,
+            async_client=None if self._owns_async_client else self._async_client,
+        )
 
     def _sync_http(self) -> httpx.Client:
         if self._sync_client is not None:
@@ -354,14 +385,9 @@ class OpenAICompatProvider(LLMProvider):
         except httpx.TimeoutException as exc:
             raise ProviderTimeout(f"LLM timeout setelah {req.timeout_s} dtk") from exc
         except httpx.HTTPError as exc:
-            raise ProviderError(f"LLM transport error: {type(exc).__name__}") from exc
+            raise ProviderUnavailable(f"LLM transport error: {type(exc).__name__}") from exc
 
-        if resp.status_code == 429:
-            raise ProviderRateLimited(
-                "LLM rate limited (HTTP 429)", retry_after_s=_retry_after_s(resp)
-            )
-        if resp.status_code >= 400:
-            raise ProviderError(f"LLM upstream HTTP {resp.status_code}")
+        raise_for_status(resp)
         try:
             data = resp.json()
         except ValueError as exc:
@@ -411,7 +437,7 @@ class OpenAICompatProvider(LLMProvider):
                 if yielded_any or attempt == 1 or not is_transient_llm_error(exc):
                     if isinstance(exc, ProviderError):
                         raise
-                    raise _as_provider_error(exc) from exc
+                    raise as_provider_error(exc) from exc
                 print(f"[llm] transient ({exc}) — retry 1x koneksi fresh", file=sys.stderr)
 
     async def _stream_once(
@@ -420,12 +446,7 @@ class OpenAICompatProvider(LLMProvider):
         async with self._async_http().stream(
             "POST", cfg.chat_url(), headers=cfg.headers(), json=payload, timeout=timeout
         ) as resp:
-            if resp.status_code == 429:
-                raise ProviderRateLimited(
-                    "LLM rate limited (HTTP 429)", retry_after_s=_retry_after_s(resp)
-                )
-            if resp.status_code >= 400:
-                raise ProviderError(f"LLM upstream HTTP {resp.status_code}")
+            raise_for_status(resp)
             async for line in resp.aiter_lines():
                 done, chunks = _parse_sse_line(line, model=cfg.model, has_tools=bool(payload.get("tools")))
                 if done:
@@ -460,17 +481,20 @@ def _delta_of(chunk: str | dict[str, Any]) -> LLMDelta:
     return LLMDelta(text=chunk)
 
 
-def _as_provider_error(exc: BaseException) -> ProviderError:
+def as_provider_error(exc: BaseException, what: str = "LLM") -> ProviderError:
+    """Map an httpx transport failure to a typed provider error."""
     if isinstance(exc, ProviderError):
         return exc
     if isinstance(exc, httpx.TimeoutException):
-        return ProviderTimeout(f"LLM timeout: {type(exc).__name__}")
-    return ProviderError(f"LLM transport error: {type(exc).__name__}")
+        return ProviderTimeout(f"{what} timeout: {type(exc).__name__}")
+    return ProviderUnavailable(f"{what} transport error: {type(exc).__name__}")
 
 
 __all__ = [
     "DEFAULT_MODEL",
     "OpenAICompatConfig",
     "OpenAICompatProvider",
+    "as_provider_error",
     "is_transient_llm_error",
+    "raise_for_status",
 ]

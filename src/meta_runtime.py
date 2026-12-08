@@ -33,6 +33,7 @@ from src.channels.registry import get_adapter
 from src.contracts.d24 import ChannelInboundEvent, MediaRef
 from src.providers.base import AudioClip
 from src import inbox_wa, meta_voice
+from src.orchestrator.whatsapp import orchestrator_handles_audio
 
 log = logging.getLogger(__name__)
 
@@ -313,6 +314,9 @@ async def process_event(tenant_id: str, event: ChannelInboundEvent) -> EventOutc
         log.warning("ai reply audit failed (%s)", type(exc).__name__)
     if not result.ok:
         _handoff(tenant_id, event, "provider_send_failed")
+    elif getattr(reply, "handoff_reason", None):
+        # The Flow/agent asked for a staff handoff: move ownership after the reply landed.
+        _handoff(tenant_id, event, str(reply.handoff_reason))
     return EventOutcome(
         event.event_id,
         event.kind,
@@ -340,10 +344,12 @@ def _stt_available() -> bool:
 
 
 def _can_process_audio(event: ChannelInboundEvent) -> bool:
-    """Voice note bisa diproses bila STT tersedia atau replier khusus ter-wire."""
+    """A voice note can be processed when STT or a wired replier is available."""
     if _audio_ref(event) is None:
         return False
-    return _stt_available() or meta_voice.has_registered_replier()
+    if _stt_available() or meta_voice.has_registered_replier():
+        return True
+    return orchestrator_handles_audio()
 
 
 async def _dispatch_reply(

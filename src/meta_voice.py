@@ -179,6 +179,28 @@ def registry_turn_replier(
     return _reply
 
 
+def standalone_replier() -> MessageReplier:
+    """``MessageReplier`` backed by the standalone orchestrator (``src.orchestrator.whatsapp``).
+
+    Used automatically by :func:`reply_to_message` when ``AGENT_ORCHESTRATOR``
+    selects standalone mode; boot may also register it through
+    :func:`register_replier`. Its result can carry ``audio`` (a voice note).
+    """
+
+    async def _reply(tenant_id: str, event: ChannelInboundEvent) -> AgentReply:
+        from src.orchestrator.whatsapp import TEXT_BUDGET_S, VOICE_BUDGET_S, reply
+
+        budget = TEXT_BUDGET_S if event.has_text else VOICE_BUDGET_S
+        try:
+            async with asyncio.timeout(budget):
+                return await reply(tenant_id, event)
+        except TimeoutError:
+            log.warning("standalone reply exceeded %.0fs budget", budget)
+            return AgentReply(False, reason="orchestrator_timeout", detail=f"> {budget:.0f}s")
+
+    return _reply
+
+
 # ---------------------------------------------------------------------------
 # Provider registry resolution (no vendor package import)
 # ---------------------------------------------------------------------------
@@ -199,9 +221,13 @@ def _resolve_starter() -> ConversationStarter | None:
 
 
 def _resolve_replier() -> MessageReplier | None:
-    """Registered replier, else the turn pipeline when an LLM provider is bound."""
+    """Registered replier → standalone mode → the turn pipeline when an LLM is bound."""
     if _replier is not None:
         return _replier
+    from src.orchestrator.whatsapp import standalone_active
+
+    if standalone_active():
+        return standalone_replier()
     try:
         from src.providers.registry import get_registry
 
@@ -349,17 +375,25 @@ async def reply_to_message(tenant_id: str, event: ChannelInboundEvent) -> AgentR
             reason=str(data.get("reason") or "empty_reply"),
             detail="the agent produced no text",
         )
-    # Audio balasan hanya bisa dibawa objek hasil (bytes tidak masuk payload JSON).
+    reply = AgentReply(
+        True,
+        text=text.strip()[:4096],
+        conversation_id=str(data["conversation_id"]) if data.get("conversation_id") else None,
+        booking_offer=getattr(result, "booking_offer", None),  # only from a typed AgentReply
+    )
+    # Audio and the post-send handoff only exist on the result object (bytes never
+    # travel through the JSON payload). A plain-dict replier may still return
+    # ``audio`` directly, as the legacy seam did.
     audio = getattr(result, "audio", None)
     if not isinstance(audio, AudioClip):
         candidate = data.get("audio")
         audio = candidate if isinstance(candidate, AudioClip) else None
-    return AgentReply(
-        True,
-        text=text.strip()[:4096],
-        conversation_id=str(data["conversation_id"]) if data.get("conversation_id") else None,
-        audio=audio,
-    )
+    handoff_reason = getattr(result, "handoff_reason", None)
+    if audio is None and not handoff_reason:
+        return reply
+    from src.orchestrator.whatsapp import as_voice_reply
+
+    return as_voice_reply(reply, audio=audio, handoff_reason=handoff_reason)
 
 
 async def start_call_conversation(
@@ -430,6 +464,7 @@ __all__ = [
     "reply_to_message",
     "reset_seams",
     "seam_status",
+    "standalone_replier",
     "start_call_conversation",
     "start_conversation",
 ]

@@ -398,3 +398,303 @@ def test_contracts_d24_exposes_neutral_agent_defaults():
         "LLM_DEEP_CANDIDATES",
     ):
         assert name in d24.__all__
+
+
+# ---------------------------------------------------------------------------
+# New typed errors + AgentReply.audio (ported from the post-ElevenLabs branch)
+# ---------------------------------------------------------------------------
+
+
+def test_new_error_types_are_provider_errors():
+    from src.providers import ProviderAuthError, ProviderUnavailable
+
+    assert issubclass(ProviderAuthError, ProviderError)
+    assert issubclass(ProviderUnavailable, ProviderError)
+    assert not issubclass(ProviderAuthError, ProviderNotConfigured)
+
+
+def test_agent_reply_audio_optional_and_not_in_payload():
+    assert AgentReply(True, text="halo").audio is None
+    clip = AudioClip(data=b"OggS", mime="audio/ogg; codecs=opus")
+    reply = AgentReply(True, text="halo", audio=clip)
+    assert reply.audio is clip
+    assert "audio" not in reply.to_payload()
+    assert set(reply.to_payload()) == {"ok", "text", "conversation_id", "reason", "detail"}
+
+
+# ---------------------------------------------------------------------------
+# Flexible registry: env selection / configure / with_model
+# ---------------------------------------------------------------------------
+
+_QWEN_ENV = {
+    "DASHSCOPE_API_KEY": "k",
+    "OMNI_API_KEY": "k",
+    "QWEN_REALTIME_MODEL": "qwen3.8-omni-flash-realtime",
+}
+
+
+def test_registry_keys_alone_do_not_activate_realtime():
+    # `voicenow` keeps endpoint-based defaults for STT/TTS (a configured local
+    # server is already an explicit opt-in), but realtime must be selected or
+    # bound: a shared vendor key cannot silently turn it on.
+    registry = ProviderRegistry(
+        environ=dict(_QWEN_ENV, STT_BASE_URL="http://stt", TTS_BASE_URL="http://tts")
+    )
+    with pytest.raises(ProviderNotConfigured):
+        registry.resolve("realtime")
+    assert registry.available("realtime") is False
+    assert registry.selected("realtime") == ""
+
+
+def test_registry_selects_adapters_from_env():
+    from src.providers.local_kokoro import LocalKokoroTTS
+    from src.providers.local_whisper import LocalWhisperSTT
+    from src.providers.qwen_realtime import QwenRealtimeProvider
+    from src.providers.qwen_tts import QwenTTSProvider
+
+    registry = ProviderRegistry(environ=dict(
+        _QWEN_ENV,
+        STT_PROVIDER="local_whisper", STT_BASE_URL="http://stt.local/v1",
+        TTS_PROVIDER="QWEN_TTS", QWEN_TTS_MODEL="qwen-audio-3.0-tts-flash",
+        REALTIME_PROVIDER="qwen_realtime",
+    ))
+    stt, tts, realtime = (registry.resolve(kind) for kind in ("stt", "tts", "realtime"))
+    assert isinstance(stt, LocalWhisperSTT) and isinstance(stt, STTProvider)
+    assert isinstance(tts, QwenTTSProvider) and isinstance(tts, TTSProvider)
+    assert isinstance(realtime, QwenRealtimeProvider) and isinstance(realtime, RealtimeVoiceProvider)
+    assert tts.config.model == "qwen-audio-3.0-tts-flash"
+    assert realtime.config.model == "qwen3.8-omni-flash-realtime"
+    status = registry.status()
+    assert status["tts"]["provider"] == "qwen_tts"
+    assert status["stt"]["provider"] == "local_whisper"
+    assert status["realtime"]["capabilities"]["full_duplex"] is True
+
+    local = ProviderRegistry(environ={"TTS_PROVIDER": "local_kokoro", "TTS_BASE_URL": "http://tts.local/v1"})
+    assert isinstance(local.resolve("tts"), LocalKokoroTTS)
+
+
+def test_registry_selected_adapter_without_credentials_degrades():
+    registry = ProviderRegistry(environ={
+        "TTS_PROVIDER": "qwen_tts",
+        "STT_PROVIDER": "local_whisper",
+        "REALTIME_PROVIDER": "qwen_realtime",
+    })
+    for kind in ("stt", "tts", "realtime"):
+        with pytest.raises(ProviderNotConfigured):
+            registry.resolve(kind)
+        assert registry.resolve_or_none(kind) is None
+
+
+def test_registry_unknown_env_adapter_degrades_typed():
+    registry = ProviderRegistry(environ={
+        "TTS_PROVIDER": "cartesia",
+        "LLM_PROVIDER": "nope",
+        "LLM_BASE_URL": "https://llm.test/v1",
+        "LLM_API_KEY": "k",
+    })
+    with pytest.raises(ProviderNotConfigured, match="not known"):
+        registry.resolve("tts")
+    assert registry.resolve_or_none("llm") is None
+    assert registry.status()["tts"]["configured"] is False
+
+
+def test_registry_llm_provider_env_explicit_keeps_default():
+    env = {"LLM_BASE_URL": "https://llm.test/v1", "LLM_API_KEY": "k", "LLM_MODEL": "m"}
+    assert ProviderRegistry(environ=env).selected("llm") == "openai_compat"
+    provider = ProviderRegistry(environ=dict(env, LLM_PROVIDER="openai_compat")).resolve("llm")
+    assert isinstance(provider, OpenAICompatProvider)
+    assert provider.config().model == "m"
+
+
+def test_registry_configure_overrides_env_and_unbinds():
+    from src.providers.local_kokoro import LocalKokoroTTS
+    from src.providers.qwen_tts import QwenTTSProvider
+
+    registry = ProviderRegistry(
+        environ=dict(_QWEN_ENV, TTS_PROVIDER="qwen_tts", TTS_BASE_URL="http://tts.local/v1")
+    )
+    registry.bind("tts", StubTTSProvider())
+    registry.configure("tts", "local_kokoro", model="kokoro-v2")
+    assert registry.bound("tts") is False
+    provider = registry.resolve("tts")
+    assert isinstance(provider, LocalKokoroTTS)
+    assert provider.config().model == "kokoro-v2"
+
+    registry.configure("tts", model="qwen-audio-3.1-tts-flash")  # env adapter, model override
+    provider = registry.resolve("tts")
+    assert isinstance(provider, QwenTTSProvider)
+    assert provider.config.model == "qwen-audio-3.1-tts-flash"
+
+    registry.configure("tts")  # full reset back to env
+    assert registry.resolve("tts").config.model == "qwen-audio-3.1-tts-plus"
+
+    registry.configure("realtime", "qwen_realtime")
+    assert registry.resolve("realtime").name == "qwen_realtime"
+
+    with pytest.raises(ProviderUnsupported):
+        registry.configure("tts", "cartesia")
+    with pytest.raises(ProviderUnsupported):
+        registry.configure("image", "x")  # type: ignore[arg-type]
+
+
+def test_registry_with_model_is_one_shot():
+    registry = ProviderRegistry(environ={
+        "LLM_BASE_URL": "https://llm.test/v1",
+        "LLM_API_KEY": "k",
+        "REALTIME_PROVIDER": "qwen_realtime",
+        "OMNI_API_KEY": "k",
+    })
+    assert registry.with_model("llm", "qwen3.8-plus").config().model == "qwen3.8-plus"
+    assert registry.resolve("llm").config().model == "qwen3.8-flash"
+    assert (
+        registry.with_model("realtime", "qwen-audio-3.1-realtime-plus").config.model
+        == "qwen-audio-3.1-realtime-plus"
+    )
+
+    registry.bind("tts", StubTTSProvider())
+    with pytest.raises(ProviderUnsupported):
+        registry.with_model("tts", "x")
+    with pytest.raises(ProviderNotConfigured):
+        registry.with_model("stt", "x")
+
+
+# ---------------------------------------------------------------------------
+# Local OpenAI-compatible adapters (MockTransport)
+# ---------------------------------------------------------------------------
+
+
+def test_local_whisper_transcribe_multipart():
+    from src.providers.local_whisper import LocalWhisperConfig, LocalWhisperSTT
+
+    seen: dict[str, object] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["url"] = str(request.url)
+        seen["auth"] = request.headers.get("authorization")
+        seen["body"] = request.read()
+        return httpx.Response(200, json={"text": " halo dunia ", "language": "id"})
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    provider = LocalWhisperSTT(
+        LocalWhisperConfig(base_url="http://stt.local/v1", api_key="local", model="small"),
+        client=client,
+    )
+    assert isinstance(provider, STTProvider)
+
+    async def run():
+        try:
+            req = STTRequest(
+                audio=AudioClip(data=b"OggS-voice", mime="audio/ogg; codecs=opus", duration_s=3.0),
+                language="id",
+                prompt="Voice Now",
+            )
+            return await provider.transcribe(req), [seg async for seg in provider.stream(req)]
+        finally:
+            await client.aclose()
+
+    transcript, segments = asyncio.run(run())
+    assert seen["url"] == "http://stt.local/v1/audio/transcriptions"
+    assert seen["auth"] == "Bearer local"
+    body = seen["body"]
+    for needle in (b'name="model"', b"small", b'name="language"', b'name="prompt"', b"Voice Now",
+                   b"OggS-voice", b"audio/ogg"):
+        assert needle in body
+    assert transcript.text == "halo dunia"
+    assert transcript.language == "id"
+    assert transcript.usage.audio_seconds == 3.0
+    assert transcript.provider == "local_whisper"
+    assert [seg.text for seg in segments] == ["halo dunia"]
+
+
+def test_local_whisper_errors_and_not_configured():
+    from src.providers import ProviderUnavailable
+    from src.providers.local_whisper import LocalWhisperConfig, LocalWhisperSTT
+
+    with pytest.raises(ProviderNotConfigured):
+        LocalWhisperConfig.from_env({})
+    assert LocalWhisperConfig.from_env({"STT_BASE_URL": "http://x/v1/"}).base_url == "http://x/v1"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("refused")
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    provider = LocalWhisperSTT(LocalWhisperConfig(base_url="http://stt.local/v1"), client=client)
+    try:
+        with pytest.raises(ProviderUnavailable):
+            asyncio.run(provider.transcribe(STTRequest(audio=AudioClip(data=b"x", mime="audio/wav"))))
+    finally:
+        asyncio.run(client.aclose())
+
+
+def test_local_kokoro_synthesize_and_stream():
+    from src.providers.local_kokoro import LocalKokoroConfig, LocalKokoroTTS
+
+    payloads: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert str(request.url) == "http://tts.local/v1/audio/speech"
+        assert "authorization" not in request.headers
+        payloads.append(json.loads(request.content))
+        return httpx.Response(200, content=b"RIFF-wav")
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    provider = LocalKokoroTTS(LocalKokoroConfig(base_url="http://tts.local/v1"), client=client)
+    assert isinstance(provider, TTSProvider)
+
+    async def run():
+        try:
+            req = TTSRequest(text="halo", format="wav", sample_rate=24_000)
+            return await provider.synthesize(req), [c async for c in provider.stream(req)]
+        finally:
+            await client.aclose()
+
+    result, chunks = asyncio.run(run())
+    assert result.audio.data == b"RIFF-wav"
+    assert result.audio.mime == "audio/wav"
+    assert result.audio.sample_rate == 24_000
+    assert result.usage.characters == 4
+    assert b"".join(chunks) == b"RIFF-wav"
+    assert payloads[0] == {
+        "model": "kokoro",
+        "input": "halo",
+        "voice": "af_heart",
+        "response_format": "wav",
+        "speed": 1.0,
+    }
+
+
+def test_local_kokoro_maps_http_errors():
+    from src.providers import ProviderAuthError, ProviderUnavailable
+    from src.providers.local_kokoro import LocalKokoroConfig, LocalKokoroTTS
+
+    for status, exc in ((401, ProviderAuthError), (502, ProviderUnavailable), (429, ProviderRateLimited)):
+        client = httpx.AsyncClient(
+            transport=httpx.MockTransport(lambda r, s=status: httpx.Response(s))
+        )
+        provider = LocalKokoroTTS(LocalKokoroConfig(base_url="http://tts.local/v1"), client=client)
+        try:
+            with pytest.raises(exc):
+                asyncio.run(provider.synthesize(TTSRequest(text="a")))
+
+            async def drain(p=provider):
+                return [c async for c in p.stream(TTSRequest(text="a"))]
+
+            with pytest.raises(exc):
+                asyncio.run(drain())
+        finally:
+            asyncio.run(client.aclose())
+
+
+def test_openai_compat_maps_auth_and_unavailable():
+    from src.providers import ProviderAuthError, ProviderUnavailable
+
+    for status, exc in ((401, ProviderAuthError), (503, ProviderUnavailable)):
+        client = httpx.AsyncClient(transport=httpx.MockTransport(lambda r, s=status: httpx.Response(s)))
+        provider = OpenAICompatProvider(_config(), async_client=client)
+        try:
+            with pytest.raises(exc):
+                asyncio.run(
+                    provider.complete(LLMRequest(messages=[LLMMessage(role="user", content="a")]))
+                )
+        finally:
+            asyncio.run(client.aclose())
