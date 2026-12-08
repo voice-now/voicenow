@@ -245,6 +245,18 @@ def raise_for_status(resp: httpx.Response, what: str = "LLM") -> None:
     raise ProviderError(f"{what} upstream HTTP {code}")
 
 
+def request_timeout(req: LLMRequest, cfg: OpenAICompatConfig) -> tuple[httpx.Timeout, float]:
+    """Effective timeout for one request: explicit override, else the adapter's.
+
+    ``LLMRequest.timeout_s=None`` means "use the configured read budget"
+    (``LLM_READ_TIMEOUT_S``). Without this, every ``complete()`` call used the
+    old 8 s request default and a local model that needs 25-30 s to load timed
+    out even when the operator raised the env value.
+    """
+    total = cfg.read_timeout_s if req.timeout_s is None else float(req.timeout_s)
+    return httpx.Timeout(max(total, 0.1), connect=cfg.connect_timeout_s), total
+
+
 class OpenAICompatProvider(LLMProvider):
     """Adapter standar OpenAI-compatible. ``name`` = ``openai_compat``."""
 
@@ -377,13 +389,13 @@ class OpenAICompatProvider(LLMProvider):
     async def complete(self, req: LLMRequest) -> LLMResponse:
         cfg = self.config()
         payload = self._payload_for(req, cfg, stream=False)
-        timeout = httpx.Timeout(max(req.timeout_s, 0.1), connect=cfg.connect_timeout_s)
+        timeout, timeout_s = request_timeout(req, cfg)
         try:
             resp = await self._async_http().post(
                 cfg.chat_url(), headers=cfg.headers(), json=payload, timeout=timeout
             )
         except httpx.TimeoutException as exc:
-            raise ProviderTimeout(f"LLM timeout setelah {req.timeout_s} dtk") from exc
+            raise ProviderTimeout(f"LLM timeout setelah {timeout_s:g} dtk") from exc
         except httpx.HTTPError as exc:
             raise ProviderUnavailable(f"LLM transport error: {type(exc).__name__}") from exc
 
@@ -424,7 +436,7 @@ class OpenAICompatProvider(LLMProvider):
         """
         cfg = self.config()
         payload = self._payload_for(req, cfg, stream=True)
-        timeout = httpx.Timeout(max(req.timeout_s, 0.1), connect=cfg.connect_timeout_s)
+        timeout, _timeout_s = request_timeout(req, cfg)
 
         yielded_any = False
         for attempt in (0, 1):

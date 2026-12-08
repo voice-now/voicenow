@@ -113,7 +113,7 @@ Request fields (`LLMRequest`):
 | `tools` | `()` | `LLMToolSpec` list (OpenAI function-tool subset) |
 | `tool_choice` | `"auto"` | `auto` / `none` / `required` |
 | `response_format` | `"text"` | `text` / `json` |
-| `timeout_s` | `8.0` | Aligned with the legacy `LLM_READ_TIMEOUT_S` |
+| `timeout_s` | `None` | `None` = the adapter's `LLM_READ_TIMEOUT_S` (8 s); an explicit value overrides it |
 | `stop` | `()` | Stop sequences |
 
 `complete()` must not return partial text after a failure. `stream()` yields
