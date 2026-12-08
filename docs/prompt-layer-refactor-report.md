@@ -95,8 +95,9 @@ Public entry points are unchanged: `src.prompts.build_system_prompt`,
    `OK: no commercial plan/trial/signup copy found in src/.`
 
 5. `.venv/bin/pytest -q -rfE`
-   → `820 passed, 1 warning` (baseline `818 passed`; the two new tests are the
-   golden fixture check and its coverage guard).
+   → `821 passed, 1 warning` (baseline `818 passed`: +2 golden tests, +1 from
+   `test_relative_markdown_links_resolve` picking up this report as a docs
+   markdown file).
    Note: one run while a second worker was also executing the suite showed 8
    sqlite errors in `test_tickets_storage.py`, which uses the shared path
    `/tmp/test-pr1-tickets.db`; an isolated rerun and the final full run are
