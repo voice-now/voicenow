@@ -55,6 +55,9 @@ def capture_instruction(
         yang sama (tiket sudah ada sebelumnya).
     Fase hanya mengubah rasa SAVED; status gagal/tidak pasti/staf-final
     kebijakannya sama untuk semua fase (kejujuran tidak tergantung fase)."""
+    # TODO(en): these runtime status instructions are still Indonesian. They are
+    # spoken/instruksi per turn (driven by the caller's language at runtime), not
+    # part of the static prompt template layer, so they keep their text here.
     voice = channel == "voice"
     if status == SAVED:
         if voice and phase == "correction":
@@ -174,34 +177,55 @@ def booking_engine_instruction(
 # tetap milik profil — contoh fase awal, maknanya mengikuti kebijakan ini.
 
 
-def template_capture_line() -> str:
+def template_capture_line(locale: str = "en") -> str:
     """Fase permintaan BARU (S2S): tutup dengan detail tercatat sekali + status.
 
-    Makna identik dengan capture_instruction(SAVED, "voice", detail)."""
+    Makna identik dengan capture_instruction(SAVED, "voice", detail).
+    ``locale="id"`` = teks lama apa adanya; default ``en`` = terjemahan.
+    """
+    if locale == "id":
+        return (
+            "Ada permintaan → create_ticket dengan detail yang disebut, lalu tutup dengan menyebut "
+            "SEKALI detail yang tercatat + status BELUM dikonfirmasi tim, mis. \"Baik, saya catat "
+            "untuk empat orang besok jam tiga sore ya — statusnya masih menunggu konfirmasi tim.\" "
+            "Ini menutup pencatatan, bukan konfirmasi booking."
+        )
     return (
-        "Ada permintaan → create_ticket dengan detail yang disebut, lalu tutup dengan menyebut "
-        "SEKALI detail yang tercatat + status BELUM dikonfirmasi tim, mis. \"Baik, saya catat "
-        "untuk empat orang besok jam tiga sore ya — statusnya masih menunggu konfirmasi tim.\" "
-        "Ini menutup pencatatan, bukan konfirmasi booking."
+        "There is a request → create_ticket with the details mentioned, then close by naming "
+        "the recorded details ONCE + the NOT-yet-confirmed-by-the-team status, e.g. \"Alright, "
+        "I've noted four people tomorrow at three in the afternoon — it is still waiting for "
+        "the team's confirmation.\" This closes the recording, not a booking confirmation."
     )
 
 
-def template_legacy_capture_line(tutup: str) -> str:
+def template_legacy_capture_line(tutup: str, locale: str = "en") -> str:
     """Fase permintaan BARU (legacy/HUM-04): teks persis sebelum refactor,
     kini dimiliki speech_policy — template hanya merender (RV05)."""
+    if locale == "id":
+        return (
+            f"- Penelepon minta reservasi/booking/janji temu/pesanan/minta dihubungi → panggil "
+            f"create_ticket dengan detail yang sudah ia sebut, lalu tutup dengan SATU kalimat: \"{tutup}\""
+        )
     return (
-        f"- Penelepon minta reservasi/booking/janji temu/pesanan/minta dihubungi → panggil "
-        f"create_ticket dengan detail yang sudah ia sebut, lalu tutup dengan SATU kalimat: \"{tutup}\""
+        f"- The caller asks for a reservation/booking/appointment/order/asks to be contacted → call "
+        f"create_ticket with the details they have already given, then close with ONE sentence: \"{tutup}\""
     )
 
 
-def template_followup_line() -> str:
+def template_followup_line(locale: str = "en") -> str:
     """Fase susulan/KOREKSI: akui perubahan singkat — tanpa mengulang skrip
     awal atau semua detail lama (RV05: frasa penutup tidak diwajibkan
     berulang pada setiap koreksi)."""
+    if locale == "id":
+        return (
+            "Detail susulan/koreksi → create_ticket lagi, lalu akui perubahan terbarunya secara "
+            "SINGKAT (mis. \"Baik, saya ubah jadi lima orang ya.\") — jangan ulangi seluruh skrip "
+            "penutup atau semua detail lama. Status tetap menunggu konfirmasi tim; sebut ulang "
+            "statusnya hanya bila penelepon menanyakan atau relevan dengan perubahan itu."
+        )
     return (
-        "Detail susulan/koreksi → create_ticket lagi, lalu akui perubahan terbarunya secara "
-        "SINGKAT (mis. \"Baik, saya ubah jadi lima orang ya.\") — jangan ulangi seluruh skrip "
-        "penutup atau semua detail lama. Status tetap menunggu konfirmasi tim; sebut ulang "
-        "statusnya hanya bila penelepon menanyakan atau relevan dengan perubahan itu."
+        "Follow-up/correction details → create_ticket again, then acknowledge the latest change "
+        "BRIEFLY (e.g. \"Alright, I've changed it to five people.\") — do not repeat the whole "
+        "closing script or every old detail. The status stays waiting for the team's confirmation; "
+        "repeat the status only if the caller asks or it is relevant to the change."
     )

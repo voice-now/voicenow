@@ -1123,6 +1123,59 @@ def _schema(
     }
 
 
+# English translations of the model-facing tool descriptions (English is the
+# default prompt language). ``TOOLS_SCHEMA`` stays the Indonesian source of
+# truth — nothing is removed — and these entries are used only when a prompt is
+# rendered with ``locale="en"`` (see prompts/sections.py `_build_tools_section`).
+# TODO(en): the per-parameter descriptions inside TOOLS_SCHEMA (and
+# create_ticket's `kebutuhan` guidance) are still Indonesian; they travel in the
+# tool schema sent to the model, not in the prompt text, so they are a separate
+# change with its own blast radius (REST/dashboard consumers read the schema).
+TOOL_DESC_EN: dict[str, str] = {
+    "check_availability": (
+        "Check availability for a date & party size (room/table). Not for price "
+        "questions — that is search_business_info. Pass the date exactly as spoken "
+        "+ pax as an integer."
+    ),
+    "find_tickets": (
+        "Find past tickets/reservations by name/date (max 5). Use it BEFORE "
+        "update_ticket when the caller does not know the id. Do NOT call it for a "
+        "new booking — that is create_ticket. Output: list of tickets + id."
+    ),
+    "create_ticket": (
+        "Record the caller's request to pass to the team (reservation/booking, "
+        "appointment, meeting, order, complaint, request to be contacted). DO NOT "
+        "check or promise availability. Fill in what they have already mentioned; "
+        "for details not yet mentioned follow the request rules in the prompt — "
+        "whatever the answer, still call this tool. Follow-up details → call it again."
+    ),
+    "update_ticket": (
+        "Change a ticket by id (from find_tickets). Only fields with writable=true "
+        "in the profile may be changed."
+    ),
+    "escalate": (
+        "Record it so staff call the caller back (the call is not disconnected). "
+        "ONLY when the caller asks to speak to staff or agrees to be contacted by staff."
+    ),
+    "search_business_info": (
+        "Look up specific information in the knowledge base (menu, prices, policies, "
+        "FAQ). Use it for 'how much is it', 'what is ...', 'what menu do you have', "
+        "'cancellation policy'. Do NOT call it for information already written in this "
+        "prompt (opening hours, main services, anything already stated). Not for "
+        "recording a reservation/booking request. A question with several topics → call "
+        "once PER TOPIC in the same turn. The query param is 2–6 keywords, use the item "
+        "name exactly as the caller said it (in any language)."
+    ),
+    "preview_ticket": (
+        "During roleplay (you are the receptionist of the caller's business, they are "
+        "the customer), show on the caller's screen an example summary of a request "
+        "that lands in their team's dashboard. Call it once after the caller states the "
+        "request and its main details. Display only: it saves nothing and is not a "
+        "confirmation of availability."
+    ),
+}
+
+
 TOOLS_SCHEMA: list[dict] = [
     _schema(
         "check_availability",
