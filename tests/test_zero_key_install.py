@@ -250,3 +250,18 @@ def test_readme_documents_the_zero_key_path() -> None:
     assert "docker compose --profile local up" in readme
     # The model pull is automatic now; the manual one-off step must be gone.
     assert "docker compose exec ollama ollama pull" not in readme
+
+
+def test_web_proxy_outlives_the_local_llm_budget() -> None:
+    """A slow local turn must reach the API's typed error, not a proxy 500.
+
+    Next's rewrite proxy defaults to 30 s; the local model can need more than
+    that on the first turn, so the proxy budget has to stay above
+    `LLM_READ_TIMEOUT_S`.
+    """
+    config = (REPO_ROOT / "web" / "next.config.js").read_text(encoding="utf-8")
+    match = re.search(r"proxyTimeout:\s*([0-9_]+)", config)
+    assert match, "web/next.config.js does not set experimental.proxyTimeout"
+
+    llm = _load(COMPOSE)["services"]["api"]["environment"]["LLM_READ_TIMEOUT_S"]
+    assert int(match.group(1).replace("_", "")) > int(_interpolation_default(llm)) * 1000
