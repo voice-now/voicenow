@@ -11,13 +11,6 @@ import { friendlyErr } from '@/lib/onboarding-provision';
 import { useT } from '@/lib/i18n/use-t';
 import { usePersonas } from '@/lib/queries';
 
-/** Sinyal lead dari landing (?plan=) — BUKAN pilihan paket dan tidak pernah menagih (TRL-03). */
-function leadIntent(): string {
-  if (typeof window === 'undefined') return 'trial';
-  const raw = localStorage.getItem('plan_intent');
-  return raw === 'starter' || raw === 'pro' || raw === 'business' ? raw : 'trial';
-}
-
 // Langkah 5: Terbitkan & sambungkan WhatsApp. TRL-03 menghapus pemilih paket dari
 // SELURUH onboarding (docs/14 §1 baris 3b, keputusan user 2026-09-23): setiap akun
 // otomatis dapat trial fitur Pro 50 menit, jamnya mulai saat QR tersambung, tidak ada
@@ -155,14 +148,12 @@ export default function StepPublish({
         return;
       }
 
-      // (1) plan_intent + onboarding_step=6 (kolom aman saat draft — guard
-      // tenants_agent_config_guard hanya memblokir tenant non-draft). plan_intent
-      // = sinyal lead dari landing saja (TRL-02 tidak lagi menagih dari kolom ini);
-      // tanpa niat yang valid → 'trial'.
+      // (1) onboarding_step=6 (kolom aman saat draft — guard
+      // tenants_agent_config_guard hanya memblokir tenant non-draft).
       const merged = { ...(fresh.agent_config || {}), onboarding_step: 6 };
       const { error: updErr } = await supabase
         .from('tenants')
-        .update({ plan_intent: leadIntent(), agent_config: merged, updated_at: new Date().toISOString() })
+        .update({ agent_config: merged, updated_at: new Date().toISOString() })
         .eq('id', tenant.id);
       if (updErr) throw updErr;
 
@@ -276,11 +267,7 @@ export default function StepPublish({
         <div data-testid="publish-order" className="text-sm">
           <div className="leading-snug">
             <span className="text-muted-foreground">{tp.todayLabel} </span>
-            <span className="font-semibold" data-testid="publish-today-value">{tp.todayValue}</span>{' '}
-            <details className="inline text-xs text-muted-foreground">
-              <summary className="inline cursor-pointer list-none text-primary hover:underline [&::-webkit-details-marker]:hidden">{tp.trialDetailToggle}</summary>
-              <p className="mt-1 leading-relaxed" data-testid="publish-trial-note">{tp.trialNote}</p>
-            </details>
+            <span className="font-semibold" data-testid="publish-today-value">{tp.todayValue}</span>
           </div>
         </div>
 
@@ -314,7 +301,6 @@ export default function StepPublish({
         loading={submitting}
         loadingLabel={tp.submitting}
         nextTestId="publish-next"
-        tertiary={{ label: tp.seePlans, onClick: () => router.push('/billing'), testId: 'publish-see-plans' }}
       />
     </div>
   );

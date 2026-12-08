@@ -169,7 +169,6 @@ export type OpsDict = {
       placeholder: string;
       close: string;
       countSummary: string;
-      creditsSummary: string;
     };
   };
 };
@@ -371,7 +370,6 @@ export const opsId: OpsDict = {
       placeholder: 'Pilih satu panggilan untuk melihat rinciannya.',
       close: 'Tutup',
       countSummary: '{n} panggilan',
-      creditsSummary: '{n} kredit terpakai',
     },
   },
 };

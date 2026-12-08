@@ -8,7 +8,7 @@ import { LEGAL_ENTITY } from '@/lib/legal-entity';
 
 export const metadata: Metadata = pageMeta({
   title: 'Help Center · Voice Now',
-  description: 'Voice Now help center: answers, guides, billing help, and how to reach our team.',
+  description: 'Voice Now help center: answers, guides, and how to reach the maintainers.',
   path: '/support',
 });
 
@@ -24,8 +24,8 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 const WA = `https://wa.me/${LEGAL_ENTITY.phone.replace(/\D/g, '')}`;
 
 // LANDING-V3-T6 (D-20): layar pertama = kontak + daftar judul. Isi panduan dan FAQ tidak
-// dipangkas (harga, kuota, retensi, refund dijaga tes nonpay-marketing-copy), hanya dilipat
-// dengan <details> native sehingga tetap ada di HTML tanpa JS.
+// dipangkas (retensi, batas pemakaian), hanya dilipat dengan <details> native sehingga
+// tetap ada di HTML tanpa JS.
 export default function SupportPage() {
   return (
     <div className="max-w-3xl mx-auto px-4 py-10 md:py-16">
@@ -59,43 +59,24 @@ export default function SupportPage() {
           <p>
             Buka Meta Embedded Signup dari dashboard, masuk di jendela Meta, lalu pilih akun WhatsApp dan nomor bisnis.
             Tinjau izin dan selesaikan langkah verifikasi yang diminta Meta. Periksa status koneksi di dashboard.
-            Ketersediaan panggilan dan pesan mengikuti kelayakan nomor di Meta dan paket Voice Now Anda.
+            Ketersediaan panggilan dan pesan mengikuti kelayakan nomor di Meta dan konfigurasi instalasi Anda.
           </p>
         </Fold>
 
-        <Fold title="Masalah pembayaran & refund">
-          <p>
-            Seluruh pembayaran Voice Now diproses melalui DOKU. Bila Anda tertagih dua kali untuk paket atau top-up yang
-            sama, atau layanan tidak dapat diaktifkan setelah pembayaran terkonfirmasi, kirim bukti ke{' '}
-            <a href="mailto:support@voicenow.id" className="underline">support@voicenow.id</a> beserta ID transaksi yang
-            tercantum di halaman <Link href="/billing" className="underline">Tagihan</Link>.
-          </p>
-          <p>
-            Permintaan pengembalian dana mengikuti{' '}
-            <Link href="/refund" className="underline">Kebijakan Pengembalian Dana</Link>: diajukan paling lambat 30
-            hari sejak transaksi dan diproses kembali ke metode pembayaran asli melalui DOKU. Ketentuan pembayaran dan
-            penghentian langganan ada di <Link href="/terms" className="underline">Syarat &amp; Ketentuan</Link> §5 dan §7.
-          </p>
-        </Fold>
 
-        <Fold title="Cara berlangganan">
+        <Fold title="Menjalankan instalasi sendiri">
           <p>
-            Tidak ada pemilihan paket saat pendaftaran. Trial 7 hari dimulai saat nomor WhatsApp berhasil tersambung,
-            dengan 300 kredit (hingga 15 menit telepon atau 300 balasan chat AI) dan AI Voice + AI Inbox.
+            Voice Now berlisensi Apache-2.0 dan tidak menjual paket, kredit, atau top-up. Tidak ada tagihan dari proyek
+            ini: operator membayar langsung penyedia model bahasa, penyedia suara, dan layanan Meta yang dipilihnya.
           </p>
           <ol className="list-decimal pl-5 space-y-2">
+            <li>Pasang Voice Now pada infrastruktur Anda dan isi kredensial penyedia di berkas konfigurasi.</li>
             <li>
-              Buka dashboard {' → '} <Link href="/billing" className="underline">Tagihan</Link> untuk melihat sisa kredit dan pemakaian trial.
+              Operator menetapkan batas pemakaian lewat <code>AI_USAGE_UNIT_LIMIT</code> (unit pemakaian per siklus) dan
+              <code> AI_CONCURRENCY_CAP</code> (panggilan serentak). Batas ini yang ditampilkan di dashboard, bukan saldo.
             </li>
-            <li>
-              Pilih paket: Starter Rp399.000 untuk 1.500 kredit, Pro Rp999.000 untuk 5.500 kredit, atau Bisnis Rp2.999.000
-              untuk 20.000 kredit per siklus 30 hari; bayar tahunan cukup 10 bulan. Kode diskon dimasukkan di ringkasan pembayaran.
-              Butuh kuota atau cakupan nomor khusus? Konektor belum tersedia. Tanyakan paket Enterprise lewat{' '}
-              <a href={WA} target="_blank" rel="noopener noreferrer" className="underline">WhatsApp</a>.
-            </li>
-            <li>Bayar lewat DOKU. Begitu pembayaran terkonfirmasi, kuota paket berlaku.</li>
+            <li>Sambungkan nomor WhatsApp bisnis lewat Meta Embedded Signup, lalu terbitkan agen dari dashboard.</li>
           </ol>
-          <p className="text-xs">Kami tidak menerbitkan tagihan otomatis di akhir trial. Anda sendiri yang memilih paket, kapan pun.</p>
         </Fold>
 
         <Fold title="Cara berhenti">
@@ -105,16 +86,13 @@ export default function SupportPage() {
               Untuk menyambung kembali, jalankan Meta Embedded Signup saat opsi tersedia untuk akun Anda.
             </li>
             <li>
-              Tidak memperpanjang paket: tidak ada autodebit atau perpanjangan otomatis. Akses aktif sampai akhir periode
-              yang sudah dibayar; setelah masa tenggang 3 hari, layanan dihentikan bila paket berikutnya belum dibayar.
-              Untuk pembatalan lebih awal, hubungi tim dukungan.
+              Karena tidak ada langganan atau autodebit, cukup hentikan proses yang Anda jalankan. Jeda agen dari dashboard
+              bila hanya ingin menghentikan balasan sementara.
             </li>
           </ol>
           <p className="text-xs">
-            Akun trial tidak menerima tagihan otomatis. Setelah hari ke-7 agen tetap menjawab dalam sisa kuota trial selama
-            masa tenggang 3 hari; bila sampai hari ke-10 belum ada paket yang dipilih dan dibayar, layanan dihentikan dan
-            salinan di server layanan disimpan 30 hari untuk pemulihan atas permintaan sebelum dihapus; data lain dan salinannya
-            mengikuti Kebijakan Privasi (lihat <Link href="/terms#trial" className="underline">Syarat &amp; Ketentuan §3</Link>).
+            Setelah instalasi dihentikan, salinan di server layanan disimpan 30 hari untuk pemulihan atas permintaan
+            sebelum dihapus; data lain dan salinannya mengikuti Kebijakan Privasi.
           </p>
         </Fold>
 
@@ -134,23 +112,21 @@ export default function SupportPage() {
             Tiket dan metadata panggilan disimpan selama akun aktif, lalu dihapus paling lambat 30 hari setelah permintaan penghapusan terverifikasi.
             Salinan di server layanan yang berhenti disimpan 30 hari untuk pemulihan atas permintaan. Snapshot disimpan 30 hari sejak dibuat;
             catatan penghapusan minimal 37 hari dan lebih lama bila cadangan atau pemutaran ulang masih membutuhkannya; log teknis 14 hari.
-            Catatan tagihan dan bukti persetujuan dikecualikan dari penghapusan umum.
-            Kredit top-up berlaku 90 hari sejak pembelian. Rincian lengkap di{' '}
+            Bukti persetujuan dikecualikan dari penghapusan umum. Rincian lengkap di{' '}
             <Link href="/privacy#pasal-6" className="underline">Kebijakan Privasi Pasal 6</Link>.
           </p>
         </Fold>
 
-        <Fold title="Lapor panggilan tak terjawab atau kuota habis">
+        <Fold title="Lapor panggilan tak terjawab atau batas pemakaian">
           <ul className="list-disc pl-5 space-y-2">
             <li>
               Panggilan tak terjawab: sertakan nomor WhatsApp bisnis, tanggal, jam dan zona waktu panggilan, nomor penelepon
-              bila ada, dan status koneksi yang ditampilkan dashboard. Laporan <em>panggilan tidak terjawab</em> di dashboard
-              tersedia di paket Starter, Pro, Bisnis, dan Enterprise.
+              bila ada, dan status koneksi yang ditampilkan dashboard.
             </li>
             <li>
-              Kuota habis: cek sisa kredit di <Link href="/billing" className="underline">Tagihan</Link>. Saat kredit habis (0),
-              AI berhenti otomatis dan panggilan masuk tidak diangkat AI; pesan chat yang masuk tetap tersimpan di Inbox untuk
-              dibalas staf tanpa biaya AI hingga Anda top-up, naik paket, atau siklus berikutnya dimulai.
+              Batas pemakaian tercapai: dashboard menampilkan pemakaian terukur periode ini dan batas yang ditetapkan
+              operator. Saat batas tercapai, AI berhenti otomatis dan panggilan masuk tidak diangkat AI; pesan chat yang
+              masuk tetap tersimpan di Inbox untuk dibalas staf hingga batas dinaikkan atau siklus berikutnya dimulai.
             </li>
             <li>
               Kirim ke <a href="mailto:support@voicenow.id" className="underline">support@voicenow.id</a> dengan subjek
@@ -158,7 +134,7 @@ export default function SupportPage() {
             </li>
           </ul>
           <p className="text-xs">
-            Aturan kuota dan top-up ada di <Link href="/terms#paket" className="underline">Syarat &amp; Ketentuan §2 &amp; §4</Link>.
+            Aturan batas pemakaian dan biaya penyedia ada di <Link href="/terms#paket" className="underline">Syarat &amp; Ketentuan §2</Link>.
           </p>
         </Fold>
       </Section>
@@ -174,14 +150,14 @@ export default function SupportPage() {
       </Section>
 
       <Section title="Pertanyaan ringkas">
-        <Fold title="Trial berakhir, apa yang terjadi?">
+        <Fold title="Apa yang terjadi saat instalasi berhenti?">
           <p>
             Voice Now adalah perangkat lunak open source Apache-2.0. Tidak ada trial berbayar, kredit, atau tagihan
             otomatis: Anda menjalankan Voice Now di infrastruktur sendiri dan membayar langsung penyedia AI, suara,
             dan layanan Meta yang Anda hubungkan. Data milik Anda tetap di server yang Anda kelola.
           </p>
         </Fold>
-        <Fold title="Kuota habis di tengah bulan, ada tagihan kejutan?">
+        <Fold title="Batas pemakaian tercapai, ada tagihan kejutan?">
           <p>
             Tidak. Batas pemakaian ditentukan oleh penyedia yang Anda hubungkan dan konfigurasi server Anda sendiri.
             Voice Now tidak menagih kelebihan, tidak menjual kredit, dan tidak memiliki top-up. Chat yang masuk tetap
@@ -206,7 +182,7 @@ export default function SupportPage() {
         <Fold title="Apa yang menentukan ketersediaan panggilan dan pesan?">
           <p>
             WhatsApp Business Platform menyediakan fitur sesuai kelayakan nomor, opsi koneksi, dan izin di Meta.
-            Fitur yang bisa Anda gunakan juga mengikuti paket Voice Now. Lihat{' '}
+            Fitur yang bisa Anda gunakan juga mengikuti konfigurasi instalasi Anda. Lihat{' '}
             <Link href="/security" className="underline">Keamanan</Link> untuk rincian akses dan kontrol.
           </p>
         </Fold>
@@ -229,7 +205,7 @@ export default function SupportPage() {
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Masih ragu? Dengar sendiri.</h2>
         <div className="mt-5 flex flex-wrap items-center gap-4">
           <DemoStartButton />
-          <Link href="/signup?plan=trial" className="inline-flex min-h-11 items-center rounded-md font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Get started</Link>
+          <Link href="/signup" className="inline-flex min-h-11 items-center rounded-md font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Get started</Link>
         </div>
       </section>
 
@@ -271,7 +247,6 @@ export default function SupportPage() {
             Missed-call reports are included in Starter, Pro, Business and Enterprise.
             For duplicate charges or activation failures, email your account email, transaction ID and payment evidence.
             Refund requests must be submitted within 30 days of the transaction and follow the{' '}
-            <Link href="/refund" className="underline">Refund Policy</Link>; refunds are not automatic for every cancellation.
             The <Link href="/terms" className="underline">Terms</Link> and{' '}
             <Link href="/privacy" className="underline">Privacy Policy</Link> govern if this operational summary differs.
           </p>

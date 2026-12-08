@@ -9,7 +9,6 @@ import { DemoStartButton } from '@/components/marketing/demo-start-button';
 import { TicketSummary } from '@/components/marketing/ticket-summary';
 import { selectConversation, useConversationCatalog } from '@/lib/marketing/conversations';
 import { useMarketingSignup } from '@/components/marketing/notify-me';
-import { comparisonsIndex } from '@/lib/marketing/editorial-index';
 import { useT } from '@/lib/i18n/use-t';
 import type { Dictionary } from '@/lib/i18n/dictionaries/id';
 import { ArrowLeft, Check, PhoneCall, X } from 'lucide-react';
@@ -28,7 +27,6 @@ const TRIAL_LINK = 'inline-flex min-h-11 items-center rounded-md font-semibold t
  */
 export function UseCaseDetail({ slug }: { slug: UseCaseSlug }) {
   const { t, locale } = useT();
-  const index = comparisonsIndex[locale];
   const page = t.useCase.pages[slug];
 
   const catalog = useConversationCatalog();
@@ -127,26 +125,6 @@ export function UseCaseDetail({ slug }: { slug: UseCaseSlug }) {
         </div>
       </section>
 
-      <nav aria-label={index.relatedHeading} className="mx-auto max-w-4xl px-4 pb-16">
-        <h2 className="text-sm font-semibold">{index.relatedHeading}</h2>
-        <ul className="mt-3 flex flex-col gap-2 text-sm sm:flex-row sm:flex-wrap sm:gap-x-6">
-          <li>
-            <Link href="/pricing" className="inline-flex min-h-11 items-center text-primary underline underline-offset-4 hover:no-underline">
-              {index.relatedPricing}
-            </Link>
-          </li>
-          <li>
-            <Link href="/compare" className="inline-flex min-h-11 items-center text-primary underline underline-offset-4 hover:no-underline">
-              {index.breadcrumb}
-            </Link>
-          </li>
-          <li>
-            <Link href="/guide/evaluasi-agen-suara-whatsapp" className="inline-flex min-h-11 items-center text-primary underline underline-offset-4 hover:no-underline">
-              {index.relatedGuide}
-            </Link>
-          </li>
-        </ul>
-      </nav>
 
       <MarketingFooter />
     </div>

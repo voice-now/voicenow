@@ -10,9 +10,10 @@ the default reply path for a fresh self-hosted install is unchanged.
 
 | Value | Behaviour |
 | --- | --- |
-| `elevenlabs` (default, also for unknown values) | This repository's existing local turn pipeline (`src/pipeline/turn.py`) |
+| `pipeline` (default, also for unknown values) | This repository's existing local turn pipeline (`src/pipeline/turn.py`) |
 | `standalone` | Always use `src/orchestrator/whatsapp.py` |
 | `auto` | Use the orchestrator only when an LLM provider is configured |
+| `elevenlabs` | Alias for `pipeline`, kept so an existing `.env` keeps working |
 
 A replier registered explicitly through `src.meta_voice.register_replier` always
 wins. The runtime gates (channel binding, consent, opt-out, staff mode, service

@@ -27,7 +27,6 @@ import { absoluteUrl } from '@/lib/site-url';
 const PRIVATE_PATHS = [
   '/admin',
   '/dashboard',
-  '/billing',
   '/settings',
   '/onboarding',
   '/operations',

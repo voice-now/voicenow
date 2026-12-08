@@ -7,13 +7,13 @@ Every deployment enforces one transparent usage limit per tenant:
 * ``AI_USAGE_UNIT_LIMIT=0`` disables the limit (the default: unlimited);
 * concurrency is capped by ``AI_CONCURRENCY_CAP`` (default 2).
 
-Accounting lives entirely in tables included in the baseline migration
-(``usage_events``, ``call_leases``, and ``credit_alerts`` — the last one keeps
-its historical table name until a rename migration ships; no destructive
-migration is shipped here). There are no billing,
-invoice, subscription or payment-provider dependencies: deployments that want
-to meter spend further keep that in their own control plane and use the
-provider and plugin contracts instead.
+Accounting lives entirely in tables included in the migrations
+(``usage_events``, ``call_leases``, and ``usage_alerts``; ``migrations/0004``
+renames the old alert table and leaves an updatable view behind so a previous
+release keeps working during the upgrade). There are no billing, invoice,
+subscription or payment-provider dependencies: deployments that want to meter
+spend further keep that in their own control plane and use the provider and
+plugin contracts instead.
 
 The fail-closed behaviour of the gate is preserved: when a limit is configured
 and the database cannot be read, AI is paused rather than spending blind.
@@ -301,15 +301,23 @@ def alert_due(tenant_id: str, threshold: int, cycle_key: str) -> bool:
     """Claim one alert threshold for a cycle; ``True`` only for the first claim."""
     tid = _require_uuid(tenant_id)
     value = max(1, min(100, int(threshold)))
-    sql = (
-        "INSERT INTO public.credit_alerts (tenant_id, threshold, cycle_key) "
-        f"VALUES ('{tid}'::uuid, {value}, {_literal(str(cycle_key)[:120])}) "
-        "ON CONFLICT DO NOTHING RETURNING 1 AS ok"
-    )
+    values = f"VALUES ('{tid}'::uuid, {value}, {_literal(str(cycle_key)[:120])}) "
+    parameters = values + "ON CONFLICT DO NOTHING RETURNING 1 AS ok"
+    sql = f"INSERT INTO public.usage_alerts (tenant_id, threshold, cycle_key) {parameters}"
     try:
         out = _psql(sql, tuples_only=True)
     except (db.DatabaseError, RuntimeError) as exc:
-        raise UsageLedgerError("alert claim failed") from exc
+        # `migrations/0004` renames the table; a deployment that applies the new
+        # release before the migration still has only the previous name, and the
+        # claim must not fail closed on a naming difference. The old spelling is
+        # removed with the next release.
+        if "undefined_table" not in str(exc) and "does not exist" not in str(exc):
+            raise UsageLedgerError("alert claim failed") from exc
+        legacy = f"INSERT INTO public.credit_alerts (tenant_id, threshold, cycle_key) {parameters}"
+        try:
+            out = _psql(legacy, tuples_only=True)
+        except (db.DatabaseError, RuntimeError) as legacy_exc:
+            raise UsageLedgerError("alert claim failed") from legacy_exc
     return bool((out or "").strip())
 
 

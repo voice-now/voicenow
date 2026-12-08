@@ -3,7 +3,6 @@
 import { keepPreviousData, useQuery, useMutation, useQueryClient, useInfiniteQuery } from '@tanstack/react-query';
 import { apiFetch, buildApiUrl } from './api';
 import { getSelectablePersonas } from './persona-cards';
-import { fetchCredits } from './credits';
 import { normalizeVoices } from './voices';
 
 // Types — mirror backend contracts
@@ -704,53 +703,6 @@ export type BusinessPatch = {
   inbox_reply_scope?: 'all' | 'unsaved';
 };
 
-// TRL-04 — kuota & status trial, satu fetch untuk banner + dashboard + paywall.
-
-/** Mirror GET /api/billing/quota (src/unified_server_billing_routes.py).
- *  Tiga field terakhir baru sejak TRL-02 — opsional supaya bundle web yang lebih
- *  baru dari API (jeda deploy) tidak error, cukup diam. */
-export type Quota = {
-  remaining: number;
-  raw: number;
-  used_total: number;
-  allocated: number;
-  used_percent: number;
-  grace_minutes: number;
-  cutoff: boolean;
-  plan_minutes: number;
-  trial_ends_at?: string | null;
-  tenant_status?: string | null;
-  plan_code?: string | null;
-};
-
-/** Sisa menit + status trial tenant milik user. tenant_id dari useAgentMe(). */
-export function useQuota() {
-  const { data: me } = useAgentMe();
-  const tenantId = me?.tenant_id || '';
-  return useQuery({
-    queryKey: ['quota', tenantId] as const,
-    queryFn: () => apiFetch<Quota>('/api/billing/quota', { params: { tenant_id: tenantId } }),
-    enabled: !!tenantId,
-    retry: noAuthRetry,
-    refetchOnWindowFocus: false,
-  });
-}
-
-/** D-24 — saldo kredit terpadu siklus berjalan (`GET /api/billing/credits`).
- *  Endpoint ditulis paralel: 503/4xx/5xx bukan crash, `data` tetap `undefined`
- *  sehingga UI menampilkan keadaan "belum dapat dimuat" yang jujur. */
-export function useCredits(tenantIdOverride?: string) {
-  const { data: me } = useAgentMe();
-  const tenantId = tenantIdOverride || me?.tenant_id || '';
-  return useQuery({
-    queryKey: ['credits', tenantId] as const,
-    queryFn: () => fetchCredits(tenantId),
-    enabled: !!tenantId,
-    retry: noAuthRetry,
-    refetchOnWindowFocus: false,
-  });
-}
-
 /** D-24 — katalog suara kurasi ElevenLabs (`GET /api/agents/voices`). Gagal/kosong
  *  dikembalikan sebagai daftar kosong supaya layar memakai fallback jujur. */
 export function useAgentVoices() {
@@ -1141,7 +1093,7 @@ export function useAdminLocalMetrics() {
 // dikenal ditampilkan apa adanya dengan status "belum dikenal", bukan ditebak.
 export const ADMIN_OPS_REAL_KINDS = [
   'usage_24h',
-  'ai_paused_quota',
+  'ai_paused_usage_limit',
   'invoice_failed',
   'invoice_expired',
   'invoice_overdue',

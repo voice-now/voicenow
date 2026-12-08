@@ -57,7 +57,6 @@ const copy = {
   connectUncertain: ["Status koneksi belum dapat dikonfirmasi. Periksa lagi sebelum melanjutkan.", "Connection status is unconfirmed. Check again before continuing."],
   connectConsentCurrent: ["Persetujuan yang berlaku sudah tercatat.", "Your current agreement is already on file."],
   connectConsentRetry: ["Persetujuan belum dapat dikonfirmasi. Baca kembali ketentuan yang tampil.", "Consent could not be confirmed. Review the terms again."],
-  connectPlanRetry: ["Preferensi paket belum tersimpan. Coba siapkan koneksi lagi.", "Your plan preference could not be saved. Try preparing the connection again."],
   connectPublishHint: ["Draf agen bisnis akan diterbitkan sebelum koneksi disiapkan.", "Your business agent draft will be published before the connection is prepared."],
   connectPublishFailed: ["Publikasi belum terkonfirmasi. Periksa draf agen, lalu coba lagi.", "Publication is unconfirmed. Check your agent draft, then try again."],
   connectAgreePrepare: ["Setuju dan siapkan koneksi", "Agree and prepare connection"],

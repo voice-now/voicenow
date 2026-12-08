@@ -16,8 +16,6 @@ import { Button } from '@/components/ui/button';
 import { Logo } from '@/components/brand/logo';
 import { Check } from 'lucide-react';
 import { useT } from '@/lib/i18n/use-t';
-import { clearReturnedInvoice, invoiceReturnPath, returnedInvoice } from '@/lib/checkout';
-import PaymentReturn from '@/components/onboarding/payment-return';
 
 // Wizard 6 langkah (restrukturisasi 20 Sep , laporan uji user):
 // 1 Profil bisnis · 2 Basis pengetahuan · 3 Persona & suara · 4 Uji panggilan ·
@@ -69,8 +67,6 @@ function OnboardingInner() {
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutErr, setLogoutErr] = useState('');
   const logoutFlight = useRef(false);
-  const [paymentReturn, setPaymentReturn] = useState<{ invoiceId: string; userId: string } | null>(null);
-  const [paymentDismissed, setPaymentDismissed] = useState(false);
 
   async function handleLogout() {
     if (logoutFlight.current) return;
@@ -81,7 +77,7 @@ function OnboardingInner() {
       const { error } = await getSupabase().auth.signOut({ scope: 'local' });
       if (error) throw error;
       // Saved tenant drafts stay in the account; signing out never deletes them.
-      router.replace(invoiceReturnPath('/login'));
+      router.replace('/login');
     } catch {
       setLogoutErr(t.onboarding.nav.logoutFailed);
     } finally {
@@ -97,13 +93,7 @@ function OnboardingInner() {
       const { data: { session } } = await supabase.auth.getSession();
       if (cancelled) return;
       if (!session) {
-        router.replace(invoiceReturnPath('/login'));
-        return;
-      }
-      const invoiceId = returnedInvoice();
-      if (invoiceId && !paymentDismissed) {
-        setPaymentReturn({ invoiceId, userId: session.user.id });
-        setChecking(false);
+        router.replace('/login');
         return;
       }
       // Resume TANPA memandang status (bug 20 Sep: query dulu hanya
@@ -140,7 +130,7 @@ function OnboardingInner() {
       setChecking(false);
     })();
     return () => { cancelled = true; };
-  }, [router, paymentDismissed]);
+  }, [router]);
 
   async function advanceTo(nextUiStep: number) {
     const target = clampUi(nextUiStep);
@@ -173,15 +163,6 @@ function OnboardingInner() {
 
   function handleBusinessSaved(newTenant: any) {
     setTenant(newTenant);
-  }
-
-  if (paymentReturn) {
-    return <PaymentReturn {...paymentReturn} onContinue={() => {
-      clearReturnedInvoice();
-      setPaymentReturn(null);
-      setChecking(true);
-      setPaymentDismissed(true);
-    }} onLogout={() => void handleLogout()} loggingOut={loggingOut} logoutError={logoutErr} />;
   }
 
   if (checking || step === null) {

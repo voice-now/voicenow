@@ -46,33 +46,23 @@ BANNED: tuple[tuple[str, str], ...] = (
 # root. A match is ignored only when the allowed literal occurs in the same
 # token, so adding one here cannot hide an unrelated string.
 ALLOWED: dict[str, tuple[tuple[str, str], ...]] = {
-    # Persisted handoff reason: inbox rows already store this value and the
-    # dashboard renders it. Renaming needs a data migration + a web release.
-    "src/channels/gate.py": (("ai_paused_quota", "persisted inbox handoff reason"),),
-    "src/meta_runtime.py": (
-        ("ai_paused_quota", "persisted inbox handoff reason"),
-        ("credits_charged", "webhook response field consumed by web/lib/elevenagents-api.ts"),
-    ),
-    # Database table name from the baseline migration (no destructive migration
-    # is shipped here) and its two deprecated configuration aliases.
+    # Previous alert table name: still written when a deployment runs this
+    # release before `migrations/0004` has been applied (the migration renames
+    # the table and leaves an updatable `credit_alerts` view behind).
     "src/control_plane/usage_limits.py": (
-        ("credit_alerts", "baseline migration table name"),
+        ("credit_alerts", "pre-0004 table name, written only when the rename has not been applied"),
         ("AI_CREDIT_QUOTA", "deprecated env alias read for one release"),
         ("AI_QUOTA_CYCLE_DAYS", "deprecated env alias read for one release"),
-    ),
-    # Response keys of the shipped dashboard (always null in the self-hosted
-    # core, where tenants are not sold in tiers).
-    "src/unified_server_inbox_routes.py": (
-        ("plan_entitled", "dashboard response key"),
-        ("plan_code", "dashboard response key"),
-        ("plan_not_entitled", "dashboard reason key"),
     ),
     # Owner notification preference key stored in tenant settings.
     "src/unified_server_agent_routes.py": (("\"quota\"", "owner notification preference key"),),
     # Template gallery badge consumed by the shipped dashboard; removing it needs
     # a coordinated web release (web/lib/elevenagents-api.ts declares the field).
     "src/contracts/d24.py": (
-        ("ai_paused_quota", "persisted inbox handoff reason"),
+        (
+            "ai_paused_quota",
+            "legacy persisted handoff reason, still accepted on read for one release",
+        ),
         ("recommended_plan", "dashboard template badge (web contract)"),
         ("recommended_plan: str", "dashboard template badge (web contract)"),
     ),

@@ -40,7 +40,6 @@ export const authEn = {
     asideLabel: 'About Voice Now',
     headline: 'Set up your WhatsApp agent',
     features: [],
-    trial: '{credits} credits over {days} days, once per number. Starts when you connect WhatsApp. No card or automatic billing.',
     title: 'Create your Voice Now account',
     subtitle: 'Create an account, then tell us about your business.',
     nameLabel: 'Your name',

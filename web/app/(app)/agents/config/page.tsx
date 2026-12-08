@@ -31,11 +31,9 @@ import {
   usePatchAgentConfig,
   usePersonas,
   usePublishAgent,
-  useQuota,
   type AgentPatchSection,
   type Persona,
 } from '@/lib/queries';
-import { planHas } from '@/lib/d24';
 import {
   effectivePersonaId,
   findPersona,
@@ -183,8 +181,6 @@ export default function AgentConfigPage() {
   const isNoTenant = error instanceof ApiError && error.status === 403;
   const { data: personasResp, isError: personasError } = usePersonas();
   const personas = useMemo<Persona[]>(() => personasResp?.personas ?? [], [personasResp]);
-  const { data: quota } = useQuota();
-  const planCode = quota?.plan_code || '';
   const patchMut = usePatchAgentConfig();
   const publishMut = usePublishAgent();
 
@@ -365,7 +361,6 @@ export default function AgentConfigPage() {
   }
 
   const baseCollect = ((draft.rules as Record<string, any> | undefined)?.collect ?? {}) as Record<string, boolean>;
-  const canCollect = planHas(planCode, 'dataCollection');
   const collectRows: Array<['name' | 'phone' | 'pax', string]> = [
     ['name', c.features.collectName],
     ['phone', c.features.collectPhone],
@@ -578,11 +573,6 @@ export default function AgentConfigPage() {
             <div data-testid="agent-data-collection" className="border-t border-[hsl(var(--hairline))] pt-4 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[13px] font-semibold">{c.features.collectTitle}</p>
-                {!canCollect ? (
-                  <Link href="/pricing" className="text-xs font-medium text-primary hover:underline" data-testid="collect-gate">
-                    {en ? 'Pro & Business' : 'Mulai paket Pro'}
-                  </Link>
-                ) : null}
               </div>
               <div className="divide-y divide-[hsl(var(--hairline))] border-y border-[hsl(var(--hairline))]">
                 {collectRows.map(([key, label]) => {
@@ -592,7 +582,6 @@ export default function AgentConfigPage() {
                       <span>{label}</span>
                       <Switch
                         checked={Boolean(value)}
-                        disabled={!canCollect}
                         aria-label={label}
                         data-testid={`collect-${key}`}
                         onCheckedChange={(next) => setRules({ collect: { [key]: next } })}

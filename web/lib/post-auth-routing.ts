@@ -1,6 +1,5 @@
 'use client';
 import { getSupabase } from '@/lib/supabase';
-import { invoiceReturnPath, returnedInvoice } from '@/lib/checkout';
 import { hasCompletedStart, loadMyTenant } from '@/lib/start/tenant';
 
 /** Tujuan setelah login, signup, atau callback, berdasarkan peran dan data onboarding. */
@@ -22,9 +21,6 @@ export async function resolvePostAuthPath(): Promise<string | null> {
     .eq('id', session.user.id)
     .single();
   if (prof?.role === 'admin') return '/admin';
-  // A merchant return needs reconciliation before normal wizard/dashboard routing.
-  // The UUID is only a lookup hint; the authenticated sync endpoint checks ownership.
-  if (returnedInvoice()) return invoiceReturnPath('/onboarding');
   const ownerId = session.user.id;
   try {
     const tenant = await loadMyTenant(ownerId);

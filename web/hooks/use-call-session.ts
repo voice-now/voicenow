@@ -82,7 +82,7 @@ type CallOptions = {
   locale?: 'id' | 'en';
   preview?: { voice_id?: string | null; persona_id?: string | null; personality?: string | null };
   tenant?: boolean;
-  context?: 'hero' | 'pricing' | 'language' | 'use-case' | 'booking';
+  context?: 'hero' | 'language' | 'use-case' | 'booking';
   surface?: 'hero' | 'widget' | 'faq' | 'page';
 };
 
@@ -861,7 +861,7 @@ export function useCallSession({ idle = false }: { idle?: boolean } = {}) {
    *  pesan terpisah — ElevenLabs tidak punya kanal page_view seperti pipeline lama.
    *  Fungsi dipertahankan agar pemanggil tidak berubah; nilai terakhir dipakai
    *  untuk sesi berikutnya. */
-  const sendPageView = useCallback((context: 'hero' | 'pricing' | 'language' | 'use-case') => {
+  const sendPageView = useCallback((context: 'hero' | 'language' | 'use-case') => {
     if (context) timingsRef.current.last_context = timingsRef.current.last_context || performance.now();
   }, []);
 

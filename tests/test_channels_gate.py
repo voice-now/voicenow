@@ -40,10 +40,10 @@ def test_hard_stop_at_zero_units_pauses_ai_and_falls_back(monkeypatch, quiet_ale
 
     decision = gate.preflight(TENANT, "msg-1", channel="whatsapp", reserve_call=False)
     assert decision.allow is False
-    assert decision.reason == "ai_paused_quota"
+    assert decision.reason == "ai_paused_usage_limit"
     assert decision.human_inbox_fallback is True
     assert decision.ai_paused is True
-    assert decision.usage is not None and decision.usage.pause_reason == "ai_paused_quota"
+    assert decision.usage is not None and decision.usage.pause_reason == "ai_paused_usage_limit"
     payload = decision.to_payload()
     assert payload["human_inbox_fallback"] is True
     assert payload["usage"]["ai_paused"] is True
@@ -122,7 +122,7 @@ def test_alerts_due_at_80_and_100(monkeypatch):
     monkeypatch.setattr(ledger, "try_acquire_call", lambda *a, **k: True)
 
     decision = gate.preflight(TENANT, "call-1")
-    assert decision.reason == "ai_paused_quota"
+    assert decision.reason == "ai_paused_usage_limit"
     assert decision.alerts == (80, 100)
 
 

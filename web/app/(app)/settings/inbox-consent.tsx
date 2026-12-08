@@ -120,16 +120,16 @@ export function InboxConsent() {
     })),
   });
   const plan = useQuery({
-    queryKey: ['inbox-plan-status', identity?.id],
+    queryKey: ['inbox-access-status', identity?.id],
     enabled: !!identity,
     retry: false,
     staleTime: 0,
     queryFn: async ({ signal }) => {
       const value = await apiFetch<unknown>('/api/inbox/status', { signal, headers: { Authorization: `Bearer ${identity!.token}` } });
-      if (!value || typeof value !== 'object') throw new Error('Invalid plan status');
+      if (!value || typeof value !== 'object') throw new Error('Invalid access status');
       const item = value as Record<string, unknown>;
-      if (typeof item.plan_entitled !== 'boolean') throw new Error('Invalid plan status');
-      return { plan_entitled: item.plan_entitled, plan_code: typeof item.plan_code === 'string' && item.plan_code ? item.plan_code : null };
+      if (typeof item.entitled !== 'boolean') throw new Error('Invalid access status');
+      return { entitled: item.entitled };
     },
   });
   const revokeState = useQuery({
@@ -141,11 +141,9 @@ export function InboxConsent() {
       signal, headers: { Authorization: `Bearer ${identity!.token}` },
     })),
   });
-  // Plan name, never the raw database code; 'trial' has no pricing tier. Unknown code → no name.
-  const planCode = plan.data?.plan_code ?? null;
-  const planName = planCode === 'trial' ? 'Trial' : t.pricing.tiers.find((x) => x.code === planCode)?.tier;
-  // The consent POST answers 403 below Pro/Business, so the accept controls stay hidden there.
-  const planClosed = plan.data?.plan_entitled === false;
+  // The consent POST answers 403 while the install has not enabled the inbox, so
+  // the accept controls stay hidden there. No plan name is involved.
+  const inboxClosed = plan.data?.entitled === false;
   const biz = useBusinessSettings();
   const scopePatch = usePatchBusinessSettings();
   // Saved value; while saving, the choice being saved. Only the toast reports the outcome.
@@ -249,7 +247,7 @@ export function InboxConsent() {
     if (operation.current === requestId) operation.current = null;
     if (requestSucceeded) {
       void client.invalidateQueries({ queryKey: ['inbox-capabilities', actor.id] });
-      void client.invalidateQueries({ queryKey: ['inbox-plan-status', actor.id] });
+      void client.invalidateQueries({ queryKey: ['inbox-access-status', actor.id] });
       void client.invalidateQueries({ queryKey: ['inbox-status', actor.id] });
       void client.invalidateQueries({ queryKey: ['inbox-conversations', actor.id] });
     }
@@ -261,15 +259,14 @@ export function InboxConsent() {
         <SectionHead icon={MessageSquareText} title={en ? 'WhatsApp AI consent (calls + inbox)' : 'Persetujuan WhatsApp AI (panggilan + inbox)'}
           sub={en ? 'Your connection consent covers AI calls and AI Inbox together. Withdrawing here stops inbox replies only.' : 'Persetujuan penyambungan Anda mencakup AI panggilan dan AI Inbox sekaligus. Pencabutan di sini hanya menghentikan balasan inbox.'} className="mb-4" />
         {plan.data && (
-          <p className="mb-4 rounded-md bg-muted/40 px-3 py-2 text-sm" data-testid="inbox-plan-status">
-            {planName ? (en ? `${planName} plan — ` : `Paket ${planName} — `) : ''}
-            {plan.data.plan_entitled
-              ? (en ? 'AI Inbox included.' : 'AI Inbox termasuk.')
-              : (en ? 'AI Inbox is available while a Pro or Business plan is active. Consent can be recorded once your plan includes AI Inbox.'
-                : 'AI Inbox tersedia selama paket Pro atau Bisnis aktif. Persetujuan dapat dicatat setelah paket Anda mencakup AI Inbox.')}
+          <p className="mb-4 rounded-md bg-muted/40 px-3 py-2 text-sm" data-testid="inbox-access-status">
+            {plan.data.entitled
+              ? (en ? 'AI Inbox enabled for this install.' : 'AI Inbox aktif untuk instalasi ini.')
+              : (en ? 'AI Inbox has not been enabled for this install. Ask the operator to enable it, then record consent.'
+                : 'AI Inbox belum diaktifkan untuk instalasi ini. Minta operator mengaktifkannya, lalu catat persetujuan.')}
           </p>
         )}
-        {plan.data?.plan_entitled && biz.data ? (
+        {plan.data?.entitled && biz.data ? (
           <fieldset className="mb-4 min-w-0 space-y-2 border-b pb-4" aria-describedby="inbox-scope-note" aria-busy={scopePatch.isPending} data-testid="inbox-reply-scope">
             <legend className="mb-2 text-sm font-medium">{en ? 'Chats the AI replies to' : 'Chat yang dibalas AI'}</legend>
             {REPLY_SCOPES.map((option) => (
@@ -335,7 +332,7 @@ export function InboxConsent() {
                   : result === 'conflict' ? (en ? 'Consent changed while you were reviewing it. Review the current status and confirm again.' : 'Status persetujuan berubah saat Anda meninjau. Periksa status terbaru dan konfirmasi kembali.')
                   : (en ? 'The result could not be confirmed and may still change. Wait and check the status again before taking another action.' : 'Hasil tindakan belum dapat dipastikan dan masih dapat berubah. Tunggu dan periksa kembali status sebelum mengambil tindakan lain.')}
               </p>}
-              {!data.accepted ? (!planClosed && <div className="space-y-3">
+              {!data.accepted ? (!inboxClosed && <div className="space-y-3">
                 <label className="flex min-h-11 items-start gap-3 text-sm">
                   <input type="checkbox" className="mt-1 h-4 w-4 shrink-0" checked={checked} disabled={busy}
                     onChange={(event) => setAgreement(event.target.checked && identity

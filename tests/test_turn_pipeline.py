@@ -1228,7 +1228,7 @@ def test_meta_runtime_voice_note_gets_voice_reply(monkeypatch, runtime):
     outcome = _run(meta_runtime.process_event(TENANT, _event(media=(_audio_ref(),))))
 
     assert outcome.action == "ai_replied"
-    assert outcome.credits_charged == 1
+    assert outcome.units_charged == 1
     assert outcome.provider_message_id == "wamid.VOICE"
     assert adapter.texts == []
     assert len(adapter.audios) == 1

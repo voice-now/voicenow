@@ -55,7 +55,7 @@ through a shared inbox.
 | Omnichannel inbox | WhatsApp / Messenger / Instagram / TikTok bindings, shared Human Inbox, handoff, consent evidence |
 | Voice notes | STT → agent → TTS pipeline with a typed degraded path |
 | Meta onboarding | Self-hosted bring-your-own Meta app wizard |
-| Agent configuration | Versioned prompts, pgvector knowledge base, flows, tools, quotas |
+| Agent configuration | Versioned prompts, pgvector knowledge base, flows, tools, operator-set usage limits |
 | Providers | OpenAI-compatible LLM, faster-whisper STT, Kokoro TTS, neutral provider seam |
 | Plugins | Manifest-driven HTTP plugins, HMAC signing, SSRF guard, fail-safe |
 | Deployment | Compose, Coolify, Render, Railway |
@@ -273,7 +273,7 @@ An open-source omnichannel agent runtime with a typed plugin contract (not anoth
 
 ```
 Most "AI agent" projects stop at a chat loop. We wanted the unglamorous parts:
-channel webhooks, a human inbox, tenant isolation, quotas, tool contracts, and
+channel webhooks, a human inbox, tenant isolation, operator-set usage limits, tool contracts, and
 a way to plug in a booking or CRM backend without forking the core.
 
 Voice Now is an Apache-2.0, self-hosted runtime for that:

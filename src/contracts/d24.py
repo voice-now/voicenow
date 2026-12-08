@@ -281,9 +281,29 @@ class ChannelInboundEvent:
 # Status usage (dipakai pre-flight gate & UI)
 # ---------------------------------------------------------------------------
 
-# Wire value kept as-is: existing inbox rows already store it as handoff_reason,
-# so changing it needs a data migration (see the OSS de-commercialization report).
-_PAUSED_LIMIT: Final = "ai_paused_quota"
+# Persisted handoff reason written when a tenant runs out of usage units. The
+# neutral name replaced ``ai_paused_quota``; rows written before migration 0004
+# still carry the old value, so :func:`normalize_handoff_reason` maps it on read.
+PAUSED_USAGE_LIMIT: Final = "ai_paused_usage_limit"
+LEGACY_PAUSED_QUOTA: Final = "ai_paused_quota"  # read-only alias, remove next release
+_HANDOFF_REASON_ALIASES: Final[Mapping[str, str]] = MappingProxyType(
+    {LEGACY_PAUSED_QUOTA: PAUSED_USAGE_LIMIT}
+)
+
+_PAUSED_LIMIT: Final = PAUSED_USAGE_LIMIT
+
+
+def normalize_handoff_reason(value: str | None) -> str | None:
+    """Map a pre-0004 persisted ``handoff_reason`` to its neutral name.
+
+    The database migration rewrites stored rows, but a deployment that still
+    runs the previous release can write the old value after the migration has
+    been applied. Reading both spellings for one release keeps the Human Inbox
+    honest during that window; the alias can be dropped with the next release.
+    """
+    if not value:
+        return value
+    return _HANDOFF_REASON_ALIASES.get(value, value)
 
 
 @dataclass(frozen=True, slots=True)

@@ -196,7 +196,6 @@ export const opsEn = {
       placeholder: 'Pick a call to see its details.',
       close: 'Close',
       countSummary: '{n} calls',
-      creditsSummary: '{n} credits used',
       note: 'Call recordings and transcripts are not stored.',
     },
   },

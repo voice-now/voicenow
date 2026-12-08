@@ -26,12 +26,14 @@ from src.contracts.d24 import CHANNEL_CAPABILITIES, ChannelKind, UsageState
 
 log = logging.getLogger(__name__)
 
-# ``ai_paused_quota`` is kept as the wire value: inbox rows already store it as
-# ``handoff_reason`` and the dashboard renders it (renaming needs a data
-# migration plus a web release).
+# ``ai_paused_usage_limit`` is the wire value persisted as ``handoff_reason``.
+# Rows written by the previous release carry the older commercial spelling;
+# migration 0004 rewrites them and
+# :func:`src.contracts.d24.normalize_handoff_reason` accepts both while a
+# deployment is mid-upgrade.
 GateReason = Literal[
     "ok",
-    "ai_paused_quota",
+    "ai_paused_usage_limit",
     "concurrency_cap",
     "ledger_unavailable",
     "channel_inactive",
@@ -57,7 +59,7 @@ class GateDecision:
 
     @property
     def ai_paused(self) -> bool:
-        return self.reason == "ai_paused_quota"
+        return self.reason == "ai_paused_usage_limit"
 
     def to_payload(self) -> dict[str, Any]:
         return {
@@ -163,7 +165,7 @@ def preflight(
     if state.ai_paused:
         return GateDecision(
             allow=False,
-            reason="ai_paused_quota",
+            reason="ai_paused_usage_limit",
             usage=state,
             channel=channel,
             human_inbox_fallback=True,

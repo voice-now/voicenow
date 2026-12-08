@@ -40,7 +40,7 @@ export default function TermsPage() {
         <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
           Syarat dan ketentuan ini mengatur penggunaan layanan Voice Now yang dikelola oleh{' '}
           <strong className="font-semibold text-foreground">{LEGAL_ENTITY.name}</strong> (selanjutnya disebut
-          &ldquo;Kami&rdquo;). Dengan mendaftar, mengaktifkan trial, atau menggunakan layanan, Anda
+          &ldquo;Kami&rdquo;). Dengan mendaftar atau menggunakan layanan, Anda
           (&ldquo;Pelanggan&rdquo;) dianggap telah membaca, memahami, dan menyetujui seluruh ketentuan di bawah ini.
         </p>
         <div className="mt-3 space-y-1 border-l-2 border-primary/30 pl-3 text-xs leading-relaxed text-muted-foreground">
@@ -76,14 +76,13 @@ export default function TermsPage() {
         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Daftar isi</p>
         <ol className="grid gap-1 text-sm sm:grid-cols-2">
           <li><a href="#definisi" className="text-primary hover:underline">1. Definisi &amp; ruang lingkup</a></li>
-          <li><a href="#paket" className="text-primary hover:underline">2. Paket &amp; kuota</a></li>
-          <li><a href="#trial" className="text-primary hover:underline">3. Trial 7 hari</a></li>
-          <li><a href="#topup" className="text-primary hover:underline">4. Top-up</a></li>
-          <li><a href="#pembayaran" className="text-primary hover:underline">5. Pembayaran</a></li>
-          <li><a href="#status" className="text-primary hover:underline">6. Status layanan &amp; Komitmen Pemulihan</a></li>
-          <li><a href="#penghentian" className="text-primary hover:underline">7. Penghentian &amp; penghapusan data</a></li>
-          <li><a href="#larangan" className="text-primary hover:underline">8. Penggunaan yang dilarang</a></li>
-          <li><a href="#perubahan" className="text-primary hover:underline">9. Perubahan ketentuan</a></li>
+          <li><a href="#paket" className="text-primary hover:underline">2. Open source &amp; deployment</a></li>
+          <li><a href="#topup" className="text-primary hover:underline">3. No top-ups or plan quotas</a></li>
+          <li><a href="#pembayaran" className="text-primary hover:underline">4. Payments and refunds</a></li>
+          <li><a href="#status" className="text-primary hover:underline">5. Status layanan &amp; Komitmen Pemulihan</a></li>
+          <li><a href="#penghentian" className="text-primary hover:underline">6. Penghentian &amp; penghapusan data</a></li>
+          <li><a href="#larangan" className="text-primary hover:underline">7. Penggunaan yang dilarang</a></li>
+          <li><a href="#perubahan" className="text-primary hover:underline">8. Perubahan ketentuan</a></li>
         </ol>
       </nav>
 
@@ -126,7 +125,7 @@ export default function TermsPage() {
           masing-masing penyedia sebelum mengaktifkan agen untuk pelanggan.
         </p>
       </Section>
-      <Section id="pembayaran" title="5. Payments and refunds">
+      <Section id="pembayaran" title="4. Payments and refunds">
         <p>
           Voice Now does not process payments, invoices, or refunds. The operator pays the AI, speech, and Meta
           providers they connect directly, under those providers&rsquo; own billing terms. Any refund, cancellation, or
@@ -140,11 +139,11 @@ export default function TermsPage() {
         </p>
       </Section>
 
-      <Section id="status" title="6. Status layanan & Komitmen Pemulihan">
+      <Section id="status" title="5. Status layanan & Komitmen Pemulihan">
         <p>
           {LEGAL_ENTITY.name} menyediakan integrasi Voice Now melalui <strong className="text-foreground">WhatsApp Business Platform</strong>.
           Pelanggan tetap mengelola nomor bisnis dan aksesnya di Meta. Ketersediaan panggilan dan pesan mengikuti
-          kelayakan nomor, status akun, izin yang diberikan di Meta, dan fitur paket Pelanggan.
+          kelayakan nomor, status akun, izin yang diberikan di Meta, dan konfigurasi instalasi Pelanggan.
           Penggunaan WhatsApp tetap tunduk pada ketentuan dan kebijakan Meta yang berlaku.
         </p>
         <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-900/40 dark:bg-amber-950/20">
@@ -153,13 +152,13 @@ export default function TermsPage() {
             Karena kebijakan penegakan WhatsApp berada di luar kendali Kami, Kami{' '}
             <strong className="text-foreground">tidak memberikan SLA uptime kontraktual dan tidak memberikan jaminan
             bahwa nomor tidak akan pernah ditinjau atau dibatasi oleh WhatsApp</strong>. Kondisi ini berlaku untuk
-            seluruh paket, termasuk trial.
+            setiap instalasi.
           </p>
           <p className="mt-2 text-sm leading-relaxed">
             Konsekuensinya, <strong className="text-foreground">tidak ada refund atas pemblokiran, peninjauan, atau
             pembatasan yang dilakukan oleh WhatsApp/Meta</strong>. Pengembalian
             dana untuk alasan di luar pembatasan WhatsApp mengikuti Pasal 5 (Pembayaran, pembatalan &amp; pengembalian
-            dana) dan <Link href="/refund" className="underline">Kebijakan Pengembalian Dana</Link>.
+            dana), dan biaya yang sudah dibayar ke penyedia mengikuti ketentuan penyedia tersebut.
           </p>
         </div>
         <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-900/40 dark:bg-emerald-950/20 mt-4">
@@ -180,23 +179,21 @@ export default function TermsPage() {
         </div>
       </Section>
 
-      <Section id="penghentian" title="7. Penghentian, penangguhan, dan penghapusan">
+      <Section id="penghentian" title="6. Penghentian, penangguhan, dan penghapusan">
         <ul className="list-disc pl-5 space-y-1">
-          <li>Pelanggan dapat berhenti berlangganan kapan saja dari dashboard. Akses paket tetap aktif sampai akhir periode yang sudah dibayar.</li>
-          <li>Kami dapat menangguhkan layanan bila mendeteksi penyalahgunaan, pelanggaran hukum, atau risiko keamanan yang membahayakan platform.</li>
-          <li>Akun trial yang tidak beralih ke paket berbayar akan dihentikan sesuai Pasal 3. Akun berbayar yang menunggak akan ditangguhkan setelah periode tenggang penagihan, lalu dihapus mengikuti retensi yang sama bila tidak ada pelunasan.</li>
-          <li>Saat penghapusan, salinan data di server layanan akan dihapus. Permintaan penghapusan yang terverifikasi diselesaikan paling lambat 30 hari, dan catatan tagihan serta bukti persetujuan dikecualikan dari penghapusan umum. Data lain dan salinannya mengikuti Kebijakan Privasi Pasal 6. Data yang masih dalam masa retensi 30 hari dapat dipulihkan atas permintaan ke <a href="mailto:support@voicenow.id" className="underline">support@voicenow.id</a>.</li>
+          <li>Pelanggan dapat berhenti memakai layanan kapan saja dan menghapus instalasinya sendiri; perangkat lunak ini tidak membuat tagihan yang perlu dibatalkan.</li>
+          <li>Kami dapat menangguhkan akses komunitas bila mendeteksi penyalahgunaan, pelanggaran hukum, atau risiko keamanan yang membahayakan platform.</li>
+          <li>Saat penghapusan, salinan data di server layanan akan dihapus. Permintaan penghapusan yang terverifikasi diselesaikan paling lambat 30 hari, serta bukti persetujuan dikecualikan dari penghapusan umum. Data lain dan salinannya mengikuti Kebijakan Privasi Pasal 6. Data yang masih dalam masa retensi 30 hari dapat dipulihkan atas permintaan ke <a href="mailto:support@voicenow.id" className="underline">support@voicenow.id</a>.</li>
         </ul>
         <p>
           Nomor WhatsApp admin yang Pelanggan isi saat onboarding bersifat opsional dan dipakai{' '}
-          <strong className="text-foreground">hanya untuk notifikasi layanan</strong> — pengingat trial dan pemberitahuan
-          gangguan — serta bantuan; nomor tersebut{' '}
+          <strong className="text-foreground">hanya untuk notifikasi layanan</strong> — pemberitahuan gangguan — serta bantuan; nomor tersebut{' '}
           <strong className="text-foreground">tidak dipakai untuk pemasaran pihak ketiga</strong> dan tidak dijual atau
           dibagikan kepada pengiklan.
         </p>
       </Section>
 
-      <Section id="larangan" title="8. Penggunaan yang dilarang">
+      <Section id="larangan" title="7. Penggunaan yang dilarang">
         <p>Pelanggan dilarang menggunakan Voice Now untuk:</p>
         <ul className="list-disc pl-5 space-y-1">
           <li>Mengirim pesan massal, spam, atau menghubungi nomor yang belum pernah berinteraksi dengan bisnis Pelanggan.</li>
@@ -207,7 +204,7 @@ export default function TermsPage() {
         <p>Pelanggaran dapat berujung pada penangguhan atau penghentian akun tanpa kewajiban refund untuk periode yang sudah berjalan.</p>
       </Section>
 
-      <Section id="perubahan" title="9. Perubahan ketentuan, versi, dan tanggal berlaku">
+      <Section id="perubahan" title="8. Perubahan ketentuan, versi, dan tanggal berlaku">
         <p>
           Kami dapat memperbarui Syarat &amp; Ketentuan ini dari waktu ke waktu untuk menyesuaikan perubahan produk,
           regulasi, atau operasional. Perubahan material akan diumumkan melalui dashboard atau email akun, dan versi
@@ -223,11 +220,11 @@ export default function TermsPage() {
         <div className="mt-3 rounded-lg border border-border/60 bg-card px-4 py-3 text-sm">
           <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Riwayat versi</p>
           <p className="mt-1.5 text-xs"><strong className="text-foreground">v1.9 — kandidat {draftedDate}</strong> — koneksi melalui WhatsApp Business Platform dan pembaruan identitas badan usaha.</p>
-          <p className="mt-1 text-xs"><strong className="text-foreground">v1.8 — kandidat 11 November 2026</strong> — AI Inbox untuk Pro/Bisnis berbayar (menggantikan pernyataan balasan AI chat belum tersedia); trial berisi fitur Pro kecuali AI Inbox.</p>
+          <p className="mt-1 text-xs"><strong className="text-foreground">v1.8 — kandidat 11 November 2026</strong> — AI Inbox tersedia untuk seluruh instalasi (menggantikan pernyataan balasan AI chat belum tersedia).</p>
           <p className="mt-1 text-xs"><Link href="/terms/v1.7" className="font-semibold text-foreground underline">v1.7 — kandidat 28 Oktober 2026</Link> — koreksi identitas badan usaha; substansi v1.6 tidak berubah.</p>
-          <p className="mt-1 text-xs"><Link href="/terms/v1.6" className="font-semibold text-foreground underline">v1.6 — kandidat 21 Oktober 2026</Link> — katalog D-15 (Starter/Pro/Bisnis), paket tahunan 365 hari dalam 12 siklus kuota, kode diskon untuk N pembayaran pertama; menggantikan kandidat v1.5.</p>
-          <p className="mt-1 text-xs"><strong className="text-foreground">v1.5 — kandidat 14 Oktober 2026, tidak pernah berlaku</strong> — akhir trial: yang dihapus setelah 30 hari adalah container dan volume data layanan; data lain mengikuti Kebijakan Privasi.</p>
-          <p className="mt-1 text-xs"><strong className="text-foreground">v1.4 — 28 September 2026</strong> — pasal Pembayaran, pembatalan &amp; pengembalian dana; rujukan ke Kebijakan Pengembalian Dana.</p>
+          <p className="mt-1 text-xs"><Link href="/terms/v1.6" className="font-semibold text-foreground underline">v1.6 — kandidat 21 Oktober 2026</Link> — katalog komersial lama yang sudah tidak berlaku, digantikan model open source.</p>
+          <p className="mt-1 text-xs"><strong className="text-foreground">v1.5 — kandidat 14 Oktober 2026, tidak pernah berlaku</strong> — masa berlaku data: yang dihapus setelah 30 hari adalah container dan volume data layanan; data lain mengikuti Kebijakan Privasi.</p>
+          <p className="mt-1 text-xs"><strong className="text-foreground">v1.4 — 28 September 2026</strong> — pasal pembayaran penyedia dan rujukan dukungan.</p>
           <p className="mt-1 text-xs"><strong className="text-foreground">v1.3 — 23 September 2026</strong> — penghapusan klaim rekaman &amp; transkrip yang tidak dilakukan produk.</p>
         </div>
         <p className="text-xs">
@@ -260,24 +257,23 @@ export default function TermsPage() {
           <p>
             Business owners connect a number to the WhatsApp Business Platform through Meta Embedded Signup.
             They select their business account and number, review the requested permissions, and decide what access to grant.
-            Call and messaging features depend on Meta account status, number eligibility, granted permissions, and the plan.
+            Call and messaging features depend on Meta account status, number eligibility, granted permissions, and the operator configuration.
             Meta may review or restrict a number under its policies. There is no contractual uptime SLA or refund for reviews
             or restrictions imposed by WhatsApp or Meta. Voice Now can help review the account status, retain the Voice Now
             setup and service records, and assist with a replacement number and customer announcement where Meta allows it.
           </p>
           <p>
-            The 7-calendar-day trial starts when the business number connects and includes AI Voice + AI Inbox, with
-            300 credits (once per WhatsApp number) and no credit card. The agent keeps answering within the remaining trial quota during a 3-day grace
-            period. The trial ends without an automatic invoice. You can choose a plan in Billing at any time. With no paid
-            plan after the grace period, service stops and
-            the service-server copies are kept for 30 days for restoration on request, then deleted. Other data and copies follow{' '}
+            There is no trial, no credit balance, and no plan to choose: the software is Apache-2.0 and runs on
+            infrastructure the operator owns. When an operator sets a usage limit and it is reached, the agent stops
+            answering and incoming messages stay in the Inbox for staff. Service-server copies are kept for 30 days for
+            restoration on request, then deleted. Other data and copies follow{' '}
             <Link href="/privacy#pasal-6" className="underline">Privacy Policy Article 6</Link>. Verified deletion requests are
-            completed within 30 days. Billing records and consent proofs are excluded from general deletion. The optional
-            admin WhatsApp number is used for service notices and support.
+            completed within 30 days. Consent proofs are excluded from general deletion. The optional admin WhatsApp
+            number is used for service notices and support.
           </p>
           <p>
-            The operator pays provider invoices directly. Voice Now does not process payments or issue refunds. Cancelling keeps access through the paid period. Refunds for the remaining period follow the{' '}
-            <Link href="/refund" className="underline">Refund Policy</Link>, which forms part of these Terms.
+            The operator pays provider invoices directly. Voice Now does not process payments, invoices, or refunds, and
+            creates no subscription that could be cancelled or renewed.
           </p>
           <p>
             Voice Now is Apache-2.0 open source. The project does not charge for plans, credits, or top-ups. The operator
@@ -285,8 +281,7 @@ export default function TermsPage() {
             accounts. No automatic billing, renewal, or overage charge is created by Voice Now.
           </p>
           <p>
-            Paid Pro and Business subscribers can enable AI Inbox after accepting its notice and connecting the business
-            account. AI Inbox replies to incoming one-to-one chats started by customers. Groups, status, channels, and
+            The operator can enable AI Inbox after accepting its notice and connecting the business account. AI Inbox replies to incoming one-to-one chats started by customers. Groups, status, channels, and
             broadcasts are excluded. Attachments and voice notes are handed to staff. The owner can pause replies and
             Voice Now may pause them to protect the number. Team inbox, multiple users, multiple numbers, and PMS, POS, or
             CRM connectors are not currently available. Features marked &ldquo;Coming soon&rdquo; are excluded until released.

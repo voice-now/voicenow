@@ -33,38 +33,34 @@ export default function PrivacyPage() {
         Pribadi. Kami menuliskannya dengan bahasa yang tenang dan jelas, tanpa janji berlebihan.
       </p>
 
-      {/* D-24 (28 November 2026): catatan pemrosesan pasca-pivot ke ElevenLabs ElevenAgents.
-          Halaman versi lama (privacy/v1.x) sengaja tidak diubah karena merupakan arsip. */}
+      {/* Catatan pemrosesan untuk instalasi self-hosted: operator memilih
+          penyedia model sendiri, sehingga tidak ada nama vendor atau paket. */}
       <section
-        aria-labelledby="d24-privacy-title"
-        data-testid="privacy-d24-note"
+        aria-labelledby="install-privacy-title"
+        data-testid="privacy-install-note"
         className="mt-8 rounded-xl border border-primary/30 bg-primary/5 px-4 py-4 text-sm leading-relaxed"
       >
-        <h2 id="d24-privacy-title" className="text-base font-semibold text-foreground">
-          Pembaruan D-24 — 28 November 2026
+        <h2 id="install-privacy-title" className="text-base font-semibold text-foreground">
+          Catatan pemrosesan pada instalasi self-hosted
         </h2>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
           <li>
-            Pemrosesan suara dan chat kini dijalankan oleh <strong className="text-foreground">ElevenLabs ElevenAgents</strong>.
-            Pada setiap agent tenant, privasi ditegakkan lewat API: <em>record_voice: false</em>, <em>delete_audio: true</em>,
-            <em> delete_transcript_and_pii: true</em>. Voice Now tidak menyimpan rekaman audio panggilan maupun transkrip lengkap.
+            Pemrosesan suara dan chat memakai penyedia model yang dikonfigurasi operator instalasi ini. Voice Now
+            tidak menyimpan rekaman audio panggilan maupun transkrip lengkap; yang disimpan hanya metadata (nomor,
+            waktu, durasi), meteran pemakaian, dan tiket/permintaan yang Anda buat.
           </li>
           <li>
-            Yang disimpan hanya metadata (nomor, waktu, durasi), metering kredit, tiket/booking, dan field
-            <em> data_collection</em> yang disetujui untuk paket Anda (Pro ke atas). Rekaman dan transkrip tidak pernah
-            ditampilkan di dashboard dan tidak dapat diunduh.
-          </li>
-          <li>
-            <strong className="text-foreground">Starter kini mencakup AI Inbox</strong> (balasan chat AI), sehingga pemrosesan
-            isi chat berlaku juga pada paket Starter sebatas menjawab pelanggan yang menghubungi bisnis Anda.
+            Field data yang dikumpulkan ditentukan oleh konfigurasi agen Anda sendiri.
           </li>
           <li>
             Penautan nomor memakai <strong className="text-foreground">Meta Embedded Signup</strong> (WhatsApp Business
-            Platform). Kredensial penautan disimpan terenkripsi di server kami dan tidak pernah ditampilkan di antarmuka.
+            Platform). Kredensial penautan disimpan terenkripsi di server instalasi ini dan tidak pernah ditampilkan di
+            antarmuka.
           </li>
           <li>
-            Kredit habis menghentikan AI (<em>ai_paused_quota</em>); pesan chat yang masuk tetap tersimpan di Inbox agar
-            dapat dibalas staf. Riwayat dan retensi lain tidak berubah dari kebijakan di bawah ini.
+            Saat batas pemakaian yang ditetapkan operator tercapai, AI berhenti (<em>ai_paused_usage_limit</em>) dan
+            pesan chat yang masuk tetap tersimpan di Inbox agar dapat dibalas staf. Riwayat dan retensi lain tidak
+            berubah dari kebijakan di bawah ini.
           </li>
         </ul>
       </section>

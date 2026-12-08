@@ -2,7 +2,6 @@
 
 import { AuthAside, AuthBrand } from '@/components/auth/auth-brand';
 import { ConsoleIllustration } from '@/components/vn/console-state';
-import { TRIAL_D24 } from '@/lib/d24';
 import { useT } from '@/lib/i18n/use-t';
 
 /**
@@ -34,9 +33,7 @@ export function StartShell({
         ariaLabel={t.auth.signup.asideLabel}
         tagline={t.auth.brand.tagline}
         headline={copy.setupTitle}
-        features={copy.setupFeatures.map(line => line
-          .replace('{days}', String(TRIAL_D24.days))
-          .replace('{credits}', String(TRIAL_D24.credits)))}
+        features={copy.setupFeatures}
         footnote={copy.setupNote}
       />
 

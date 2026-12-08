@@ -19,23 +19,18 @@ import {
   useAnalyticsSummary,
   useBusinessSettings,
   useCallsList,
-  useCredits,
   useIntegrations,
   useInboxQueue,
   useOpsState,
   usePatchBusinessSettings,
   usePersonaIdentity,
   usePersonas,
-  useQuota,
   useTickets,
   type Persona,
   type Ticket,
 } from '@/lib/queries';
-import { creditsFailure } from '@/lib/credits';
-import { CreditBanner, CreditMeter, CreditSkeleton, CreditUnavailable } from '@/components/vn/credit-meter';
 import { ConsoleSkeleton, ConsoleState } from '@/components/vn/console-state';
 import { useWaStatus } from '@/lib/use-wa-status';
-import { planPhase } from '@/lib/plan-status';
 import { apiErrorMessage } from '@/lib/i18n/errors';
 import { useT } from '@/lib/i18n/use-t';
 import { useFmt } from '@/lib/i18n/use-fmt';
@@ -125,9 +120,6 @@ export default function DashboardPage() {
   const activation = useActivation();
   const agentQ = useAgentMe();
   const callsQ = useCallsList({ limit: '4', source: 'elevenlabs' });
-  const quotaQ = useQuota();
-  const creditsQ = useCredits();
-  const credits = creditsQ.data ?? null;
   const opsQ = useOpsState();
   const settingsQ = useBusinessSettings();
   const patchSettings = usePatchBusinessSettings();
@@ -157,7 +149,6 @@ export default function DashboardPage() {
 
   const agentMe = agentQ.data;
   const analytics = analyticsQ.data;
-  const quota = quotaQ.data;
   const settings = settingsQ.data;
 
   const draft = (agentMe?.draft ?? {}) as Record<string, unknown>;
@@ -197,17 +188,13 @@ export default function DashboardPage() {
   const expired = tenantStatus === 'expired';
   const paused = settings?.agent_paused === true;
   const canPause = Boolean(published) && !expired && !suspended && typeof settings?.agent_paused === 'boolean';
-  const quotaKnown = quota != null;
-  const quotaDepleted = quotaKnown && ((quota as { cutoff?: boolean }).cutoff || Number(quota?.remaining ?? 0) <= 0);
-  const creditsPaused = credits?.paused === true;
-  const linkedWithCredits = Boolean(published) && !expired && !suspended && settings != null && !paused
-    && waStatus === 'logged_in' && quotaKnown && !quotaDepleted && !creditsPaused;
+  // A self-hosted install has no plan or credit balance to read: the channel is
+  // linked once the agent is published, the WhatsApp session is live and the
+  // operator has not paused the agent.
+  const linkedWithSettings = Boolean(published) && !expired && !suspended && settings != null && !paused
+    && waStatus === 'logged_in';
 
   const waNotConnected = waStatus === 'qr_pending' || waStatus === 'offline';
-  const isPendingTrial =
-    (planPhase(quota, quotaQ.dataUpdatedAt) === 'not_started' ||
-      ((tenantStatus === 'draft' || quota?.tenant_status === 'draft') && !quota?.trial_ends_at)) &&
-    (!credits || (credits.allocated <= 0 && credits.remaining <= 0 && credits.topupRemaining <= 0));
 
   const statusView = expired
     ? { tone: 'danger', label: v3.statusExpired }
@@ -217,10 +204,10 @@ export default function DashboardPage() {
         ? { tone: 'neutral', label: v3.pillDraft.replace('{name}', pillName) }
         : paused
           ? { tone: 'warning', label: v3.statusPaused }
-          : linkedWithCredits
+          : linkedWithSettings
             ? { tone: 'success', label: waMode === 'coexistence' ? v3.pillChatLinked : v3.pillLinked }
             : waStatus === 'logged_in'
-              ? { tone: 'neutral', label: quotaDepleted || creditsPaused ? v3.statusQuotaExhausted : v3.statusChecking }
+              ? { tone: 'neutral', label: v3.statusChecking }
               : waStatus === 'unknown' || waStatus === 'loading'
                 ? { tone: 'neutral', label: v3.statusChecking }
                 : { tone: 'warning', label: v3.pillWaiting.replace('{name}', pillName) };
@@ -265,7 +252,7 @@ export default function DashboardPage() {
   const pendingReview = automations.filter((a) => a.status === 'draft');
   const recentCalls = callsQ.data?.items ?? [];
 
-  const failedQueries = [analyticsQ, quotaQ, settingsQ].filter((q) => q.isError && q.data === undefined);
+  const failedQueries = [analyticsQ, settingsQ].filter((q) => q.isError && q.data === undefined);
 
   function setPaused(next: boolean) {
     setPauseError('');
@@ -376,9 +363,7 @@ export default function DashboardPage() {
               {paused ? v3.resume : v3.pause}
             </button>
           ) : null}
-          {expired ? (
-            <Link href="/billing" className="btn btn--primary">{v3.choosePlan}</Link>
-          ) : agentMe ? (
+          {agentMe ? (
             <Link href={primaryHref} className="btn btn--primary" data-testid="dash-primary">{primaryLabel}</Link>
           ) : null}
         </div>
@@ -423,8 +408,6 @@ export default function DashboardPage() {
           </button>
         </div>
       ) : null}
-
-      {credits && !isPendingTrial ? <CreditBanner credits={credits} onTopup={() => { window.location.href = '/billing#topup-credits'; }} /> : null}
 
       {/* Strip KPI: satu panel, empat kolom berpemisah vertikal (ledger di mobile) */}
       <section className="kpi-strip" aria-label={opsCopy.contextLine} data-testid="dash-kpi">
@@ -732,21 +715,31 @@ export default function DashboardPage() {
         </section>
 
         <div className="space-y-4">
-          <section className="panel" data-testid="dash-usage">
+          <section className="panel" id="usage" data-testid="dash-usage">
             <div className="panel-head">
               <div className="panel-head__text">
-                <h2 className="panel-title">{t.common.shell.creditRemaining}</h2>
+                <h2 className="panel-title">{v3.usageTitle}</h2>
+                <p className="panel-sub">{v3.usageSub}</p>
               </div>
-              <Link href="/billing" className="btn btn--quiet btn--sm">{v3.seeUsage}</Link>
             </div>
-            <div className="panel-pad">
-              {credits ? (
-                <CreditMeter credits={credits} pendingTrial={isPendingTrial} compact />
-              ) : creditsQ.isPending ? (
-                <CreditSkeleton />
-              ) : (
-                <CreditUnavailable reason={creditsFailure(creditsQ.error)} onRetry={() => void creditsQ.refetch()} />
-              )}
+            <div className="panel-body">
+              <div className="list-row">
+                <span className="list-row__main"><span className="text-sm">{v3.usageCalls}</span></span>
+                <span className="list-row__aside vn-tnum text-sm">{analytics ? fmt.num(Number(totals.calls ?? 0)) : '\u2014'}</span>
+              </div>
+              <div className="list-row">
+                <span className="list-row__main"><span className="text-sm">{v3.usageAnswered}</span></span>
+                <span className="list-row__aside vn-tnum text-sm">{analytics ? fmt.num(Number(totals.answered ?? 0)) : '\u2014'}</span>
+              </div>
+              <div className="list-row">
+                <span className="list-row__main"><span className="text-sm">{v3.usageAvg}</span></span>
+                <span className="list-row__aside vn-tnum text-sm">
+                  {typeof avgValue === 'number' ? opsCopy.kpiSeconds.replace('{n}', String(Math.round(avgValue))) : '\u2014'}
+                </span>
+              </div>
+              <p className="panel-foot px-1 text-xs leading-relaxed text-muted-foreground" data-testid="dash-usage-limit">
+                {v3.usageLimitNote}
+              </p>
             </div>
           </section>
 

@@ -456,32 +456,7 @@ function FullLandingPage() {
         </div>
       </section>
 
-      {/* 6 — Pricing */}
-      <section id="harga" data-demo-dock-clear className="scroll-mt-20 border-t border-border bg-card/60">
-        <div className="mx-auto max-w-6xl px-4 py-12 md:py-20">
-          <h2 className="mb-3 font-display text-2xl font-semibold tracking-tight md:text-4xl">{t.pricing.title}</h2>
-          <p className="mb-6 max-w-2xl text-sm leading-relaxed text-muted-foreground md:text-base">{t.pricing.subtitle}</p>
-          <div className="grid gap-4 md:grid-cols-3">
-            {t.pricing.tiers.slice(0, 3).map((tier) => (
-              <div key={tier.code} className="rounded-xl border border-border bg-card p-5">
-                <h3 className="font-display text-xl font-semibold tracking-tight">{tier.tier}</h3>
-                <p className="mt-1 text-sm text-muted-foreground">{tier.usage}</p>
-                <ul className="mt-3 space-y-1.5 text-sm text-muted-foreground">
-                  {tier.features.map((feature) => (
-                    <li key={feature} className="flex gap-2">
-                      <Check size={15} aria-hidden="true" className="mt-0.5 shrink-0 text-primary" />
-                      <span>{feature}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-          <p className="mt-4 text-sm text-muted-foreground">{t.pricing.anchor}</p>
-        </div>
-      </section>
-
-      {/* 7 — Trust */}
+      {/* 6 — Trust */}
       <section id="keamanan" className="mx-auto max-w-6xl px-4 py-12 md:py-20">
         <h2 className="vn-reveal mb-8 text-center font-display text-2xl font-semibold tracking-tight md:mb-10 md:text-4xl">{t.security.title}</h2>
         <div className="mx-auto grid max-w-sm gap-4 sm:max-w-none sm:grid-cols-3">

@@ -136,9 +136,17 @@ class Harness:
 
 @pytest.mark.parametrize(
     ("value", "expected"),
-    [(None, "elevenlabs"), ("", "elevenlabs"), ("bogus", "elevenlabs"), ("STANDALONE", "standalone"), (" auto ", "auto")],
+    [
+        (None, "pipeline"),
+        ("", "pipeline"),
+        ("bogus", "pipeline"),
+        ("pipeline", "pipeline"),
+        ("elevenlabs", "pipeline"),
+        ("STANDALONE", "standalone"),
+        (" auto ", "auto"),
+    ],
 )
-def test_orchestrator_mode_reads_env_and_defaults_to_elevenlabs(monkeypatch, value, expected):
+def test_orchestrator_mode_reads_env_and_defaults_to_pipeline(monkeypatch, value, expected):
     if value is None:
         monkeypatch.delenv("AGENT_ORCHESTRATOR", raising=False)
     else:
@@ -150,7 +158,7 @@ def test_auto_mode_is_standalone_only_when_llm_is_configured(monkeypatch):
     monkeypatch.setenv("AGENT_ORCHESTRATOR", "auto")
     assert orch.standalone_active(_registry()) is False
     assert orch.standalone_active(_registry(llm=StubLLMProvider())) is True
-    monkeypatch.setenv("AGENT_ORCHESTRATOR", "elevenlabs")
+    monkeypatch.setenv("AGENT_ORCHESTRATOR", "pipeline")
     assert orch.standalone_active(_registry(llm=StubLLMProvider())) is False
 
 
@@ -158,7 +166,7 @@ def test_audio_is_handled_only_with_standalone_mode_and_stt(monkeypatch):
     monkeypatch.setenv("AGENT_ORCHESTRATOR", "standalone")
     assert orch.orchestrator_handles_audio(_registry(llm=StubLLMProvider())) is False
     assert orch.orchestrator_handles_audio(_registry(stt=StubSTTProvider())) is True
-    monkeypatch.setenv("AGENT_ORCHESTRATOR", "elevenlabs")
+    monkeypatch.setenv("AGENT_ORCHESTRATOR", "pipeline")
     assert orch.orchestrator_handles_audio(_registry(stt=StubSTTProvider())) is False
 
 
@@ -523,4 +531,3 @@ def test_completed_capture_is_not_replayed_after_staff_hand_back():
     assert harness.tool_calls == [] and getattr(result, "handoff_reason", None) is None
     # Model tetap melihat riwayat sebelum hand-back sebagai konteks.
     assert any(m.content == "Sudah kami konfirmasi ya." for m in llm.requests[0].messages)
-

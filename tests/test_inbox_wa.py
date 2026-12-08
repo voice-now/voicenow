@@ -176,9 +176,9 @@ def test_handoff_sets_human_mode(monkeypatch):
         lambda tenant, conversation, mode, **kwargs: calls.append({"mode": mode, **kwargs})
         or {"mode": mode, "generation": 1},
     )
-    inbox_wa.handoff(TENANT, "628111", "ai_paused_quota")
+    inbox_wa.handoff(TENANT, "628111", "ai_paused_usage_limit")
     assert calls[0]["mode"] == "human"
-    assert calls[0]["reason"] == "ai_paused_quota"
+    assert calls[0]["reason"] == "ai_paused_usage_limit"
 
 
 def test_set_ai_disabled_updates_flag(monkeypatch):

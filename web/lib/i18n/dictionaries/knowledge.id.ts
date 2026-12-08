@@ -22,10 +22,8 @@ export type KnowledgeDict = {
     emptyBody: string;
     failedHint: string;
     deleteLabel: string;
-    /** D-24 — batas dokumen/URL per paket (Starter 5 · Pro 20 · Bisnis lanjutan). */
-    limit: string;
-    limitAdvanced: string;
-    limitReached: string;
+    /** Jumlah dokumen/URL aktif; operator tidak menjual batas ini sebagai paket. */
+    count: string;
   };
   status: { processing: string; ready: string; failed: string };
   /** Key = nilai source_type backend (rag_documents). */
@@ -92,9 +90,7 @@ export const knowledgeId: KnowledgeDict = {
     emptyBody: 'Tambahkan menu, daftar harga, atau aturan layanan agar agen bisa menjawab pertanyaan pelanggan.',
     failedHint: 'Agen belum bisa memakai isinya. Hapus, lalu tambahkan lagi bila perlu.',
     deleteLabel: 'Hapus {title}',
-    limit: '{used} dari {limit} dokumen/URL untuk paket Anda.',
-    limitAdvanced: '{used} dokumen/URL. Paket Bisnis memakai knowledge base lanjutan tanpa batas angka ini.',
-    limitReached: 'Batas dokumen paket Anda tercapai. Hapus dokumen lama atau naik paket untuk menambah.',
+    count: '{used} dokumen/URL aktif. Agen memakai semuanya saat menjawab.',
   },
   status: { processing: 'Diproses', ready: 'Siap', failed: 'Gagal' },
   source: { file: 'File', url: 'Tautan', paste: 'Teks' },

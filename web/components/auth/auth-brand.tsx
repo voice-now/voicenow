@@ -5,7 +5,6 @@ import { Logo } from '@/components/brand/logo';
 import { Button } from '@/components/ui/button';
 import { getSupabase } from '@/lib/supabase';
 import { useT } from '@/lib/i18n/use-t';
-import { invoiceReturnPath } from '@/lib/checkout';
 
 function GoogleMark() {
   return (
@@ -41,7 +40,8 @@ export function AuthAside({
   tagline: string;
   headline: string;
   features: string[];
-  footnote: string;
+  /** Optional: a self-hosted signup promises no trial, so no footnote is required. */
+  footnote?: string;
 }) {
   return (
     <aside
@@ -77,7 +77,7 @@ export function AuthAside({
         </ul>}
       </div>
 
-      <p className="relative text-xs leading-relaxed text-white/70">{footnote}</p>
+      {footnote ? <p className="relative text-xs leading-relaxed text-white/70">{footnote}</p> : null}
     </aside>
   );
 }
@@ -95,7 +95,7 @@ export function AuthSocialButtons({ mode, disabled = false }: { mode: 'login' | 
     setErr('');
     setLoading(true);
     try {
-      const redirectTo = `${window.location.origin}${invoiceReturnPath('/auth/callback')}`;
+      const redirectTo = `${window.location.origin}/auth/callback`;
       const { error } = await getSupabase().auth.signInWithOAuth({
         provider: 'google',
         options: { redirectTo },

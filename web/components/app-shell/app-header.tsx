@@ -41,9 +41,7 @@ export function AppHeader({
   const navKey = navKeyForPath(pathname);
   const detail = pathname.startsWith('/calls/') && pathname !== '/calls'
     ? t.common.nav.pages.callsDetail
-    : pathname.startsWith('/billing/invoice/')
-      ? t.common.nav.items.billing
-      : null;
+    : null;
   const title = offNav[pathname] ?? detail ?? (navKey ? t.common.nav.items[navKey] : t.common.nav.fallback);
 
   return (

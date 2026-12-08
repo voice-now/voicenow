@@ -94,7 +94,6 @@ export type OnboardingDict = {
   };
   /** Milik shell wizard: dipakai lebih dari satu step (tombol + error bersama). */
   nav: { saveNext: string; tenantNotFound: string; logout: string; loggingOut: string; logoutFailed: string };
-  paymentReturn: { title: string; checking: string; pending: string; paid: string; expired: string; failed: string; denied: string; note: string; retry: string; continue: string; support: string };
   business: {
     nameLabel: string;
     namePlaceholder: string;
@@ -252,26 +251,16 @@ export type OnboardingDict = {
     todayLabel: string;
     todayValue: string;
     /** Jam trial mulai saat nomor WhatsApp tersambung lewat Meta; tidak ada tagihan otomatis. */
-    trialNote: string;
-    trialDetailToggle: string;
     /** Tautan sekunder halus ke /billing (bukan pemilih paket). */
-    seePlans: string;
     submit: string;
     submitting: string;
     toDashboard: string;
     /** key = kode kegagalan (status HTTP / pola detail backend), bukan teks mentah. */
     error: {
       activation: string;
-      amountMismatch: string;
       sessionExpired: string;
-      invalidPlan: string;
-      queueFull: string;
       /** {pos} */
-      queueFullPos: string;
-      dockerFailed: string;
-      dockerRetry: string;
       slugInvalid: string;
-      paymentFailed: string;
       publishFailed: string;
       tenantMissing: string;
       /** FU01-A: server menolak publish — consent tak sah untuk versi berlaku (langkah 5). */
@@ -388,8 +377,8 @@ export const onboardingId: OnboardingDict = {
   },
   start: {
     setupTitle: 'Panggilan pelanggan, selalu ada yang menjawab.',
-    setupFeatures: ['Uji coba {days} hari dengan {credits} kredit', 'Tanpa kartu kredit', 'Tanpa tagihan otomatis'],
-    setupNote: 'Uji coba dimulai saat Anda menghubungkan nomor WhatsApp bisnis yang memenuhi syarat.',
+    setupFeatures: ['Self-hosted, kunci API milik Anda sendiri', 'Lisensi Apache-2.0, tanpa vendor lock-in', 'Berjalan di infrastruktur Anda'],
+    setupNote: 'Akses dibuat di instalasi Anda sendiri; tanpa kartu dan tanpa tagihan.',
     loadingDraft: 'Memuat pengaturan Anda…',
     draftUnavailable: 'Pengaturan Anda belum dapat dimuat.',
     draftMissing: 'Isi informasi bisnis untuk melanjutkan.',
@@ -465,19 +454,6 @@ export const onboardingId: OnboardingDict = {
     logout: 'Keluar',
     loggingOut: 'Keluar…',
     logoutFailed: 'Gagal keluar. Periksa koneksi lalu coba lagi. Draft yang sudah disimpan tetap tersedia.',
-  },
-  paymentReturn: {
-    title: 'Status pembayaran',
-    checking: 'Memeriksa pembayaran…',
-    pending: 'Pembayaran belum terkonfirmasi. Batas waktu pada halaman pembayaran belum tentu berarti tagihan kedaluwarsa. Periksa lagi jika Anda sudah membayar.',
-    paid: 'Pembayaran terverifikasi. Anda dapat melanjutkan pengaturan agen.',
-    expired: 'Tagihan sudah kedaluwarsa. Jangan membayar tagihan ini. Jika dana sudah terpotong, hubungi bantuan dengan bukti pembayaran.',
-    failed: 'Status pembayaran belum dapat diperiksa. Periksa koneksi lalu coba lagi. Jangan membayar ulang sebelum statusnya jelas.',
-    denied: 'Tagihan tidak tersedia untuk akun ini atau sesi Anda berakhir. Masuk dengan akun yang membuat tagihan, lalu buka kembali tautan tagihan.',
-    note: 'Pemeriksaan ini tidak membuat tagihan baru. Pengaturan, persetujuan, dan koneksi WhatsApp tetap perlu diselesaikan.',
-    retry: 'Periksa lagi',
-    continue: 'Lanjutkan pengaturan',
-    support: 'Bantuan pembayaran (tab baru)',
   },
   business: {
     nameLabel: 'Nama bisnis',
@@ -646,23 +622,13 @@ export const onboardingId: OnboardingDict = {
     sub: 'Setelah terbit, Anda menghubungkan nomor lewat pendaftaran resmi Meta.',
     todayLabel: 'Hari ini',
     todayValue: 'Rp 0 · trial 7 hari · 300 kredit',
-    trialNote: 'Mulai saat WhatsApp tersambung. Tanpa tagihan otomatis.',
-    trialDetailToggle: 'Detail trial',
-    seePlans: 'Sudah yakin? Lihat paket',
     submit: 'Setuju & terbitkan agen',
     submitting: 'Menerbitkan…',
     toDashboard: 'Buka dashboard agen',
     error: {
       activation: 'Gagal aktivasi, hubungi support',
-      amountMismatch: 'nominal tidak sesuai paket',
       sessionExpired: 'Sesi habis, silakan login kembali',
-      invalidPlan: 'paket tidak valid',
-      queueFull: 'Antrian penuh',
-      queueFullPos: 'Antrian penuh (max 3), posisi #{pos}, coba lagi 2 jam',
-      dockerFailed: 'Docker gagal',
-      dockerRetry: 'Docker gagal, coba lagi',
       slugInvalid: 'slug tidak valid',
-      paymentFailed: 'Pembayaran gagal, coba lagi',
       publishFailed: 'Publish gagal, coba lagi',
       tenantMissing: 'Tenant tidak ditemukan — ulangi dari langkah 2',
       consentStale: 'Ketentuan diperbarui atau persetujuan Anda belum tercatat. Baca ulang ketentuan di atas, lalu setujui lagi — agen belum diterbitkan.',
