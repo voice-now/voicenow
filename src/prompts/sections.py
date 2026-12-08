@@ -11,23 +11,24 @@ from src.prompts.context_blocks import context_block
 from src.prompts.intent_router import select_sections
 from src.prompts.templates import (
     ADDRESS_REGISTERS,
-    ANGKA_RULES,
-    ANGKA_RULES_S2S,
-    ATURAN_TOOL_S2S,
-    CONTOH_DIALOG,
-    CONTOH_DIALOG_S2S,
-    MARKUP_RULES,
-    PERSONA_TEMPLATE,
     PERSONALITY_BLOCKS,
-    STAFF_PERSONA_S2S,
     agent_name_for_voice,
+    angka_rules,
+    angka_rules_s2s,
+    aturan_tool_s2s,
     bahasa_rules,
     bicara_rules,
+    contoh_dialog,
+    contoh_dialog_s2s,
     konfirmasi_rules,
+    markup_rules,
+    normalize_locale,
     panduan_suara_s2s,
     personality_block,
+    persona_template,
     situasi_mini_s2s,
     situasi_rules,
+    staff_persona_s2s,
 )
 
 # tools module is created in Task 3. Until then, _build_tools_section raises on
@@ -51,7 +52,12 @@ def agent_name_s2s(name: str | None, business_name: str | None = None) -> str:
     return agent_name_for_voice(name, business_name)
 
 
-def _render_persona(personality_override: str | None = None, mode: str = "legacy", agent_name: str | None = None) -> str:
+def _render_persona(
+    personality_override: str | None = None,
+    mode: str = "legacy",
+    agent_name: str | None = None,
+    locale: str = "en",
+) -> str:
     """B2B-07: identitas bisnis datang dari knowledge.yaml `identity`, bukan
     hardcode Python. DEFAULT_PERSONA hanya fallback untuk key yang tak ada.
 
@@ -69,7 +75,6 @@ def _render_persona(personality_override: str | None = None, mode: str = "legacy
     yang diucapkan cocok dengan suara. Legacy byte-identik.
     """
     import os
-
     from src.prompts.knowledge import identity
 
     ident = dict(identity())
@@ -78,16 +83,20 @@ def _render_persona(personality_override: str | None = None, mode: str = "legacy
     explicit_name = agent_name.strip() if isinstance(agent_name, str) else ""
     if explicit_name:
         merged["agent_name"] = explicit_name
+    loc = normalize_locale(locale)
     if mode == "s2s":
         merged["agent_name"] = agent_name_s2s(explicit_name or ident.get("agent_name"), merged["business_name"])
         # §6.4 "buang aturan TTS/tanda seru": blok personality KB (Sapaan/nada +
         # aturan tanda baca untuk TTS legacy) dilewati — perilaku suara diatur
         # panduan suara §6.1 + register di dalamnya. `tone` eksplisit dari admin
         # (jalur demo) tetap ditambahkan build_system_prompt di luar sini.
-        return STAFF_PERSONA_S2S.format(**merged)
+        return staff_persona_s2s(loc).format(**merged)
     vertical = os.environ.get("TENANT_VERTICAL")
     base: str | None = None
     if vertical:
+        # TODO(en): `prompt_layer.persona_template` comes from data/profiles/*.yaml
+        # (Indonesian content, tenant-editable). It is data, not template code, so
+        # the English prompt still uses the stored Indonesian persona for verticals.
         try:
             import re as _re
 
@@ -102,17 +111,18 @@ def _render_persona(personality_override: str | None = None, mode: str = "legacy
         except Exception:
             pass
     if base is None:
-        base = PERSONA_TEMPLATE.format(**merged)
+        base = persona_template(loc).format(**merged)
     personality = (
         personality_override
         if personality_override is not None
         else ident.get("personality")
     )
     if isinstance(personality, str) and personality in PERSONALITY_BLOCKS:
-        base = base + "\n" + personality_block(personality, _kb_address())
+        base = base + "\n" + personality_block(personality, _kb_address(), locale=loc)
     about = str(ident.get("description") or "").strip()
     if about:
-        base = base + f"\nTentang bisnis: {about}"
+        head = "About the business: " if loc == "en" else "Tentang bisnis: "
+        base = base + f"\n{head}{about}"
     return base
 
 
@@ -131,6 +141,9 @@ def _render_goal(mode: str = "legacy") -> str | None:
     permintaan + detail inti + batasan) — `output_id` yang panjang dilewati
     karena isinya berulang di rules; legacy tetap byte-identik.
     """
+    # TODO(en): `call_goal.output_id`/`rules_id` are Indonesian data from
+    # data/profiles/*.yaml; translating them is a content change, not a template
+    # change, so both locales render the stored text as-is.
     import os
 
     try:
@@ -185,7 +198,7 @@ def _kb_address() -> str:
     return "profesional"
 
 
-def _render_bicara(mode: str = "legacy") -> str:
+def _render_bicara(mode: str = "legacy", locale: str = "en") -> str:
     """NAT-06: BICARA_RULES + verbosity hint dari KB identity.verbosity.
     VP-04: + MARKUP_RULES (markup TTS aman) disambung di ekor section —
     ATURAN_BICARA ALWAYS_ON sehingga selalu ter-render untuk semua intent,
@@ -199,33 +212,43 @@ def _render_bicara(mode: str = "legacy") -> str:
     ATURAN_BICARA legacy; aturan "DILARANG kalimat penunda" legacy diganti
     aturan ack §6.5 di section TOOL. ISSUE-03: verbosity KB ikut dirender di
     S2S (dulu early-return membuat setting seimbang mati untuk S2S)."""
+    loc = normalize_locale(locale)
     if mode == "s2s":
         try:
             verb = knowledge.load_yaml().get("identity", {}).get("verbosity")
         except Exception:
             verb = None
-        return panduan_suara_s2s(_kb_address(), verbosity=verb) + "\n" + situasi_mini_s2s(_kb_address())
+        return (panduan_suara_s2s(_kb_address(), verbosity=verb, locale=loc)
+                + "\n" + situasi_mini_s2s(_kb_address(), locale=loc))
     from src.prompts.tts import tts_markup_allowed
 
     # NR-08: aturan sound-tag hanya untuk TTS yang memutarnya (MiniMax speech-2.8).
     _markup = tts_markup_allowed()
-    base = bicara_rules(_kb_address(), markup=_markup, mode=mode)
+    base = bicara_rules(_kb_address(), markup=_markup, mode=mode, locale=loc)
     try:
         from src.prompts.knowledge import load_yaml as _load
         kb = _load()
         verb = kb.get("identity", {}).get("verbosity")
-        if verb == "ringkas":
-            base += "\n- VERBOSITAS ringkas: langsung, padat, tanpa basa-basi, 1–3 kalimat."
-        elif verb == "hangat":
-            base += "\n- VERBOSITAS hangat: lebih bercerita, boleh 2 kalimat untuk pembuka/penutup, tetap 1–3 kalimat."
-        elif verb == "seimbang":
-            base += "\n- VERBOSITAS seimbang: mengalir natural, hangat tapi tidak bertele-tele, 1–3 kalimat."
+        _verbosity_notes = {
+            "id": {
+                "ringkas": "\n- VERBOSITAS ringkas: langsung, padat, tanpa basa-basi, 1–3 kalimat.",
+                "hangat": "\n- VERBOSITAS hangat: lebih bercerita, boleh 2 kalimat untuk pembuka/penutup, tetap 1–3 kalimat.",
+                "seimbang": "\n- VERBOSITAS seimbang: mengalir natural, hangat tapi tidak bertele-tele, 1–3 kalimat.",
+            },
+            "en": {
+                "ringkas": "\n- VERBOSITY concise: direct, dense, no small talk, 1–3 sentences.",
+                "hangat": "\n- VERBOSITY warm: a little more story, 2 sentences are fine for the opening/closing, still 1–3 sentences.",
+                "seimbang": "\n- VERBOSITY balanced: natural flow, warm but not long-winded, 1–3 sentences.",
+            },
+        }
+        if isinstance(verb, str) and verb in _verbosity_notes[loc]:
+            base += _verbosity_notes[loc][verb]
     except Exception:
         pass
-    return base + "\n" + MARKUP_RULES if _markup else base
+    return base + "\n" + markup_rules(loc) if _markup else base
 
 
-def render_contoh_dialog(exemplars: dict | None, mode: str = "legacy") -> str | None:
+def render_contoh_dialog(exemplars: dict | None, mode: str = "legacy", locale: str = "en") -> str | None:
     """Blok CONTOH_DIALOG dari exemplars id/en — SATU sumber render untuk jalur
     KB/container (`_render_contoh_dialog`) dan jalur tenant in-process
     (`build_tenant_system_prompt`). None bila tidak ada isi.
@@ -237,6 +260,7 @@ def render_contoh_dialog(exemplars: dict | None, mode: str = "legacy") -> str | 
     bahasa Indonesia bila ada (aturan bahasa per giliran sudah menangani EN),
     sehingga blok contoh tidak memakan anggaran `in_text` dua kali.
     """
+    loc = normalize_locale(locale)
     if not isinstance(exemplars, dict):
         return None
     id_text = str(exemplars.get("id") or "").strip()
@@ -253,27 +277,41 @@ def render_contoh_dialog(exemplars: dict | None, mode: str = "legacy") -> str | 
         # kalimat penjelas panjang dilewati (anggaran `in_text`; HUM-08R
         # dipadatkan lagi — kontrak sama).
         parts = [
+            "EXAMPLE (FICTIONAL — copy the style; [tool: ...] must go through a tool call)."
+            if loc == "en" else
             "CONTOH (FIKTIF — tiru gaya; [tool: ...] wajib lewat tool call).",
         ]
     else:
-        parts = [
-            (
-                "CONTOH GAYA MENJAWAB (per-tenant, tiru gayanya). Contoh ini FIKTIF: nama, harga, dan isi "
-                "di dalamnya BUKAN fakta bisnis ini — fakta hanya dari INFO bisnis/hasil tool."
-            ),
-            (
-                "PENTING: baris [tool: ...] adalah aksi yang WAJIB lewat tool call; jangan mengklaim "
-                "permintaan sudah dicatat sebelum hasil tool ada."
-            ),
-        ]
+        if loc == "en":
+            parts = [
+                (
+                    "ANSWER STYLE EXAMPLE (per-tenant, copy the style). This example is FICTIONAL: names, prices "
+                    "and the content inside are NOT facts about this business — facts come only from the business INFO/tool results."
+                ),
+                (
+                    "IMPORTANT: a [tool: ...] line is an action that MUST go through a tool call; do not claim "
+                    "the request is recorded before the tool result exists."
+                ),
+            ]
+        else:
+            parts = [
+                (
+                    "CONTOH GAYA MENJAWAB (per-tenant, tiru gayanya). Contoh ini FIKTIF: nama, harga, dan isi "
+                    "di dalamnya BUKAN fakta bisnis ini — fakta hanya dari INFO bisnis/hasil tool."
+                ),
+                (
+                    "PENTING: baris [tool: ...] adalah aksi yang WAJIB lewat tool call; jangan mengklaim "
+                    "permintaan sudah dicatat sebelum hasil tool ada."
+                ),
+            ]
     if id_text:
-        parts.append("\nBahasa Indonesia:\n" + id_text)
+        parts.append(("\nIndonesian:\n" if loc == "en" else "\nBahasa Indonesia:\n") + id_text)
     if en_text:
         parts.append("\nEnglish:\n" + en_text)
     return "\n".join(parts)
 
 
-def _render_contoh_dialog(mode: str = "legacy") -> str:
+def _render_contoh_dialog(mode: str = "legacy", locale: str = "en") -> str:
     """NAT-06: per-tenant exemplar — baca exemplars.id/en dari KB jika ada, fallback ke CONTOH_DIALOG global.
 
     HUM-06: varian S2S memakai satu contoh (ID) — §6.4 "1–2 contoh dialog" dan
@@ -285,13 +323,14 @@ def _render_contoh_dialog(mode: str = "legacy") -> str:
     pemilik) — contoh tenant tidak pernah dijatuhkan ke fallback global; global
     yang dilewati punya alasan terstruktur.
     """
+    loc = normalize_locale(locale)
     try:
         from src.prompts.composition import compose_contoh_dialog
         from src.prompts.knowledge import load_yaml as _load
 
         kb = _load()
-        tenant_block = render_contoh_dialog(kb.get("exemplars"), mode=mode)
-        global_block = CONTOH_DIALOG_S2S if mode == "s2s" else None
+        tenant_block = render_contoh_dialog(kb.get("exemplars"), mode=mode, locale=loc)
+        global_block = contoh_dialog_s2s(loc) if mode == "s2s" else None
         text, decisions = compose_contoh_dialog(
             tenant_block, global_block, global_mandatory=(mode == "s2s"),
         )
@@ -310,8 +349,8 @@ def _render_contoh_dialog(mode: str = "legacy") -> str:
     except Exception:
         pass
     if mode == "s2s":
-        return CONTOH_DIALOG_S2S
-    return CONTOH_DIALOG
+        return contoh_dialog_s2s(loc)
+    return contoh_dialog(loc)
 
 
 _BICARA_FN: Callable[[], str] = _render_bicara
@@ -319,7 +358,7 @@ _BAHASA_FN: Callable[[], str] = lambda: bahasa_rules()  # varian legacy (default
 _SITUASI_FN: Callable[[], str] = lambda: situasi_rules(_kb_address())
 _CONTOH_DIALOG_FN: Callable[[], str] = _render_contoh_dialog
 _KONFIRMASI_FN: Callable[[], str] = lambda: konfirmasi_rules(_kb_address())
-_ANGKA_FN: Callable[[], str] = lambda: ANGKA_RULES
+_ANGKA_FN: Callable[[], str] = lambda: angka_rules()
 
 
 def _render_info_inti() -> str:
@@ -328,24 +367,26 @@ def _render_info_inti() -> str:
     return knowledge.render_info_inti()
 
 
-def _render_angka(mode: str = "legacy") -> str:
+def _render_angka(mode: str = "legacy", locale: str = "en") -> str:
     """HUM-06: angka ringkas varian S2S; legacy tetap ANGKA_RULES penuh."""
-    return ANGKA_RULES_S2S if mode == "s2s" else ANGKA_RULES
+    loc = normalize_locale(locale)
+    return angka_rules_s2s(loc) if mode == "s2s" else angka_rules(loc)
 
 
-_MODE_SECTIONS: dict[str, Callable[[str], str]] = {
+_MODE_SECTIONS: dict[str, Callable[[str, str], str]] = {
     # PERSONA: cabang persona_override/tone di build_system_prompt menang; di
     # luar itu varian S2S memakai bentuk staf + nama selaras suara (§6.1/§6.4).
-    "PERSONA": lambda mode: _render_persona(mode=mode),
-    "TUJUAN_PANGGILAN": _render_goal,
+    "PERSONA": lambda mode, locale: _render_persona(mode=mode, locale=locale),
+    "TUJUAN_PANGGILAN": lambda mode, locale: _render_goal(mode),
     "ATURAN_BICARA": _render_bicara,
-    "BAHASA": bahasa_rules,
-    "KONFIRMASI": lambda mode: konfirmasi_rules(_kb_address(), mode=mode),
+    "BAHASA": lambda mode, locale: bahasa_rules(mode, locale=locale),
+    "SITUASI": lambda mode, locale: situasi_rules(_kb_address(), locale=locale),
+    "KONFIRMASI": lambda mode, locale: konfirmasi_rules(_kb_address(), mode=mode, locale=locale),
     "ANGKA": _render_angka,
     "CONTOH_DIALOG": _render_contoh_dialog,
     # TOOL: cabang `_tools is not None` di build_system_prompt menangani
     # allowed_tools; lambda ini = render TOOL tanpa filter (mode-aware).
-    "TOOL": lambda mode: _build_tools_section(mode=mode),
+    "TOOL": lambda mode, locale: _build_tools_section(mode=mode, locale=locale),
 }
 
 # B2B-03: time-context. Per-call render — dipanggil ulang setiap
@@ -355,6 +396,11 @@ _ID_HARI = {0: "Senin", 1: "Selasa", 2: "Rabu", 3: "Kamis",
 _ID_BULAN = {1: "Januari", 2: "Februari", 3: "Maret", 4: "April", 5: "Mei",
              6: "Juni", 7: "Juli", 8: "Agustus", 9: "September",
              10: "Oktober", 11: "November", 12: "Desember"}
+_EN_HARI = {0: "Monday", 1: "Tuesday", 2: "Wednesday", 3: "Thursday",
+            4: "Friday", 5: "Saturday", 6: "Sunday"}
+_EN_BULAN = {1: "January", 2: "February", 3: "March", 4: "April", 5: "May",
+             6: "June", 7: "July", 8: "August", 9: "September",
+             10: "October", 11: "November", 12: "December"}
 
 
 def _now(tz):
@@ -366,12 +412,22 @@ def _now(tz):
 _WAKTU_FN: Callable[[], str] = lambda: _render_waktu()
 
 
-def _render_waktu() -> str:
+def _render_waktu(locale: str = "en") -> str:
     from zoneinfo import ZoneInfo
     import os
     # label = tz.key mentah, bukan "WITA" — benar otomatis saat AGENT_TZ override.
     tz = ZoneInfo(os.environ.get("AGENT_TZ", "Asia/Makassar"))
     now = _now(tz)
+    if normalize_locale(locale) == "en":
+        hari = _EN_HARI[now.weekday()]
+        bulan = _EN_BULAN[now.month]
+        return (
+            "CURRENT TIME\n"
+            f"- Right now it is {hari}, {now.day} {bulan} {now.year}, "
+            f"{now.hour:02d}.{now.minute:02d} ({tz.key}).\n"
+            "- Use this as the reference for 'today', 'tomorrow', 'this weekend', directly, "
+            "without asking the caller to repeat a date that is already clear."
+        )
     hari = _ID_HARI[now.weekday()]
     bulan = _ID_BULAN[now.month]
     return (
@@ -394,7 +450,7 @@ def _tz_wib_label(tz, cur) -> str:
         return tz.key
 
 
-def _render_tanggal_s2s(now=None) -> str:
+def _render_tanggal_s2s(now=None, locale: str = "en") -> str:
     from datetime import datetime, timedelta
     from zoneinfo import ZoneInfo
     tz = ZoneInfo(os.environ.get("AGENT_TZ", "Asia/Makassar"))
@@ -408,6 +464,9 @@ def _render_tanggal_s2s(now=None) -> str:
     besok = cur + timedelta(days=1)
     from src.prompts.tts import time_words_id
 
+    # TODO(en): the clock time and the day/month words stay Indonesian
+    # (`tts.time_words_id` is also the S2S ticketing contract — "jam tiga
+    # sore"), so both locales render the same date/time value for now.
     # WA-TIME (3 Nov): jam saat ini ikut — dulu hanya tanggal sehingga "apakah
     # buka sekarang?" (01.18 WITA) dijawab tanpa acuan jam.
     return (
@@ -417,7 +476,7 @@ def _render_tanggal_s2s(now=None) -> str:
     )
 
 
-def render_s2s_now_line() -> str:
+def render_s2s_now_line(locale: str = "en") -> str:
     """Baris waktu segar untuk digest rotasi S2S (WA-TIME): dipanggil ulang
     tiap giliran/rotasi supaya konteks jam tidak basi di panggilan panjang."""
     from zoneinfo import ZoneInfo
@@ -425,6 +484,7 @@ def render_s2s_now_line() -> str:
     cur = _now(tz)
     from src.prompts.tts import time_words_id
 
+    # TODO(en): same Indonesian clock words as `_render_tanggal_s2s`.
     return (
         f"Waktu sekarang: {_ID_HARI[cur.weekday()]}, "
         f"pukul {time_words_id(cur.hour, cur.minute)} ({_tz_wib_label(tz, cur)})."
@@ -436,7 +496,7 @@ _POLICIES_FN: Callable[[], str] = lambda: knowledge.render_section("policies")
 _FAQ_FN: Callable[[], str] = lambda: knowledge.render_section("faq")
 
 
-def _build_tools_section(allowed: list[str] | None = None, mode: str = "legacy") -> str:
+def _build_tools_section(allowed: list[str] | None = None, mode: str = "legacy", locale: str = "en") -> str:
     """Build the tool-hints section from TOOLS_SCHEMA. Imported lazily so that
     importing prompts.sections does not require tools.py to exist yet.
 
@@ -456,11 +516,23 @@ def _build_tools_section(allowed: list[str] | None = None, mode: str = "legacy")
     nama tool — deskripsi panjangnya sudah ikut di skema tool yang dikirim ke
     sesi omni, jadi tidak diulang di prompt (anggaran `in_text`).
     """
-    from src.tools import TOOLS_SCHEMA, TENANT_TOOL_NAMES, tools_schema_for_names  # local import to allow late binding
+    from src.tools import (  # local import to allow late binding
+        TENANT_TOOL_NAMES,
+        TOOL_DESC_EN,
+        TOOLS_SCHEMA,
+        tools_schema_for_names,
+    )
+    loc = normalize_locale(locale)
     if isinstance(allowed, list):
         _allowed = {n for n in allowed if isinstance(n, str) and n.strip()}
         entries = [t for t in TOOLS_SCHEMA if t["function"]["name"] in _allowed]
         if not entries:
+            if loc == "en":
+                return (
+                    "There are no active tools for this call. Answer from the existing "
+                    "knowledge; if the caller needs an action beyond your abilities, offer "
+                    "a handoff to staff."
+                )
             return (
                 "Tidak ada tool aktif untuk panggilan ini. Jawab dari pengetahuan "
                 "yang ada; bila caller butuh aksi di luar kemampuanmu, tawarkan "
@@ -478,20 +550,37 @@ def _build_tools_section(allowed: list[str] | None = None, mode: str = "legacy")
             entries = tools_schema_for_names(list(TENANT_TOOL_NAMES))
     if mode == "s2s":
         names = ", ".join(t["function"]["name"] for t in entries)
-        return ATURAN_TOOL_S2S + f"\nTool aktif: {names}."
-    lines = ["Kamu punya akses ke tool berikut. Panggil saat caller butuh aksi:", ""]
+        tail = f"\nActive tools: {names}." if loc == "en" else f"\nTool aktif: {names}."
+        return aturan_tool_s2s(loc) + tail
+    lines = [
+        "You have access to the following tools. Call one when the caller needs an action:"
+        if loc == "en" else
+        "Kamu punya akses ke tool berikut. Panggil saat caller butuh aksi:",
+        "",
+    ]
     if any(t["function"]["name"] == "navigate_browser" for t in entries):
         # DEMO-FIX-404: panduan slug use-case yang valid — cegah agent mengarang
         # slug (kasus /use-case/scafe → 404). Slug = sumber tunggal situs marketing.
         # Jalur tenant tak pernah sampai sini (schema tenant = 3 tool catat).
-        lines += ["Slug use-case yang valid (JANGAN menyebut slug lain): "
-                  "hospitality (hotel/villa/homestay), restoran (restoran & kafe), "
-                  "klinik (klinik & spa), retail (retail & toko), properti, logistik. "
-                  "Contoh benar: /use-case/restoran untuk restoran & kafe.",
-                  ""]
+        if loc == "en":
+            lines += ["Valid use-case slugs (do NOT mention any other slug): "
+                      "hospitality (hotel/villa/homestay), restoran (restaurants & cafes), "
+                      "klinik (clinics & spas), retail (retail & shops), properti (property), "
+                      "logistik (logistics). "
+                      "Correct example: /use-case/restoran for restaurants & cafes.",
+                      ""]
+        else:
+            lines += ["Slug use-case yang valid (JANGAN menyebut slug lain): "
+                      "hospitality (hotel/villa/homestay), restoran (restoran & kafe), "
+                      "klinik (klinik & spa), retail (retail & toko), properti, logistik. "
+                      "Contoh benar: /use-case/restoran untuk restoran & kafe.",
+                      ""]
     for t in entries:
         fn = t["function"]
-        lines.append(f"- {fn['name']}: {fn['description']}")
+        desc = fn["description"]
+        if loc == "en":
+            desc = TOOL_DESC_EN.get(fn["name"]) or desc
+        lines.append(f"- {fn['name']}: {desc}")
     return "\n".join(lines)
 
 
@@ -561,12 +650,16 @@ def selected_section_names(intent: str = "default") -> list[str]:
 
 
 
-def render_objections(data: dict) -> str:
+def render_objections(data: dict, locale: str = "en") -> str:
     """DEMO-V2: KB `objections` (q/a) → baris "- keraguan: jawaban". Kosong → "" (dilewati)."""
     rows = [o for o in (data.get("objections") or []) if isinstance(o, dict) and o.get("q") and o.get("a")]
     if not rows:
         return ""
-    head = "Jawab keraguan umum ini langsung, satu sampai dua kalimat, lalu kembali ke alur:"
+    head = (
+        "Answer these common objections directly, in one or two sentences, then return to the flow:"
+        if normalize_locale(locale) == "en" else
+        "Jawab keraguan umum ini langsung, satu sampai dua kalimat, lalu kembali ke alur:"
+    )
     return head + "\n" + "\n".join(f"- {str(o['q']).strip()}: {str(o['a']).strip()}" for o in rows)
 
 
@@ -666,11 +759,12 @@ def build_system_prompt(
     tone: str | None = None,
     allowed_tools: list[str] | None = None,
     demo_context: str | None = None,
-    demo_locale: str = "en",
+    demo_locale: str | None = None,
     agent_name: str | None = None,
     mode: str = "legacy",
     call_id: str | None = None,
     demo: bool = False,
+    locale: str = "en",
 ) -> str:
     """Concatenate sections with `## NAME` headers. Order = SECTIONS order.
 
@@ -700,7 +794,13 @@ def build_system_prompt(
     PEMBAYARAN/SITUASI) tidak dirender — detailnya lewat `search_business_info`.
 
     Tanpa parameter → byte-identik dengan perilaku lama.
+
+    English-first: ``locale="en"`` (default) renders the English instruction
+    set; ``locale="id"`` renders the previous Indonesian prompt. ``demo_locale``
+    follows ``locale`` unless the caller sets it explicitly.
     """
+    loc = normalize_locale(locale)
+    demo_locale = normalize_locale(demo_locale) if demo_locale is not None else loc
     # Putusan owner 1 Nov 2026: saat prelaunch, prompt demo tetap marketing
     # normal (persona + KB tersimpan) — catatan pendaftaran halus ditambahkan
     # di akhir (lihat panggilan build di bawah), bukan prompt disclaimer lagi.
@@ -735,7 +835,9 @@ def build_system_prompt(
     _renderers = {**dict(SECTIONS), **_S2S_ONLY_SECTIONS}
     if call_id:
         # NFX-05-FIX: KONFIRMASI memakai call_id panggilan ini (pick deterministik).
-        _renderers["KONFIRMASI"] = lambda: konfirmasi_rules(_kb_address(), call_id=call_id)
+        _renderers["KONFIRMASI"] = lambda: konfirmasi_rules(
+            _kb_address(), call_id=call_id, locale=loc,
+        )
     parts = []
     from src import prompt_provenance as _prov
 
@@ -751,15 +853,18 @@ def build_system_prompt(
                 continue
             if demo and name == "INFO_INTI":
                 # Don't preload static offering prices/policies into the sales prompt.
-                content = "Bisnis: " + str(knowledge.identity().get("name") or "Voice Now")
+                _label = "Business: " if demo_locale == "en" else "Bisnis: "
+                content = _label + str(knowledge.identity().get("name") or "Voice Now")
                 description = str(knowledge.identity().get("description") or "").strip()
                 if description:
-                    content += "\nTentang produk dan manfaat: " + description
+                    _about = ("About the product and benefits: " if demo_locale == "en"
+                              else "Tentang produk dan manfaat: ")
+                    content += "\n" + _about + description
                 content += "\n" + knowledge.render_info_inti({"identity": knowledge.identity()})
             elif demo and name in {"ATURAN_BICARA", "KONFIRMASI", "TOOL", "CONTOH_DIALOG"}:
                 content = _demo_sales_section(name, demo_locale, _tools)
             elif demo and name == "JAWAB_KERAGUAN":
-                content = render_objections(knowledge.load_yaml())
+                content = render_objections(knowledge.load_yaml(), demo_locale)
             elif demo and name == "KONTEKS_PANGGILAN":
                 content = context_block(demo_context or "hero", demo_locale)
                 content += ("\nBahasa awal: English; follow the caller's language each turn." if demo_locale == "en"
@@ -771,20 +876,22 @@ def build_system_prompt(
                 content = (
                     _persona
                     if _persona is not None
-                    else _render_persona(personality_override="", mode=mode, agent_name=agent_name)
+                    else _render_persona(personality_override="", mode=mode, agent_name=agent_name, locale=loc)
                 )
                 if _tone is not None:
-                    content = content + "\n" + personality_block(_tone, _kb_address())
+                    content = content + "\n" + personality_block(_tone, _kb_address(), locale=loc)
             elif name == "PERSONA" and isinstance(agent_name, str) and agent_name.strip():
-                content = _render_persona(mode=mode, agent_name=agent_name)
+                content = _render_persona(mode=mode, agent_name=agent_name, locale=loc)
             elif name == "TOOL" and _tools is not None:
-                content = _build_tools_section(allowed=_tools, mode=mode)
+                content = _build_tools_section(allowed=_tools, mode=mode, locale=loc)
             elif name == "KONTEKS_PANGGILAN" and demo_context is not None:
                 # CTX-03: blok kaleng per enum — klien tidak pernah kirim teks.
                 content = context_block(demo_context, demo_locale)
             elif name in _MODE_SECTIONS:
                 # HUM-04/HUM-06: section yang berbeda antar varian prompt.
-                content = _MODE_SECTIONS[name](mode)
+                content = _MODE_SECTIONS[name](mode, loc)
+            elif name == "WAKTU":
+                content = _render_waktu(loc)
             else:
                 content = render()
         except Exception as e:
@@ -829,7 +936,8 @@ def build_system_prompt(
     else:
         # B2/P05 paritas NR-08: KB tanpa lokasi → " di {location}" dihilangkan
         # dan token mentah tidak pernah bocor ke prompt.
-        prompt = prompt.replace(" di {location}", "").replace("{location}", "")
+        prompt = prompt.replace(" di {location}", "")
+        prompt = prompt.replace(" in {location}", "").replace("{location}", "")
     return prompt
 
 
@@ -876,107 +984,123 @@ def _kb_business_name() -> str:
 
 if __name__ == "__main__":
     import os
-    from src.prompts.tts import tts_markup_allowed
-    from src.prompts.templates import CONTOH_DIALOG
 
-    prompt = build_system_prompt()
-    assert "FORMAT SUARA" in prompt, "TTS28-04: BICARA_RULES should contain FORMAT SUARA (varian legacy)"
-    assert "## PERSONA" in prompt, prompt[:200]
-    assert "## ATURAN_BICARA" in prompt
-    assert "## KONFIRMASI" in prompt
-    assert "## ANGKA" in prompt
-    assert "## WAKTU" in prompt
-    assert "## TOOL" in prompt
-    # NAT-01 filler-policy baru: filler diizinkan di awal, maks satu per giliran, larangan markdown tetap.
-    assert "Filler natural BOLEH" in prompt or "filler" in prompt.lower()
-    assert "maksimal SATU per giliran" in prompt or "satu per giliran" in prompt.lower()
-    assert "setelah koma tengah kalimat" in prompt
-    assert "tidak boleh menggantikan isi" in prompt.lower()
-    assert "Dilarang: markdown" in prompt
+    from src.prompts.tts import tts_markup_allowed
+    from src.prompts.templates import contoh_dialog, personality_block
+
+    # English-first: the default build is English, and locale="id" must still
+    # render the tuned Indonesian instruction set byte-for-byte.
+    prompt = build_system_prompt()                    # default = en
+    prompt_id = build_system_prompt(locale="id")      # opt-in = Indonesian
+    assert "## PERSONA" in prompt and "## PERSONA" in prompt_id, prompt[:200]
+    for _section in ("## ATURAN_BICARA", "## KONFIRMASI", "## ANGKA", "## WAKTU", "## TOOL"):
+        assert _section in prompt, _section
+        assert _section in prompt_id, _section
+    assert "## BAHASA" in prompt and "## BAHASA" in prompt_id, "BAHASA section must be present"
+
+    # --- English default ---------------------------------------------------
+    assert "SPEAK RULES" in prompt, "default prompt must be English"
+    assert "FORMAT SUARA" not in prompt, "Indonesian TTS rule leaked into the English prompt"
+    assert "You are " in prompt.split("## ATURAN_BICARA")[0], prompt[:200]
+    assert "SPECIAL SITUATIONS" in prompt
+    assert "EXAMPLE ANSWER STYLE" in prompt
+    assert "Answer briefly like staff on the phone" in prompt
+    assert "A filler must not replace content" in prompt
     assert "emoji" in prompt.lower()
-    # VP-04: MARKUP_RULES hanya saat TTS memutarnya (MiniMax speech-2.8) —
-    # lokal Cartesia → tidak dirender (perilaku sadar, bukan regresi).
+    assert "markdown" in prompt.lower()
+    # VP-04: MARKUP_RULES hanya saat TTS memutarnya (MiniMax speech-2.8).
     if tts_markup_allowed():
-        assert "MARKUP SUARA" in prompt
+        assert "VOICE MARKUP (TTS)" in prompt
         assert "<#0.3#>" in prompt and "<#0.5#>" in prompt
-        assert "maksimal SATU per giliran, hanya sebelum info penting" in prompt
-        assert "pilih salah satu" in prompt
-        assert "sesuai aturan sound tag di atas" in prompt
+        assert "at most ONE per turn, only before important info" in prompt
+        assert "Do not stack a pause" in prompt
+        assert "follow the sound-tag rules above" in prompt
     else:
-        assert "MARKUP SUARA" not in prompt
-    # VP-04: per-tone markup di PERSONALITY_BLOCKS.
-    from src.prompts.templates import personality_block
-    assert '"!"' in PERSONALITY_BLOCKS["antusias"]
-    assert "(chuckle)" in PERSONALITY_BLOCKS["antusias"]
-    assert '"?"' in PERSONALITY_BLOCKS["ramah"]
-    assert '"!"' in PERSONALITY_BLOCKS["ramah"]
-    assert "Tanpa tag" in PERSONALITY_BLOCKS["formal"]
-    _p_antusias = build_system_prompt(tone="antusias")
-    assert personality_block("antusias", _kb_address()) in _p_antusias
-    assert "(chuckle)" in _p_antusias
-    assert "SITUASI KHUSUS" in prompt
-    assert "CONTOH GAYA MENJAWAB" in prompt
-    assert "asisten digital" in prompt
-    # R7 (register profesional dari KB): tata bahasa lengkap + "Anda" bila
-    # perlu, tanpa bahasa gaul.
-    assert "TATA BAHASA PROFESIONAL" in prompt
-    assert "TANPA BAHASA GAUL" in prompt
-    # HUM-04: sisa demo marketing tidak lagi datang dari KODE — contoh tawaran
-    # register profesional kini netral (halaman harga hanya muncul dari blok
-    # konteks demo `CTX-03` bila penelepon masuk dari halaman itu).
-    assert "Apakah Anda ingin saya sampaikan rinciannya?" in prompt
-    assert "Apakah boleh saya jelaskan lebih lanjut?" in prompt
-    # Register profesional aktif dari KB → tidak ada pola ucapan "Kak" di prompt.
-    for _kak_snippet in (
-        "Sapaan casual",
-        '"iya Kak"',
-        "Sapaan: Kak",
-        'orangnya, Kak?"',
-        'Tanya "Sudah benar ya Kak?"',
-    ):
+        assert "VOICE MARKUP (TTS)" not in prompt
+    # VP-04: per-tone markup in the English blocks.
+    assert '\"!\"' in personality_block("antusias", locale="en")
+    assert "(chuckle)" in personality_block("antusias", locale="en")
+    assert '\"!\"' in personality_block("ramah", locale="en")
+    assert "No tags" in personality_block("formal", locale="en")
+    assert personality_block("antusias", _kb_address(), locale="en") in build_system_prompt(tone="antusias")
+    assert "(chuckle)" in build_system_prompt(tone="antusias")
+    for _kak_snippet in ("Sapaan casual", '"iya Kak"', "Sapaan: Kak"):
         assert _kak_snippet not in prompt, _kak_snippet
-    # CTX-03: blok konteks hanya dirender bila demo_context di-set.
+    # CTX-03: English demo context by default; Indonesian via demo_locale.
     assert "## KONTEKS_PANGGILAN" not in prompt
-    # English-first: tanpa locale eksplisit blok konteks dirender dalam bahasa
-    # Inggris; teks Indonesia tetap tersedia lewat demo_locale="id".
     _p_pricing = build_system_prompt(demo_context="pricing")
     assert "## KONTEKS_PANGGILAN" in _p_pricing
     assert "pricing page" in _p_pricing
     assert "halaman harga" in build_system_prompt(demo_context="pricing", demo_locale="id")
     assert "## KONTEKS_PANGGILAN" in build_system_prompt("price", demo_context="pricing")
-    _p_pricing_en = build_system_prompt(demo_context="pricing", demo_locale="en")
-    assert "pricing page" in _p_pricing_en
-    # HUM-04: contoh dialog global (dipakai bila KB tak punya exemplars) sudah
-    # capture-only — create_ticket + cek sambungan, tanpa dunia lama.
-    assert "[tool: create_ticket" in CONTOH_DIALOG
-    assert "masih dengan saya" in CONTOH_DIALOG
-    assert "navigate_browser" not in CONTOH_DIALOG
-    # Jalur tenant/kb: TOOL section = 3 tool catat (tanpa check_availability).
+    assert "pricing page" in build_system_prompt(demo_context="pricing", demo_locale="en")
+    # Passing locale="id" should carry the demo context over to Indonesian.
+    assert "halaman harga" in build_system_prompt(demo_context="pricing", locale="id")
+    # Legacy global example is still capture-only (no old-world availability).
+    assert "[tool: create_ticket" in contoh_dialog("id")
+    assert "masih dengan saya" in contoh_dialog("id")
+    assert "navigate_browser" not in contoh_dialog("en")
+    assert "still here" in contoh_dialog("en")
+    # Tenant/KB path: TOOL section = the 3 record tools (no check_availability).
     _tool_section = prompt.split("## TOOL", 1)[1] if "## TOOL" in prompt else ""
     assert "create_ticket" in _tool_section and "escalate" in _tool_section
     assert "check_availability" not in _tool_section
-    # HUM-04: varian S2S berbeda — bahasa per giliran, tanpa aturan TTS.
+
+    # --- S2S variant (English default) -------------------------------------
     _p_s2s = build_system_prompt(mode="s2s")
-    assert "SETIAP giliran" in _p_s2s and "bahasa dikunci" not in _p_s2s
-    assert "FORMAT SUARA" not in _p_s2s
-    # HUM-06 (§6.4): varian S2S = daftar section ramping + INFO INTI + aturan
-    # tool ack + nama agen selaras suara; sisa demo tidak dirender.
+    assert "EVERY turn" in _p_s2s and "Bahasa dikunci" not in _p_s2s
+    assert "VOICE FORMAT" not in _p_s2s
     assert "## INFO_INTI" in _p_s2s and "INFO INTI" in _p_s2s
-    assert "## ATURAN_BICARA" in _p_s2s and "PANDUAN SUARA" in _p_s2s
+    assert "## ATURAN_BICARA" in _p_s2s and "VOICE GUIDANCE" in _p_s2s
     assert "## CONTOH_DIALOG" in _p_s2s and "## KONFIRMASI" in _p_s2s
-    assert "Sebentar ya, saya lihat dulu." in _p_s2s, "ack rule §6.5 hilang"
-    # Task 9 (G-12 sisa): repair mini S2S-only — tepat sekali di ATURAN_BICARA.
-    assert _p_s2s.count("Perbaikan mini") == 1, "repair mini harus tepat sekali di S2S"
-    assert "masih dengan saya" in _p_s2s
-    assert "asisten digital" in _p_s2s, "jawaban robot jujur hilang dari S2S"
-    assert "kembali ke topik" in _p_s2s, "arahan out-of-topic hilang dari S2S"
-    assert "DILARANG KERAS kalimat penunda" not in _p_s2s
-    assert "MARKUP SUARA" not in _p_s2s and "FORMAT SUARA (TTS)" not in _p_s2s
+    assert "One moment, let me check." in _p_s2s, "ack rule §6.5 hilang"
+    assert _p_s2s.count("Mini repair") == 1, "repair mini must appear exactly once in S2S"
+    assert "still here" in _p_s2s
+    assert "digital assistant" in _p_s2s, "honest robot answer missing from S2S"
+    assert "return to the topic" in _p_s2s, "out-of-topic guidance missing from S2S"
+    assert "STRICTLY FORBIDDEN" not in _p_s2s
+    assert "VOICE MARKUP (TTS)" not in _p_s2s and "VOICE FORMAT (TTS)" not in _p_s2s
     for _drop in ("## SITUASI", "## PENAWARAN", "## KEBIJAKAN", "## FAQ", "## LEGAL", "## PEMBAYARAN"):
         assert _drop not in _p_s2s, f"{_drop} masih dirender di S2S"
-    # Pemilik 3 Nov 2026: anggaran dilonggarkan 6500 → 9000 char (panduan lebih
-    # natural, tidak kaku); plafon tetap ada agar prompt tidak membengkak.
+    # Pemilik 3 Nov 2026: anggaran dilonggarkan 6500 → 9000 char.
     assert len(_p_s2s) < 9000, f"prompt S2S terlalu panjang: {len(_p_s2s)}"
+
+    # --- Indonesian opt-in (must keep the old, tuned rules) ----------------
+    assert "FORMAT SUARA" in prompt_id, "TTS28-04: BICARA_RULES should contain FORMAT SUARA"
+    assert "Filler natural BOLEH" in prompt_id
+    assert "maksimal SATU per giliran" in prompt_id
+    assert "setelah koma tengah kalimat" in prompt_id
+    assert "tidak boleh menggantikan isi" in prompt_id.lower()
+    assert "Dilarang: markdown" in prompt_id
+    if tts_markup_allowed():
+        assert "MARKUP SUARA" in prompt_id
+        assert "maksimal SATU per giliran, hanya sebelum info penting" in prompt_id
+        assert "pilih salah satu" in prompt_id
+        assert "sesuai aturan sound tag di atas" in prompt_id
+    else:
+        assert "MARKUP SUARA" not in prompt_id
+    assert '\"!\"' in personality_block("antusias", locale="id")
+    assert "(chuckle)" in personality_block("antusias", locale="id")
+    assert "Tanpa tag" in personality_block("formal", locale="id")
+    assert "SITUASI KHUSUS" in prompt_id
+    assert "CONTOH GAYA MENJAWAB" in prompt_id
+    assert "asisten digital" in prompt_id
+    assert "TATA BAHASA PROFESIONAL" in prompt_id
+    assert "TANPA BAHASA GAUL" in prompt_id
+    assert "Apakah Anda ingin saya sampaikan rinciannya?" in prompt_id
+    assert "Apakah boleh saya jelaskan lebih lanjut?" in prompt_id
+    for _kak_snippet in ("Sapaan casual", '"iya Kak"', "Sapaan: Kak", 'orangnya, Kak?"'):
+        assert _kak_snippet not in prompt_id, _kak_snippet
+    _p_s2s_id = build_system_prompt(mode="s2s", locale="id")
+    assert "SETIAP giliran" in _p_s2s_id and "bahasa dikunci" not in _p_s2s_id
+    assert "PANDUAN SUARA" in _p_s2s_id
+    assert "Sebentar ya, saya lihat dulu." in _p_s2s_id
+    assert _p_s2s_id.count("Perbaikan mini") == 1
+    assert "masih dengan saya" in _p_s2s_id
+    assert "asisten digital" in _p_s2s_id, "jawaban robot jujur hilang dari S2S"
+    assert "kembali ke topik" in _p_s2s_id
+    assert "DILARANG KERAS kalimat penunda" not in _p_s2s_id
+
     # C1: exemplar/fallback must not re-introduce banned delay phrases (NAT-08).
     for _bad in (
         "Bentar ya Kak, saya cek dulu di sistem",
@@ -985,31 +1109,27 @@ if __name__ == "__main__":
         "welcome drink",
     ):
         assert _bad not in prompt, _bad
-    # Knowledge rendered correctly. Assert diturunkan dari KB live (bukan
-    # hardcode) — data/knowledge.yaml sah berubah lewat PUT /api/knowledge.
+    # Knowledge rendered correctly from the live KB (not hardcoded).
     from src.prompts.knowledge import load_yaml
     kb = load_yaml()
     for offering in kb["offerings"]:
         assert offering["name"] in prompt, offering["name"]
     assert kb["policies"]["checkin"] in prompt
-    # B2B-07: nama bisnis di PERSONA datang dari knowledge.yaml identity.
-    assert f"resepsionis {kb['identity']['name']}" in prompt, prompt[:400]
-    # B2B-03: WAKTU merender tz.key yang sedang aktif.
+    # B2B-07: business name in PERSONA comes from knowledge.yaml identity.
+    assert f"the receptionist at {kb['identity']['name']}" in prompt, prompt[:400]
+    assert f"resepsionis {kb['identity']['name']}" in prompt_id, prompt_id[:400]
+    # B2B-03: WAKTU renders the active tz.key.
     tz_key = os.environ.get("AGENT_TZ", "Asia/Makassar")
     assert f"({tz_key})" in prompt, f"WAKTU section missing {tz_key}"
-    # HUM-04: cap demo KB (Voice Now, 10 FAQ + legal) 17500 → 19000 sadar —
-    # prompt legacy justru MEMENDEK (18557 → 18139) setelah sisa demo dibuang;
-    # KB demo/demo_agent.json-lah yang tumbuh sejak cap terakhir ditulis.
-    # Varian S2S ramping (§6.4, ≤ 2.500 token) = HUM-06.
+    assert f"({tz_key})" in prompt_id
     assert len(prompt) < 19000, f"prompt too long: {len(prompt)}"
-    assert "## BAHASA" in prompt, "BAHASA section must be present"
-    assert "8–14 kata" not in prompt, "numeric verbosity hint must be removed"
+    assert len(prompt_id) < 19000, f"id prompt too long: {len(prompt_id)}"
+    assert "8–14 kata" not in prompt_id, "numeric verbosity hint must be removed"
     assert len(build_system_prompt("price")) < 14500, f"price prompt too long: {len(build_system_prompt('price'))}"
-    # PR-2: conditional render — intent price memangkas KEBIJAKAN, booking tanpa KEBIJAKAN.
     assert "## KEBIJAKAN" not in build_system_prompt("price")
     assert "## TOOL" in build_system_prompt("price")
     assert "## TOOL" in build_system_prompt("booking")
     assert "## KEBIJAKAN" not in build_system_prompt("booking")
     assert len(build_system_prompt("price")) < len(prompt)
-    print(f"[prompts.sections] OK (length={len(prompt)}, tz={tz_key}, "
-          f"waktu={_render_waktu()[:80]}...)")
+    print(f"[prompts.sections] OK (en length={len(prompt)}, id length={len(prompt_id)}, "
+          f"tz={tz_key}, waktu={_render_waktu()[:80]}...)")

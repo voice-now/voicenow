@@ -6,6 +6,11 @@ latensi). Section yang dirender per turn = ALWAYS_ON + section per intent.
 
 Module daun: tidak meng-import modul `src.prompts` lain — `sections.py`
 yang meng-import sini (panah satu arah, bebas import cycle).
+
+English-first: the Indonesian keyword table is kept verbatim (Indonesian
+callers must classify exactly as before) and an English table is matched as
+well by default. ``detect_intent(..., locale="id")`` restricts the matcher to
+the Indonesian table again.
 """
 
 from __future__ import annotations
@@ -51,10 +56,22 @@ _KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("support", ("masalah", "komplain", "rusak", "support", "bantuan")),
 )
 
+# English keywords for the same intents, matched by default (English is the
+# default prompt language). "book"/"booking" already exist in the Indonesian
+# table; the English table adds the rest without removing anything.
+_KEYWORDS_EN: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("price", ("price", "cost", "how much", "fee", "expensive", "cheap", "pay", "payment", "how do i pay")),
+    ("booking", ("book", "booking", "reserve", "reservation", "i'd like", "i want", "pick", "take")),
+    ("policy", ("cancel", "cancellation", "check-in", "check-out", "policy", "refund", "money back")),
+    ("legal", ("terms", "conditions", "privacy", "my data", "data security", "personal data")),
+    ("support", ("problem", "complaint", "broken", "support", "help")),
+)
+
 # Audit gap #1: "berapa orang" (pax inquiry di tengah alur booking) mem-bias price.
 # Regex \b DITOLAK — "berapa" kata utuh di frasa itu, dan \b mematahkan morfologi
 # ("memesan", "harganya" — lihat komentar di _KEYWORDS). Fix: netralisasi frasa.
 _PAX_PHRASES: tuple[str, ...] = ("berapa orang",)
+_PAX_PHRASES_EN: tuple[str, ...] = ("how many people",)
 
 TOOL_INTENT: dict[str, str] = {
     "create_ticket": "booking",
@@ -73,12 +90,27 @@ TOOL_INTENT: dict[str, str] = {
 }
 
 
-def detect_intent(transcript: str, tool_hint: str | None = None) -> str:
+def _keyword_tables(locale: str | None) -> tuple[tuple[tuple[str, tuple[str, ...]], ...], tuple[str, ...]]:
+    """Keyword tables for a locale: ``id`` = Indonesian only, else both."""
+    if locale == "id":
+        return _KEYWORDS, _PAX_PHRASES
+    en_words = dict(_KEYWORDS_EN)
+    # Same intent priority as the Indonesian table; each intent gets the union
+    # of its Indonesian and English keywords.
+    merged = tuple((intent, words + en_words.get(intent, ())) for intent, words in _KEYWORDS)
+    return merged, _PAX_PHRASES + _PAX_PHRASES_EN
+
+
+def detect_intent(transcript: str, tool_hint: str | None = None, locale: str = "en") -> str:
     """Intent untuk turn ini: tool hint OVERRIDE, keyword transcript fallback.
 
     Spec §4.3 menempatkan tool hint SETELAH deteksi keyword — artinya hint
     dari tool call terakhir menimpa hasil keyword ("berapa harga" + baru saja
     escalate → tetap support). Tool yang tak dikenal → jatuh ke keyword.
+
+    ``locale`` selects the keyword tables: default ``en`` matches Indonesian
+    and English (English-first, Indonesian callers unaffected); ``id`` matches
+    the Indonesian table only, which is the pre-locale behaviour.
 
     # ponytail: phrase-guard `_PAX_PHRASES` + hint TTL 2 turn (session_state) sudah dipasang (audit gap #1).
     """
@@ -86,11 +118,12 @@ def detect_intent(transcript: str, tool_hint: str | None = None) -> str:
         mapped = TOOL_INTENT.get(tool_hint)
         if mapped:
             return mapped
+    keywords, pax_phrases = _keyword_tables(locale)
     text = (transcript or "").casefold()
-    for phrase in _PAX_PHRASES:
+    for phrase in pax_phrases:
         if phrase in text:
             text = text.replace(phrase, " ")
-    for intent, words in _KEYWORDS:
+    for intent, words in keywords:
         if any(w in text for w in words):
             return intent
     return "default"
@@ -124,9 +157,21 @@ if __name__ == "__main__":
     assert detect_intent("apakah data saya aman?") == "legal"
     assert detect_intent("cara bayarnya gimana?") == "price"
     assert detect_intent("bisa top up tidak?") == "price"
+    # English-first: English callers classify by default, Indonesian still does.
+    assert detect_intent("how much is a room?") == "price"
+    assert detect_intent("I want to book a table") == "booking"
+    assert detect_intent("can I cancel?") == "policy"
+    assert detect_intent("what are your terms and conditions?") == "legal"
+    assert detect_intent("there is a problem in my room") == "support"
+    assert detect_intent("how many people") == "default"
+    assert detect_intent("how many people and how much is it?") == "price"
+    # locale="id" = Indonesian keywords only (pre-locale behaviour).
+    assert detect_intent("how much is a room?", locale="id") == "default"
+    assert detect_intent("berapa harga villa?", locale="id") == "price"
     for intent in (*_INTENT_SECTIONS, "default"):
         sel = select_sections(intent)
         assert all(s in sel for s in ALWAYS_ON), (intent, sel)
     assert select_sections("tidak_ada") == ALWAYS_ON + DEFAULT_ALL
-    print(f"[prompts.intent_router] OK ({len(_KEYWORDS)} intent ber-keyword, "
+    print(f"[prompts.intent_router] OK ({len(_KEYWORDS)} intent ber-keyword (id) / "
+          f"{len(_KEYWORDS_EN)} (en), "
           f"{len(TOOL_INTENT)} tool dipetakan)")

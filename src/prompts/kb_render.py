@@ -48,8 +48,8 @@ def render_knowledge_yaml(
     tenant: str,
     vertical: str,
     agent_name: str,
-    language: str,
     verbosity: str,
+    language: str = "en",
     voice_id: str | None = None,
     personality: str | None = None,
     address: str | None = None,
@@ -74,6 +74,10 @@ def render_knowledge_yaml(
     KB-02: `exemplars` (dari agent_config terbit — milik user) MENGGANTIKAN
     exemplar profil bila disediakan; substitusi nama demo tetap dijalankan.
     Shape salah → ValueError (render gagal = halt di tenant itu saat roll-out).
+
+    English-first: `language` (agent default language in identity) now defaults
+    to ``"en"``; pass ``"id"`` for an Indonesian agent. Exemplar keys keep the
+    existing ``id``/``en`` shape and no prompt string is removed here.
     """
     import yaml
 

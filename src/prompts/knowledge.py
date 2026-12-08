@@ -354,6 +354,12 @@ def render_info_inti(data: dict | None = None) -> str:
     3–5 menu/layanan andalan + harga bila tersedia.
 
     Kosong → "" (builder men-skip section — §5.1 tanpa placeholder).
+
+    TODO(en): this is a KB *data* renderer and its labels ("Alamat:", "Jam
+    buka:", "Menu/layanan andalan:") are still Indonesian. Turning INFO INTI
+    labels into English needs a locale parameter plus a decision on closed-days
+    and time-of-day wording, so it is deliberately left out of the prompt-template
+    change (tracked for the founder).
     """
     data = data if data is not None else load_yaml()
     ident = data.get("identity") or {}

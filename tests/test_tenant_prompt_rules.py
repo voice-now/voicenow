@@ -1,6 +1,9 @@
 """INT-09: build_tenant_system_prompt() merender field baru draft (persona,
 greeting, rules.collect.*, rules.unsure/human_request/after_hours) sebagai
-instruksi Bahasa Indonesia ringkas; field lama tetap byte-identik (golden).
+instruksi ringkas; field lama tetap byte-identik (golden).
+
+English-first: the default build is English and ``locale="id"`` must still
+produce the tuned Indonesian prompt byte-for-byte (``GOLDEN_OLD_PROMPT_ID``).
 """
 from src.prompts.tenant_prompt import build_tenant_system_prompt
 
@@ -155,22 +158,34 @@ def test_persona_dan_greeting_muncul_ringkas():
 def test_rules_collect_dicatat_bila_disebut_bukan_ditanya():
     """NR-16 (owner 7 Okt): toggle kumpulkan data = sertakan bila disebut, bukan
     interogasi; nomor WA penelepon tercatat otomatis (tak ditanyakan)."""
-    p = build_tenant_system_prompt(_full_cfg(), _OLD_TENANT)
+    p = build_tenant_system_prompt(_full_cfg(), _OLD_TENANT, locale="id")
     assert "## DATA_WAJIB" not in p
     block = p.split("## DATA_DICATAT\n", 1)[1].split("\n\n", 1)[0]
     assert "nama" in block and "jumlah orang" in block
     assert "nomor telepon" not in block and "Jangan menanyakannya" in block
+    # English is the default: same rule, English labels.
+    p_en = build_tenant_system_prompt(_full_cfg(), _OLD_TENANT)
+    block_en = p_en.split("## DATA_DICATAT\n", 1)[1].split("\n\n", 1)[0]
+    assert "name" in block_en and "number of people" in block_en
+    assert "phone number" not in block_en and "Do not ask for them one by one" in block_en
 
 
 def test_rules_unsure_human_after_hours_dirender(monkeypatch):
     # NFX-11: LUAR_JAM_OPERASIONAL hanya aktif bila evaluator menyatakan closed
     # (jam 09-21 + now 22:00 → closed); dalam jam → perilaku lama (tanpa section).
     monkeypatch.setenv("NFX_NOW_ISO", "2026-10-10T22:00:00+08:00")
-    p = build_tenant_system_prompt(_full_cfg(), _OLD_TENANT)
+    p = build_tenant_system_prompt(_full_cfg(), _OLD_TENANT, locale="id")
     assert "escalate" in p.lower() or "staf" in p.lower()
     assert "transfer" in p.lower() or "sambungkan" in p.lower()
     assert "jam operasional" in p.lower() or "luar jam" in p.lower()
+    p_en = build_tenant_system_prompt(_full_cfg(), _OLD_TENANT)
+    assert "## ATURAN_ESKALASI" in p_en and "## LUAR_JAM_OPERASIONAL" in p_en
+    assert "staff will call back" in p_en.lower()
+    assert "operating hours" in p_en.lower()
     monkeypatch.setenv("NFX_NOW_ISO", "2026-10-10T12:00:00+08:00")
+    assert "LUAR_JAM_OPERASIONAL" not in build_tenant_system_prompt(
+        _full_cfg(), _OLD_TENANT, locale="id",
+    )
     assert "LUAR_JAM_OPERASIONAL" not in build_tenant_system_prompt(_full_cfg(), _OLD_TENANT)
 
 
@@ -191,12 +206,22 @@ def test_rules_dimatikan_instruksi_tidak_muncul():
 
 
 def test_golden_config_lama_identik():
-    assert build_tenant_system_prompt(_OLD_CFG, _OLD_TENANT) == GOLDEN_OLD_PROMPT
+    """locale="id" reproduces the tuned Indonesian prompt byte-for-byte."""
+    assert build_tenant_system_prompt(_OLD_CFG, _OLD_TENANT, locale="id") == GOLDEN_OLD_PROMPT
+    # English is the default; the same config must render the English rules.
+    p_en = build_tenant_system_prompt(_OLD_CFG, _OLD_TENANT)
+    assert "You are Rina, the receptionist at Villa Demo" in p_en
+    assert "SPEAK RULES" in p_en and "SPECIAL SITUATIONS" in p_en
+    assert "Kamu adalah" not in p_en and "ATURAN BICARA" not in p_en
 
 
 def test_deskripsi_bisnis_masuk_info_dasar_tanpa_kb_basic():
     from src.prompts.tenant_prompt import build_tenant_system_prompt
 
-    p = build_tenant_system_prompt({"description": "Kedai acai bowl organik."}, "Acai Queen")
+    p = build_tenant_system_prompt(
+        {"description": "Kedai acai bowl organik."}, "Acai Queen", locale="id",
+    )
     assert "## INFO_DASAR_BISNIS\n- Tentang bisnis: Kedai acai bowl organik." in p
     assert "TIDAK diberi" not in p, "aturan lama yang bertentangan dengan INFO_DASAR kembali"
+    p_en = build_tenant_system_prompt({"description": "Kedai acai bowl organik."}, "Acai Queen")
+    assert "## INFO_DASAR_BISNIS\n- About the business: Kedai acai bowl organik." in p_en
