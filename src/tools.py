@@ -158,8 +158,11 @@ def _canonical_use_case_slug(slug: str) -> str | None:
 # Teks regex ini MIRRORED VERBATIM di web/hooks/use-call-session.ts dan
 # web/hooks/use-sse.ts — tests/test_navigate_allowlist_sync.py membandingkan
 # ketiganya secara literal; jangan ubah satu tempat saja.
-_NAVIGATE_PATH_ALLOW = re.compile(r"^\/(?:$|booking\/?|pricing\/?|language\/?|compare\/?|use-case\/?|use-case\/[\w-]+\/?|support\/?|security\/?|privacy\/?|terms\/?|refund\/?|signup\/?|login\/?)$")
-_NAVIGATE_FRAG_ALLOW = re.compile(r"^(?:demo|harga|faq|cara-kerja|keamanan|fitur|kalkulator|industri|tier-(?:starter|pro|business))$")
+# Navigation stays on real product/doc pages. Pricing, plan comparison and
+# signup targets are intentionally absent: the voice agent does not tour or
+# open commercial pages on the caller's behalf.
+_NAVIGATE_PATH_ALLOW = re.compile(r"^\/(?:$|booking\/?|language\/?|use-case\/?|use-case\/[\w-]+\/?|support\/?|security\/?|privacy\/?|terms\/?|refund\/?)$")
+_NAVIGATE_FRAG_ALLOW = re.compile(r"^(?:demo|faq|cara-kerja|keamanan|fitur|kalkulator|industri)$")
 _NAVIGATE_BLOCK = re.compile(r"^\/(?:api|tickets|knowledge|ops|dashboard|onboarding)(?:\/|$)")
 
 # DEMO-V2: tujuan tertutup untuk agen demo — model memilih enum, server memetakan
@@ -171,15 +174,9 @@ NAVIGATE_TARGETS: dict[str, str] = {
     "kalkulator": "/#kalkulator",
     "cara-kerja": "/#cara-kerja",
     "industri": "/#industri",
-    "harga": "/#harga",
-    "paket-starter": "/#tier-starter",
-    "paket-pro": "/#tier-pro",
-    "paket-bisnis": "/#tier-business",
     "keamanan": "/#keamanan",
     "faq": "/#faq",
-    "halaman-harga": "/pricing",
     "booking": "/booking",
-    "bandingkan": "/compare",
     "bahasa": "/language",
     "use-case": "/use-case",
     **{f"use-case-{slug}": f"/use-case/{slug}" for slug in sorted(VALID_USE_CASE_SLUGS)},
@@ -188,9 +185,6 @@ NAVIGATE_TARGETS: dict[str, str] = {
     "privasi": "/privacy",
     "syarat": "/terms",
     "refund": "/refund",
-    "daftar-trial": "/signup?plan=trial",
-    "daftar-pro": "/signup?plan=pro",
-    "daftar-bisnis": "/signup?plan=business",
 }
 
 
@@ -204,20 +198,12 @@ def _normalize_navigate_url(raw: str) -> str:
         canon = _canonical_use_case_slug(m.group(1))
         if canon is not None:
             return f"/use-case/{canon}"
-    if s.strip().lower() in ("/#pricing", "#pricing", "/#pricing/", "#pricing/"):
-        return "/pricing"
     if not s.startswith("/"):
         s = "/" + s.lstrip("/")
     parsed = urllib.parse.urlparse(s)
     path = parsed.path.lower()
     frag = parsed.fragment.lower() if parsed.fragment else ""
-    if path == "/" and frag == "pricing":
-        return "/pricing"
-    if frag == "pricing" and path in ("/", ""):
-        return "/pricing"
     s = urllib.parse.urlunparse((parsed.scheme, parsed.netloc, path, parsed.params, parsed.query, frag))
-    if s.lower() == "/#pricing":
-        return "/pricing"
     return s
 
 # --- Validation (strict schema, unknown-tool trap) ---------------------------
@@ -956,35 +942,12 @@ def navigate_browser(payload: dict) -> dict:
     return {"ok": True, "url": url}
 
 
-# DEMO-V2: kalkulator kerugian = rumus landing (web/app/(marketing)/page.tsx
-# LossCalculator): hilang = pesanan/minggu × nilai × 4; hemat = hilang − harga Pro.
-# Rentang & langkah sama dengan slider supaya angka di layar = angka yang diucapkan.
+# DEMO-V2: loss calculator = landing-page formula (web/app/(marketing)/page.tsx
+# LossCalculator): lost = orders/week × value × 4. The ranges and the step match
+# the slider so the spoken numbers equal the numbers on screen.
 CALC_ORDERS_RANGE = (1, 30)
 CALC_VALUE_RANGE = (100_000, 5_000_000)
 CALC_VALUE_STEP = 50_000
-
-
-def _pro_monthly_price() -> int:
-    """Monthly price for the "pro" offering from the knowledge base.
-
-    Reads the runtime KB first and falls back to the bundled seed; no database
-    round-trip so the calculator tool stays instant mid-call. The number is
-    deployment data, never a hard-coded commercial constant.
-    """
-    from pathlib import Path
-
-    from src.prompts import knowledge
-
-    seed = Path(__file__).resolve().parent.parent / "data" / "defaults" / "knowledge.yaml"
-    for source in (None, seed):  # KB runtime dulu; tanpa runtime (dev/test) → seed repo
-        try:
-            data = knowledge.load_yaml() if source is None else knowledge.load_yaml(source)
-        except (FileNotFoundError, ValueError):
-            continue
-        for offer in data.get("offerings") or []:
-            if offer.get("id") == "pro" and offer.get("price"):
-                return int(offer["price"])
-    raise ToolError("Harga Pro belum dapat dibaca; jangan sebut angka penghematan.")
 
 
 def fill_calculator(payload: dict) -> dict:
@@ -994,32 +957,27 @@ def fill_calculator(payload: dict) -> dict:
         orders = int(round(float(payload.get("orders_per_week"))))
         value = int(round(float(payload.get("order_value"))))
     except (TypeError, ValueError):
-        return {"ok": False, "error": "angka belum jelas: tanyakan jumlah pesanan terlewat per minggu dan nilai satu pesanan"}
+        return {"ok": False, "error": "numbers are unclear: ask for missed orders per week and the value of one order"}
     if not (CALC_ORDERS_RANGE[0] <= orders <= CALC_ORDERS_RANGE[1]):
         return {"ok": False, "error": (
-            "jumlah pesanan per minggu harus 1 sampai 30; jelaskan rentang ini dengan sopan "
-            "dan minta angka dalam rentang itu, jangan menyebut 'di luar batas kalkulator'"
+            "missed orders per week must be between 1 and 30; explain the range politely "
+            "and ask for a number inside it, never say 'outside the calculator range'"
         )}
     value = int(round(value / CALC_VALUE_STEP)) * CALC_VALUE_STEP
     if not (CALC_VALUE_RANGE[0] <= value <= CALC_VALUE_RANGE[1]):
         return {"ok": False, "error": (
-            "nilai satu pesanan harus Rp100.000 sampai Rp5.000.000; jelaskan rentang ini dengan sopan "
-            "dan minta angka dalam rentang itu, jangan menyebut 'di luar batas kalkulator'"
+            "the value of one order must be between Rp100,000 and Rp5,000,000; explain the range politely "
+            "and ask for a number inside it, never say 'outside the calculator range'"
         )}
-    pro = _pro_monthly_price()
     lost = orders * value * 4
-    saved = lost - pro
     words = lambda n: _int_to_words(n) + " rupiah"  # noqa: E731
-    if saved > 0:
-        # LANDING-V3-T2 (D-20): layar hanya menampilkan kerugian + harga Pro sebagai pembanding.
-        instruksi = (f"Kalkulator di layar penelepon sudah terisi. Sebutkan: sekitar {words(lost)} hilang per bulan, "
-                     f"sedangkan Voice Now Pro {words(pro)} per bulan. Bila ia menyebut mahal, pakai jawaban harga di "
-                     f"JAWAB_KERAGUAN (biaya admin jaga, coba gratis tujuh hari).")
-    else:
-        instruksi = (f"Kalkulator di layar penelepon sudah terisi. Sebutkan: sekitar {words(lost)} hilang per bulan, "
-                     f"masih di bawah biaya Pro {words(pro)}; jangan klaim penghematan, tawarkan manfaat lain dengan jujur.")
+    instruksi = (
+        f"The caller's calculator on screen is filled. Say the estimated loss: about {words(lost)} per month. "
+        "Do not claim savings or compare it with a price; answer follow-up questions from the knowledge base and "
+        "offer the relevant next step."
+    )
     return {"ok": True, "orders_per_week": orders, "order_value": value, "lost": lost,
-            "saved": max(saved, 0), "pro_price": pro, "instruksi": instruksi}
+            "instruksi": instruksi}
 
 
 # LANDING-V3-T2: hanya demo publik. Roleplay (agen = resepsionis bisnis penelepon)
@@ -1240,12 +1198,12 @@ TOOLS_SCHEMA: list[dict] = [
         "function": {
             "name": "navigate_browser",
             # DEMO-V2: tujuan enum (server memetakan ke halaman/bagian); izin bertingkat ada di prompt demo.
-            "description": "Tunjukkan bagian situs Voice Now di layar penelepon: menggulir dan menyorot bagian di halaman yang sama, atau pindah halaman. Menggulir/menyorot cukup diumumkan; pindah halaman tawarkan singkat dulu; target daftar-* hanya setelah izin eksplisit penelepon.",
+            "description": "Show a part of the Voice Now site on the caller's screen: scroll to and highlight a section on the same page, or open another page. Scrolling/highlighting only needs to be announced; offer briefly before changing page.",
             "parameters": {
                 "type": "object",
                 "properties": {
                     "target": {"type": "string", "enum": list(NAVIGATE_TARGETS),
-                               "description": "Bagian/halaman tujuan. Di beranda utamakan bagian di halaman itu: fitur (telepon & chat), kalkulator, cara-kerja, industri, harga, paket-starter/pro/bisnis (kartu paket), keamanan, faq. Halaman lain hanya bila perlu: halaman-harga (rincian lengkap), bandingkan, bahasa, use-case-<industri>, bantuan, daftar-trial/pro/bisnis (pendaftaran)."},
+                               "description": "Destination section/page. On the landing page prefer its own sections: fitur (calls and chat), kalkulator, cara-kerja, industri, keamanan, faq. Other pages only when needed: booking, bahasa, use-case-<industry>, bantuan (support), keamanan-detail, privasi, syarat, refund."},
                     "reason": {"type": "string", "description": "Alasan singkat."},
                 },
                 "required": ["target", "reason"],
@@ -1257,12 +1215,12 @@ TOOLS_SCHEMA: list[dict] = [
         "type": "function",
         "function": {
             "name": "fill_calculator",
-            "description": "Isi kalkulator kerugian di layar penelepon dengan angkanya sendiri, lalu dapatkan nominal hilang per bulan dan harga Voice Now Pro yang harus diucapkan. Pakai hanya setelah penelepon menyebut jumlah pesanan terlewat per minggu dan nilai satu pesanan.",
+            "description": "Fill the loss calculator on the caller's screen with their own numbers and get the estimated monthly loss to say aloud. Use it only after the caller states missed orders per week and the value of one order.",
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "orders_per_week": {"type": "integer", "minimum": 1, "maximum": 30, "description": "Pesanan atau pelanggan terlewat per minggu."},
-                    "order_value": {"type": "integer", "minimum": 100000, "maximum": 5000000, "description": "Nilai satu pesanan dalam rupiah."},
+                    "orders_per_week": {"type": "integer", "minimum": 1, "maximum": 30, "description": "Orders or customers missed per week."},
+                    "order_value": {"type": "integer", "minimum": 100000, "maximum": 5000000, "description": "Value of one order in rupiah."},
                 },
                 "required": ["orders_per_week", "order_value"],
                 "additionalProperties": False,

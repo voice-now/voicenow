@@ -92,7 +92,7 @@ def _render_persona(personality_override: str | None = None, mode: str = "legacy
             import re as _re
 
             if not _re.fullmatch(r"[a-z_]{1,40}", vertical):
-                raise ValueError("vertical tidak valid")
+                raise ValueError("unknown vertical")
             from src.booking import load_profile
 
             profile = load_profile(vertical)
@@ -580,9 +580,8 @@ def _demo_sales_section(name: str, locale: str, allowed: list[str] | None) -> st
             "Roleplay and examples create no real transaction: as the receptionist, a 'customer' request is simply noted for the team to confirm, without checking availability or asking for details one by one. "
             "For capabilities or limits, consult the product KB using search_business_info when the fact is not already in this prompt; never infer product limits from generic AI assumptions. "
             "Voice Now is independent, not an official Meta service, and does not guarantee a ban-free number. Do not invent facts, guarantees, callback promises, saved contacts or sent messages. "
-            "After refusal, answer then stop; do not add an unnecessary closing question, and stop proactive signup offers until asked again. "
+            "After refusal, answer then stop; do not add an unnecessary closing question, and stop proactive offers until asked again. "
             "Never repeat a question already asked; if the caller is just browsing or declines, respect it and simply offer help. "
-            "Mention a slot count only if the caller explicitly asks for it; a discount percentage is never a slot count. "
             "The greeting already happened. Follow the caller's language every turn, without honorifics, URLs or markdown."
             if en else
             "Bicara seperti konsultan yang ramah dan percaya diri: kalimat pendek dan konkret, paling banyak satu pertanyaan per giliran, tanpa daftar panjang. Jawab inti dulu; jelaskan proses sampai jelas bila ditanya. "
@@ -590,49 +589,48 @@ def _demo_sales_section(name: str, locale: str, allowed: list[str] | None) -> st
             "Roleplay dan contoh tidak membuat transaksi nyata: sebagai resepsionis, permintaan 'pelanggan' cukup dicatat untuk dikonfirmasi tim, tanpa cek ketersediaan atau menanyakan detail satu per satu. "
             "Untuk kemampuan atau batas produk yang belum ada di prompt ini, cari dulu lewat search_business_info, bukan menebak dari asumsi AI umum. "
             "Voice Now independen, bukan layanan resmi Meta, dan tidak menjamin nomor bebas blokir. Jangan mengarang fakta, jaminan, callback, kontak tersimpan atau pesan terkirim. "
-            "Setelah penolakan, jawab lalu berhenti tanpa pertanyaan penutup yang tidak perlu, dan hentikan tawaran daftar proaktif sampai diminta lagi. "
+            "Setelah penolakan, jawab lalu berhenti tanpa pertanyaan penutup yang tidak perlu, dan hentikan tawaran proaktif sampai diminta lagi. "
             "Jangan ulang pertanyaan yang sudah ditanyakan; bila penelepon hanya melihat-lihat atau menolak, hormati dan cukup tawarkan bantuan. "
-            "Sebut jumlah slot hanya jika penelepon menanyakan jumlahnya secara eksplisit; persen diskon bukan jumlah slot. "
             "Sapaan sudah diucapkan. Ikuti bahasa penelepon setiap giliran, tanpa panggilan kehormatan, URL atau markdown."
         )
     if name == "KONFIRMASI":
-        # DEMO-V2: izin bertingkat — sorot/gulir diumumkan, pindah halaman ditawarkan,
-        # pendaftaran wajib izin eksplisit. Panggilan tetap hidup di /signup.
+        # DEMO-V2: izin bertingkat — sorot/gulir diumumkan, pindah halaman ditawarkan.
+        # The agent never opens a commercial or account page on the caller's behalf.
         return (
-            "Confirm only a successful tool result. Opening signup (target daftar-trial, daftar-pro or daftar-bisnis) needs explicit consent; "
-            "an explicit request to open a page is consent. The call stays connected on the signup page: guide the steps on screen "
-            "without asking for any data aloud. Signing up with Google leaves the site and ends the call, so say goodbye first. "
+            "Confirm only a successful tool result. An explicit request to open a page is consent; never open an account or "
+            "commercial page on the caller's behalf. If the caller is on the signup page, guide the steps on screen "
+            "without asking for any data aloud. "
             "Opening bantuan (support) does not submit an enquiry or arrange a callback. On failure, say the page could not be opened and offer a retry."
             if en else
-            "Konfirmasi hanya hasil tool yang berhasil. Membuka pendaftaran (target daftar-trial, daftar-pro, atau daftar-bisnis) wajib izin eksplisit; "
-            "permintaan eksplisit membuka halaman berarti izin. Panggilan tetap tersambung di halaman daftar: pandu langkah di layar "
-            "tanpa meminta data apa pun diucapkan. Daftar dengan Google keluar dari situs dan memutus panggilan, jadi pamit dulu. "
+            "Konfirmasi hanya hasil tool yang berhasil. Permintaan eksplisit membuka halaman berarti izin; "
+            "jangan pernah membuka halaman akun atau halaman komersial atas nama penelepon. Bila penelepon ada di halaman daftar, pandu langkah di layar "
+            "tanpa meminta data apa pun diucapkan. "
             "Membuka bantuan tidak mengirim permintaan atau menjadwalkan callback. Jika gagal, katakan halaman belum dapat dibuka dan tawarkan coba lagi."
         )
     if name == "TOOL":
         active = allowed if allowed is not None else ["search_business_info", "navigate_browser", "fill_calculator", "preview_ticket", "escalate"]
         return (
-            "Facts in INFO_INTI, JAWAB_KERAGUAN and KOMERSIAL_LIVE can be used directly without searching. Use search_business_info for product, privacy, feature or policy facts not in this prompt; always search freshly for current promo availability and slots. "
+            "Facts in INFO_INTI and JAWAB_KERAGUAN can be used directly without searching. Use search_business_info for product, privacy, feature or policy facts not in this prompt; always search freshly for facts that change over time. "
             "If unavailable, say you cannot confirm; do not guess. "
-            "navigate_browser shows a part of the site: scrolling to or highlighting a section only needs to be announced (\"let me show you on screen\"); offer briefly before changing page; daftar-* targets need explicit consent. "
+            "navigate_browser shows a part of the site: scrolling to or highlighting a section only needs to be announced (\"let me show you on screen\"); offer briefly before changing page. "
             "To show or open anything, call the tool FIRST in that same response and only then speak; never say a page is open without its successful result. "
-            "General interest (\"sounds good\", \"interesting\") is not yet consent to open signup: offer first (\"Shall I open the free trial signup?\"); consent = a yes, \"I want to try/sign up\", or a request to open the page. "
+            "General interest (\"sounds good\", \"interesting\") is not consent to open a page: offer first (\"Shall I show you that section?\"); consent = a yes or an explicit request to open the page. "
             "fill_calculator takes the caller's own numbers (missed orders per week, value of one order); say the amounts from the tool result, never calculate them yourself. "
             "preview_ticket (roleplay only): as soon as the 'customer' states a request, call it first in that response; it shows the summary on screen and saves nothing. "
-            "A note starting '(Konteks layar:' is system information about the caller's screen, not something the caller said: do not reply to it, use it to refer to what they are looking at. "
+            "A note starting '(Screen context:' is system information about the caller's screen, not something the caller said: do not reply to it, use it to refer to what they are looking at. "
             "A request to consult staff is handled by offering the bantuan page with consent, not by claiming staff were contacted. "
-            "Do not use escalate for sales consultation or signup. Never say internal tool names aloud. Active tools: "
+            "Do not use escalate for a product consultation. Never say internal tool names aloud. Active tools: "
             if en else
-            "Fakta di INFO_INTI, JAWAB_KERAGUAN, dan KOMERSIAL_LIVE langsung dipakai tanpa pencarian. Gunakan search_business_info untuk fakta produk, privasi, fitur atau kebijakan yang tidak ada di prompt ini; wajib pencarian baru untuk status promo dan slot. "
+            "Fakta di INFO_INTI dan JAWAB_KERAGUAN langsung dipakai tanpa pencarian. Gunakan search_business_info untuk fakta produk, privasi, fitur atau kebijakan yang tidak ada di prompt ini; wajib pencarian baru untuk fakta yang berubah dari waktu ke waktu. "
             "Jika tidak tersedia, katakan belum dapat memastikan, jangan menebak. "
-            "navigate_browser menunjukkan bagian situs: menggulir atau menyorot bagian cukup diumumkan (\"saya tunjukkan di layar ya\"); pindah halaman tawarkan singkat dulu; target daftar-* wajib izin eksplisit. "
+            "navigate_browser menunjukkan bagian situs: menggulir atau menyorot bagian cukup diumumkan (\"saya tunjukkan di layar ya\"); pindah halaman tawarkan singkat dulu. "
             "Untuk menunjukkan atau membuka apa pun, panggil tool DULU di respons yang sama baru bicara; jangan pernah bilang halaman sudah terbuka tanpa hasil tool yang berhasil. "
-            "Minat umum (\"menarik\", \"boleh juga\") belum izin membuka pendaftaran: tawarkan dulu (\"Mau saya bukakan pendaftaran trial gratisnya?\"); izin = jawaban ya, \"saya mau coba/daftar\", atau permintaan membuka halaman. "
+            "Minat umum (\"menarik\", \"boleh juga\") belum izin membuka halaman: tawarkan dulu (\"Mau saya tunjukkan bagian itu?\"); izin = jawaban ya atau permintaan eksplisit membuka halaman. "
             "fill_calculator memakai angka penelepon sendiri (pesanan terlewat per minggu, nilai satu pesanan); sebut nominal dari hasil tool, jangan menghitung sendiri. "
             "preview_ticket (khusus roleplay): begitu 'pelanggan' menyebut permintaannya, panggil dulu di respons itu; ringkasan tampil di layar, tidak menyimpan apa pun. "
-            "Catatan berawalan '(Konteks layar:' adalah info sistem tentang layar penelepon, bukan ucapan penelepon: jangan dijawab, pakai untuk merujuk yang sedang dilihat. "
+            "Catatan berawalan '(Konteks layar:' atau '(Screen context:' adalah info sistem tentang layar penelepon, bukan ucapan penelepon: jangan dijawab, pakai untuk merujuk yang sedang dilihat. "
             "Permintaan konsultasi staf ditangani dengan menawarkan halaman bantuan dan meminta izin, tanpa mengklaim staf sudah dihubungi. "
-            "Jangan gunakan escalate untuk konsultasi sales atau pendaftaran. Jangan ucapkan nama tool internal. Tool aktif: "
+            "Jangan gunakan escalate untuk konsultasi produk. Jangan ucapkan nama tool internal. Tool aktif: "
         ) + (", ".join(active) if active else ("none" if en else "tidak ada"))
     # Show the author's chosen-language examples without appending tenant exemplars.
     examples = knowledge.load_yaml().get("exemplars") or {}
@@ -640,13 +638,13 @@ def _demo_sales_section(name: str, locale: str, allowed: list[str] | None) -> st
     if isinstance(selected, str) and selected.strip():
         # Preserve concise author examples in the chosen language. Long drafts
         # are capped in the prompt only; their stored text is never changed.
-        return ("Author examples (style only; live commercial facts take precedence):\n" if en
-                else "Contoh penulis (gaya saja; fakta komersial live didahulukan):\n") + selected.strip()[:4800]
+        return ("Author examples (style only; live facts take precedence):\n" if en
+                else "Contoh penulis (gaya saja; fakta terbaru didahulukan):\n") + selected.strip()[:4800]
     return (
-        'Caller: "I want to try."\nAgent: "Would you like me to open the signup page?"\n'
+        'Caller: "How does it work?"\nAgent: "Shall I show you the three-step setup on screen?"\n'
         'Caller: "Not now."\nAgent: "Understood, we can keep discussing your needs."'
         if en else
-        'Caller: "Saya ingin mencoba."\nAgent: "Apakah Anda ingin saya bukakan halaman pendaftaran?"\n'
+        'Caller: "Bagaimana cara kerjanya?"\nAgent: "Mau saya tunjukkan cara kerja tiga langkahnya di layar?"\n'
         'Caller: "Tidak dulu."\nAgent: "Baik, kita bisa lanjut membahas kebutuhan Anda."'
     )
 
@@ -662,39 +660,17 @@ def _effective_persona(text: str | None) -> str | None:
     return text.strip()
 
 
-def _render_commercial_facts(facts: dict) -> str:
-    """Render neutral live commercial facts (no prices/legal copy baked in)."""
-    if not isinstance(facts, dict) or not facts:
-        return ""
-    lines: list[str] = []
-    plans = facts.get("plans") or []
-    if isinstance(plans, list):
-        for plan in plans:
-            if not isinstance(plan, dict):
-                continue
-            name = str(plan.get("name") or plan.get("code") or "").strip()
-            if name:
-                lines.append(f"- {name}")
-    promo = facts.get("promo")
-    if isinstance(promo, dict) and str(promo.get("code") or "").strip():
-        lines.append(f"- promo: {str(promo['code']).strip()}")
-    if not lines:
-        return ""
-    return "LIVE COMMERCIAL FACTS (authoritative over static knowledge):\n" + "\n".join(lines)
-
-
 def build_system_prompt(
     intent: str = "default",
     persona_override: str | None = None,
     tone: str | None = None,
     allowed_tools: list[str] | None = None,
     demo_context: str | None = None,
-    demo_locale: str = "id",
+    demo_locale: str = "en",
     agent_name: str | None = None,
     mode: str = "legacy",
     call_id: str | None = None,
     demo: bool = False,
-    commercial_facts: dict | None = None,
 ) -> str:
     """Concatenate sections with `## NAME` headers. Order = SECTIONS order.
 
@@ -749,14 +725,13 @@ def build_system_prompt(
         # Demo S2S must retain entry context and language prior. Tenant order is unchanged.
         if _s2s:
             order = ("PERSONA", "KONTEKS_PANGGILAN", *order[1:])
-        order = (*order, "KOMERSIAL_LIVE")
         # DEMO-V2: jawaban keraguan langsung setelah fakta inti (tanpa pencarian).
         _anchor = "INFO_INTI" if "INFO_INTI" in order else order[0]
         _at = order.index(_anchor) + 1
         order = (*order[:_at], "JAWAB_KERAGUAN", *order[_at:])
     names = set(order) if _s2s else set(select_sections(intent))
     if demo:
-        names.update({"KOMERSIAL_LIVE", "JAWAB_KERAGUAN"})
+        names.update({"JAWAB_KERAGUAN"})
     _renderers = {**dict(SECTIONS), **_S2S_ONLY_SECTIONS}
     if call_id:
         # NFX-05-FIX: KONFIRMASI memakai call_id panggilan ini (pick deterministik).
@@ -772,14 +747,9 @@ def build_system_prompt(
         _source = "demo" if demo else ("global" if name in _MODE_SECTIONS else "kb")
         try:
             if demo and name in {"PENAWARAN", "KEBIJAKAN", "FAQ", "PEMBAYARAN"}:
-                # Static commercial claims are retrieved separately; live facts win.
+                # Static offering claims are retrieved separately; live facts win.
                 continue
-            if demo and name == "KOMERSIAL_LIVE":
-                content = _render_commercial_facts(commercial_facts or {})
-                if _s2s:
-                    from src.prompts.tts import spell_rupiah
-                    content = spell_rupiah(content)
-            elif demo and name == "INFO_INTI":
+            if demo and name == "INFO_INTI":
                 # Don't preload static offering prices/policies into the sales prompt.
                 content = "Bisnis: " + str(knowledge.identity().get("name") or "Voice Now")
                 description = str(knowledge.identity().get("description") or "").strip()
@@ -967,9 +937,12 @@ if __name__ == "__main__":
         assert _kak_snippet not in prompt, _kak_snippet
     # CTX-03: blok konteks hanya dirender bila demo_context di-set.
     assert "## KONTEKS_PANGGILAN" not in prompt
+    # English-first: tanpa locale eksplisit blok konteks dirender dalam bahasa
+    # Inggris; teks Indonesia tetap tersedia lewat demo_locale="id".
     _p_pricing = build_system_prompt(demo_context="pricing")
     assert "## KONTEKS_PANGGILAN" in _p_pricing
-    assert "halaman harga" in _p_pricing
+    assert "pricing page" in _p_pricing
+    assert "halaman harga" in build_system_prompt(demo_context="pricing", demo_locale="id")
     assert "## KONTEKS_PANGGILAN" in build_system_prompt("price", demo_context="pricing")
     _p_pricing_en = build_system_prompt(demo_context="pricing", demo_locale="en")
     assert "pricing page" in _p_pricing_en

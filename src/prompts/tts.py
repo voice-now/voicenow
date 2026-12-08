@@ -378,7 +378,7 @@ def insert_natural_pauses(
     """Sisipkan SATU pause markup deterministik sebelum info penting.
 
     NF-01 (docs/26 D3): anchor pertama = koma TERAKHIR yang menuntun segmen
-    berisi info penting (harga/waktu/kuota — marker kata, karena normalizer
+    berisi info penting (harga/waktu/jumlah — marker kata, karena normalizer
     sudah mengubah digit jadi kata sebelum fungsi ini dipanggil). Tanpa koma
     ber-marker → perilaku lama: koma terakhir, atau ellipsis "..." bila
     posisinya lebih belakang (nilai pause 0.5). Nilai pause marker: <#0.3#>.
@@ -647,7 +647,7 @@ if __name__ == "__main__":
     assert normalize_for_tts("It costs 2 juta", lang="en") == "It costs two million"
     assert normalize_for_tts("about 1,5 juta rupiah", lang="en") == "about one million five hundred thousand rupiah"
     # digit tanpa satuan ID tetap dibiarkan (F3 — boost English yang membaca)
-    assert normalize_for_tts("a 14-day trial", lang="en") == "a 14-day trial"
+    assert normalize_for_tts("a 14-day notice", lang="en") == "a 14-day notice"
     # EN: telepon tetap digit-per-digit; slash unit tetap " per "
     assert "0 5 5 5 1 2 3 4 5 6 7" in normalize_for_tts("call 05551234567", lang="en")
     assert " per malam" in normalize_for_tts("Rp 500.000/malam", lang="en")
@@ -713,7 +713,7 @@ if __name__ == "__main__":
     assert "—" not in sanitize_tts_markup("Halo — dunia", allow_tags=True)
     s2 = sanitize_tts_markup("Sebentar… saya cek dulu", allow_tags=False)
     assert "…" not in s2 and "..." in s2, s2
-    s3 = sanitize_tts_markup("\u201charga\u201d dan \u2018trial\u2019", allow_tags=False)
+    s3 = sanitize_tts_markup("\u201charga\u201d dan \u2018catatan\u2019", allow_tags=False)
     assert '"' in s3 and "'" in s3 and "\u201c" not in s3, s3
     s4 = sanitize_tts_markup("Halo \U0001F600 dunia ~ ok", allow_tags=False)
     assert "\U0001F600" not in s4 and "~" not in s4 and "Halo" in s4 and "dunia" in s4, s4
