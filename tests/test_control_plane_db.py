@@ -129,9 +129,15 @@ def test_database_url_takes_precedence(monkeypatch):
 
 
 def test_default_port_is_standard_postgres(monkeypatch):
+    import dotenv
+
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.delenv("SUPABASE_DB_PORT", raising=False)
     monkeypatch.delenv("POSTGRES_PORT", raising=False)
+    # `db` calls load_dotenv() at import, which walks up from its own file to the
+    # repo-root `.env` — a developer `.env` there would inject the compose port.
+    # Neutralise the loader so the test asserts the code default.
+    monkeypatch.setattr(dotenv, "load_dotenv", lambda *args, **kwargs: False)
     reloaded = importlib.reload(db_module)
     try:
         assert reloaded.DB_PORT == "5432"
