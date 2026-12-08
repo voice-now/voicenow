@@ -51,7 +51,7 @@ from collections import deque
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from itertools import count
-from typing import Any, AsyncGenerator, Iterable, Mapping
+from typing import Any, AsyncGenerator, Mapping
 from urllib.parse import urlsplit
 
 DEFAULT_SITE_KEY = "site-local"

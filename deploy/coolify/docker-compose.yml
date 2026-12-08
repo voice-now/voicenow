@@ -178,8 +178,8 @@ services:
 
   # -------------------------------------------------------------------------
   # One-shot migration runner: waits for GoTrue so `auth.users` exists, then
-  # applies every file in migrations/ with ON_ERROR_STOP=1. Re-runs are safe
-  # because the baseline is idempotent.
+  # applies each file in migrations/ exactly once, recording it in
+  # public.schema_migrations (a second deploy is a no-op).
   # -------------------------------------------------------------------------
   db-init:
     image: postgres:16-alpine
@@ -191,16 +191,11 @@ services:
         condition: service_healthy
     environment:
       PGPASSWORD: ${SERVICE_PASSWORD_POSTGRES:-postgres}
+      DB_NAME: ${POSTGRES_DB:-postgres}
     volumes:
       - ../../migrations:/migrations:ro
-    entrypoint: ["/bin/sh", "-c"]
-    command:
-      - |
-        set -eu
-        for sql in /migrations/*.sql; do
-          echo "[db-init] applying $$sql"
-          psql -v ON_ERROR_STOP=1 -h db -U postgres -d postgres -f "$$sql"
-        done
+      - ../../docker/db-init.sh:/usr/local/bin/db-init.sh:ro
+    entrypoint: ["/bin/sh", "/usr/local/bin/db-init.sh"]
 
   # -------------------------------------------------------------------------
   # API (FastAPI/uvicorn). The image listens on $PORT when a platform sets it;

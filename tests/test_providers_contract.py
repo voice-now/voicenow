@@ -698,3 +698,26 @@ def test_openai_compat_maps_auth_and_unavailable():
                 )
         finally:
             asyncio.run(client.aclose())
+
+
+def test_request_timeout_falls_back_to_the_configured_read_budget():
+    """`LLM_READ_TIMEOUT_S` must reach `complete()`, not only the stream shim.
+
+    The turn pipeline builds an ``LLMRequest`` without a per-request timeout;
+    when that field defaulted to 8.0, raising the env value for a local model
+    had no effect and the first turn failed as ``llm_timeout``.
+    """
+    from src.providers.llm import LLMMessage, LLMRequest
+    from src.providers.openai_compat import OpenAICompatConfig, request_timeout
+
+    config = OpenAICompatConfig(base_url="http://ollama:11434/v1", api_key="ollama", read_timeout_s=120)
+    request = LLMRequest(messages=[LLMMessage(role="user", content="hi")])
+    assert request.timeout_s is None
+    timeout, total = request_timeout(request, config)
+    assert total == 120
+    assert timeout.read == 120
+
+    explicit = LLMRequest(messages=[LLMMessage(role="user", content="hi")], timeout_s=5)
+    timeout, total = request_timeout(explicit, config)
+    assert total == 5
+    assert timeout.read == 5

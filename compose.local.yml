@@ -1,6 +1,7 @@
 # ---------------------------------------------------------------------------
 # Voice Now — optional offline AI stack (`profiles: ["local"]`).
 #
+#   cp .env.example .env
 #   docker compose --profile local up -d
 #
 # These images are large (multi-GB model weights) and are NOT part of the
@@ -8,17 +9,27 @@
 # requested. The core stack (db, auth, rest, kong, db-init, api, web) is
 # published by docker-compose.yml and stays untouched.
 #
-# Point the API at these containers by setting, in `.env`:
+# No `.env` edit is needed to use them: the api service in docker-compose.yml
+# already defaults to these in-network endpoints —
 #
-#   LLM_BASE_URL=http://ollama:11434/v1
-#   LLM_API_KEY=ollama
-#   LLM_MODEL=llama3.2
+#   LLM_BASE_URL=http://ollama:11434/v1   LLM_MODEL=llama3.2
 #   STT_BASE_URL=http://stt:8080/v1
 #   TTS_BASE_URL=http://tts:8880/v1
+#
+# Set LLM_* / STT_* / TTS_* in `.env` only to override them (for example to
+# point at a hosted provider). `ollama-pull` fetches the default LLM_MODEL on
+# the first start, so `docker compose exec ollama ollama pull …` is no longer
+# a manual step; watch it with `docker compose logs -f ollama-pull`.
 #
 # Both speech services speak the OpenAI audio API
 # (/v1/audio/transcriptions and /v1/audio/speech), so no code changes are
 # needed — see src/providers/local_whisper.py and src/providers/local_kokoro.py.
+#
+# Host ports are published for debugging only and each one has a small range
+# (STT_PORT / TTS_PORT / OLLAMA_PORT) so a port that is already busy — 8080 is
+# a very common one — makes Docker pick the next free port in the range instead
+# of aborting the whole `up`. The API always talks to the container port, so
+# the host mapping never affects the stack.
 # ---------------------------------------------------------------------------
 
 services:
@@ -26,10 +37,34 @@ services:
     image: ollama/ollama:latest
     profiles: ["local"]
     restart: unless-stopped
+    environment:
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-30m}
     ports:
-      - "127.0.0.1:11434:11434"
+      - "127.0.0.1:${OLLAMA_PORT:-11434-11443}:11434"
     volumes:
       - ollama-data:/root/.ollama
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 20s
+
+  # One-shot model pull. Keeps the first chat turn from failing with
+  # `model not found`; `ollama pull` on an already present model exits at once.
+  ollama-pull:
+    image: ollama/ollama:latest
+    profiles: ["local"]
+    restart: "no"
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      OLLAMA_MODEL: ${LLM_MODEL:-llama3.2}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - 'echo "[ollama-pull] pulling $${OLLAMA_MODEL}"; exec ollama pull "$${OLLAMA_MODEL}"'
 
   stt:
     image: fedirz/faster-whisper-server:latest-cpu
@@ -43,7 +78,7 @@ services:
       WHISPER__MODEL: ${STT_WHISPER_MODEL:-Systran/faster-whisper-small}
       WHISPER__INFERENCE_DEVICE: cpu
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:${STT_PORT:-8090-8099}:8080"
     volumes:
       - whisper-data:/root/.cache/huggingface
 
@@ -55,7 +90,7 @@ services:
       USE_GPU: "false"
       DEVICE: cpu
     ports:
-      - "127.0.0.1:8880:8880"
+      - "127.0.0.1:${TTS_PORT:-8880-8889}:8880"
 
 volumes:
   ollama-data:

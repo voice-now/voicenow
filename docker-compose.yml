@@ -9,7 +9,9 @@
 #
 # The optional offline voice services (ollama, stt, tts) live in
 # compose.local.yml and only start with `--profile local`; they are heavy
-# model images and are never pulled by the default quickstart.
+# model images and are never pulled by the default quickstart. The API provider
+# defaults below point at those in-network services, so `--profile local` needs
+# no `.env` edits: set LLM_* / STT_* / TTS_* in `.env` only to override them.
 # ---------------------------------------------------------------------------
 
 name: voicenow
@@ -166,9 +168,11 @@ services:
 
   # -------------------------------------------------------------------------
   # One-shot migration runner. Waits for GoTrue so `auth.users` (and the
-  # trigger the baseline installs on it) exists, then applies every file in
-  # migrations/ with ON_ERROR_STOP=1. Re-runs are safe: the baseline is
-  # idempotent.
+  # trigger the baseline installs on it) exists, then applies each file in
+  # migrations/ exactly once, recording it in public.schema_migrations.
+  # A second `docker compose up` is a no-op: the ledger is checked before the
+  # SQL is replayed, so a renamed view/table from a later migration can never
+  # be fed back into an earlier baseline file.
   # -------------------------------------------------------------------------
   db-init:
     image: postgres:16-alpine
@@ -180,16 +184,11 @@ services:
         condition: service_healthy
     environment:
       PGPASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      DB_NAME: ${POSTGRES_DB:-postgres}
     volumes:
       - ./migrations:/migrations:ro
-    entrypoint: ["/bin/sh", "-c"]
-    command:
-      - |
-        set -eu
-        for sql in /migrations/*.sql; do
-          echo "[db-init] applying $$sql"
-          psql -v ON_ERROR_STOP=1 -h db -U postgres -d postgres -f "$$sql"
-        done
+      - ./docker/db-init.sh:/usr/local/bin/db-init.sh:ro
+    entrypoint: ["/bin/sh", "/usr/local/bin/db-init.sh"]
 
   # -------------------------------------------------------------------------
   # API (FastAPI/uvicorn). Talks to Postgres directly and to Kong internally.
@@ -205,6 +204,11 @@ services:
     volumes:
       # Consent activation journal (outside the database, survives restarts).
       - api-state:/app/cache
+      # Read-only view of the clone's `data/` directory. The image entrypoint
+      # seeds the writable /app/data from it, so the documented
+      # `cp data/knowledge.example.yaml data/knowledge.yaml` reaches the API
+      # without rebuilding or `docker cp`.
+      - ./data:/app/data-seed:ro
     environment:
       APP_ENV: ${APP_ENV:-development}
       AGENT_TZ: ${AGENT_TZ:-UTC}
@@ -251,20 +255,27 @@ services:
       WEBCHAT_MAX_MESSAGE_CHARS: ${WEBCHAT_MAX_MESSAGE_CHARS:-2000}
       WEBCHAT_RATE_LIMIT_PER_MINUTE: ${WEBCHAT_RATE_LIMIT_PER_MINUTE:-20}
       WEBCHAT_RATE_LIMIT_PER_IP_PER_MINUTE: ${WEBCHAT_RATE_LIMIT_PER_IP_PER_MINUTE:-60}
-      LLM_BASE_URL: ${LLM_BASE_URL:-}
-      LLM_API_KEY: ${LLM_API_KEY:-}
-      LLM_MODEL: ${LLM_MODEL:-}
-      DEMO_KNOWLEDGE_PATH: ${DEMO_KNOWLEDGE_PATH:-}
+      # Local providers: these defaults point at the containers published by
+      # compose.local.yml (only started with `--profile local`). With the
+      # profile on, the stack answers without any `.env` edit or API key. Set
+      # LLM_* / STT_* / TTS_* in `.env` to point at a hosted provider instead.
+      # `LLM_READ_TIMEOUT_S` is the per-chunk read budget: a CPU-only Ollama
+      # can take 25-30 s to load the model on the first turn, and the old 8 s
+      # default abandoned it as `ai_llm_failed`.
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://ollama:11434/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-ollama}
+      LLM_MODEL: ${LLM_MODEL:-llama3.2}
       LLM_MAX_TOKENS: ${LLM_MAX_TOKENS:-240}
-      LLM_READ_TIMEOUT_S: ${LLM_READ_TIMEOUT_S:-8}
-      STT_BASE_URL: ${STT_BASE_URL:-}
+      LLM_READ_TIMEOUT_S: ${LLM_READ_TIMEOUT_S:-120}
+      STT_BASE_URL: ${STT_BASE_URL:-http://stt:8080/v1}
       STT_API_KEY: ${STT_API_KEY:-}
       STT_MODEL: ${STT_MODEL:-whisper-1}
       STT_TIMEOUT_S: ${STT_TIMEOUT_S:-30}
-      TTS_BASE_URL: ${TTS_BASE_URL:-}
+      TTS_BASE_URL: ${TTS_BASE_URL:-http://tts:8880/v1}
       TTS_API_KEY: ${TTS_API_KEY:-}
       TTS_MODEL: ${TTS_MODEL:-kokoro}
       TTS_VOICE: ${TTS_VOICE:-af_heart}
+      DEMO_KNOWLEDGE_PATH: ${DEMO_KNOWLEDGE_PATH:-}
       TTS_FORMAT: ${TTS_FORMAT:-opus}
       TTS_TIMEOUT_S: ${TTS_TIMEOUT_S:-30}
       EMBED_BASE_URL: ${EMBED_BASE_URL:-}

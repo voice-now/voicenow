@@ -113,7 +113,7 @@ Request fields (`LLMRequest`):
 | `tools` | `()` | `LLMToolSpec` list (OpenAI function-tool subset) |
 | `tool_choice` | `"auto"` | `auto` / `none` / `required` |
 | `response_format` | `"text"` | `text` / `json` |
-| `timeout_s` | `8.0` | Aligned with the legacy `LLM_READ_TIMEOUT_S` |
+| `timeout_s` | `None` | `None` = the adapter's `LLM_READ_TIMEOUT_S` (8 s); an explicit value overrides it |
 | `stop` | `()` | Stop sequences |
 
 `complete()` must not return partial text after a failure. `stream()` yields
@@ -134,6 +134,13 @@ works with OpenAI, DashScope/Qwen, DeepSeek, vLLM and Ollama.
 | `LLM_TEMPERATURE` | no | `0.6` |
 | `LLM_MAX_TOKENS` | no | `240` |
 | `LLM_READ_TIMEOUT_S` | no | `8` |
+
+`docker-compose.yml` sets `LLM_READ_TIMEOUT_S=120` for the offline profile: a
+CPU-only Ollama can take 25-30 s to load the model on the first turn. A provider
+timeout is reported as the typed, retryable `llm_timeout` (an unreachable
+endpoint as `llm_unavailable`), so the caller can retry the same message instead
+of treating the conversation as dead. Hosted providers that stream promptly can
+lower the value back to `8`.
 
 Transient transport failures (connection reset, remote protocol error, connect
 timeout) are retried **once**, before the first token. HTTP 4xx/5xx are never

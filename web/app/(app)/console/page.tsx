@@ -158,7 +158,13 @@ export default function WebchatConsolePage() {
   const send = useMutation({
     mutationFn: async (text: string) => {
       if (!siteKey || !sessionId) throw new Error('The site is still loading.');
-      return apiFetch<{ ok: boolean; duplicate: boolean; ai_replied: boolean; handoff: boolean }>(
+      return apiFetch<{
+        ok: boolean;
+        duplicate: boolean;
+        ai_replied: boolean;
+        handoff: boolean;
+        retryable?: boolean;
+      }>(
         '/api/webchat/message',
         {
           method: 'POST',
@@ -171,9 +177,18 @@ export default function WebchatConsolePage() {
         },
       );
     },
-    onSuccess: (_data, text) => {
-      setDraft('');
+    onSuccess: (data, text) => {
       setLive((rows) => [...rows, { id: `visitor:${newMessageId()}`, text, sender: 'customer', status: 'received' }]);
+      if (data.retryable) {
+        // The turn failed before an answer existed (the local model is still
+        // loading, or the provider is briefly unreachable). Keep the draft so
+        // the same message can be sent again instead of retyping it.
+        setDraft(text);
+        setNotice('The assistant model is still starting up. Send the message again in a moment.');
+      } else {
+        setDraft('');
+        setNotice('');
+      }
       void queryClient.invalidateQueries({ queryKey: ['webchat-threads'] });
       void queryClient.invalidateQueries({ queryKey: ['webchat-messages', conversation] });
       void messages.refetch();

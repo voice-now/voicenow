@@ -29,6 +29,10 @@ recordings/
 runs/
 *.log
 .DS_Store
+# The instance knowledge base is seeded at runtime, never baked into the image
+data/knowledge.yaml
+data/knowledge_versions/
+data/knowledge.bak
 
 # Not needed to build the API image
 tests/

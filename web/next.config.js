@@ -39,6 +39,16 @@ module.exports = {
     NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '',
     NEXT_PUBLIC_SYNTHETIC_AUTH: process.env.NEXT_PUBLIC_SYNTHETIC_AUTH || '',
   },
+  experimental: {
+    // Next proxies the /api rewrite through its internal http proxy, which
+    // defaults to a 30 s timeout. A self-hosted local model can legitimately
+    // spend longer than that on one turn (model load + generation) even though
+    // the API's own LLM_READ_TIMEOUT_S budget is 120 s. Without this the
+    // browser sees a proxy 500 while the API is still answering, so a slow
+    // model looks like a dead conversation instead of the typed retryable
+    // error the API returns. Keep the proxy above the API budget.
+    proxyTimeout: 180_000,
+  },
   async rewrites() {
     return [
       { source: '/api/:path*', destination: `${API_ORIGIN}/api/:path*` },

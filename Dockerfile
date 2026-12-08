@@ -48,6 +48,12 @@ COPY --chown=voicenow:voicenow shared ./shared
 COPY --chown=voicenow:voicenow data ./data
 COPY --chown=voicenow:voicenow migrations ./migrations
 
+# Seeds the writable /app/data from the read-only ./data mount Compose adds, so
+# `cp data/knowledge.example.yaml data/knowledge.yaml` reaches the agent without
+# rebuilding the image. Runs as the unprivileged user below.
+COPY --chown=voicenow:voicenow docker/api-entrypoint.sh /usr/local/bin/api-entrypoint.sh
+RUN chmod 0755 /usr/local/bin/api-entrypoint.sh
+
 # Consent activation keeps an independent journal outside the database (a
 # restore must not resurrect old consent). The API runs unprivileged, so the
 # state directory has to exist and be writable, and Compose mounts a named
@@ -73,4 +79,5 @@ HEALTHCHECK --interval=10s --timeout=5s --start-period=15s --retries=5 \
 
 # `PORT` wins when a platform assigns a port dynamically; otherwise the
 # Compose default (`DASHBOARD_PORT`, then 3000) keeps the local stack stable.
+ENTRYPOINT ["/usr/local/bin/api-entrypoint.sh"]
 CMD ["sh", "-c", "exec uvicorn src.unified_server:app --host 0.0.0.0 --port \"${PORT:-${DASHBOARD_PORT:-3000}}\""]

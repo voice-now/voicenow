@@ -1308,3 +1308,58 @@ def test_meta_runtime_image_only_message_still_goes_to_staff(runtime):
     assert (outcome.action, outcome.reason) == ("human_inbox", "unsupported_media")
     assert state["handoffs"] == ["unsupported_media"]
     assert adapter.texts == [] and adapter.audios == []
+
+
+# ---------------------------------------------------------------------------
+# A slow/unreachable model is a typed, retryable turn — not a dead conversation
+# ---------------------------------------------------------------------------
+class _FailingLLM(StubLLMProvider):
+    def __init__(self, error: ProviderError) -> None:
+        super().__init__()
+        self.error = error
+
+    async def complete(self, req):  # noqa: ANN001 - mirrors the provider seam
+        raise self.error
+
+
+def test_slow_llm_timeout_is_typed_and_retryable():
+    registry = ProviderRegistry(environ={"LLM_BASE_URL": "http://ollama:11434/v1"})
+    registry.bind("llm", _FailingLLM(ProviderTimeout("model is still loading")))
+    result = _run(run_turn_text("halo", registry=registry))
+
+    assert result.ok is False
+    assert result.reason == "llm_timeout"
+    assert result.retryable is True
+    # The console reads this off the turn payload, so it must survive JSON.
+    assert result.to_payload()["retryable"] is True
+
+
+def test_unreachable_llm_is_typed_and_retryable():
+    registry = ProviderRegistry(environ={"LLM_BASE_URL": "http://ollama:11434/v1"})
+    registry.bind("llm", _FailingLLM(ProviderUnavailable("connection refused")))
+    result = _run(run_turn_text("halo", registry=registry))
+
+    assert (result.ok, result.reason, result.retryable) == (False, "llm_unavailable", True)
+
+
+def test_rejected_llm_is_not_retryable():
+    registry = ProviderRegistry(environ={"LLM_BASE_URL": "https://llm.test/v1"})
+    registry.bind("llm", _FailingLLM(ProviderAuthError("bad key")))
+    result = _run(run_turn_text("halo", registry=registry))
+
+    assert (result.ok, result.reason, result.retryable) == (False, "llm_failed", False)
+
+
+def test_meta_runtime_surfaces_a_retryable_llm_failure(monkeypatch, runtime):
+    """The handoff stays typed and retryable; nothing is sent to the customer."""
+    from src import meta_runtime
+
+    state, adapter = runtime
+    register("llm", _FailingLLM(ProviderTimeout("local model is still loading")))
+
+    outcome = _run(meta_runtime.process_event(TENANT, _event(text="halo")))
+
+    assert (outcome.action, outcome.reason) == ("human_inbox", "llm_timeout")
+    assert outcome.retryable is True
+    assert state["handoffs"] == ["ai_llm_timeout"]
+    assert adapter.texts == [] and adapter.audios == []
