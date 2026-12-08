@@ -54,8 +54,10 @@ module.exports = {
       // Halaman detail tiket lama dihapus (duplikat TicketDrawer, fetch-nya tanpa auth → 401).
       // permanent:false supaya tidak terkunci cache browser kalau kelak berubah lagi.
       { source: '/tickets/:id', destination: '/operations?view=list&ticket=:id', permanent: false },
-      { source: '/languages', destination: '/language', permanent: true },
-      { source: '/languages/:path*', destination: '/language', permanent: true },
+      // The public `/language` page is gone with the rest of the marketing
+      // routes; `/languages` used to alias it. Nothing serves either now, so
+      // the aliases are dropped instead of pointing at a 404. Language is
+      // per-install (vn_locale cookie, see app/layout.tsx).
     ];
   },
 };
