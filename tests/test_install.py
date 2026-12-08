@@ -1,7 +1,7 @@
 """Single-business install: config matrix, claim contract, invitations.
 
 The concurrency test drives :func:`src.install.claim_install` from two threads
-through a store that reproduces the Postgres contract of migration 0005: the
+through a store that reproduces the Postgres contract of migration 0006: the
 singleton ``install_claim`` row is the race breaker, and only the caller that
 inserted it creates a tenant. It also asserts the Python layer performs exactly
 one claim call per signup, so a check-then-insert pattern cannot creep back in.

@@ -1,7 +1,7 @@
 """Real-Postgres proof that two concurrent first signups cannot both win.
 
 Skipped unless ``VN_TEST_DATABASE_URL`` points at a database with
-``migrations/0001`` and ``migrations/0005`` applied (the docker compose stack
+``migrations/0001`` and ``migrations/0006`` applied (the docker compose stack
 does this automatically). The default suite uses the store-contract test in
 ``test_install.py`` instead.
 

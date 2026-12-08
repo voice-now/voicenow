@@ -16,7 +16,7 @@ but the application decides which of these three shapes an install uses:
     creates its own tenant and none of the single-business refusal applies.
 
 The race between two simultaneous first signups is broken inside Postgres by
-``public.claim_install_owner`` (``migrations/0005``): the singleton primary key
+``public.claim_install_owner`` (``migrations/0006``): the singleton primary key
 on ``install_claim`` serializes the callers, and only the transaction that
 inserted the row creates the tenant.
 """
