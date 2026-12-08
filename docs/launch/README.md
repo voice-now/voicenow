@@ -58,7 +58,7 @@ Then check the public surface by hand:
 ## 2. Repository readiness
 
 - [ ] Repository name, description and topics (`whatsapp`, `ai-agent`,
-      `self-hosted`, `open-source`, `voice`, `omnichannel`, `supabase`,
+      `self-hosted`, `open-source`, `voice`, `supabase`,
       `fastapi`, `nextjs`).
 - [ ] Social preview image (1280×640) uploaded in Settings → General.
 - [ ] Default branch is `main`; the release commit is the tip of `main`.
@@ -80,7 +80,7 @@ Then check the public surface by hand:
    ```
 
 2. Create the release from the tag. Title: `Voice Now v1.0.0 — self-hosted
-   omnichannel AI + voice agents`. Paste the **GitHub Release** section of
+   AI agents for WhatsApp`. Paste the **GitHub Release** section of
    [release-posts.md](release-posts.md) and replace placeholders.
 3. Attach the demo video (mp4, 1080p) or link the hosted version.
 4. Tick **Set as the latest release** and pin the release.

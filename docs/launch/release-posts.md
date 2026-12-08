@@ -18,16 +18,15 @@ comparisons you cannot support.
 
 ## 1. GitHub Release — v1.0.0
 
-**Title:** Voice Now v1.0.0 — self-hosted omnichannel AI + voice agents
+**Title:** Voice Now v1.0.0 — self-hosted AI agents for WhatsApp
 
 **Body:**
 
 ```markdown
 Voice Now v1.0.0 is the first stable release: an Apache-2.0, self-hosted,
-model-agnostic omnichannel AI agent platform. It answers customers on
-WhatsApp, Messenger, Instagram and TikTok, handles voice notes end-to-end
-(speech-to-text → agent turn → text-to-speech), and keeps a human in the loop
-through a shared inbox.
+model-agnostic AI agent platform. It answers customers on WhatsApp, handles
+voice notes end-to-end (speech-to-text → agent turn → text-to-speech), and
+keeps a human in the loop through a shared inbox.
 
 ## Highlights
 
@@ -52,7 +51,7 @@ through a shared inbox.
 
 | Capability | What ships |
 | --- | --- |
-| Omnichannel inbox | WhatsApp / Messenger / Instagram / TikTok bindings, shared Human Inbox, handoff, consent evidence |
+| Shared inbox | WhatsApp binding, shared Human Inbox, handoff, consent evidence |
 | Voice notes | STT → agent → TTS pipeline with a typed degraded path |
 | Meta onboarding | Self-hosted bring-your-own Meta app wizard |
 | Agent configuration | Versioned prompts, pgvector knowledge base, flows, tools, quotas |
@@ -86,8 +85,9 @@ Open http://127.0.0.1:3001, create an account, and follow `/setup`.
   in-process, so run one API replica.
 - The demo credentials in `.env.example` are public by design. Rotate the matched
   auth key set before exposing a deployment to real traffic.
-- Messenger, Instagram and TikTok channel paths are implemented, but WhatsApp is
-  the most exercised path in this release.
+- WhatsApp is the only active channel in this release. The Messenger, Instagram
+  and TikTok adapters are present but disabled.
+- Live voice calls are not implemented yet; voice support means voice notes.
 - The offline profile is CPU-oriented; speech quality and latency depend on your
   hardware.
 
@@ -113,7 +113,7 @@ Show HN: Voice Now – self-hosted WhatsApp agents that hear voice notes
 **Maker comment (post immediately):**
 
 ```
-Hi HN — I maintain Voice Now, an open-source (Apache-2.0) omnichannel agent
+Hi HN — I maintain Voice Now, an open-source (Apache-2.0) agent
 platform that runs on your own machine.
 
 The motivating problem: a lot of small businesses now get customer support
@@ -124,8 +124,7 @@ your models, your Meta app.
 
 What it actually does today:
 
-- WhatsApp / Messenger / Instagram / TikTok channel bindings with a shared
-  human inbox.
+- A WhatsApp channel binding with a shared human inbox.
 - A voice note goes STT → agent turn → TTS, with the transcript and trace
   stored. If STT is not configured, the audio is routed to a human instead of
   being guessed at.
@@ -171,7 +170,7 @@ maintainer in the first sentence.
 **Title:**
 
 ```
-Voice Now: open-source, self-hosted omnichannel AI agent platform with a WhatsApp inbox (Apache-2.0)
+Voice Now: open-source, self-hosted AI agent platform with a WhatsApp inbox (Apache-2.0)
 ```
 
 **Body:**
@@ -182,7 +181,7 @@ products. It is Apache-2.0 and runs as a Docker Compose stack.
 
 What you get:
 
-- A shared Human Inbox for WhatsApp, Messenger, Instagram and TikTok.
+- A shared Human Inbox for WhatsApp.
 - A voice-note pipeline: STT → agent turn → TTS, with transcripts and turn
   traces stored. If STT/TTS is not configured, audio goes to a human instead of
   being dropped.
@@ -266,7 +265,7 @@ for a small inbox in your experience.
 **Title:**
 
 ```
-An open-source omnichannel agent runtime with a typed plugin contract (not another chat wrapper)
+An open-source agent runtime with a typed plugin contract (not another chat wrapper)
 ```
 
 **Body:**
@@ -278,8 +277,8 @@ a way to plug in a booking or CRM backend without forking the core.
 
 Voice Now is an Apache-2.0, self-hosted runtime for that:
 
-- Channels: WhatsApp / Messenger / Instagram / TikTok, normalized into one
-  inbox and one conversation model.
+- Channels: WhatsApp today, behind a channel adapter interface, normalized into
+  one inbox and one conversation model.
 - Agent turn: versioned prompt + knowledge base (pgvector) + tool calls.
 - Plugins: each integration is an HTTP service described by a typed manifest
   (`schema_version`, `name`, `tools[]` with `name`, `description`,
@@ -400,8 +399,7 @@ or data-residency rules kill the project.
 
 Voice Now is an Apache-2.0, self-hosted runtime you can deploy per client:
 
-- WhatsApp (plus Messenger/Instagram/TikTok) inbound, normalized into one
-  conversation model.
+- WhatsApp inbound, normalized into one conversation model.
 - Voice notes: STT → agent → TTS, with a typed fallback that routes audio to a
   human when speech is not configured.
 - A Human Inbox for handoff, with consent and turn traces stored in Postgres.
@@ -432,7 +430,7 @@ Meta onboarding flow.
 Safe to say:
 
 - Apache-2.0, self-hosted, model-agnostic, no vendor SDKs in the core.
-- WhatsApp, Messenger, Instagram and TikTok channel bindings.
+- A WhatsApp channel binding.
 - Voice notes: STT → agent → TTS, with typed degradation to the Human Inbox.
 - Guided bring-your-own Meta app wizard; tokens encrypted with Fernet.
 - Plugins: typed manifest, HMAC-SHA256, SSRF guard, capture_only fallback.
@@ -442,6 +440,8 @@ Safe to say:
 
 Do **not** say:
 
+- That Messenger, Instagram, TikTok or live voice calls work: they are not
+  active yet.
 - “Better than <competitor>” or any comparison with numbers you did not measure.
 - “Production-ready at any scale”, “unlimited messages/agents”, or uptime/SLA
   claims.

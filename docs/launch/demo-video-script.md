@@ -48,13 +48,12 @@ hear them.` → `And your data leaves the building.`
 **Visual:** the README architecture diagram, animated in. Highlight
 `WhatsApp → Kong/API → Postgres → LLM`, then the Human Inbox card.
 
-**On-screen text:** `Apache-2.0` · `Self-hosted` · `WhatsApp / Messenger /
-Instagram / TikTok` · `Voice notes end-to-end` · `Human in the loop`
+**On-screen text:** `Apache-2.0` · `Self-hosted` · `WhatsApp chat` · `Voice notes end-to-end` · `Human in the loop`
 
 **Voiceover:**
 
-> This is Voice Now: an open-source, self-hosted omnichannel AI agent platform,
-> licensed Apache-2.0. WhatsApp, Messenger, Instagram and TikTok in one inbox.
+> This is Voice Now: an open-source, self-hosted AI agent platform,
+> licensed Apache-2.0. WhatsApp chats and voice notes land in one inbox.
 > Voice notes go through speech-to-text, the agent, and text-to-speech. And a
 > human can take over at any point.
 
@@ -231,8 +230,8 @@ Apache-2.0 · self-hosted · no vendor lock-in
 > notes. Most helpdesks transcribe them badly, charge per seat, and keep the
 > data. What if the whole stack ran on your own machine?
 >
-> This is Voice Now: an open-source, self-hosted omnichannel AI agent platform,
-> licensed Apache-2.0. WhatsApp, Messenger, Instagram and TikTok in one inbox.
+> This is Voice Now: an open-source, self-hosted AI agent platform,
+> licensed Apache-2.0. WhatsApp chats and voice notes land in one inbox.
 > Voice notes go through speech-to-text, the agent, and text-to-speech. And a
 > human can take over at any point.
 >

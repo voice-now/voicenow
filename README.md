@@ -1,13 +1,18 @@
 # Voice Now
 
-Open-source, self-hosted, model-agnostic omnichannel AI & voice agent platform.
+Open-source, self-hosted, model-agnostic AI agent platform for WhatsApp chat and
+voice notes.
 Apache-2.0 licensed — no vendor lock-in, no external account required to run it.
 
-Voice Now answers customers across WhatsApp, Messenger, Instagram and TikTok,
-handles voice notes end-to-end (speech-to-text → LLM → text-to-speech), and
-keeps a human in the loop through a shared inbox. Every AI provider, channel
+Voice Now answers customers on WhatsApp, handles voice notes end-to-end
+(speech-to-text → LLM → text-to-speech), and keeps a human in the loop through a
+shared inbox. Every AI provider, channel
 gateway and booking/ticketing backend is an adapter: swap it with an
 environment variable or a small class.
+
+> **Channels and calls today:** WhatsApp is the only active channel. The
+> Messenger, Instagram and TikTok adapters are present but disabled, and live
+> voice calls are not implemented yet. Both are on the roadmap.
 
 ---
 
@@ -32,7 +37,7 @@ environment variable or a small class.
 
 | Capability | What ships |
 | --- | --- |
-| **Omnichannel inbox** | WhatsApp / Messenger / Instagram / TikTok channel bindings, shared Human Inbox, ticket promises and handoff, consent evidence |
+| **Shared inbox** | WhatsApp channel binding, shared Human Inbox, ticket promises and handoff, consent evidence |
 | **Voice notes** | STT → agent turn → TTS pipeline for WhatsApp audio messages, with a typed degraded path that routes audio to the inbox instead of guessing |
 | **Meta onboarding** | Self-hosted *bring your own* Meta app wizard (App ID, WABA ID, Phone Number ID, System User token). No Meta Tech Provider approval needed |
 | **Agent configuration** | Versioned prompts, knowledge base (RAG with pgvector), flows/automations, tools, quotas and usage metering |
