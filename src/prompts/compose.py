@@ -344,7 +344,7 @@ def _section_record(
     name: str,
     opts: _Options,
     renderers: dict[str, Callable[[], str]],
-) -> tuple[str, str] | None:
+) -> tuple[str | None, str] | None:
     """Render one section as ``(content, source)``; ``None`` = skip silently.
 
     Render failures never leak exception text into the prompt: the section gets
