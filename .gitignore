@@ -36,3 +36,5 @@ runs/
 data/knowledge.yaml
 data/knowledge_versions/
 data/knowledge.bak
+artifacts/
+
