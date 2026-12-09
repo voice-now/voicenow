@@ -7,8 +7,10 @@ test reaches graph.facebook.com and no test uses a real access token.
 
 from __future__ import annotations
 
+import errno
 import json
 import logging
+import socket
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
@@ -26,7 +28,9 @@ TENANT_ID = "11111111-1111-1111-1111-111111111111"
 APP_ID = "123456789012345"
 WABA_ID = "222222222222222"
 PHONE_ID = "333333333333333"
-ACCESS_TOKEN = "EAAG-super-secret-system-user-token"
+# Realistic *shape* (starts with EAA, longer than 100 chars) without looking
+# like a live Graph token to a secret scanner. It is never printed or logged.
+ACCESS_TOKEN = "EAA" + "test-only-not-a-real-token-" * 6
 VERIFY_TOKEN = "tenant-verify-token-value"
 GRAPH_VERSION = "v21.0"
 
@@ -221,6 +225,72 @@ def test_graph_code_190_maps_to_expired_token():
     assert report["ok"] is False
 
 
+def test_graph_code_190_cannot_parse_is_a_format_problem_not_an_expired_token():
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(400, json=graph_error(190, "Cannot parse access token"))
+
+    report, stub = report_from(handler)
+    problem = report["subscription"]["error"]
+
+    assert problem["kind"] == "invalid_token_format"
+    assert problem["graph_code"] == 190
+    assert problem["message"] == meta_graph_setup.INVALID_TOKEN_FORMAT_MESSAGE
+    assert "starts with `EAA`" in problem["message"]
+    assert "about 200 characters" in problem["message"]
+    assert "Use cases" in problem["next_step"]
+    assert "Step 1. Try it out" in problem["next_step"]
+    assert "System users" in problem["next_step"]
+    # A wrong value blocks every later call too.
+    assert report["phone_numbers"]["state"] == "skipped"
+    assert report["phone_number"]["state"] == "skipped"
+    assert len(stub.requests) == 1
+    assert report["ok"] is False
+    assert ACCESS_TOKEN not in json.dumps(report)
+
+
+def test_token_shape_is_pure_prefix_and_length_only():
+    shape = meta_graph_setup.token_shape
+
+    assert shape("EAA" + "a" * 98) == "access_token"  # 101 characters
+    assert shape("EAA" + "a" * 97) == "invalid_token_format"  # exactly 100
+    assert shape("  EAA" + "-" * 205 + "  ") == "access_token"
+    assert shape("eaa" + "a" * 205) == "invalid_token_format"
+    assert shape("deadbeef" * 4) == "invalid_token_format"  # a 32-char app secret
+    assert shape("voice-now-verify-token") == "invalid_token_format"
+    assert shape("") == "invalid_token_format"
+    assert shape(None) == "invalid_token_format"
+
+
+def test_token_shape_never_echoes_the_value():
+    secret = "EAAshort-value-that-is-not-a-token"
+    assert secret not in meta_graph_setup.token_shape(secret)
+    assert "EAA" not in meta_graph_setup.token_shape(secret)
+
+
+def test_invalid_token_shape_fails_before_any_graph_round_trip():
+    stub = StubGraph(ok_payload)
+    wrong_value = "deadbeef" * 4
+
+    report = meta_graph_setup.verify_setup(
+        waba_id=WABA_ID,
+        phone_number_id=PHONE_ID,
+        token=wrong_value,
+        app_id=APP_ID,
+        transport=stub.transport(),
+        sleep=lambda seconds: None,
+    )
+
+    subscription = report["subscription"]
+    assert stub.requests == []
+    assert subscription["state"] == "failed"
+    assert subscription["error"]["kind"] == "invalid_token_format"
+    assert subscription["error"]["message"] == meta_graph_setup.INVALID_TOKEN_FORMAT_MESSAGE
+    assert report["phone_numbers"]["state"] == "skipped"
+    assert report["phone_number"]["state"] == "skipped"
+    assert report["ok"] is False
+    assert wrong_value not in json.dumps(report)
+
+
 def test_graph_code_100_quotes_the_graph_message():
     graph_message = "(#100) Tried accessing nonexisting field (phone_numbers)"
 
@@ -309,6 +379,138 @@ def test_retry_budget_is_bounded():
     report, _ = report_from(always_503)
     assert attempts["count"] == meta_graph_setup.RETRY_ATTEMPTS
     assert report["subscription"]["error"]["kind"] == "provider_unavailable"
+
+
+# -- IPv4 fallback (hosts with no IPv6 route) --------------------------------
+
+
+def fake_resolver(seen: list[int]):
+    """Resolver stub: an unforced lookup answers AAAA, a forced one answers A."""
+
+    def resolve(host, port, family=0, type=0, proto=0, flags=0):  # noqa: A002
+        seen.append(family)
+        resolved = socket.AF_INET6 if family != socket.AF_INET else socket.AF_INET
+        address = "::1" if resolved == socket.AF_INET6 else "127.0.0.1"
+        return [(resolved, socket.SOCK_STREAM, 6, "", (address, port))]
+
+    return resolve
+
+
+def ipv6_unreachable(request: httpx.Request) -> httpx.ConnectError:
+    return httpx.ConnectError(
+        "[Errno 101] Network is unreachable", request=request
+    )
+
+
+def test_is_address_family_error_walks_the_cause_chain():
+    enetunreach = OSError(errno.ENETUNREACH, "Network is unreachable")
+    assert meta_graph_setup.is_address_family_error(enetunreach) is True
+    wrapped = httpx.ConnectError("unreachable")
+    wrapped.__cause__ = enetunreach
+    assert meta_graph_setup.is_address_family_error(wrapped) is True
+    gaierror = socket.gaierror(socket.EAI_NONAME, "Name or service not known")
+    assert meta_graph_setup.is_address_family_error(gaierror) is True
+    # A refused/read-timeout error is not addressed to the resolver: no fallback.
+    assert meta_graph_setup.is_address_family_error(httpx.ReadTimeout("slow")) is False
+    assert meta_graph_setup.is_address_family_error(OSError(errno.ECONNREFUSED, "no")) is False
+
+
+def test_force_ipv4_context_manager_restores_the_resolver_even_on_error(monkeypatch):
+    families: list[int] = []
+    fake = fake_resolver(families)
+    monkeypatch.setattr(socket, "getaddrinfo", fake)
+
+    with meta_graph_setup.force_ipv4_resolution():
+        assert socket.getaddrinfo is not fake
+        resolved = socket.getaddrinfo("graph.facebook.com", 443, type=socket.SOCK_STREAM)
+        assert resolved[0][0] == socket.AF_INET
+        assert families == [socket.AF_INET]
+    assert socket.getaddrinfo is fake
+
+    with pytest.raises(RuntimeError, match="boom"):
+        with meta_graph_setup.force_ipv4_resolution():
+            assert socket.getaddrinfo is not fake
+            raise RuntimeError("boom")
+    assert socket.getaddrinfo is fake
+
+
+def test_enetunreach_retries_once_over_ipv4_and_reuses_it(monkeypatch):
+    resolver_families: list[int] = []
+    fake = fake_resolver(resolver_families)
+    monkeypatch.setattr(socket, "getaddrinfo", fake)
+    attempts: list[httpx.Request] = []
+    observed: list[int] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        # Observe which address family the client is resolving with right now.
+        attempts.append(request)
+        family = socket.getaddrinfo("graph.facebook.com", 443, type=socket.SOCK_STREAM)[0][0]
+        observed.append(family)
+        if len(attempts) == 1:
+            raise ipv6_unreachable(request) from OSError(
+                errno.ENETUNREACH, "Network is unreachable"
+            )
+        return ok_payload(request)
+
+    report, stub = report_from(handler)
+
+    assert report["ok"] is True
+    assert report["network"]["state"] == "ok"
+    assert report["network"]["ok"] is True
+    assert report["network"]["ipv4_retry"] is True
+    assert "IPv4 retry used" in report["network"]["detail"]
+    # First attempt unforced (AAAA), the retry and every later call forced to A.
+    assert observed == [socket.AF_INET6, socket.AF_INET, socket.AF_INET, socket.AF_INET, socket.AF_INET]
+    assert resolver_families[0] == 0
+    assert resolver_families[1:] == [socket.AF_INET] * 4
+    assert len(attempts) == 5  # POST + its retry, then the three reads
+    assert ("POST", f"{SCOPE}/{WABA_ID}/subscribed_apps") in stub.calls
+    # The patch never leaks out of the client.
+    assert socket.getaddrinfo is fake
+
+
+def test_failed_ipv4_retry_is_reported_and_the_resolver_is_restored(monkeypatch):
+    families: list[int] = []
+    fake = fake_resolver(families)
+    monkeypatch.setattr(socket, "getaddrinfo", fake)
+    attempts: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        attempts.append(request)
+        raise ipv6_unreachable(request) from OSError(
+            errno.ENETUNREACH, "Network is unreachable"
+        )
+
+    report, _ = report_from(handler)
+
+    assert report["ok"] is False
+    assert report["subscription"]["error"]["kind"] == "provider_unavailable"
+    assert report["network"]["state"] == "failed"
+    assert report["network"]["ipv4_retry"] is True
+    assert report["network"]["error"]["kind"] == "provider_unavailable"
+    assert "graph.facebook.com" in report["network"]["next_step"]
+    assert report["phone_numbers"]["state"] == "skipped"
+    assert report["phone_number"]["state"] == "skipped"
+    assert len(attempts) == 2  # the first attempt plus exactly one IPv4 retry
+    assert socket.getaddrinfo is fake
+
+
+def test_gaierror_cause_also_triggers_the_ipv4_retry(monkeypatch):
+    monkeypatch.setattr(socket, "getaddrinfo", fake_resolver([]))
+    attempts: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        attempts.append(request)
+        if len(attempts) == 1:
+            raise httpx.ConnectError("dns failed", request=request) from socket.gaierror(
+                socket.EAI_NONAME, "Name or service not known"
+            )
+        return ok_payload(request)
+
+    report, _ = report_from(handler)
+    assert report["ok"] is True
+    assert report["network"]["ipv4_retry"] is True
+    assert len(attempts) == 5
 
 
 # -- subscription / number states -------------------------------------------
@@ -596,6 +798,31 @@ def test_verify_endpoint_reports_mapped_error_and_no_token_in_logs(monkeypatch, 
     assert body["ready"] is False
     assert ACCESS_TOKEN not in response.text
     assert ACCESS_TOKEN not in caplog.text
+    assert "Bearer " not in caplog.text
+
+
+def test_verify_endpoint_reports_a_wrong_shaped_value_without_echoing_it(monkeypatch, caplog):
+    client, routes = _client(monkeypatch)
+    _bind(monkeypatch, routes)
+    wrong_value = "not-a-token-" * 3
+    monkeypatch.setattr(
+        routes.meta_channel,
+        "channel_credentials",
+        lambda tenant_id: (WABA_ID, PHONE_ID, wrong_value),
+    )
+    stub = StubGraph(ok_payload)
+    monkeypatch.setattr(routes, "_graph_transport", lambda: stub.transport())
+    caplog.set_level(logging.DEBUG, logger="src.meta_graph_setup")
+
+    response = client.post("/api/integrations/meta/verify")
+
+    body = response.json()
+    assert response.status_code == 200
+    assert body["subscription"]["error"]["kind"] == "invalid_token_format"
+    assert body["ready"] is False
+    assert stub.requests == []  # the shape check never spends a round trip
+    assert wrong_value not in response.text
+    assert wrong_value not in caplog.text
     assert "Bearer " not in caplog.text
 
 

@@ -22,9 +22,12 @@ typed :class:`~src.providers.base.ProviderUnavailable`.
 
 from __future__ import annotations
 
+import contextlib
+import errno
 import logging
 import os
 import re
+import socket
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -55,13 +58,35 @@ TOKEN_CODES = frozenset({190})
 PARAMETER_CODES = frozenset({100})
 PERMISSION_CODES = frozenset({200, 10})
 
+# A Meta user/system-user token starts with ``EAA`` and is far longer than the
+# 32-character app secret or webhook verify token a self-hoster sometimes
+# pastes instead. The shape is checked before spending a Graph round trip and
+# the value itself is never echoed.
+ACCESS_TOKEN_PREFIX = "EAA"
+ACCESS_TOKEN_MIN_LENGTH = 100
+INVALID_TOKEN_FORMAT_MESSAGE = (
+    "This is not a WhatsApp access token. An access token starts with `EAA` and is "
+    "about 200 characters; a 32-character value is an app secret or a verify token."
+)
+# Graph code 190 covers both expired tokens and a value Meta cannot parse at all.
+_TOKEN_FORMAT_MARKERS = ("cannot parse access token", "invalid token format")
+# Errors that mean "this host has no route for the address family we tried".
+_ADDRESS_FAMILY_ERRNOS = frozenset({errno.ENETUNREACH})
+
 _VERSION_PATTERN = re.compile(r"v[0-9]{1,3}\.[0-9]{1,2}")
 _ID_PATTERN = re.compile(r"[0-9]{1,32}")
 
 _NEXT_STEP_TOKEN = (
-    "In Meta Business Suite open Settings > Users > System users, generate a new "
+    "In Business Settings → System users, generate a new "
     "System User token with whatsapp_business_management and "
     "whatsapp_business_messaging, then save it again in the wizard."
+)
+_NEXT_STEP_INVALID_TOKEN = (
+    "Paste the token from Meta app dashboard → Use cases → Connect with customers "
+    "through WhatsApp → Step 1. Try it out → Generate access token (valid ~24 h, fine "
+    "for a test). For a permanent token use Business Settings → System users → your "
+    "user → Generate token with whatsapp_business_messaging and "
+    "whatsapp_business_management."
 )
 _NEXT_STEP_PARAMETER = (
     "Compare the App ID, WABA ID and Phone Number ID with Meta Business Suite and "
@@ -108,6 +133,20 @@ def redact_secrets(text: str, token: str = "") -> str:
     value = re.sub(r"(?i)(appsecret_proof|access_token)=[^&\s\"']+", r"\1=[redacted]", value)
     value = re.sub(r"(?i)bearer\s+[A-Za-z0-9._\-]+", "Bearer [redacted]", value)
     return value
+
+
+def token_shape(value: Any) -> str:
+    """Classify a pasted credential by shape alone, never by value.
+
+    Returns ``"access_token"`` when the value looks like a Meta user or
+    System User token (starts with ``EAA`` and is longer than 100 characters)
+    and ``"invalid_token_format"`` otherwise. Pure, so the decision is
+    unit-testable; the returned text never contains the value itself.
+    """
+    text = str(value or "").strip()
+    if text.startswith(ACCESS_TOKEN_PREFIX) and len(text) > ACCESS_TOKEN_MIN_LENGTH:
+        return "access_token"
+    return "invalid_token_format"
 
 
 @dataclass(frozen=True, slots=True)
@@ -159,6 +198,20 @@ def _provider_problem(detail: str = "") -> GraphProblem:
     )
 
 
+def _invalid_token_problem(
+    *,
+    graph_code: int | None = None,
+    http_status: int | None = None,
+) -> GraphProblem:
+    return GraphProblem(
+        kind="invalid_token_format",
+        message=INVALID_TOKEN_FORMAT_MESSAGE,
+        next_step=_NEXT_STEP_INVALID_TOKEN,
+        graph_code=graph_code,
+        http_status=http_status,
+    )
+
+
 def problem_for_payload(
     payload: Any,
     *,
@@ -172,6 +225,10 @@ def problem_for_payload(
     code = _as_int(error.get("code"))
     graph_message = redact(_clean(error.get("message")))
     if code in TOKEN_CODES:
+        # 190 is both "expired" and "not a token at all"; only the second one is
+        # fixable by pasting a different value instead of regenerating a token.
+        if any(marker in graph_message.lower() for marker in _TOKEN_FORMAT_MARKERS):
+            return _invalid_token_problem(graph_code=code, http_status=http_status)
         return GraphProblem(
             kind="token_expired",
             # Item contract: say what happened and what replaces the token.
@@ -218,6 +275,65 @@ def _unexpected(payload_status: int | None) -> GraphProblem:
     )
 
 
+def is_address_family_error(exc: BaseException) -> bool:
+    """True when an exception chain says the address family had no route.
+
+    On a host without an IPv6 route, ``graph.facebook.com`` resolves to AAAA
+    first and the connect fails with ``ENETUNREACH`` (or a ``gaierror``) before
+    Meta ever sees the request. httpx wraps that OSError in ``ConnectError``, so
+    the whole ``__cause__``/``__context__`` chain is inspected.
+    """
+    current: BaseException | None = exc
+    seen: set[int] = set()
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        if isinstance(current, socket.gaierror):
+            return True
+        if isinstance(current, OSError) and current.errno in _ADDRESS_FAMILY_ERRNOS:
+            return True
+        current = current.__cause__ or current.__context__
+    return False
+
+
+class force_ipv4_resolution:
+    """Temporarily make ``socket.getaddrinfo`` resolve IPv4 addresses only.
+
+    Used for the single IPv4 retry (and every later call in the same report)
+    after an address-family transport error. The previous resolver is restored
+    in ``__exit__``'s ``finally``, so an exception during the retry cannot leak
+    the patch into the rest of the process.
+    """
+
+    def __init__(self) -> None:
+        self._previous: Callable[..., Any] | None = None
+
+    def __enter__(self) -> force_ipv4_resolution:
+        self._previous = socket.getaddrinfo
+        previous = self._previous
+
+        def ipv4_getaddrinfo(
+            host: str,
+            port: Any,
+            family: int = 0,
+            type: int = 0,  # noqa: A002 - mirrors socket.getaddrinfo's signature
+            proto: int = 0,
+            flags: int = 0,
+        ) -> list[tuple[Any, ...]]:
+            # Ignore the caller's family: this context exists to force IPv4.
+            return previous(host, port, socket.AF_INET, type, proto, flags)
+
+        socket.getaddrinfo = ipv4_getaddrinfo  # type: ignore[assignment]
+        return self
+
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> bool:
+        try:
+            return False
+        finally:
+            if self._previous is not None:
+                socket.getaddrinfo = self._previous  # type: ignore[assignment]
+                self._previous = None
+
+
 class MetaGraphClient:
     """Minimal Graph API client for setup checks (token in a header only)."""
 
@@ -239,16 +355,45 @@ class MetaGraphClient:
         self._timeout = timeout or GRAPH_TIMEOUT
         self._attempts = max(1, int(attempts))
         self._sleep = sleep or time.sleep
+        # Set once an address-family transport error forces IPv4: the retried
+        # request and every later request in this report use the forced resolver.
+        self._ipv4_forced = False
+        self._ipv4_retry_used = False
+        self._ipv4_failure = ""
 
     @property
     def version(self) -> str:
         return self._version
+
+    @property
+    def ipv4_retry_used(self) -> bool:
+        """True once a request had to be retried with IPv4 forced."""
+        return self._ipv4_retry_used
+
+    @property
+    def ipv4_failure(self) -> str:
+        """Redacted detail of the forced-IPv4 retry that failed, if any."""
+        return self._ipv4_failure
 
     def redact(self, text: str) -> str:
         return redact_secrets(text, self._token)
 
     def _url(self, path: str) -> str:
         return f"{self._base}/{self._version}/{(path or '').lstrip('/')}"
+
+    def _send(
+        self,
+        method: str,
+        url: str,
+        *,
+        params: dict[str, str] | None,
+        headers: dict[str, str],
+    ) -> httpx.Response:
+        """One HTTP attempt, with the resolver forced to IPv4 once required."""
+        manager: Any = force_ipv4_resolution() if self._ipv4_forced else contextlib.nullcontext()
+        with manager:
+            with httpx.Client(timeout=self._timeout, transport=self._transport) as client:
+                return client.request(method, url, params=params, headers=headers)
 
     def request(
         self,
@@ -259,15 +404,33 @@ class MetaGraphClient:
         permission: str = WEBHOOK_PERMISSION,
     ) -> dict[str, Any]:
         """Run one Graph call; raise :class:`GraphError` or ``ProviderUnavailable``."""
+        # Cheap shape check before any round trip: an app secret or verify token
+        # can never work, and Meta's "Cannot parse access token" answer would
+        # otherwise be misread as an expired token.
+        if token_shape(self._token) != "access_token":
+            raise GraphError(_invalid_token_problem())
         url = self._url(path)
         headers = {"Authorization": f"Bearer {self._token}", "Accept": "application/json"}
         for attempt in range(1, self._attempts + 1):
             try:
-                with httpx.Client(timeout=self._timeout, transport=self._transport) as client:
-                    response = client.request(method, url, params=params, headers=headers)
+                response = self._send(method, url, params=params, headers=headers)
             except httpx.HTTPError as exc:
-                # No retry on transport errors: only 5xx responses are retried.
-                raise ProviderUnavailable("Meta Graph API unreachable") from exc
+                if self._ipv4_forced or not is_address_family_error(exc):
+                    # No retry on other transport errors: only 5xx responses are
+                    # retried, plus the single IPv4 fallback below.
+                    raise ProviderUnavailable("Meta Graph API unreachable") from exc
+                # IPv6-first hosts die with ENETUNREACH before Meta sees the
+                # request. Retry this same request once over IPv4 and keep IPv4
+                # for the remaining calls in this report.
+                self._ipv4_forced = True
+                self._ipv4_retry_used = True
+                try:
+                    response = self._send(method, url, params=params, headers=headers)
+                except httpx.HTTPError as retry_exc:
+                    self._ipv4_failure = self.redact(_clean(retry_exc))
+                    raise ProviderUnavailable(
+                        "Meta Graph API unreachable over IPv4"
+                    ) from retry_exc
             status = response.status_code
             log.debug("meta graph %s %s -> %s", method, path, status)
             if status >= 500:
@@ -345,7 +508,11 @@ def _skipped(blocker: GraphProblem, **extra: Any) -> dict[str, Any]:
 def _blocking(step: dict[str, Any]) -> GraphProblem | None:
     """A failure that makes every later Graph call pointless."""
     error = step.get("error")
-    if isinstance(error, dict) and error.get("kind") in ("token_expired", "provider_unavailable"):
+    if isinstance(error, dict) and error.get("kind") in (
+        "token_expired",
+        "invalid_token_format",
+        "provider_unavailable",
+    ):
         return GraphProblem(
             kind=str(error["kind"]),
             message=str(error.get("message") or ""),
@@ -588,6 +755,39 @@ def _checked_at(now: datetime | None) -> str:
     return moment.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
+def _network_step(client: MetaGraphClient) -> dict[str, Any]:
+    """Report the resolver path so the panel can say "IPv4 retry used"."""
+    if client.ipv4_retry_used and client.ipv4_failure:
+        problem = _provider_problem(client.ipv4_failure)
+        return _step(
+            "failed",
+            False,
+            detail=(
+                "Meta Graph API was unreachable over IPv6, and the forced IPv4 retry "
+                "failed too."
+            ),
+            next_step=problem.next_step,
+            error=problem,
+            ipv4_retry=True,
+        )
+    if client.ipv4_retry_used:
+        return _step(
+            "ok",
+            True,
+            detail=(
+                "IPv4 retry used: graph.facebook.com was unreachable over IPv6, so the "
+                "retried request and the rest of this check used IPv4."
+            ),
+            ipv4_retry=True,
+        )
+    return _step(
+        "ok",
+        True,
+        detail="No IPv4 fallback was needed.",
+        ipv4_retry=False,
+    )
+
+
 def verify_setup(
     *,
     waba_id: str,
@@ -621,7 +821,9 @@ def verify_setup(
     blocker = _blocking(subscription)
     numbers = _check_numbers(client, waba, phone, blocker)
     phone_number = _check_phone(client, phone, numbers, blocker)
+    network = _network_step(client)
     steps = {
+        "network": network,
         "subscription": subscription,
         "phone_numbers": numbers,
         "phone_number": phone_number,
@@ -636,19 +838,25 @@ def verify_setup(
 
 
 __all__ = [
+    "ACCESS_TOKEN_MIN_LENGTH",
+    "ACCESS_TOKEN_PREFIX",
     "GRAPH_BASE_DEFAULT",
     "GRAPH_DEFAULT_VERSION",
     "GraphError",
     "GraphProblem",
+    "INVALID_TOKEN_FORMAT_MESSAGE",
     "MetaGraphClient",
     "PARAMETER_CODES",
     "PERMISSION_CODES",
     "RETRY_ATTEMPTS",
     "TOKEN_CODES",
     "WEBHOOK_PERMISSION",
+    "force_ipv4_resolution",
     "graph_base_url",
     "graph_version",
+    "is_address_family_error",
     "problem_for_payload",
     "redact_secrets",
+    "token_shape",
     "verify_setup",
 ]
