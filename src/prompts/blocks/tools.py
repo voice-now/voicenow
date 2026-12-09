@@ -109,13 +109,12 @@ def _build_tools_section(allowed: list[str] | None = None, mode: str = "legacy",
     from src.tools import (  # local import to allow late binding
         TENANT_TOOL_NAMES,
         TOOL_DESC_EN,
-        TOOLS_SCHEMA,
         tools_schema_for_names,
     )
     loc = normalize_locale(locale)
     if isinstance(allowed, list):
         _allowed = {n for n in allowed if isinstance(n, str) and n.strip()}
-        entries = [t for t in TOOLS_SCHEMA if t["function"]["name"] in _allowed]
+        entries = tools_schema_for_names(list(_allowed), locale=loc)
         if not entries:
             if loc == "en":
                 return (
@@ -135,9 +134,10 @@ def _build_tools_section(allowed: list[str] | None = None, mode: str = "legacy",
         try:
             from src.tools import tools_schema_for_tenant
 
-            entries = tools_schema_for_tenant() or tools_schema_for_names(list(TENANT_TOOL_NAMES))
+            entries = tools_schema_for_tenant(loc) or tools_schema_for_names(
+                list(TENANT_TOOL_NAMES), locale=loc)
         except Exception:
-            entries = tools_schema_for_names(list(TENANT_TOOL_NAMES))
+            entries = tools_schema_for_names(list(TENANT_TOOL_NAMES), locale=loc)
     if mode == "s2s":
         names = ", ".join(t["function"]["name"] for t in entries)
         tail = f"\nActive tools: {names}." if loc == "en" else f"\nTool aktif: {names}."

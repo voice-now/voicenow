@@ -30,7 +30,8 @@ def _vertical_label(vertical: str | None, locale: str = "en") -> str:
 
         for entry in CATALOG["verticals"]:
             if entry["id"] == vertical:
-                return str(entry["label"]).lower()
+                key = "label_en" if _loc(locale) == "en" else "label"
+                return str(entry.get(key) or entry["label"]).lower()
     except Exception:
         return "business" if _loc(locale) == "en" else "bisnis"
     return str(vertical)
@@ -52,9 +53,6 @@ def _render_flow_sections(
     agen tetap bicara dengan konfigurasi lama, dan kegagalannya tercatat di
     provenance supaya terlihat saat diagnosis.
     """
-    # TODO(en): the Alur agen sections are rendered by src/flow/render.py, which
-    # still owns Indonesian section text. Wiring its locale through is a
-    # separate change; the surrounding prompt stays English.
     try:
         from src.flow.render import flow_prompt_sections
 
@@ -69,6 +67,7 @@ def _render_flow_sections(
             },
             persona_name=agent_name,
             vertical_label=_vertical_label(vertical, locale),
+            locale=locale,
         )
     except Exception:
         from src import prompt_provenance as _pp

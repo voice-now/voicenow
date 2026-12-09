@@ -9,10 +9,15 @@ from __future__ import annotations
 
 from src.prompts import knowledge
 
-def _render_info_inti() -> str:
+
+def _render_info_inti(locale: str = "en") -> str:
     """HUM-06 (§6.4): INFO INTI — fakta KB yang boleh dijawab LANGSUNG tanpa
-    tool (alamat, jam buka, parkir, kontak/pembayaran, menu andalan)."""
-    return knowledge.render_info_inti()
+    tool (alamat, jam buka, parkir, kontak/pembayaran, menu andalan).
+
+    ``locale`` selects the row labels; the builder passes the prompt locale so
+    an English S2S prompt never mixes in Indonesian labels.
+    """
+    return knowledge.render_info_inti(locale=locale)
 
 
 # Labels for the INFO_DASAR_BISNIS rows.

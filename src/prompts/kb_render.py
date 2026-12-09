@@ -76,8 +76,12 @@ def render_knowledge_yaml(
     Shape salah → ValueError (render gagal = halt di tenant itu saat roll-out).
 
     English-first: `language` (agent default language in identity) now defaults
-    to ``"en"``; pass ``"id"`` for an Indonesian agent. Exemplar keys keep the
-    existing ``id``/``en`` shape and no prompt string is removed here.
+    to ``"en"``; pass ``"id"`` for an Indonesian agent. ``identity.language`` is
+    the tenant-language source the KB data renderers read: ``knowledge.
+    render_info_inti`` defaults to it, so a tenant configured as Indonesian keeps
+    Indonesian KB labels without threading a locale through every call.
+    Exemplar keys keep the existing ``id``/``en`` shape and no prompt string is
+    removed here.
     """
     import yaml
 

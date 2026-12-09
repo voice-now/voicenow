@@ -41,6 +41,7 @@ availability:
 
 prompt_layer:
   persona_template: "Kamu adalah {agent_name}, asisten penjadwalan {business_name} di {location}."
+  persona_template_en: "You are {agent_name}, the scheduling assistant at {business_name} in {location}."
   exemplars:
     # HUM-05 (§6.3): topik & waktu belum disebut → SATU pertanyaan gabungan,
     # create_ticket benar-benar dipanggil, penutup menyebut ulang detail kunci.

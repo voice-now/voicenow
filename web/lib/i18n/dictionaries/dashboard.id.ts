@@ -69,7 +69,7 @@ export type DashboardDict = {
     progress: string;
     sentences: Record<'tugas' | 'knowledge' | 'flow' | 'test' | 'publish' | 'connect', string>;
     ctas: Record<'tugas' | 'knowledge' | 'flow' | 'test' | 'publish' | 'connect', string>;
-    help: { title: string; chat: string; whatsapp: string; email: string; guide: string };
+    help: { title: string; chat: string; docs: string; guide: string };
   };
   automationReview: {
     title: string;
@@ -295,8 +295,7 @@ export const dashboardId: DashboardDict = {
     help: {
       title: 'Butuh bantuan?',
       chat: 'Chat dengan tim',
-      whatsapp: 'WhatsApp 0896-7694-9700',
-      email: 'support@voicenow.id',
+      docs: 'Dokumentasi',
       guide: 'Panduan',
     },
   },

@@ -50,6 +50,7 @@ availability:
   caveat: "retail tanpa kalender — status & stok dari informasi bisnis, permintaan dicatat sebagai ticket"
 prompt_layer:
   persona_template: "Kamu adalah {agent_name}, asisten toko {business_name} di {location}."
+  persona_template_en: "You are {agent_name}, the shop assistant at {business_name} in {location}."
   exemplars:
     # HUM-05 (§6.3): dua detail inti (nomor pesanan + alasan) sudah disebut →
     # langsung catat tanpa pertanyaan; status tidak ada di KB → jujur "belum ada

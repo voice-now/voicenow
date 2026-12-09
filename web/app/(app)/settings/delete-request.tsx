@@ -23,7 +23,7 @@ import { useFmt } from '@/lib/i18n/use-fmt';
 import { useT } from '@/lib/i18n/use-t';
 
 // Deletion requests go to the privacy channel, as in the Privacy Policy (Pasal 5) and the Help page.
-const PRIVACY = 'privacy@voicenow.id';
+const PRIVACY = projectUrl('/privacy');
 const PATH = '/api/account/deletion-request';
 const KEY = ['account-deletion-request'] as const;
 
