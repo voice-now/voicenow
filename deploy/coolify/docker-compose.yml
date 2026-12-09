@@ -289,6 +289,7 @@ services:
         # Empty = same-origin: the Next.js server proxies /api and /control.
         NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-}
         API_INTERNAL_URL: http://api:3000
+        SUPABASE_INTERNAL_URL: http://kong:8000
     restart: unless-stopped
     depends_on:
       api:
@@ -299,6 +300,10 @@ services:
       # Coolify magic variables: public dashboard domain, routed to 3001.
       SERVICE_URL_WEB_3001: ${SERVICE_URL_WEB_3001:-}
       SERVICE_FQDN_WEB_3001: ${SERVICE_FQDN_WEB_3001:-}
+      # Runtime browser endpoints; empty SUPABASE URL = same-origin proxy.
+      PUBLIC_SUPABASE_URL: ${PUBLIC_SUPABASE_URL:-}
+      PUBLIC_SUPABASE_ANON_KEY: ${PUBLIC_SUPABASE_ANON_KEY:-${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}}
+      PUBLIC_API_BASE_URL: ${PUBLIC_API_BASE_URL:-}
     expose:
       - "3001"
 

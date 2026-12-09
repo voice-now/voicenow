@@ -10,12 +10,19 @@ const API_PORT = process.env.DEV_API_PORT || '3000';
 // PaaS providers commonly expose private addresses as `host:port` without a
 // scheme (Render's `fromService.hostport`, Railway's private networking), so
 // normalise the value to an absolute origin and drop any trailing slash.
-function resolveApiOrigin() {
-  const raw = (process.env.API_INTERNAL_URL || '').trim().replace(/\/+$/, '');
-  if (!raw) return `http://127.0.0.1:${API_PORT}`;
+function resolveInternalOrigin(rawValue, fallback) {
+  const raw = (rawValue || '').trim().replace(/\/+$/, '');
+  if (!raw) return fallback;
   return /^https?:\/\//i.test(raw) ? raw : `http://${raw}`;
 }
-const API_ORIGIN = resolveApiOrigin();
+const API_ORIGIN = resolveInternalOrigin(process.env.API_INTERNAL_URL, `http://127.0.0.1:${API_PORT}`);
+// Browser auth and REST calls use the dashboard's own origin; the server
+// proxies them to Supabase so a self-hoster can change the published Supabase
+// port (or terminate TLS) without rebuilding the browser bundle.
+const SUPABASE_ORIGIN = resolveInternalOrigin(
+  process.env.SUPABASE_INTERNAL_URL || process.env.SUPABASE_URL,
+  'http://127.0.0.1:54321',
+);
 
 // DEV-TAILNET: origin tambahan untuk dev server (mis. IP LAN atau tailnet) agar
 // Next 16 tidak memblokir /_next dan HMR saat diakses dari perangkat lain.
@@ -52,6 +59,8 @@ module.exports = {
   async rewrites() {
     return [
       { source: '/api/:path*', destination: `${API_ORIGIN}/api/:path*` },
+      { source: '/auth/v1/:path*', destination: `${SUPABASE_ORIGIN}/auth/v1/:path*` },
+      { source: '/rest/v1/:path*', destination: `${SUPABASE_ORIGIN}/rest/v1/:path*` },
       { source: '/control/:path*', destination: `${API_ORIGIN}/control/:path*` },
       { source: '/healthz', destination: `${API_ORIGIN}/healthz` },
       { source: '/offer', destination: `${API_ORIGIN}/offer` },

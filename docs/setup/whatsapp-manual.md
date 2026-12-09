@@ -84,6 +84,31 @@ plainly when they are not:
 An install on `localhost` cannot receive webhooks; the panel warns about it. Put
 the stack behind a public HTTPS domain (or a tunnel) and set `PUBLIC_BASE_URL`.
 
+### Dashboard endpoints and changed ports
+
+The browser does not keep a copy of the host ports from build time. On every
+request the dashboard injects the endpoints that are true for the running
+container, so changing `API_PORT`, `WEB_PORT` or `SUPABASE_PORT` in `.env` only
+needs `docker compose up -d` (recreate); no image rebuild. The browser stays on
+the dashboard origin and the Next.js server proxies `/api`, `/control`,
+`/auth/v1` and `/rest/v1` to the internal services.
+
+These endpoint values are **public** — every visitor can read them — and are
+not secrets:
+
+| Variable | Public? | Purpose |
+| --- | --- | --- |
+| `PUBLIC_SUPABASE_URL` | Public | Empty (default) uses the same-origin `/auth/v1` + `/rest/v1` proxy |
+| `PUBLIC_SUPABASE_ANON_KEY` | Public | The Supabase anon key; defaults to `NEXT_PUBLIC_SUPABASE_ANON_KEY` |
+| `PUBLIC_API_BASE_URL` | Public | Empty (default) uses the same-origin `/api` proxy |
+| `PUBLIC_BASE_URL` | Public | The public HTTPS origin Meta must reach |
+| `META_APP_SECRET` | Private | Validates the webhook signature |
+| `META_TOKEN_ENCRYPTION_KEY` | Private | Encrypts the stored System User token |
+| `SUPABASE_SERVICE_ROLE_KEY`, `JWT_SECRET` | Private | Server-only credentials |
+
+After editing any of them, `docker compose up -d` is required because
+`docker compose restart` keeps the environment the container already has.
+
 ## 2. Error mapping
 
 The backend maps Meta's error envelope to one actionable message. The token,

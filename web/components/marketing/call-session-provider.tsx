@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { useCallSession } from '@/hooks/use-call-session';
 import { setTurnstileRequired } from '@/lib/turnstile';
+import { getApiBase } from '@/lib/env';
 import {
   LANDING_SCREEN_SECTIONS,
   demoContextForPath,
@@ -135,7 +136,7 @@ export function CallSessionProvider({ children }: { children: ReactNode }) {
   // Readiness metadata never blocks microphone permission; the signed-url endpoint enforces admission.
   useEffect(() => {
     if (!onSurface) return;
-    const base = process.env.NEXT_PUBLIC_API_BASE_URL || '';
+    const base = getApiBase();
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(), 4000);
     fetch(`${base}/api/demo/status`, { signal: abort.signal })

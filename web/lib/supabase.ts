@@ -1,20 +1,22 @@
 'use client';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { identifyUser, resetAnalytics } from './analytics';
+import { getSupabaseAnonKey, supabaseClientUrl, supabaseStorageKey } from './runtime-env';
 
 let _client: SupabaseClient | null = null;
 let _patched = false;
 
-// Neutral local/self-host default: `supabase start` exposes the API on :54321.
-const DEFAULT_SUPABASE_URL = 'http://localhost:54321';
-
 export function getSupabase(): SupabaseClient {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || DEFAULT_SUPABASE_URL;
-  // The anon key is never baked in — it must come from the environment only.
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!key) throw new Error('NEXT_PUBLIC_SUPABASE_ANON_KEY belum diset — jalankan Supabase lokal (http://localhost:54321) atau isi env dari dashboard Supabase Anda');
+  // Runtime config first (the root layout injects it every request), then the
+  // build-time fallback. Empty URL means same-origin: /auth/v1 and /rest/v1 are
+  // proxied by the Next.js server, so the browser never calls Supabase directly.
+  const url = supabaseClientUrl();
+  const key = getSupabaseAnonKey();
+  if (!key) throw new Error('The Supabase anon key is not configured. Set PUBLIC_SUPABASE_ANON_KEY (or NEXT_PUBLIC_SUPABASE_ANON_KEY) and restart the dashboard.');
   if (!_client) {
-    _client = createClient(url, key, { auth: { flowType: 'pkce' } });
+    // Pin the session key to the build-time project so switching to the
+    // same-origin proxy does not sign existing sessions out.
+    _client = createClient(url, key, { auth: { flowType: 'pkce', storageKey: supabaseStorageKey() } });
     // POSTHOG-01: satu titik identitas analitik untuk semua jalur login/logout
     // (marketing, onboarding, app, admin). Callback sinkron — tanpa await.
     _client.auth.onAuthStateChange((event, session) => {
@@ -33,10 +35,10 @@ export function getSupabase(): SupabaseClient {
   if (typeof window !== 'undefined' && !_patched && syntheticAuth) {
     const origGetSession = _client.auth.getSession.bind(_client.auth);
     const origOnAuth = _client.auth.onAuthStateChange.bind(_client.auth);
+    const storageKey = supabaseStorageKey();
     _client.auth.getSession = (async () => {
       try {
-        const k = `sb-${new URL(url).hostname.split('.')[0]}-auth-token`;
-        const raw = window.localStorage.getItem(k);
+        const raw = window.localStorage.getItem(storageKey);
         if (raw && raw.includes('e2e-fake-jwt')) {
           return { data: { session: JSON.parse(raw) }, error: null } as never;
         }
@@ -45,8 +47,7 @@ export function getSupabase(): SupabaseClient {
     }) as never;
     _client.auth.onAuthStateChange = ((cb: never) => {
       try {
-        const k = `sb-${new URL(url).hostname.split('.')[0]}-auth-token`;
-        const raw = window.localStorage.getItem(k);
+        const raw = window.localStorage.getItem(storageKey);
         if (raw && raw.includes('e2e-fake-jwt')) {
           return { data: { subscription: { unsubscribe: () => {} } } } as never;
         }

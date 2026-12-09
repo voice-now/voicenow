@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { getSupabase } from '@/lib/supabase';
+import { supabaseStorageKey } from '@/lib/runtime-env';
 import { useT } from '@/lib/i18n/use-t';
 import { resolvePostAuthPath } from '@/lib/post-auth-routing';
 
@@ -14,13 +15,10 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     try {
       // FLOW-01 synthetic session: opt-in flag only (dev), never production.
-      // Key storage diturunkan dari NEXT_PUBLIC_SUPABASE_URL — sama dengan
-      // supabase.ts/useReverseAuthGate/OnboardingGate; dulu hardcode project
-      // ref (`sb-<project-ref>-auth-token`) sehingga jalur uji fixture lokal
-      // tidak pernah cocok di gerbang ini.
+      // Key storage diturunkan dari URL klien yang sama dengan supabase.ts
+      // (runtime config dulu, build-time sebagai fallback).
       if (process.env.NEXT_PUBLIC_SYNTHETIC_AUTH === '1' && process.env.NODE_ENV !== 'production') {
-        const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-        const key = url ? `sb-${new URL(url).hostname.split('.')[0]}-auth-token` : '';
+        const key = supabaseStorageKey();
         const raw = key ? localStorage.getItem(key) : null;
         if (raw && raw.includes('e2e-fake-jwt')) {
           setAuthed(true);
@@ -76,8 +74,7 @@ export function useReverseAuthGate() {
     const isE2eFake = () => {
       if (process.env.NODE_ENV === 'production') return false;
       try {
-        const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-        const key = url ? `sb-${new URL(url).hostname.split('.')[0]}-auth-token` : '';
+        const key = supabaseStorageKey();
         return !!(key && (localStorage.getItem(key) || '').includes('e2e-fake-jwt'));
       } catch {
         return false;

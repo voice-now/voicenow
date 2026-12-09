@@ -1,5 +1,6 @@
 'use client';
 import { getSupabase } from '@/lib/supabase';
+import { supabaseStorageKey } from '@/lib/runtime-env';
 import { hasCompletedStart, loadMyTenant } from '@/lib/start/tenant';
 import { ensureInstallIdentity, signOutLocally } from '@/lib/install';
 
@@ -11,8 +12,7 @@ export async function resolvePostAuthPath(): Promise<string | null> {
   // FLOW-01 synthetic session (opt-in flag, dev only) → alur /start.
   if (process.env.NEXT_PUBLIC_SYNTHETIC_AUTH === '1' && process.env.NODE_ENV !== 'production') {
     try {
-      const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-      const key = url ? `sb-${new URL(url).hostname.split('.')[0]}-auth-token` : '';
+      const key = supabaseStorageKey();
       if (key && (localStorage.getItem(key) || '').includes('e2e-fake-jwt')) return '/start';
     } catch {}
   }
