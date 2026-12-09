@@ -21,6 +21,7 @@ from pydantic import BaseModel
 
 from src import storage
 from src.booking import load_profile
+from src.prompts.locales import normalize_locale
 from src.tenant_scope import resolve_tenant
 from src.ticket import create_ticket as _create, update_ticket as _update
 from src.storage import ticket_wa as twa
@@ -29,6 +30,30 @@ router = APIRouter(prefix="/api/tickets", tags=["tickets"])
 
 _WA_ACTIONS = ("confirm", "follow_up")
 _MAX_WA_MESSAGE_LEN = 1000
+
+
+def _tenant_locale(tid: str) -> str:
+    """Tenant language from ``tenants.agent_config.language`` (English fallback).
+
+    The ticket draft is tenant-facing text, so it must follow the tenant record
+    rather than the process default. An unreadable row or an unset language
+    falls back to English; the reader never breaks the draft endpoint.
+    """
+    try:
+        from src.control_plane import db
+
+        out = db.psql(
+            "SELECT coalesce(agent_config->>'language', '') FROM public.tenants "
+            f"WHERE id = {db.sql_literal(tid)}::uuid",
+            tuples_only=True,
+        )
+    except Exception:
+        return "en"
+    for line in (out or "").splitlines():
+        value = line.strip()
+        if value:
+            return normalize_locale(value)
+    return "en"
 
 
 def _reviewed_message(message: str | None) -> str:
@@ -655,9 +680,10 @@ def _draft_payload(tid: str, t: dict, action: str, body: str = "") -> dict:
 
     slots = json.loads(t.get("slots_json") or "{}")
     hours_state, hours = detect_hours_state(slots_for_hours_check(slots, t.get("created_at")))
+    locale = _tenant_locale(tid)
     d = build_draft(action, slots, body=body, business_hours=hours,
                     outside=hours_state == "outside", hours_state=hours_state,
-                    created_at=t.get("created_at"))
+                    created_at=t.get("created_at"), locale=locale)
     if t.get("call_id"):
         d.update(recipient_view(t["call_id"], tid))
     else:
@@ -666,7 +692,8 @@ def _draft_payload(tid: str, t: dict, action: str, body: str = "") -> dict:
     # Teks klarifikasi selalu tersedia: staf boleh memilih bertanya dulu
     # walau data lengkap (status tiket tidak naik).
     d["clarify_message"] = d["message"] if d["clarification"] else build_draft(
-        "confirm", slots, hours_state="unknown", created_at=t.get("created_at"))["message"]
+        "confirm", slots, hours_state="unknown", created_at=t.get("created_at"),
+        locale=locale)["message"]
     return d
 
 

@@ -111,7 +111,8 @@ class ChatTurn:
         return slots
 
 
-def decide(flow: dict, history: list[dict], offerings: list | None = None) -> ChatTurn:
+def decide(flow: dict, history: list[dict], offerings: list | None = None,
+           locale: str = "en") -> ChatTurn:
     state = ask_gate.FlightState()
     previous = ""
     customer_messages = []
@@ -258,7 +259,7 @@ def decide(flow: dict, history: list[dict], offerings: list | None = None) -> Ch
         return result
     field_to_ask = state.next_question(need)
     if field_to_ask:
-        result.action, result.question = "ask", ask_text(field_to_ask)
+        result.action, result.question = "ask", ask_text(field_to_ask, locale)
         return result
     result.action = need["action"]
     if state.needs_clarification:

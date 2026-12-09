@@ -27,11 +27,9 @@ export default function StartConsentPage() {
   const [snapshot, setSnapshot] = useState<AcknowledgedSnapshot | null>(null);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
-  const [voiceReturn, setVoiceReturn] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    setVoiceReturn(new URLSearchParams(window.location.search).get('from') === 'voice-preview');
     let cancelled = false;
     (async () => {
       const { data: { session } } = await getSupabase().auth.getSession();
@@ -51,7 +49,7 @@ export default function StartConsentPage() {
     return () => { cancelled = true; };
   }, [router]);
 
-  async function agree(destination: '/dashboard' | '/agents/uji?mode=voice' | '/start/preview?voice=1') {
+  async function agree(destination: '/dashboard' | '/agents/uji?mode=voice') {
     if (!tenant || !ready || !snapshot || savingRef.current) return;
     savingRef.current = true;
     setError('');
@@ -82,22 +80,22 @@ export default function StartConsentPage() {
           <Link href="/start/preview" className="text-sm text-[hsl(var(--muted-foreground))] hover:underline">
             {t.onboarding.start.consentBack}
           </Link>
-          {!voiceReturn && <Button
+          <Button
             size="lg"
             variant="outline"
             disabled={!tenant || !ready || saving}
             onClick={() => void agree('/agents/uji?mode=voice')}
           >
             {t.onboarding.start.consentAgreeTest}
-          </Button>}
+          </Button>
           <Button
             size="lg"
             loading={saving}
             disabled={!tenant || !ready}
-            onClick={() => void agree(voiceReturn ? '/start/preview?voice=1' : '/dashboard')}
+            onClick={() => void agree('/dashboard')}
             className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[hsl(var(--ring))]"
           >
-            {saving ? t.onboarding.start.consentSaving : voiceReturn ? t.onboarding.start.consentAgreeVoice : t.onboarding.start.consentAgree}
+            {saving ? t.onboarding.start.consentSaving : t.onboarding.start.consentAgree}
           </Button>
         </>
       }

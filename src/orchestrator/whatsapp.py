@@ -366,7 +366,7 @@ def _flow_step(profile: TenantProfile, turns: list[dict[str, str]]) -> Any:
 
         flow, _migrated = flow_from_tenant(config, None, vertical=profile.vertical)
         offerings = config.get("offerings") if isinstance(config.get("offerings"), list) else None
-        return decide(flow, turns, offerings)
+        return decide(flow, turns, offerings, locale=profile.language)
     except Exception as exc:
         log.warning("chat flow unavailable (%s)", type(exc).__name__)
         return None

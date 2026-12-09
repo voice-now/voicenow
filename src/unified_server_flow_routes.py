@@ -594,7 +594,9 @@ def test_flow(request: Request, body: FlowTest) -> dict[str, Any]:
     draft_cfg = row.get("agent_config_draft") if isinstance(row.get("agent_config_draft"), dict) else {}
     published_cfg = row.get("agent_config") if isinstance(row.get("agent_config"), dict) else {}
     agent = {**published_cfg, **draft_cfg}
-    outcome = flow_trace.replay(flow, utterances)
+    outcome = flow_trace.replay(
+        flow, utterances, locale=str(agent.get("language") or "en")
+    )
     persona = str(agent.get("persona_name") or "agen")
     payload = outcome.as_dict()
     payload.update({

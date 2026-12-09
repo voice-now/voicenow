@@ -10,8 +10,6 @@ import { useCallSession } from '@/hooks/use-call-session';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ClipboardCheck, PhoneOff, Mic, MicOff, ShieldCheck } from 'lucide-react';
 import type { RealtimeEvent } from '@/types/realtime';
-import { useAgentMe, usePersonaIdentity, usePersonas } from '@/lib/queries';
-import { PersonaAvatar } from '@/components/admin/PersonaAvatar';
 import { useT } from '@/lib/i18n/use-t';
 import { useFmt } from '@/lib/i18n/use-fmt';
 import Link from 'next/link';
@@ -42,20 +40,6 @@ export default function RealtimePage() {
   const rt = t.ops.realtime;
   const call = useCallSession();
   const startTenantCall = useCallback(() => call.startCall({ tenant: true }), [call.startCall]);
-  const { data: agentMe } = useAgentMe();
-  const { data: personasResp } = usePersonas();
-  const testPersonaId = String((agentMe?.published as { persona_id?: unknown } | null)?.persona_id || '');
-  const catalogPersona = testPersonaId
-    ? (personasResp?.personas ?? []).find((p) => p.id === testPersonaId || p.slug === testPersonaId) ?? null
-    : null;
-  // FUP-05: persona published nonaktif tetap punya identitas — resolve via
-  // endpoint identity saat katalog aktif tidak menemukannya.
-  const identityQuery = usePersonaIdentity(testPersonaId || null, Boolean(agentMe?.published) && !catalogPersona);
-  const identityPersona = identityQuery.data ?? null;
-  const testPersona = catalogPersona ?? (identityPersona
-    ? { id: identityPersona.id, slug: identityPersona.slug ?? '', name: identityPersona.name, avatar_key: identityPersona.avatar_key ?? null, avatar_path: identityPersona.avatar_path ?? null }
-    : null);
-
   // LF-035: mode Teknisi (pipeline, metrik per turn, filter event, semua
   // panggilan via SSE) dihapus dari tampilan pelanggan — hanya sesi uji ini.
   const timelineEvents = useMemo(
@@ -115,15 +99,6 @@ export default function RealtimePage() {
         <h2 className="text-[17px] font-semibold text-foreground">{rt.testCall.title}</h2>
         <p className="text-[12px] text-muted-foreground mt-1 leading-relaxed">{rt.testCall.desc}</p>
       </div>
-      {testPersona ? (
-        <div data-testid="realtime-persona" className="flex items-center gap-2.5">
-          <PersonaAvatar avatarKey={testPersona.avatar_key} avatarPath={testPersona.avatar_path} name={testPersona.name} size={40} allowLegacyPhoto />
-          <span className="min-w-0">
-            <span className="block truncate text-sm font-semibold leading-tight">{testPersona.name.split('—')[0]?.trim() || testPersona.name}</span>
-          </span>
-        </div>
-      ) : null}
-
       {startable && (
         <div>
           <Select value={call.selectedMic} onValueChange={call.setSelectedMic as any}>

@@ -6,7 +6,6 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { StartShell } from '@/components/start/start-shell';
-import { StartVoicePreview } from '@/components/start/start-voice-preview';
 import { StartDraftNotice, useStartDraft } from '@/components/start/start-draft';
 import { usePrelaunch } from '@/components/prelaunch-state';
 import { ComingSoon } from '@/components/marketing/prelaunch';
@@ -26,8 +25,6 @@ export default function StartPreviewPage() {
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
-  const [consentConfirmed, setConsentConfirmed] = useState(false);
-  const markConsentConfirmed = useCallback(() => setConsentConfirmed(true), []);
   const [error, setError] = useState('');
   const utterance = input ?? copy.previewExample;
 
@@ -46,12 +43,8 @@ export default function StartPreviewPage() {
   }
 
   const tenantId = draft.tenant?.id;
-  const continueToConsent = useCallback(async (forVoice = false) => {
+  const continueToConsent = useCallback(async () => {
     if (savingRef.current || !tenantId) return;
-    if (!forVoice && consentConfirmed) {
-      router.push('/dashboard');
-      return;
-    }
     savingRef.current = true;
     setError('');
     setSaving(true);
@@ -63,26 +56,25 @@ export default function StartPreviewPage() {
         .update({ agent_config: { ...(data.agent_config ?? {}), onboarding_step: 5 } })
         .eq('id', tenantId);
       if (writeError) throw writeError;
-      router.push(forVoice ? '/start/consent?from=voice-preview' : '/start/consent');
+      router.push('/start/consent');
     } catch {
       setError(copy.error);
     } finally {
       savingRef.current = false;
       setSaving(false);
     }
-  }, [consentConfirmed, copy.error, router, tenantId]);
-  const openVoiceConsent = useCallback(() => continueToConsent(true), [continueToConsent]);
+  }, [copy.error, router, tenantId]);
 
   if (prelaunch) return <ComingSoon resume />;
   return (
     <StartShell stepLabel={copy.step3} title={copy.previewTitle} lead={copy.previewLead} footer={
       <>
-        <Link href="/start/voice" className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:underline">
+        <Link href="/start/template" className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:underline">
           {copy.back}
         </Link>
         <Button size="lg" data-testid="trial-next" loading={saving} disabled={!draft.tenant}
           onClick={() => void continueToConsent()}>
-          {result || consentConfirmed ? copy.next : copy.previewSkip}
+          {result ? copy.next : copy.previewSkip}
         </Button>
       </>
     }>
@@ -101,7 +93,6 @@ export default function StartPreviewPage() {
             )}
             {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
           </form>
-          <StartVoicePreview onConsentRequired={openVoiceConsent} onConsentConfirmed={markConsentConfirmed} />
         </div>
       ) : <StartDraftNotice status={draft.status} retry={draft.retry} />}
     </StartShell>

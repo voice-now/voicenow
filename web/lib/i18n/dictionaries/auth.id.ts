@@ -88,12 +88,12 @@ export type AuthDict = {
   };
   onboarding: {
     loadingAria: string;
-    /** 'Setup agen — {step}/7' */
+    /** 'Setup agen — {step}/6' */
     title: string;
     stepperLabel: string;
     /** 'Langkah {n}: {label}' */
     stepAria: string;
-    /** 'Langkah {n} dari 7' — dipakai stepper ringkas di layar sempit */
+    /** 'Langkah {n} dari 6' — dipakai stepper ringkas di layar sempit */
     progressLabel: string;
     /** 'Berikutnya: {label}' — langkah yang menunggu setelah langkah aktif */
     nextStep: string;
@@ -120,7 +120,7 @@ export const authId: AuthDict = {
   login: {
     skipToForm: 'Langsung ke form masuk',
     asideLabel: 'Tentang Voice Now',
-    quote: '“Agen saya siap menerima panggilan 24/7, bahkan saat saya sedang sibuk melayani tamu.”',
+    quote: '“Agen saya siap menerima panggilan 24/6, bahkan saat saya sedang sibuk melayani tamu.”',
     features: [
       'Agen AI menjawab panggilan WhatsApp bisnis Anda dalam hitungan detik.',
       'Otomatis mendeteksi Bahasa Indonesia, English, dan bahasa tamu lainnya.',
@@ -195,20 +195,19 @@ export const authId: AuthDict = {
   },
   onboarding: {
     loadingAria: 'Memuat',
-    title: 'Setup agen — {step}/7',
+    title: 'Setup agen — {step}/6',
     stepperLabel: 'Langkah setup',
     stepAria: 'Langkah {n}: {label}',
-    progressLabel: 'Langkah {n} dari 7',
+    progressLabel: 'Langkah {n} dari 6',
     nextStep: 'Berikutnya: {label}',
     lastStep: 'Langkah terakhir',
     steps: {
       1: 'Profil bisnis',
       2: 'Konfigurasi agen',
       3: 'Basis pengetahuan',
-      4: 'Persona & suara',
-      5: 'Uji panggilan',
-      6: 'Terbitkan agen',
-      7: 'Hubungkan WhatsApp',
+      4: 'Uji panggilan',
+      5: 'Terbitkan agen',
+      6: 'Hubungkan WhatsApp',
     },
   },
 };

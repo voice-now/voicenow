@@ -120,13 +120,13 @@ class FlightState:
                 return fld
         return None
 
-    def prompt_for(self, need: dict[str, Any]) -> str | None:
+    def prompt_for(self, need: dict[str, Any], locale: str = "en") -> str | None:
         """Kalimat pertanyaan berikutnya sekaligus menandainya sudah ditanyakan."""
         fld = self.next_question(need)
         if fld is None:
             return None
         self.mark_asked(str(fld["key"]))
-        return ask_text(fld)
+        return ask_text(fld, locale)
 
     def mark_asked(self, key: str) -> None:
         if key and key not in self.asked:

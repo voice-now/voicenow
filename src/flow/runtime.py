@@ -24,6 +24,7 @@ from typing import Any
 
 from src.flow import ask_gate as gate
 from src.flow.render import ask_text
+from src.prompts.locales import normalize_locale
 
 _PUNCT = re.compile(r"[^\w\s]+", re.UNICODE)
 
@@ -191,7 +192,8 @@ def detect_need(flow: dict[str, Any] | None, text: str) -> dict[str, Any] | None
     return match_need(flow, text)[0]
 
 
-def asked_key_in(agent_text: str, need: dict[str, Any] | None) -> str | None:
+def asked_key_in(agent_text: str, need: dict[str, Any] | None,
+                 locale: str = "en") -> str | None:
     """Data mana yang ditanyakan agen pada ucapannya.
 
     Deterministik: kalimat tanya data itu (atau kalimat bawaan "Boleh sebutkan
@@ -209,7 +211,12 @@ def asked_key_in(agent_text: str, need: dict[str, Any] | None) -> str | None:
         key = str(field.get("key") or "")
         if not key:
             continue
-        for candidate in (ask_text(field), f"Boleh sebutkan {str(field.get('label') or '').lower()}?"):
+        fallback = (
+            f"Boleh sebutkan {str(field.get('label') or '').lower()}?"
+            if normalize_locale(locale) == "id"
+            else f"Could you tell me the {str(field.get('label') or '').lower()}?"
+        )
+        for candidate in (ask_text(field, locale), fallback):
             needle = _norm(candidate)
             if needle and needle in spoken:
                 return key
@@ -300,7 +307,8 @@ def next_ask_key(state: gate.FlightState, flow: dict[str, Any] | None) -> str:
     return str(field.get("key") or "") if field else ""
 
 
-def turn_hint(state: gate.FlightState, flow: dict[str, Any] | None) -> list[str]:
+def turn_hint(state: gate.FlightState, flow: dict[str, Any] | None,
+              locale: str = "en") -> list[str]:
     """Section prompt untuk satu giliran. [] bila tidak ada yang perlu dikatakan.
 
     Section hanya muncul bila ada kebutuhan aktif atau agen sudah berhenti
@@ -348,7 +356,7 @@ def turn_hint(state: gate.FlightState, flow: dict[str, Any] | None) -> list[str]
         lines.append("- Semua data kebutuhan ini sudah ditanyakan. Lanjut ke tindak lanjut.")
     else:
         label = str(field.get("label") or field.get("key") or "")
-        lines.append(f'- Tanyakan satu ini saja sekarang: "{ask_text(field)}" ({label}).')
+        lines.append(f'- Tanyakan satu ini saja sekarang: "{ask_text(field, locale)}" ({label}).')
         lines.append("- Satu pertanyaan per giliran. Jangan menggabungkan dua pertanyaan.")
     return lines
 
@@ -416,9 +424,9 @@ def _labels(need: dict[str, Any], keys: list[str]) -> list[str]:
 
 
 def prompt_with_hint(base_prompt: str, state: gate.FlightState,
-                     flow: dict[str, Any] | None) -> str:
+                     flow: dict[str, Any] | None, locale: str = "en") -> str:
     """Prompt + section D-A. Tidak pernah melempar; prompt lama bila tidak relevan."""
-    lines = turn_hint(state, flow)
+    lines = turn_hint(state, flow, locale)
     if not lines:
         return base_prompt
     return f"{base_prompt}\n\n" + "\n".join(lines)

@@ -9,7 +9,6 @@ import StepWhatsapp from '@/components/onboarding/step-whatsapp';
 import StepBusiness from '@/components/onboarding/step-business';
 import StepAgentConfig from '@/components/onboarding/step-agent-config';
 import StepKnowledge from '@/components/onboarding/step-knowledge';
-import StepPersona from '@/components/onboarding/step-persona';
 import StepTrialCall from '@/components/onboarding/step-trial-call';
 import StepPublish from '@/components/onboarding/step-publish';
 import { Button } from '@/components/ui/button';
@@ -17,9 +16,9 @@ import { Logo } from '@/components/brand/logo';
 import { Check } from 'lucide-react';
 import { useT } from '@/lib/i18n/use-t';
 
-// Wizard 6 langkah (restrukturisasi 20 Sep , laporan uji user):
-// 1 Profil bisnis · 2 Basis pengetahuan · 3 Persona & suara · 4 Uji panggilan ·
-// 5 Terbitkan & sambungkan WhatsApp · 6 Hubungkan WhatsApp (Meta Embedded Signup).
+// Wizard 6 langkah: 1 Profil bisnis · 2 Konfigurasi agen · 3 Basis pengetahuan ·
+// 4 Uji panggilan · 5 Terbitkan · 6 Hubungkan WhatsApp (Meta Embedded Signup).
+// The persona step was removed: the OSS core ships no persona catalogue.
 // TRL-03 (2026-09-23): langkah 5 TIDAK lagi memilih paket / checkout , trial otomatis,
 // paket dipilih di /billing dari pemakaian nyata (docs/14 §1 baris 3b).
 // Perubahan vs reorder 18 Sep: (a) langkah "template alur panggilan" DIHAPUS ,
@@ -29,21 +28,21 @@ import { useT } from '@/lib/i18n/use-t';
 // Signup; tidak ada QR dan tidak ada provisioning container).
 // baru terjadi di langkah terbit (lihat docs/16 §Catatan deviasi).
 // CATATAN MIGRASI: onboarding_step 1..6 di tenants.agent_config ikut urutan
-// ini. Draft lama di langkah 3-4 lama akan resume di persona/uji panggilan ,
-// hanya geser satu langkah, tanpa migrasi data. Langkah 6 TIDAK lewat
-// advanceTo(): StepPublish sudah menulis onboarding_step:6 sebelum RPC publish
-// , menulis agent_config lagi SETELAH publish membuat status draft≠published.
-// 1 Nov 2026: UI menjadi 7 langkah , "Konfigurasi agen" (register sapaan,
-// bahasa, nomor admin) keluar dari langkah 1 menjadi langkah 2 sendiri.
+// ini. Draft lama di stored 3 (persona, kini dihapus) akan resume di uji
+// panggilan tanpa migrasi data. Langkah 5 TIDAK lewat advanceTo(): StepPublish
+// sudah menulis onboarding_step:6 sebelum RPC publish, menulis agent_config lagi
+// SETELAH publish membuat status draft≠published.
+// 1 Nov 2026: "Konfigurasi agen" (register sapaan, bahasa, nomor admin) keluar
+// dari langkah 1 menjadi langkah 2 sendiri.
 // STORED onboarding_step 1..6 TIDAK berubah (RPC publish terikat step 6):
-// UI 1 Profil bisnis · UI 2 Konfigurasi agen (masih stored 1) · UI 3 Basis
-// pengetahuan (stored 2) · UI 4 Persona (3) · UI 5 Uji panggilan (4) ·
-// UI 6 Terbitkan (5) · UI 7 WhatsApp (6).
+// UI 1 Profil bisnis · UI 2 Konfigurasi agen (stored 1) · UI 3 Basis
+// pengetahuan (stored 2) · UI 4 Uji panggilan (stored 4) · UI 5 Terbitkan
+// (stored 5) · UI 6 WhatsApp (stored 6).
 
-// UI step (1..7) → nilai stored onboarding_step (1..6).
-const UI_TO_STORED = [1, 1, 2, 3, 4, 5, 6];
+// UI step (1..6) → nilai stored onboarding_step (1..6).
+const UI_TO_STORED = [1, 1, 2, 4, 5, 6];
 // stored onboarding_step (1..6) → UI step untuk resume draft lama.
-const STORED_TO_UI = [1, 3, 4, 5, 6, 7];
+const STORED_TO_UI = [1, 3, 4, 4, 5, 6];
 
 function clampStep(s: number): number {
   if (!Number.isFinite(s) || s < 1) return 1;
@@ -115,13 +114,13 @@ function OnboardingInner() {
         const savedStored = Math.min(clampStep(Number(row.agent_config?.onboarding_step) || 1), 5);
         const savedVertical = String(row.vertical || row.agent_config?.vertical || '');
         const hasType = ['villa', 'restaurant', 'clinic', 'retail', 'properti', 'logistik', 'sales_meeting'].includes(savedVertical);
-        // Draft lama tersimpan di stored>3 tanpa persona → personalia (UI 4).
-        const resumeUi = !hasType ? 1 : savedStored > 3 && !row.agent_config?.persona_id ? 4 : STORED_TO_UI[savedStored - 1];
+        // Stored step 3 (retired persona step) resumes at the trial call.
+        const resumeUi = !hasType ? 1 : STORED_TO_UI[savedStored - 1];
         setStep(clampUi(resumeUi));
       } else if (['awaiting_qr', 'provisioning'].includes(String(row.status))) {
         // Sudah terbit → satu langkah yang tersisa = penautan kanal WhatsApp.
         setTenant(row);
-        setStep(7);
+        setStep(6);
       } else {
         // active/suspended/expired = onboarding tuntas → dashboard.
         router.replace('/dashboard');
@@ -176,7 +175,7 @@ function OnboardingInner() {
     );
   }
 
-  const totalSteps = 7;
+  const totalSteps = 6;
 
   return (
     <Card>
@@ -262,12 +261,11 @@ function OnboardingInner() {
         {step === 1 && <StepBusiness tenant={tenant} onCreated={handleBusinessSaved} onNext={() => advanceTo(2)} />}
         {step === 2 && <StepAgentConfig tenant={tenant} onNext={() => advanceTo(3)} onBack={() => setStep(1)} />}
         {step === 3 && <StepKnowledge tenant={tenant} onNext={() => advanceTo(4)} onBack={() => setStep(2)} />}
-        {step === 4 && <StepPersona tenant={tenant} onNext={() => advanceTo(5)} onBack={() => setStep(3)} />}
-        {step === 5 && <StepTrialCall tenant={tenant} onNext={() => advanceTo(6)} onBack={() => setStep(4)} />}
-        {step === 6 && (
-          <StepPublish tenant={tenant} onBack={() => setStep(5)} onPublished={() => setStep(7)} />
+        {step === 4 && <StepTrialCall tenant={tenant} onNext={() => advanceTo(5)} onBack={() => setStep(3)} />}
+        {step === 5 && (
+          <StepPublish tenant={tenant} onBack={() => setStep(4)} onPublished={() => setStep(6)} />
         )}
-        {step === 7 && <StepWhatsapp tenant={tenant} />}
+        {step === 6 && <StepWhatsapp tenant={tenant} />}
       </CardContent>
     </Card>
   );
