@@ -1,9 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Bot, ClipboardCopy, KeyRound, Plus, TriangleAlert, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ApiError, apiFetch } from '@/lib/api';
+import { PUBLIC_ORIGIN_PLACEHOLDER, resolveMcpEndpoint } from '@/lib/mcp-endpoint';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -23,6 +24,7 @@ type AgentToken = {
 
 type TokenList = {
   endpoint: string;
+  origin_configured?: boolean;
   tokens: AgentToken[];
   available_scopes: string[];
   default_scopes: string[];
@@ -82,6 +84,18 @@ function errorText(error: unknown): string {
   return 'Something went wrong. Try again.';
 }
 
+function subscribeOrigin(): () => void {
+  return () => {};
+}
+
+function clientOrigin(): string {
+  return window.location.origin;
+}
+
+function serverOrigin(): string {
+  return '';
+}
+
 /**
  * Settings panel for the tenant MCP endpoint: create a scoped agent token for
  * the user's own AI agent, see each token once, and revoke it later. The plain
@@ -98,6 +112,9 @@ export function AgentTokensPanel() {
   const [expiry, setExpiry] = useState('');
   const [pendingRevoke, setPendingRevoke] = useState<string | null>(null);
   const scopesInitialized = useRef(false);
+  // The API sits behind the dashboard's /api proxy, so request.base_url is an
+  // internal address no agent can reach; the browser origin is the fallback.
+  const browserOrigin = useSyncExternalStore(subscribeOrigin, clientOrigin, serverOrigin);
 
   const load = useCallback(async () => {
     try {
@@ -118,6 +135,15 @@ export function AgentTokensPanel() {
   }, [load]);
 
   const tokens = useMemo(() => data?.tokens ?? [], [data]);
+  const endpoint = useMemo(
+    () =>
+      resolveMcpEndpoint({
+        endpoint: data?.endpoint,
+        originConfigured: data?.origin_configured,
+        browserOrigin,
+      }),
+    [browserOrigin, data?.endpoint, data?.origin_configured],
+  );
 
   function toggleScope(scope: string) {
     setScopes((current) =>
@@ -177,18 +203,36 @@ export function AgentTokensPanel() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <code className="min-w-0 break-all rounded bg-muted px-2 py-1 text-xs">
-            {data?.endpoint ?? '…/api/mcp'}
+            {data ? endpoint.url : '…/api/mcp'}
           </code>
           <Button
             type="button"
             variant="outline"
             size="sm"
-            disabled={!data?.endpoint}
-            onClick={() => data?.endpoint && void copyValue(data.endpoint, 'Endpoint')}
+            disabled={!data || endpoint.isPlaceholder}
+            onClick={() => !endpoint.isPlaceholder && void copyValue(endpoint.url, 'Endpoint')}
           >
             <ClipboardCopy size={14} aria-hidden /> Copy
           </Button>
         </div>
+        {data && !endpoint.isPublic ? (
+          <p
+            role="status"
+            className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs leading-relaxed text-amber-700 dark:text-amber-400"
+          >
+            <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+            <span>
+              This MCP URL is not public yet. Set <code>PUBLIC_BASE_URL</code> to this install&apos;s
+              public HTTPS origin (for example <code>{PUBLIC_ORIGIN_PLACEHOLDER}</code>) and reload.
+              The internal service address is never shown here because no agent outside the Docker
+              network can reach it.
+            </span>
+          </p>
+        ) : null}
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          If your agent cannot reach this URL, set <code>PUBLIC_BASE_URL</code> to this install&apos;s
+          public HTTPS origin and reload; the URL above follows it automatically.
+        </p>
         <p className="text-sm text-muted-foreground">
           Give the token to your own AI agent (Claude Code/Desktop, Codex, ChatGPT) and connect it as a
           remote Streamable HTTP MCP server. The WhatsApp access token is never a tool argument: the

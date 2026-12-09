@@ -649,6 +649,29 @@ def test_dashboard_non_owner_is_forbidden(monkeypatch):
     assert client.post("/api/integrations/whatsapp-token-link/complete", json={"link": "x" * 10, "access_token": "t"}).status_code == 403
 
 
+def test_dashboard_endpoint_reports_whether_public_base_url_is_configured(dashboard, monkeypatch):
+    """The panel needs to know whether the endpoint came from PUBLIC_BASE_URL.
+
+    Without that flag it cannot tell a public URL from the internal
+    ``request.base_url`` the API sees behind the dashboard proxy.
+    """
+    client, _routes = dashboard
+    monkeypatch.setattr(agent_tokens, "list_tokens", lambda tenant: [])
+    for name in ("PUBLIC_BASE_URL", "APP_BASE_URL", "NEXT_PUBLIC_APP_URL"):
+        monkeypatch.delenv(name, raising=False)
+
+    local = client.get("/api/settings/agent-tokens")
+    assert local.status_code == 200
+    assert local.json()["origin_configured"] is False
+    assert local.json()["endpoint"].endswith("/api/mcp")
+
+    monkeypatch.setenv("PUBLIC_BASE_URL", "https://voice.example.test/")
+    public = client.get("/api/settings/agent-tokens")
+    body = public.json()
+    assert body["origin_configured"] is True
+    assert body["endpoint"] == "https://voice.example.test/api/mcp"
+
+
 def test_token_link_submit_is_single_use_and_encrypts_extracted_token(dashboard, monkeypatch):
     client, _routes = dashboard
     state = {"claims": 0}
