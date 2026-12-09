@@ -59,7 +59,7 @@ and one SQLite file for the operational rows. Table names below are exact.
 | --- | --- | --- |
 | Business, agent config, channel binding | `public.tenants`, `public.channel_bindings` (Postgres) | `migrations/0001_init.sql` |
 | Meta binding and encrypted System User token | `public.meta_channels`; the token is the `encrypted_token` column, Fernet-encrypted with `META_TOKEN_ENCRYPTION_KEY`. While a one-time bind link is open the ciphertext also sits in `public.whatsapp_token_links.encrypted_token` | `migrations/0001_init.sql`, `migrations/0009_agent_mcp.sql`, `src/meta_channel.py`, `src/whatsapp_token_links.py` |
-| Conversations and messages | `public.inbox_threads`, `public.inbox_messages` (Postgres); `inbox_conversations`, `inbox_incoming`, `inbox_outbox` (SQLite runtime state) | `migrations/0001_init.sql`, `src/inbox_state.py` |
+| Conversations and messages | `public.inbox_threads`, `public.inbox_messages` (Postgres); `inbox_conversations`, `inbox_incoming`, `inbox_outbox` (SQLite runtime state) | `migrations/0001_init.sql`, `src/inbox_state/schema.py` |
 | Calls, tickets, reservations, chat events | `calls`, `tickets`, `reservations`, `bookings`, `chat_events`, `message_templates` (SQLite) | `src/storage/schema.py` |
 | Knowledge documents and chunks | `public.rag_documents`, `public.rag_chunks` (Postgres); the static file `data/knowledge.yaml` | `migrations/0001_init.sql`, `docker/api-entrypoint.sh` |
 | Consent records | `public.consents` (WhatsApp link), `public.ai_inbox_consent_evidence`, `public.ai_inbox_consent_revocations` | `migrations/0001_init.sql` |
