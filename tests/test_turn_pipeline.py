@@ -1202,7 +1202,7 @@ def runtime(monkeypatch):
         lambda tenant, *args: {"tenant_id": TENANT, "phone_number_id": PHONE},
     )
     monkeypatch.setattr(meta_runtime, "get_adapter", lambda kind: adapter)
-    monkeypatch.setattr(meta_runtime, "_chat_access_denial", lambda tenant: None)
+    monkeypatch.setattr(meta_runtime, "_chat_access_denial", lambda tenant, channel="whatsapp": None)
     return state, adapter
 
 

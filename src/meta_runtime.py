@@ -166,12 +166,17 @@ def _handoff(tenant_id: str, event: ChannelInboundEvent, reason: str) -> None:
         log.warning("Human Inbox handoff failed (%s)", type(exc).__name__)
 
 
-def _chat_access_denial(tenant_id: str) -> str | None:
+def _chat_access_denial(tenant_id: str, channel: str = "whatsapp") -> str | None:
     from src.control_plane import ai_inbox_consent, inbox_entitlement
     from src.postgrest import tenant_owner
 
     if not inbox_entitlement.inbox_entitled(tenant_id=tenant_id):
         return "not_entitled"
+    # The stored consent notice is the WhatsApp-link consent. First-party web
+    # chat has no WhatsApp account to link, so a web-chat-only install must not
+    # be pushed into the human inbox because that consent row is absent.
+    if channel != "whatsapp":
+        return None
     try:
         owner = tenant_owner(tenant_id)
         if ai_inbox_consent.activation_allowed(tenant_id=tenant_id, owner_id=owner):
@@ -255,7 +260,7 @@ async def process_event(tenant_id: str, event: ChannelInboundEvent) -> EventOutc
     except Exception:
         _handoff(tenant_id, event, "inbox_unreadable")
         return EventOutcome(event.event_id, event.kind, "human_inbox", "inbox_unreadable")
-    denial = await asyncio.to_thread(_chat_access_denial, tenant_id)
+    denial = await asyncio.to_thread(_chat_access_denial, tenant_id, event.channel)
     if denial:
         _handoff(tenant_id, event, denial)
         return EventOutcome(event.event_id, event.kind, "human_inbox", denial)
@@ -294,7 +299,7 @@ async def process_event(tenant_id: str, event: ChannelInboundEvent) -> EventOutc
         return EventOutcome(event.event_id, event.kind, "stored", "inbox_unreadable")
     if not dispatch["allowed"]:
         return EventOutcome(event.event_id, event.kind, "stored", str(dispatch["reason"]))
-    denial = await asyncio.to_thread(_chat_access_denial, tenant_id)
+    denial = await asyncio.to_thread(_chat_access_denial, tenant_id, event.channel)
     if denial:
         _handoff(tenant_id, event, denial)
         return EventOutcome(event.event_id, event.kind, "human_inbox", denial)

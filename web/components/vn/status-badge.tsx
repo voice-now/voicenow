@@ -17,12 +17,13 @@ export type StatusBadgeProps = {
   /** Sembunyikan titik indikator (label teks tetap wajib — status tidak pernah warna saja). */
   noDot?: boolean;
   className?: string;
-};
+} & Omit<React.HTMLAttributes<HTMLSpanElement>, 'children' | 'className'>;
 
 /** Badge status docs/16 §5 — selalu warna + titik + label. */
-export function StatusBadge({ variant = 'gray', children, noDot, className }: StatusBadgeProps) {
+export function StatusBadge({ variant = 'gray', children, noDot, className, ...rest }: StatusBadgeProps) {
   return (
     <span
+      {...rest}
       className={cn(
         'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold leading-[18px]',
         VARIANT_CLASSES[variant],
