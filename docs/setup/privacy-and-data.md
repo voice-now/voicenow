@@ -75,7 +75,7 @@ read-only at `/app/data-seed` and does not mount `/app/data` as a volume
 container is recreated. Postgres rows live in the `db-data` volume.
 
 Retention is yours to set. The repository has no timer or job that deletes
-business rows: `src/retention.py` is a command-line tool that an operator runs,
+business rows: the `src/retention/` package is a command-line tool that an operator runs,
 and it changes nothing without an explicit `apply` and a preview file.
 
 ## 4. What happens when you connect a channel
@@ -90,7 +90,7 @@ and it changes nothing without an explicit `apply` and a preview file.
   (`src/pipeline/turn.py`). With no model URL set, the turn fails closed and the
   conversation goes to the human inbox.
 - Audio is not recorded: `record_audio` defaults to `False`
-  (`src/providers/realtime.py`), and `src/retention.py` lists call audio as a
+  (`src/providers/realtime.py`), and `src/retention/` lists call audio as a
   category that must not exist.
 - Disconnecting a channel deletes nothing; history stays until you delete it.
 
@@ -110,7 +110,7 @@ deletion.
 `python -m src.retention preview --tenant <uuid> --category tenant-records
 --out preview.json` followed by the `apply` subcommand for the same tenant and
 category. The categories are `call-audio`, `call-transcript`, `demo-transcript`
-and `tenant-records` (`src/retention.py`). `tenant-records` covers the SQLite
+and `tenant-records` (`src/retention/`). `tenant-records` covers the SQLite
 tables `ticket_wa_intent_events`, `ticket_wa_intents`, `call_followup_events`,
 `reservations`, `tickets`, `chat_events`, `calls` and `message_templates`. The
 command refuses to run unless the same SQLite database has a `tenants` table

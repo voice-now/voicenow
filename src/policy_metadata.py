@@ -60,7 +60,7 @@ TICKETS_POST_VERIFIED_DELETE_DAYS = 30
 SNAPSHOT_RETENTION_DAYS = 30
 DELETION_LEDGER_MIN_DAYS = 37
 TECHNICAL_LOG_RETENTION_DAYS = 14
-# Kategori yang tidak pernah disentuh tool purge (src/retention.py hanya
+# Kategori yang tidak pernah disentuh tool purge (src/retention/ hanya
 # menyentuh TENANT_TABLES; tidak ada tabel billing/consent di SQLite lokal).
 PURGE_EXCLUSIONS = ("billing", "consent")
 
