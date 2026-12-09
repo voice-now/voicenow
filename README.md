@@ -234,6 +234,20 @@ Generate the Fernet key with:
 python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
 
+### Set up the webhook with your own AI agent
+
+Meta ships a beta WhatsApp Business Tools MCP server
+(`https://mcp.facebook.com/whatsapp_business_tools`) that Claude Code/Desktop,
+ChatGPT and the Codex CLI/app can connect to. Your agent can then configure the
+Meta webhook for you instead of you filling Meta's forms by hand.
+
+`/setup` and `/connect` show a **Set up with your AI agent (Meta MCP)** panel
+with the callback URL and a per-business, rotatable verify token to copy. The
+manual wizard above is unchanged, and the operator env token keeps working as a
+fallback. Prerequisites, the three copy-paste prompts, the System User token
+deep link and troubleshooting are in
+[`docs/setup/whatsapp-mcp.md`](docs/setup/whatsapp-mcp.md).
+
 The opt-in standalone WhatsApp reply path is described in
 [`docs/whatsapp-orchestrator.md`](docs/whatsapp-orchestrator.md).
 
