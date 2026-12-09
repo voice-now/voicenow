@@ -23,7 +23,7 @@ class PluginToolSpec(BaseModel):
     parameters: dict[str, Any] = Field(default_factory=dict)  # JSON Schema
     side_effect: Literal["read", "write", "external"] = "read"
     idempotent: bool = False
-    timeout_s: float = float(TOOL_WEBHOOK_TIMEOUT_S)  # 15 dtk, dari d24.py:490
+    timeout_s: float = float(TOOL_WEBHOOK_TIMEOUT_S)  # 15 dtk, dari src/contracts/d24/constants.py
 
 
 class PluginAuthSpec(BaseModel):

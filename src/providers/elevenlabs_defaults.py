@@ -1,9 +1,9 @@
-"""Default vendor yang dipisahkan dari ``src/contracts/d24.py`` (Task 0.2.6).
+"""Default vendor yang dipisahkan dari ``src/contracts/d24/`` (Task 0.2.6).
 
 Ini satu-satunya modul di ``src/providers`` yang boleh memuat konstanta
 ElevenLabs/model vendor. Modul kontrak netral (``base``, ``llm``, ``stt``,
 ``tts``, ``realtime``, ``openai_compat``, ``stub``, ``registry``) tidak boleh
-mengimpornya. ``src/contracts/d24.py`` tetap me-re-export nama-nama ini agar
+mengimpornya. ``src/contracts/d24/`` tetap me-re-export nama-nama ini agar
 test dan pemanggil staging nol regresi.
 """
 

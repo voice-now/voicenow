@@ -13,15 +13,21 @@ The lock records, for every module-level name (public and private):
   module's own submodules are package structure, not surface, and are skipped);
 * ``pattern``  — a ``re.Pattern`` (source + flags);
 * ``value``    — JSON-serializable constants (tuples/sets normalised);
+* ``dataclass`` — for a dataclass, one entry per field (``name``, ``type``
+  string, ``default``, ``default_factory``) plus the ``frozen``/``eq``/
+  ``order``/``repr``/``slots``/``unsafe_hash`` class flags, so a field reorder
+  or a changed default cannot hide behind an unchanged ``__init__`` signature;
 * ``opaque``   — anything else, recorded only by type name (no ``repr``, so
   the output never contains an address that changes between runs).
 
 Dunder names are skipped: they are interpreter/module metadata, not API.
-The output is deterministic (sorted keys, sorted names, no addresses), so two
-runs can be compared with ``diff`` to prove an import surface did not change.
+The output is deterministic (sorted keys, sorted names, no addresses: object
+addresses leaking through a default's ``repr`` are masked), so two runs can be
+compared with ``diff`` to prove an import surface did not change.
 """
 from __future__ import annotations
 
+import dataclasses
 import importlib
 import inspect
 import json
@@ -31,6 +37,10 @@ from pathlib import Path
 
 DUNDER = ("__", "__")
 
+# ``inspect.signature(dataclasses.field)`` embeds ``<... object at 0x...>``
+# defaults. Mask the address so two runs of the same tree produce the same lock.
+_ADDRESS = re.compile(r" at 0x[0-9a-fA-F]+")
+
 
 def _is_dunder(name: str) -> bool:
     return len(name) > 4 and name.startswith(DUNDER[0]) and name.endswith(DUNDER[1])
@@ -38,9 +48,42 @@ def _is_dunder(name: str) -> bool:
 
 def _signature(obj) -> str | None:
     try:
-        return str(inspect.signature(obj))
+        return _ADDRESS.sub("", str(inspect.signature(obj)))
     except (TypeError, ValueError):  # builtins/extension types without a signature
         return None
+
+
+def _dataclass_fields(cls) -> dict:
+    """Field-level lock: name, type string, default, default_factory presence."""
+    rows = []
+    for item in dataclasses.fields(cls):
+        default = (
+            "<MISSING>"
+            if item.default is dataclasses.MISSING
+            else _ADDRESS.sub("", repr(item.default))
+        )
+        if item.default_factory is dataclasses.MISSING:
+            factory = "<MISSING>"
+        else:
+            factory = f"<factory {getattr(item.default_factory, '__qualname__', '?')}>"
+        rows.append(
+            {
+                "name": item.name,
+                "type": _ADDRESS.sub("", str(item.type)),
+                "default": default,
+                "default_factory": factory,
+            }
+        )
+    params = cls.__dataclass_params__
+    return {
+        "fields": rows,
+        "frozen": params.frozen,
+        "eq": params.eq,
+        "order": params.order,
+        "repr": params.repr,
+        "slots": getattr(params, "slots", None),
+        "unsafe_hash": params.unsafe_hash,
+    }
 
 
 def _json_value(value):
@@ -84,7 +127,10 @@ def _describe(obj) -> dict:
                     member = member.__func__
                 if inspect.isfunction(member) or inspect.ismethod(member):
                     methods[attr] = _signature(member)
-            return {"kind": "class", "signature": _signature(obj), "methods": methods}
+            described = {"kind": "class", "signature": _signature(obj), "methods": methods}
+            if dataclasses.is_dataclass(obj):
+                described["dataclass"] = _dataclass_fields(obj)
+            return described
         return {"kind": "callable", "signature": _signature(obj)}
     ok, value = _json_value(obj)
     if ok:

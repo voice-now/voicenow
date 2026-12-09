@@ -10,7 +10,7 @@ Alur baku satu event masuk::
     adapter.parse(...)  ->  gate.preflight(...)  ->  meta_voice / inbox
 
 `ChannelInboundEvent`, `ChannelCapability`, dan `ChannelKind` adalah kontrak beku
-Wave 0 (`src/contracts/d24.py`); modul ini hanya membungkusnya dengan hasil
+Wave 0 (`src/contracts/d24/`); modul ini hanya membungkusnya dengan hasil
 pengiriman/parse yang bertipe supaya pemanggil tidak menebak isi dict.
 """
 
