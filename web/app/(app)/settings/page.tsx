@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { TeamSettings } from '@/components/team-settings';
-import { Bell, Building2, CircleHelp, Globe, MessageSquareText, ShieldCheck, UserRound, Users } from 'lucide-react';
+import { Bell, Building2, CircleHelp, Globe, KeyRound, MessageSquareText, ShieldCheck, UserRound, Users } from 'lucide-react';
 import { ErrorState } from '@/components/ui/error-state';
 import { FieldError } from '@/components/ui/field-error';
 import { Switch } from '@/components/ui/switch';
@@ -19,10 +19,11 @@ import { AccountSecurity } from './account-security';
 import { DeleteRequest } from './delete-request';
 import { SettingsChannelsSection } from '@/components/settings/channels-integrations-section';
 import { SettingsHelpSection } from '@/components/settings/help-section';
+import { AgentTokensPanel } from '@/components/settings/agent-tokens-panel';
 
-type SectionKey = 'business' | 'channels' | 'team' | 'privacy' | 'help';
+type SectionKey = 'business' | 'channels' | 'agents' | 'team' | 'privacy' | 'help';
 
-const SECTION_ORDER: SectionKey[] = ['business', 'channels', 'team', 'privacy', 'help'];
+const SECTION_ORDER: SectionKey[] = ['business', 'channels', 'agents', 'team', 'privacy', 'help'];
 
 
 /**
@@ -128,6 +129,7 @@ export default function SettingsPage() {
   const navItems: { key: SectionKey; label: string; icon: typeof Building2 }[] = [
     { key: 'business', label: s.sections.business, icon: Building2 },
     { key: 'channels', label: s.sections.channels, icon: MessageSquareText },
+    { key: 'agents', label: en ? 'Agents & API' : 'Agen & API', icon: KeyRound },
     { key: 'team', label: s.sections.team, icon: Users },
     { key: 'privacy', label: s.sections.privacy, icon: ShieldCheck },
     { key: 'help', label: s.sections.help, icon: CircleHelp },
@@ -280,7 +282,20 @@ export default function SettingsPage() {
           </section>
           ) : null}
 
-          {/* 3. Tim & notifikasi */}
+          {/* 3. Agen & API (MCP) */}
+          {active === 'agents' ? (
+          <section className="settings-section" id="set-agents" role="tabpanel" aria-labelledby="tab-agents" data-section="agents">
+            <h2 className="settings-section__title">{en ? 'Agents & API' : 'Agen & API'}</h2>
+            <p className="settings-section__desc">
+              {en
+                ? 'Scoped tokens for your own AI agent. It can read the webhook settings, bind WhatsApp and publish the flow while you keep the WhatsApp access token to yourself.'
+                : 'Token berskope untuk agen AI Anda sendiri. Agen dapat membaca pengaturan webhook, menyambungkan WhatsApp, dan menerbitkan alur, sementara token akses WhatsApp tetap di tangan Anda.'}
+            </p>
+            <AgentTokensPanel />
+          </section>
+          ) : null}
+
+          {/* 4. Tim & notifikasi */}
           {active === 'team' ? (
           <section className="settings-section" id="set-team" role="tabpanel" aria-labelledby="tab-team" data-section="team">
             <h2 className="settings-section__title">{s.team.title}</h2>
