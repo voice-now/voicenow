@@ -560,8 +560,9 @@ def preview_flow(request: Request, body: FlowPreview) -> dict[str, Any]:
                 "hours": _hours_from_kb(kb), "services": _services_from_kb(kb),
                 "zone": str(kb.get("timezone") or ""), "docs": agent.get("docs") or []},
         persona_name=str(agent.get("persona_name") or "agen"),
-        vertical_label=_vertical_label(ctx.get("vertical")),
+        vertical_label=_vertical_label(ctx.get("vertical"), str(agent.get("language") or "en")),
         automations=automations,
+        locale=str(agent.get("language") or "en"),
     )
     return {"instructions": text, "flow": flow}
 
@@ -600,7 +601,9 @@ def test_flow(request: Request, body: FlowTest) -> dict[str, Any]:
         "greeting": flow_trace.greeting_for(
             flow, {"name": row.get("name"), "greeting": agent.get("greeting")}, persona
         ),
-        "vertical_label": _vertical_label(ctx.get("vertical")),
+        "vertical_label": _vertical_label(
+            ctx.get("vertical"), str(agent.get("language") or "en")
+        ),
         "evidence": flow_trace.check_supported(),
         "draft": True,
     })
@@ -636,11 +639,14 @@ def _services_from_kb(kb: dict[str, Any]) -> list[str]:
     return []
 
 
-def _vertical_label(vertical: str | None) -> str:
+def _vertical_label(vertical: str | None, locale: str = "en") -> str:
+    from src.prompts.locales import normalize_locale
+
+    key = "label_en" if normalize_locale(locale) == "en" else "label"
     for entry in flow_schema.CATALOG["verticals"]:
         if entry["id"] == vertical:
-            return str(entry["label"]).lower()
-    return "bisnis"
+            return str(entry.get(key) or entry["label"]).lower()
+    return "business" if normalize_locale(locale) == "en" else "bisnis"
 
 
 # --------------------------------------------------------------- otomasi ---

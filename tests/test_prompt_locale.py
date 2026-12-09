@@ -216,6 +216,38 @@ def test_tenant_prompt_vertical_is_english_by_default(example_kb):
     assert "permintaan reservasi meja" in indonesian
 
 
+# --------------------------------------------------------- flow renderer ---
+
+def test_flow_renderer_defaults_english_and_id_locale_keeps_indonesian():
+    from src.flow import render as R
+    from src.flow import schema as S
+
+    flow = S.build_flow("receptionist", "restaurant")
+    tenant = {"name": "Warung Sari", "hours": {"mode": "range", "open": "10:00", "close": "22:00"}}
+
+    en = R.render_instructions(flow, tenant=tenant, persona_name="Sari", vertical_label="restaurant")
+    assert "# Context" in en and "# Business data" in en
+    assert "Follow the flow below" in en
+    assert "1. Greet:" in en and "Required data" in en
+    assert "Never confirm availability" in en
+    assert "Ikuti alur" not in en and "Data wajib" not in en
+    assert "answer customer questions and record requests" in en
+
+    id_ = R.render_instructions(
+        flow, tenant=tenant, persona_name="Sari", vertical_label="restoran", locale="id",
+    )
+    assert "# Konteks" in id_ and "# Data bisnis" in id_
+    assert "Ikuti alur di bawah" in id_ and "Data wajib" in id_
+    assert "1. Menyapa:" in id_
+    assert "Follow the flow below" not in id_
+    assert "menjawab pertanyaan dan mencatat permintaan pelanggan" in id_
+
+    sections_en = R.render_flow_sections(flow, tenant=tenant)
+    sections_id = R.render_flow_sections(flow, tenant=tenant, locale="id")
+    assert "## ALUR_AGEN" in sections_en[0] and "## ALUR_AGEN" in sections_id[0]
+    assert "You are" in sections_en[0] and "Anda" in sections_id[0]
+
+
 # ------------------------------------------------------------------ phrases ---
 
 def test_phrases_default_english_and_id_opt_in():

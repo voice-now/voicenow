@@ -137,9 +137,28 @@ def test_preview_returns_backend_rendered_instructions(client, routes):
     assert r.status_code == 200, r.text
     text = r.json()["instructions"]
     assert "Lima tahap" not in text  # bukan salinan UI
-    assert "Menyapa" in text and "Reservasi meja" in text
+    # A tenant with no language configured gets the English renderer; the need
+    # name and the owner-authored question are data and stay as stored.
+    assert "Greet:" in text and "Reservasi meja" in text
     assert "Untuk berapa orang?" in text
+    assert "Service hours: 10:00 to 22:00." in text
+
+
+def test_preview_follows_the_tenant_language(client, routes, monkeypatch):
+    import src.flow.schema as schema
+    import src.unified_server_flow_routes as fr
+
+    monkeypatch.setattr(
+        fr, "_tenant_row",
+        lambda tid: {**ROW, "agent_config": {**ROW["agent_config"], "language": "id"}},
+    )
+    flow = schema.build_flow("receptionist", "restaurant")
+    r = client.post("/api/agents/me/flow/preview", headers=_auth(), json={"flow": flow})
+    assert r.status_code == 200, r.text
+    text = r.json()["instructions"]
+    assert "Menyapa" in text
     assert "Jam layanan: 10:00 sampai 22:00." in text
+    assert "Service hours:" not in text
 
 
 def test_catalog_endpoint_exposes_the_shared_catalog(client):

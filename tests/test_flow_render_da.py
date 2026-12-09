@@ -29,7 +29,8 @@ def _flow(**rules):
 
 def _text(flow, **kw):
     return R.render_instructions(
-        flow, tenant=TENANT, persona_name="Sari", vertical_label="restoran", **kw
+        flow, tenant=TENANT, persona_name="Sari", vertical_label="restoran",
+        locale="id", **kw
     )
 
 
@@ -123,7 +124,7 @@ def test_render_mentions_automation_and_its_status():
 def test_render_empty_flow_adds_no_sections():
     assert R.render_flow_sections(None) == []
     blank = S.build_flow("blank", "restaurant")
-    sections = R.render_flow_sections(blank, tenant=TENANT)
+    sections = R.render_flow_sections(blank, tenant=TENANT, locale="id")
     joined = "\n".join(sections)
     assert "Belum ada kebutuhan aktif" in joined
 
@@ -131,18 +132,23 @@ def test_render_empty_flow_adds_no_sections():
 def test_flow_prompt_sections_reads_published_then_legacy():
     published = S.build_flow("receptionist", "clinic")
     sections = R.flow_prompt_sections(
-        {"flow": published}, {"template": "restoran"}, tenant=TENANT
+        {"flow": published}, {"template": "restoran"}, tenant=TENANT, locale="id"
     )
     joined = "\n".join(sections)
     assert "Janji periksa" in joined and "Reservasi meja" not in joined
     legacy = R.flow_prompt_sections(
-        {"rules": {}}, {"template": "restoran"}, tenant=TENANT
+        {"rules": {}}, {"template": "restoran"}, tenant=TENANT, locale="id"
     )
     assert "Reservasi meja" in "\n".join(legacy)
 
 
 def test_ask_text_falls_back_when_owner_leaves_it_empty():
-    assert R.ask_text({"label": "Jumlah orang", "ask": ""}) == "Boleh sebutkan jumlah orang?"
+    field = {"label": "Jumlah orang", "ask": ""}
+    assert R.ask_text(field, locale="id") == "Boleh sebutkan jumlah orang?"
+    assert R.ask_text({"label": "Party size", "ask": ""}) == "Could you tell me the party size?"
+    # An owner-written question is used verbatim in both locales.
+    assert R.ask_text({"label": "x", "ask": "Berapa orang?"}) == "Berapa orang?"
+    assert R.ask_text({"label": "x", "ask": "How many people?"}) == "How many people?"
 
 
 # ------------------------------------------------------------- D-A gates ---
