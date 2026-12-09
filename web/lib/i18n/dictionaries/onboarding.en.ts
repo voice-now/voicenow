@@ -11,7 +11,7 @@ export const onboardingEn = {
     startSetup: 'Start with the business name',
     statusUnavailable: 'Could not check the WhatsApp link.',
     connectedTitle: 'WhatsApp linked',
-    connectedBody: 'Check call availability and credits in your dashboard.',
+    connectedBody: 'Check call availability in your dashboard.',
     chatOnly: 'Coexistence is linked for chat. AI phone calls are unavailable in this mode.',
     callingNotAvailable: 'WhatsApp Calling is unavailable for this number.',
     callingEnabled: 'Calling is enabled in Meta. You can test the agent from your dashboard.',
@@ -290,10 +290,10 @@ export const onboardingEn = {
       consentRequired: 'Your consent must be given again before WhatsApp is connected. Go back one step, reread the terms, and accept again.',
     },
   },
-  trial: {
+  testCall: {
     remaining: 'Attempts left: {remaining}/3',
-    noPersona: 'Pick a persona first in step 3 — the trial call uses the selected persona.',
-    limitReachedErr: 'Trial limit of 3× reached',
+    noPersona: 'Pick a persona first in step 3. The test call uses the selected persona.',
+    limitReachedErr: 'Test call limit of 3× reached',
     stateTimeout: 'Time is up',
     stateConnecting: 'Connecting…',
     stateConnected: 'Connected',

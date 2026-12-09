@@ -273,7 +273,7 @@ export type OnboardingDict = {
       consentRequired: string;
     };
   };
-  trial: {
+  testCall: {
     /** {remaining} */
     remaining: string;
     noPersona: string;
@@ -351,7 +351,7 @@ export const onboardingId: OnboardingDict = {
     startSetup: 'Mulai dari nama bisnis',
     statusUnavailable: 'Tautan WhatsApp belum dapat diperiksa.',
     connectedTitle: 'WhatsApp telah tertaut',
-    connectedBody: 'Periksa ketersediaan panggilan dan kredit dari dashboard.',
+    connectedBody: 'Periksa ketersediaan panggilan dari dashboard.',
     chatOnly: 'Coexistence tertaut untuk chat. Panggilan AI tidak tersedia pada mode ini.',
     callingNotAvailable: 'WhatsApp Calling tidak tersedia untuk nomor ini.',
     callingEnabled: 'Calling diaktifkan di Meta. Anda bisa menguji agen dari dashboard.',
@@ -609,7 +609,7 @@ export const onboardingId: OnboardingDict = {
     headline: 'Terbitkan & sambungkan WhatsApp',
     sub: 'Setelah terbit, Anda menghubungkan nomor lewat pendaftaran resmi Meta.',
     todayLabel: 'Hari ini',
-    todayValue: 'Rp 0 · trial 7 hari · 300 kredit',
+    todayValue: 'Apache-2.0 · self-hosted',
     submit: 'Setuju & terbitkan agen',
     submitting: 'Menerbitkan…',
     toDashboard: 'Buka dashboard agen',
@@ -625,10 +625,10 @@ export const onboardingId: OnboardingDict = {
       consentRequired: 'Persetujuan perlu diulang sebelum WhatsApp disambungkan. Kembali ke langkah sebelumnya, baca ulang ketentuan, lalu setujui lagi.',
     },
   },
-  trial: {
+  testCall: {
     remaining: 'Sisa kesempatan: {remaining}/3',
-    noPersona: 'Pilih persona dulu di langkah 3 — uji panggilan memakai persona terpilih.',
-    limitReachedErr: 'Batas 3× trial tercapai',
+    noPersona: 'Pilih persona dulu di langkah 3. Uji panggilan memakai persona terpilih.',
+    limitReachedErr: 'Batas 3× uji panggilan tercapai',
     stateTimeout: 'Waktu habis',
     stateConnecting: 'Menghubungkan…',
     stateConnected: 'Terhubung',

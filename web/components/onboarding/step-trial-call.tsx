@@ -21,7 +21,7 @@ function formatElapsed(ms: number) {
 // deployment stored a persona id for the tenant it is passed as preview.persona_id.
 export default function StepTrialCall({ tenant, onNext, onBack, optionalSetup = false }: { tenant?: any; onNext?: () => void; onBack?: () => void; optionalSetup?: boolean }) {
   const { t } = useT();
-  const tt = t.onboarding.trial;
+  const tt = t.onboarding.testCall;
   const cs = useCallSession();
   // DEMO-V2: panggilan demo situs (provider root) bisa masih hidup dari pendaftaran —
   // tutup dulu supaya mikrofon tidak dipakai dua panggilan sekaligus.
