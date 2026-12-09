@@ -112,8 +112,8 @@
     "sha256": "c8eedf6bee98fdfcb4756c593ecaddff322ed325f7cc0627f1826f93acdd1e00"
   },
   "draft.bapak.system[s2s,en]": {
-    "length": 6881,
-    "sha256": "27235f6babc71f6283bfb2505a5da2dd971070ff3e4121d70e4c2f6d5a452379"
+    "length": 6859,
+    "sha256": "80f10470e577884cc278abf85b3435a00977e41b83548e3e4642c70c0c0f64eb"
   },
   "draft.bapak.system[s2s,id]": {
     "length": 6685,
@@ -216,8 +216,8 @@
     "sha256": "e015f446c651a32e3092d5dc8d8ef85fd3990fa6fa086789395c38bc43b8c439"
   },
   "draft.empty.system[s2s,en]": {
-    "length": 6661,
-    "sha256": "9bc620ae913a3fb22f54597f91b2e76e73b9fd231d62e86e80249c8f3eebf9c0"
+    "length": 6639,
+    "sha256": "55c52d7f1c289c888d5bfb00fd2f42cd9406374f8da75c4b86d2437521b1333e"
   },
   "draft.empty.system[s2s,id]": {
     "length": 6457,
@@ -320,8 +320,8 @@
     "sha256": "a94d4f2099db4367253c7bb6dab93ae1c93d4ebc4d24b4ccedf2d0cab1295db5"
   },
   "draft.kak.system[s2s,en]": {
-    "length": 7088,
-    "sha256": "257fe73df7c0230ca1f92d9558b8eaabccfe0a4389c4612812eaf07b40d7d3d6"
+    "length": 7066,
+    "sha256": "60145ff070a965c7a9bf36be350a73957a87cf30a00dcc5d3a74ade053efc3f8"
   },
   "draft.kak.system[s2s,id]": {
     "length": 6868,
@@ -424,8 +424,8 @@
     "sha256": "7b06fa1b866f1edc3f04d8d15696e7065e42d98af31eca92fbe20d6ae8b99a4f"
   },
   "draft.netral.system[s2s,en]": {
-    "length": 6720,
-    "sha256": "39067cc8fb86ea9df48aec4a9d1819e74a34b335a92a903b01e6c10fbb8a9bed"
+    "length": 6698,
+    "sha256": "4d2353827f159f5c5fcdb8337629cd1a551bf174947688c60815425b0867defe"
   },
   "draft.netral.system[s2s,id]": {
     "length": 6502,
@@ -1420,24 +1420,24 @@
     "sha256": "acf94cd169826d3ac285a6b29aaba0b498a94fd0b6856aebaf97f99be978c8aa"
   },
   "sections.render_s2s_now_line[en]": {
-    "length": 66,
-    "sha256": "b3b0133d57b665cb0af881cf0514cfb1eccc5db265179dcfbc89821220392093"
+    "length": 38,
+    "sha256": "71c4f8e0bdac5521bc06ba91e2e4fd504dca05aed42c48f24d8aa5e5de3495f0"
   },
   "sections.render_s2s_now_line[fr]": {
-    "length": 66,
-    "sha256": "b3b0133d57b665cb0af881cf0514cfb1eccc5db265179dcfbc89821220392093"
+    "length": 38,
+    "sha256": "71c4f8e0bdac5521bc06ba91e2e4fd504dca05aed42c48f24d8aa5e5de3495f0"
   },
   "sections.render_s2s_now_line[id]": {
     "length": 66,
     "sha256": "b3b0133d57b665cb0af881cf0514cfb1eccc5db265179dcfbc89821220392093"
   },
   "sections.render_tanggal_s2s[en]": {
-    "length": 106,
-    "sha256": "bcb817c1e4c9ece7b0edb4b5c74e05f0872db7cd9806bd87bd0dab8fcd4317f9"
+    "length": 84,
+    "sha256": "1f022eb707a86992c1914f1fa2edd38370382aaaa74aab3d9caa47837abd55d0"
   },
   "sections.render_tanggal_s2s[fr]": {
-    "length": 106,
-    "sha256": "bcb817c1e4c9ece7b0edb4b5c74e05f0872db7cd9806bd87bd0dab8fcd4317f9"
+    "length": 84,
+    "sha256": "1f022eb707a86992c1914f1fa2edd38370382aaaa74aab3d9caa47837abd55d0"
   },
   "sections.render_tanggal_s2s[id]": {
     "length": 106,
@@ -1620,8 +1620,8 @@
     "sha256": "8a9a151985f7d2e91b44a8132d20e8904d549c3db40fbf8eef8cb98cb5ddf7da"
   },
   "system.en.demo_s2s": {
-    "length": 5046,
-    "sha256": "7c24df57698b712af687ee4e147f29272de5902c276529be4f032fb652608c0d"
+    "length": 5024,
+    "sha256": "bbcde7a461d0bebd7ca8ec79d7c5466aa919f29d82f7e280a732ec77ac1ec807"
   },
   "system.en.demo_usecase": {
     "length": 10247,
@@ -1640,8 +1640,8 @@
     "sha256": "fc2942a79c625da3b799b83c702bec9e7782f65da16a2bfb48281acdfb54c17a"
   },
   "system.en.markup_s2s": {
-    "length": 7011,
-    "sha256": "ca700d0505f4de3f6208b5987fce612bf0212059aa873274a211832687b063d0"
+    "length": 6989,
+    "sha256": "f723b8a4cfa1379a832f93af295bd47c8d592eeba80374d0d945ddcb336f07c0"
   },
   "system.en.persona_override": {
     "length": 9910,
@@ -1668,12 +1668,12 @@
     "sha256": "a64821d3d95c01b9defdbcc6a4380f7c89cc4e7ed48aac83eb15e45c84597566"
   },
   "system.en.s2s": {
-    "length": 7011,
-    "sha256": "ca700d0505f4de3f6208b5987fce612bf0212059aa873274a211832687b063d0"
+    "length": 6989,
+    "sha256": "f723b8a4cfa1379a832f93af295bd47c8d592eeba80374d0d945ddcb336f07c0"
   },
   "system.en.s2s_vertical_villa": {
-    "length": 7636,
-    "sha256": "4ea5c91fba7a8d7aa1035a2c115d8a6ac6ec8f5533e12aa6b1889b268777d11f"
+    "length": 7614,
+    "sha256": "603d3e0e0f1f4acaa42eefc521963418cdd956cf878f2506b1aa758f2420cf51"
   },
   "system.en.support": {
     "length": 5659,

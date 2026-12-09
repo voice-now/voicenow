@@ -252,6 +252,7 @@ def _renderer_table(call_id: str | None, loc: str) -> dict[str, Callable[[], str
     renderers = {**dict(SECTIONS), **_S2S_ONLY_SECTIONS}
     # INFO INTI labels follow the prompt locale (not only the S2S section name).
     renderers["INFO_INTI"] = lambda: _render_info_inti(loc)
+    renderers["TANGGAL"] = lambda: _render_tanggal_s2s(locale=loc)
     if call_id:
         renderers["KONFIRMASI"] = lambda: konfirmasi_rules(
             _kb_address(), call_id=call_id, locale=loc,

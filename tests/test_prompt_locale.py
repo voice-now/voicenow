@@ -309,6 +309,29 @@ def test_capture_status_instructions_follow_locale():
             assert _id_hits(indonesian) > 0, (status, channel, indonesian)
 
 
+# --------------------------------------------------------------- clock ---
+
+def test_date_and_now_line_follow_locale(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    from src.prompts.blocks import time as TM
+
+    fixed = datetime(2026, 3, 4, 9, 30, tzinfo=timezone(timedelta(hours=8)))
+    monkeypatch.setattr(TM, "_now", lambda tz: fixed.astimezone(tz))
+
+    en = TM._render_tanggal_s2s()
+    id_ = TM._render_tanggal_s2s(locale="id")
+    assert en.startswith("Today is Wednesday, 4 March 2026 (WITA); it is now 09.30")
+    assert "'tomorrow' = 5 March 2026" in en
+    assert id_.startswith("Hari ini Rabu, 4 Maret 2026 (WITA)")
+    assert "sekarang pukul sembilan pagi lewat tiga puluh" in id_
+    assert _id_hits(en) == 0
+
+    assert TM.render_s2s_now_line() == "Current time: Wednesday, 09.30 (WITA)."
+    assert TM.render_s2s_now_line("id").startswith(
+        "Waktu sekarang: Rabu, pukul sembilan pagi lewat tiga puluh")
+
+
 # ------------------------------------------------------------------ phrases ---
 
 def test_phrases_default_english_and_id_opt_in():
