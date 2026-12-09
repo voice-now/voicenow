@@ -250,6 +250,8 @@ def _selected_names(order: tuple[str, ...], intent: str, mode: str, demo: bool) 
 def _renderer_table(call_id: str | None, loc: str) -> dict[str, Callable[[], str]]:
     """Default renderers plus the per-call KONFIRMASI close-variant picker."""
     renderers = {**dict(SECTIONS), **_S2S_ONLY_SECTIONS}
+    # INFO INTI labels follow the prompt locale (not only the S2S section name).
+    renderers["INFO_INTI"] = lambda: _render_info_inti(loc)
     if call_id:
         renderers["KONFIRMASI"] = lambda: konfirmasi_rules(
             _kb_address(), call_id=call_id, locale=loc,
@@ -266,7 +268,7 @@ def _demo_info_inti(locale: str) -> str:
     if description:
         about = "About the product and benefits: " if locale == "en" else "Tentang produk dan manfaat: "
         content += "\n" + about + description
-    return content + "\n" + knowledge.render_info_inti({"identity": ident})
+    return content + "\n" + knowledge.render_info_inti({"identity": ident}, locale)
 
 
 def _demo_context(context: str, locale: str) -> str:

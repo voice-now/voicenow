@@ -233,6 +233,46 @@ def test_kb_render_defaults_to_english_language():
     assert "language: id" in text_id
 
 
+# ---------------------------------------------------------------- INFO INTI ---
+
+def test_info_inti_defaults_english_and_id_locale_keeps_indonesian(example_kb):
+    from src.prompts import knowledge
+
+    data = {
+        "identity": {"name": "Example", "address": "1 Example Street"},
+        "policies": {"business_hours": "10.00-22.00"},
+        "offerings": [],
+        "faq": [],
+    }
+    en = knowledge.render_info_inti(data)
+    assert "- Address:" in en
+    assert "- Opening hours: 10.00-22.00" in en
+    assert "- Alamat:" not in en and "- Jam buka:" not in en
+    id_ = knowledge.render_info_inti(data, locale="id")
+    assert "- Alamat:" in id_ and "- Jam buka: sepuluh pagi" in id_
+    assert "- Address:" not in id_
+
+
+def test_info_inti_follows_the_kb_identity_language():
+    """The tenant language written by kb_render drives the default labels."""
+    import yaml
+
+    from src.prompts import knowledge
+    from src.prompts.kb_render import render_knowledge_yaml
+
+    def render(language: str | None) -> str:
+        kwargs = {} if language is None else {"language": language}
+        text = render_knowledge_yaml(
+            tenant="acme", vertical="restaurant", agent_name="Sari",
+            verbosity="seimbang", kb_basic={"business_hours": "10.00-22.00"}, **kwargs,
+        )
+        return knowledge.render_info_inti(yaml.safe_load(text))
+
+    assert "- Address: Indonesia" in render(None)
+    assert "- Address: Indonesia" in render("en")
+    assert "- Alamat: Indonesia" in render("id")
+
+
 # ------------------------------------------------- Indonesian literal guard ---
 
 @pytest.fixture
