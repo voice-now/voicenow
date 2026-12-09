@@ -83,6 +83,8 @@ type PhoneStep = Step & {
   listed: boolean | null;
 };
 
+type NetworkStep = Step & { ipv4_retry: boolean };
+
 type WebhookStep = {
   callback_url: string;
   verify_token: string | null;
@@ -99,6 +101,7 @@ type SetupReport = {
   webhook_ready: boolean;
   checked_at: string;
   graph_version: string;
+  network?: NetworkStep;
   subscription: SubscriptionStep;
   phone_numbers: PhoneListStep;
   phone_number: PhoneStep;
@@ -147,6 +150,25 @@ const STEP_VARIANT: Record<StepState, 'default' | 'secondary' | 'destructive' | 
 
 function stepLabel(step: Step, labels: Record<StepState, string>): string {
   return labels[step.state];
+}
+
+/** Why the report is not ok, taken from the first step that carries a remedy. */
+function failureSummary(report: SetupReport): { message: string; nextStep: string } | null {
+  if (report.ok) return null;
+  const steps: (Step | undefined)[] = [
+    report.network,
+    report.subscription,
+    report.phone_number,
+    report.phone_numbers,
+  ];
+  for (const item of steps) {
+    if (!item || item.ok) continue;
+    const nextStep = item.error?.next_step || item.next_step;
+    if (nextStep) {
+      return { message: item.error?.message || item.detail, nextStep };
+    }
+  }
+  return null;
 }
 
 async function copyValue(value: string, label: string): Promise<void> {
@@ -323,6 +345,7 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
   });
 
   const report = verify.data ?? graphStatus.data;
+  const failure = report ? failureSummary(report) : null;
   // The report carries the backend's callback URL and whether PUBLIC_BASE_URL
   // is configured; before the first check the saved value or the browser
   // origin is the truthful one.
@@ -446,6 +469,26 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
               autoComplete="new-password"
             />
 
+            <div
+              className="space-y-2 rounded-lg border border-border bg-muted/30 p-3 text-xs leading-relaxed"
+              data-testid="meta-token-guidance"
+            >
+              <p className="font-medium text-foreground">
+                starts with <code>EAA</code>, ~200 characters.
+              </p>
+              <p className="text-muted-foreground">
+                <span className="font-medium">Test token (valid ~24 h):</span> Meta app dashboard →
+                Use cases → Connect with customers through WhatsApp → Step 1. Try it out → Generate
+                access token.
+              </p>
+              <p className="text-muted-foreground">
+                <span className="font-medium">Permanent token:</span> Business Settings → System
+                users → <span className="font-mono">&lt;user&gt;</span> → Generate token with{' '}
+                <code>whatsapp_business_messaging</code> +{' '}
+                <code>whatsapp_business_management</code>.
+              </p>
+            </div>
+
             <div className="space-y-1.5">
               <Label htmlFor="meta-webhook-url">Webhook Callback URL</Label>
               <div className="flex gap-2">
@@ -531,6 +574,36 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
                     {report.webhook_ready ? 'Webhook ready' : 'Webhook not configured'}
                   </Badge>
                 </div>
+
+                {failure ? (
+                  <div
+                    role="alert"
+                    className="rounded-lg border border-destructive/40 bg-destructive/5 p-3"
+                    data-testid="meta-graph-failure"
+                  >
+                    <p className="flex items-center gap-2 text-sm font-medium text-destructive">
+                      <TriangleAlert className="size-4 shrink-0" aria-hidden />
+                      Why this failed
+                    </p>
+                    <p className="mt-1 text-sm text-muted-foreground">{failure.message}</p>
+                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                      <span className="font-medium">What to do next:</span> {failure.nextStep}
+                    </p>
+                  </div>
+                ) : null}
+
+                {report.network && (report.network.ipv4_retry || report.network.state === 'failed') ? (
+                  <ReportStep
+                    title="Network"
+                    step={report.network}
+                    label={stepLabel(report.network, {
+                      ok: 'IPv4 retry used',
+                      attention: 'Check',
+                      failed: 'IPv4 retry failed',
+                      skipped: 'Skipped',
+                    })}
+                  />
+                ) : null}
 
                 <ReportStep
                   title="Subscription to the WABA"
