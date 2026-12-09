@@ -17,9 +17,9 @@ from typing import Any
 
 import httpx
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 
-from src import inbox_wa, meta_channel, meta_events, meta_voice
+from src import inbox_wa, meta_channel, meta_events, meta_voice, meta_webhook_tokens
 from src.channels import gate
 from src.channels.registry import channel_catalog
 from src.channels.whatsapp_meta import ADAPTER as whatsapp_adapter
@@ -62,6 +62,28 @@ def _verify_token() -> str:
     return os.environ.get("META_WEBHOOK_VERIFY_TOKEN", "")
 
 
+def _handshake_token_valid(provided: str | None) -> bool:
+    """Accept the operator env token (fallback) or any tenant's own token.
+
+    The env comparison is a constant-time byte compare and runs first so an
+    operator that prefers the single env value never depends on the database.
+    Tenant tokens are looked up by their unique column, so no token is ever
+    compared in application code.
+    """
+    token = str(provided or "").strip()
+    if not token:
+        return False
+    env_token = _verify_token().strip()
+    if env_token and hmac.compare_digest(token.encode(), env_token.encode()):
+        return True
+    try:
+        return meta_webhook_tokens.tenant_for_token(token) is not None
+    except HTTPException:
+        # A database hiccup must not turn a wrong token into an accepted one.
+        log.warning("tenant webhook token lookup unavailable during handshake")
+        return False
+
+
 async def _json_object(request: Request) -> dict[str, Any]:
     try:
         data = await request.json()
@@ -72,14 +94,17 @@ async def _json_object(request: Request) -> dict[str, Any]:
     return data
 
 
-def _public_base_url(request: Request) -> str:
-    configured = (
+def _configured_public_base_url() -> str:
+    return (
         os.environ.get("PUBLIC_BASE_URL")
         or os.environ.get("APP_BASE_URL")
         or os.environ.get("NEXT_PUBLIC_APP_URL")
         or ""
     ).strip()
-    return (configured or str(request.base_url)).rstrip("/")
+
+
+def _public_base_url(request: Request) -> str:
+    return (_configured_public_base_url() or str(request.base_url)).rstrip("/")
 
 
 def _webhook_url(request: Request) -> str:
@@ -88,6 +113,23 @@ def _webhook_url(request: Request) -> str:
 
 def _webhook_env_ready() -> bool:
     return bool(_verify_token().strip() and os.environ.get("META_APP_SECRET", "").strip())
+
+
+def _webhook_token_payload(request: Request, entry: dict[str, Any], *, rotated: bool) -> JSONResponse:
+    """Owner-visible handshake values; never cached by a browser or proxy."""
+    return JSONResponse(
+        {
+            "callback_url": _webhook_url(request),
+            "verify_token": entry["token"],
+            "created_at": entry.get("created_at"),
+            "rotated_at": entry.get("rotated_at"),
+            "rotated": rotated,
+            "origin_configured": bool(_configured_public_base_url()),
+            "env_fallback_configured": bool(_verify_token().strip()),
+            "app_secret_configured": bool(os.environ.get("META_APP_SECRET", "").strip()),
+        },
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 def _verify_token_check(provided: str | None) -> dict[str, Any]:
@@ -231,17 +273,35 @@ def providers_status(request: Request) -> dict[str, Any]:
     }
 
 
+@router.get("/integrations/meta/webhook-token")
+def webhook_token(request: Request) -> JSONResponse:
+    """Owner-only callback URL + tenant verify token for the Meta MCP path.
+
+    The token is generated on first read (and kept across restarts). It is only
+    a handshake value: accepting a webhook event still requires the app secret.
+    """
+    actor = _owner(request)
+    entry = meta_webhook_tokens.provision(actor.tenant_id)
+    return _webhook_token_payload(request, entry, rotated=False)
+
+
+@router.post("/integrations/meta/webhook-token/rotate")
+def rotate_webhook_token(request: Request) -> JSONResponse:
+    """Replace the tenant verify token; the previous one stops matching at once."""
+    actor = _owner(request)
+    entry = meta_webhook_tokens.rotate(actor.tenant_id)
+    return _webhook_token_payload(request, entry, rotated=True)
+
+
 @router.get("/meta/webhook", response_class=PlainTextResponse)
 def verify_callback(request: Request):
-    """Handshake `hub.mode=subscribe` dari Meta (challenge dikembalikan apa adanya)."""
+    """Handshake `hub.mode=subscribe` dari Meta (challenge dikembalikan apa adanya).
+
+    Accepts the per-tenant dashboard token as well as the operator env token.
+    """
     query = request.query_params
-    secret = _verify_token()
     token = query.get("hub.verify_token", "")
-    if (
-        not secret
-        or query.get("hub.mode") != "subscribe"
-        or not hmac.compare_digest(token.encode(), secret.encode())
-    ):
+    if query.get("hub.mode") != "subscribe" or not _handshake_token_valid(token):
         raise HTTPException(403, "verification unavailable")
     return query.get("hub.challenge", "")
 
