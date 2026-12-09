@@ -118,21 +118,27 @@ malformed.
 ## 4. Full manual route
 
 If you prefer to do every step in Meta's own consoles, the in-app wizard only
-needs the values at the end:
+needs the values at the end. The step-by-step version — the exact page, what
+each step must show before you continue, and the Meta error → cause → fix table
+— is [`meta-app-checklist.md`](meta-app-checklist.md).
 
-1. Create the Meta app, add the WhatsApp product, create a System User with
-   `whatsapp_business_management` and `whatsapp_business_messaging`, and generate
-   a System User token.
+1. Create the Meta app, open **Use cases → Connect with customers through
+   WhatsApp** (the current console has no separate **WhatsApp** menu), create a
+   System User with `whatsapp_business_management` and
+   `whatsapp_business_messaging`, and generate a System User token.
 2. In **WhatsApp Manager → Phone numbers**, confirm the number shows
    `CONNECTED` and note its Phone Number ID and the WABA ID.
 3. Subscribe the app to the WABA. This is normally done for you when you add the
    app to the business; the Graph call is
    `POST https://graph.facebook.com/<version>/<WABA_ID>/subscribed_apps` with the
-   System User token as a Bearer credential.
-4. In **Meta app dashboard → WhatsApp → Configuration → Webhook**, set the
-   callback URL to `<your public origin>/api/meta/webhook` and the verify token
-   to the value the dashboard shows (or to `META_WEBHOOK_VERIFY_TOKEN` if you
-   prefer one operator-wide value), then subscribe the `messages` field.
+   System User token as a Bearer credential. Without this subscription Meta
+   delivers no events, even when the callback verifies and `messages` is
+   subscribed.
+4. In the app dashboard's WhatsApp use-case setup (older dashboards show the
+   form under **WhatsApp → Configuration → Webhook**), set the callback URL to
+   `<your public origin>/api/meta/webhook` and the verify token to the value the
+   dashboard shows (or to `META_WEBHOOK_VERIFY_TOKEN` if you prefer one
+   operator-wide value), then subscribe the `messages` field.
 5. Save the two ids and the token in the wizard. Press **Verify connection** to
    confirm all of the above from this install.
 
@@ -170,5 +176,7 @@ needs the values at the end:
 | `404 no Meta binding to verify` | No channel is bound for this business yet; save the wizard first |
 | Callback URL points at `localhost` or an internal host | Set `PUBLIC_BASE_URL` and restart the API |
 
-Related: [Bring your own Meta app](../../README.md#bring-your-own-meta-app),
+Related: [the manual Meta app checklist](meta-app-checklist.md),
+[agent-operated setup](agent-setup.md),
+[Bring your own Meta app](../../README.md#bring-your-own-meta-app),
 [set up with Meta's MCP server](whatsapp-mcp.md), [the VoiceNow MCP server](agent-mcp.md).
