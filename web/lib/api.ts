@@ -28,7 +28,8 @@ type ApiFetchOpts = RequestInit & { params?: Record<string, string | undefined> 
 
 /**
  * Central typed fetch — all dashboard pages should use this instead of raw fetch.
- * Prepends NEXT_PUBLIC_API_BASE_URL, handles query params, JSON, and typed errors.
+ * Prepends the runtime API base (falling back to NEXT_PUBLIC_API_BASE_URL),
+ * handles query params, JSON, and typed errors.
  */
 export async function apiFetch<T>(path: string, opts: ApiFetchOpts = {}): Promise<T> {
   const base = getApiBase();
@@ -55,7 +56,7 @@ export async function apiFetch<T>(path: string, opts: ApiFetchOpts = {}): Promis
   } catch (e) {
     if (e instanceof TypeError) {
       // status 0 = tak terjangkau; UI menerjemahkannya lewat apiErrorMessage()
-      throw new ApiError(0, 'network unreachable — check NEXT_PUBLIC_API_BASE_URL');
+      throw new ApiError(0, 'network unreachable — check PUBLIC_API_BASE_URL or the /api proxy');
     }
     throw e;
   }
@@ -102,7 +103,7 @@ export async function apiFetchBlob(path: string, opts: ApiFetchOpts = {}): Promi
     });
   } catch (e) {
     if (e instanceof TypeError) {
-      throw new ApiError(0, 'network unreachable — check NEXT_PUBLIC_API_BASE_URL');
+      throw new ApiError(0, 'network unreachable — check PUBLIC_API_BASE_URL or the /api proxy');
     }
     throw e;
   }

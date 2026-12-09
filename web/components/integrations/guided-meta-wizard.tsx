@@ -114,32 +114,50 @@ const LINKS = {
   phoneNumbers: 'https://business.facebook.com/wa/manage/phone-numbers/',
 };
 
-const PREPARE_STEPS = [
+/**
+ * The manual route, in the order docs/setup/meta-app-checklist.md walks it.
+ * Page names, order and warnings must match that document: it was verified
+ * against Meta's current console, and this list used to send operators to a
+ * console menu that no longer exists.
+ */
+const PREPARE_STEPS: { title: string; body: string; href?: string; linkLabel?: string }[] = [
   {
-    title: 'Create a Meta app',
-    body: 'Open Meta for Developers, create a Business-type app, then add the WhatsApp product.',
+    title: 'Create the Meta app',
+    body: 'Open Meta for Developers and create a Business-type app. Then copy the App ID and App secret from App settings → Basic.',
     href: LINKS.apps,
     linkLabel: 'Open Meta for Developers',
   },
   {
-    title: 'Create a System User',
-    body: 'In Business Settings, create a System User and grant whatsapp_business_messaging and whatsapp_business_management.',
+    title: 'Open the WhatsApp use case',
+    body: 'In the app dashboard sidebar, open Use cases → Connect with customers through WhatsApp. There is no separate WhatsApp menu; the Cloud API token and the webhook form live in that use-case flow.',
+    href: LINKS.apps,
+    linkLabel: 'Open your apps',
+  },
+  {
+    title: 'Confirm the number and note its IDs',
+    body: 'Open WhatsApp Manager → Phone numbers, copy the Phone Number ID and note the WABA ID. The number must show CONNECTED before any message can arrive.',
+    href: LINKS.phoneNumbers,
+    linkLabel: 'Open WhatsApp Manager',
+  },
+  {
+    title: 'Get the access token',
+    body: 'Use cases → Connect with customers through WhatsApp → Step 1. Try it out, or Business Settings → System users → Generate new token with whatsapp_business_messaging and whatsapp_business_management. A real token starts with EAA and is about 200 characters; a 32-character value is an app secret or a verify token, not a Cloud API token.',
     href: LINKS.systemUsers,
     linkLabel: 'Open Business Settings',
   },
   {
-    title: 'Generate a permanent token',
-    body: 'Generate a System User token with those two permissions. Treat it like a password.',
-    href: LINKS.systemUsers,
-    linkLabel: 'System User tokens',
+    title: 'Set the server values first',
+    body: 'Put META_APP_SECRET, META_WEBHOOK_VERIFY_TOKEN, META_TOKEN_ENCRYPTION_KEY and PUBLIC_BASE_URL in .env, then reload with docker compose up -d. docker compose restart does not reload .env.',
   },
   {
-    title: 'Collect the IDs',
-    body: 'Copy the App ID from the app dashboard, plus the WABA ID and Phone Number ID from WhatsApp Manager.',
-    href: LINKS.phoneNumbers,
-    linkLabel: 'Open WhatsApp Manager',
+    title: 'Subscribe the app to the WABA',
+    body: 'The subscription (POST /{waba_id}/subscribed_apps) is the step that decides whether Meta delivers anything. Verify connection runs it for you and reads it back; without it, a verified webhook still delivers nothing.',
   },
-] as const;
+  {
+    title: "Point Meta's webhook at this install",
+    body: 'Callback URL: <PUBLIC_BASE_URL>/api/meta/webhook. Verify token: the value from step 5. Subscribe the messages field, plus message_template_status_update if you use message templates.',
+  },
+];
 
 const STEP_VARIANT: Record<StepState, 'default' | 'secondary' | 'destructive' | 'outline'> = {
   ok: 'default',
@@ -399,19 +417,26 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
                   <div className="min-w-0">
                     <p className="text-sm font-medium">{item.title}</p>
                     <p className="mt-0.5 text-sm text-muted-foreground">{item.body}</p>
-                    <a
-                      href={item.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-                    >
-                      {item.linkLabel}
-                      <ExternalLink className="size-3" aria-hidden />
-                    </a>
+                    {item.href ? (
+                      <a
+                        href={item.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                      >
+                        {item.linkLabel}
+                        <ExternalLink className="size-3" aria-hidden />
+                      </a>
+                    ) : null}
                   </div>
                 </li>
               ))}
             </ol>
+            <p className="rounded-lg border border-border bg-muted/30 p-3 text-xs leading-relaxed text-muted-foreground">
+              Publishing is a separate decision: an unpublished app still receives real messages on its
+              own subscribed WABA, so do not publish just to make a test number work. If messages do
+              not arrive, the cause is the subscription, the webhook fields or the callback URL.
+            </p>
             <Button onClick={() => setStep('credentials')} className="min-h-11">
               I have my credentials
               <ArrowRight className="size-4" aria-hidden />
@@ -447,21 +472,12 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
                 inputMode="numeric"
                 autoComplete="off"
               />
-              <Field
-                id="meta-verify-token"
-                label="Webhook Verify Token"
-                hint="A secret string you choose; also set it as META_WEBHOOK_VERIFY_TOKEN on the server."
-                placeholder="voice-now-verify-token"
-                value={verifyToken}
-                onChange={(event) => setVerifyToken(event.target.value)}
-                autoComplete="off"
-              />
             </div>
 
             <Field
               id="meta-access-token"
-              label="System User Access Token"
-              hint="Sent once to your backend, encrypted with META_TOKEN_ENCRYPTION_KEY, and never shown again."
+              label="Access token"
+              hint="The EAA… value from Use cases → Connect with customers through WhatsApp → Step 1. Try it out, or a System User token. Sent once to your backend, encrypted with META_TOKEN_ENCRYPTION_KEY, and never shown again."
               type="password"
               placeholder="EAAG..."
               value={accessToken}
@@ -474,20 +490,41 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
               data-testid="meta-token-guidance"
             >
               <p className="font-medium text-foreground">
-                starts with <code>EAA</code>, ~200 characters.
+                A real token starts with <code>EAA</code> and is about 200 characters.
               </p>
               <p className="text-muted-foreground">
-                <span className="font-medium">Test token (valid ~24 h):</span> Meta app dashboard →
-                Use cases → Connect with customers through WhatsApp → Step 1. Try it out → Generate
-                access token.
+                <span className="font-medium">Test token:</span> Use cases → Connect with customers
+                through WhatsApp → Step 1. Try it out. This is the shortest path and it works for
+                your own number while the app is still unpublished.
               </p>
               <p className="text-muted-foreground">
-                <span className="font-medium">Permanent token:</span> Business Settings → System
-                users → <span className="font-mono">&lt;user&gt;</span> → Generate token with{' '}
-                <code>whatsapp_business_messaging</code> +{' '}
+                <span className="font-medium">Durable token:</span> Business Settings → System users →
+                Generate new token with <code>whatsapp_business_messaging</code> +{' '}
                 <code>whatsapp_business_management</code>.
               </p>
+              <p className="text-muted-foreground">
+                A 32-character value is an app secret or a verify token, not a Cloud API token: Meta
+                answers <code>190 &quot;Cannot parse access token&quot;</code> for it.
+              </p>
             </div>
+
+            <Field
+              id="meta-verify-token"
+              label="Webhook verify token"
+              hint="You choose it. Set META_WEBHOOK_VERIFY_TOKEN in .env first, reload with docker compose up -d, then paste the same value into Meta."
+              placeholder="voice-now-verify-token"
+              value={verifyToken}
+              onChange={(event) => setVerifyToken(event.target.value)}
+              autoComplete="off"
+            />
+
+            <p className="rounded-lg border border-border bg-muted/30 p-3 text-xs leading-relaxed text-muted-foreground">
+              <code>META_APP_SECRET</code>, <code>META_TOKEN_ENCRYPTION_KEY</code> and{' '}
+              <code>PUBLIC_BASE_URL</code> are read from <code>.env</code>:{' '}
+              <code>docker compose up -d</code> reloads them, <code>docker compose restart</code>{' '}
+              does not. If you use the verify token above, set its server value before pasting it into
+              Meta; otherwise use the generated token shown under Verify. This install accepts both.
+            </p>
 
             <div className="space-y-1.5">
               <Label htmlFor="meta-webhook-url">Webhook Callback URL</Label>
@@ -504,7 +541,8 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
                 </Button>
               </div>
               <p className="text-xs leading-relaxed text-muted-foreground">
-                Subscribe to the WhatsApp Business Account in Meta and paste this URL as the callback.
+                Paste this into Meta&apos;s webhook form under Use cases → Connect with customers
+                through WhatsApp (or the Webhooks entry when your dashboard shows one).
               </p>
             </div>
 
@@ -528,8 +566,10 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
 
           <TabsContent value="verify" className="space-y-4 pt-4">
             <p className="text-sm text-muted-foreground">
-              Voice Now subscribes this app to your WABA, confirms the number is usable, and shows the two
-              values Meta needs. Running it again is safe.
+              Voice Now subscribes this app to your WABA (<code>POST /&#123;waba_id&#125;/subscribed_apps</code>),
+              confirms the number is <code>CONNECTED</code>, and shows the two values Meta needs. Running it
+              again is safe. Subscription is the real blocker: without it Meta delivers nothing, even when
+              the callback verifies.
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <Button
@@ -662,8 +702,10 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
                     </Badge>
                   </div>
                   <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                    Paste both into Meta: the WhatsApp product webhook configuration, then subscribe the
-                    <code className="mx-1">messages</code> field.
+                    Paste both into Meta under Use cases → Connect with customers through WhatsApp (or the
+                    Webhooks entry when your dashboard shows one), then subscribe the
+                    <code className="mx-1">messages</code> field — and{' '}
+                    <code className="mx-1">message_template_status_update</code> if you use message templates.
                   </p>
 
                   <div className="mt-3 space-y-1.5">

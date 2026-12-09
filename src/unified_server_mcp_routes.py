@@ -220,6 +220,7 @@ def list_agent_tokens(request: Request) -> dict[str, Any]:
     actor = _owner(request)
     return {
         "endpoint": f"{_base_url(request)}{ENDPOINT_PATH}",
+        "origin_configured": bool(_configured_base_url()),
         "tokens": agent_tokens.list_tokens(actor.tenant_id),
         "available_scopes": agent_tokens.available_scopes(),
         "default_scopes": agent_tokens.default_scopes(),
@@ -240,6 +241,7 @@ def create_agent_token(request: Request, body: AgentTokenCreate) -> dict[str, An
         "token": plain,
         "token_meta": row,
         "endpoint": f"{_base_url(request)}{ENDPOINT_PATH}",
+        "origin_configured": bool(_configured_base_url()),
         "notice": "Copy this token now; it is shown once and cannot be recovered.",
     }
 

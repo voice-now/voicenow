@@ -8,6 +8,7 @@ import { chosenLocale, resolveServerLocale } from '@/lib/i18n/server-locale';
 import { siteUrl } from '@/lib/site-url';
 import { PrelaunchStateProvider } from '@/components/prelaunch-state';
 import { CallSessionProvider } from '@/components/marketing/call-session-provider';
+import { runtimeEnvOverrides, runtimeEnvScript } from '@/lib/runtime-env.server';
 
 const rubik = localFont({ src: '../public/fonts/rubik-latin.woff2', weight: '300 900', display: 'swap', variable: '--font-rubik' });
 // OPS-01 (21 Nov 2026): Instrument Sans lokal untuk tema Operational. Hanya
@@ -47,9 +48,13 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // UI language: vn_locale cookie → Accept-Language → en (lib/i18n/server-locale.ts).
   const [locale, choice] = await Promise.all([resolveServerLocale(), chosenLocale()]);
+  // Endpoints the browser must use: read per request from this container, so a
+  // port change in `.env` takes effect on restart instead of needing a rebuild.
+  const runtimeEnv = runtimeEnvScript(runtimeEnvOverrides());
   return (
     <html lang={locale} className={`${rubik.variable} ${instrument.variable} ${mono.variable} ${jakarta.variable} ${bricolage.variable}`}>
       <body className="min-h-screen font-sans antialiased">
+        <script id="runtime-env" dangerouslySetInnerHTML={{ __html: runtimeEnv }} />
         <Providers>
           <LocaleProvider initial={locale} initialChoice={choice}><PrelaunchStateProvider>
             {/* DEMO-V2: satu sesi panggilan demo untuk marketing + daftar (lihat provider). */}

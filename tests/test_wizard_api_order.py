@@ -69,6 +69,26 @@ def test_every_wizard_api_call_is_registered(paths, step, method, path, source):
     assert path in source_text, f"{source} no longer calls {path}; update the walk"
 
 
+def test_wizard_walk_reaches_the_end_without_a_404(paths):
+    """Walk the calls in the order a new self-hoster makes them.
+
+    The parametrised test reports every missing route; this one is the actual
+    walk: the first unregistered call stops the wizard with a 404, so nothing
+    after it is ever reached.
+    """
+    walked: list[str] = []
+    for step, method, path, _source in WIZARD_CALLS:
+        assert _allowed(paths, method, path), (
+            f"wizard stops at {step}: {method} {path} is not registered (404). "
+            f"Reached before: {walked or 'nothing'}"
+        )
+        walked.append(f"{method} {path}")
+    assert [step for step, *_ in WIZARD_CALLS] == sorted(
+        [step for step, *_ in WIZARD_CALLS], key=STEPS.index
+    )
+    assert walked[-1] == "POST /api/inbox/consent"
+
+
 def test_wizard_never_calls_the_absent_persona_catalogue():
     wizard_files = [p for p in START.rglob("*.tsx")]
     wizard_files.append(WEB / "components" / "onboarding" / "consent-card.tsx")
@@ -96,3 +116,16 @@ def test_persona_step_is_only_a_redirect_to_the_next_real_step():
     page = (START / "voice" / "page.tsx").read_text()
     assert "redirect('/start/preview')" in page
     assert "usePersonas" not in page
+
+
+def test_no_wizard_page_links_to_the_retired_voice_step():
+    """The retired URL is a redirect for old bookmarks, not a wizard step."""
+    wizard_files = list(START.rglob("*.tsx"))
+    wizard_files.append(WEB / "components" / "onboarding" / "consent-card.tsx")
+    offenders = [
+        str(p.relative_to(ROOT))
+        for p in wizard_files
+        if "/start/voice" in p.read_text()
+    ]
+    assert offenders == [], f"retired voice step is still linked from {offenders}"
+    assert (START / "preview" / "page.tsx").exists(), "the redirect target must exist"

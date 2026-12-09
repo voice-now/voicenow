@@ -311,6 +311,7 @@ services:
         NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-}
         NEXT_PUBLIC_GOOGLE_OAUTH_ENABLED: ${NEXT_PUBLIC_GOOGLE_OAUTH_ENABLED:-}
         API_INTERNAL_URL: http://api:3000
+        SUPABASE_INTERNAL_URL: http://kong:8000
     restart: unless-stopped
     depends_on:
       api:
@@ -318,6 +319,12 @@ services:
     environment:
       PORT: "3001"
       HOSTNAME: 0.0.0.0
+      # Browser-facing endpoints, read per request (no rebuild needed when a
+      # published port changes). Empty = same-origin: the Next.js server proxies
+      # /auth/v1, /rest/v1, /api and /control.
+      PUBLIC_SUPABASE_URL: ${PUBLIC_SUPABASE_URL:-}
+      PUBLIC_SUPABASE_ANON_KEY: ${PUBLIC_SUPABASE_ANON_KEY:-${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}}
+      PUBLIC_API_BASE_URL: ${PUBLIC_API_BASE_URL:-}
     ports:
       - "127.0.0.1:${WEB_PORT:-3001}:3001"
 

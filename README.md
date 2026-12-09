@@ -69,6 +69,30 @@ port that is already busy — `8080` is a common one — falls through to the ne
 free port instead of aborting the whole `up`. The API always uses the container
 port, so the host mapping never changes how the stack talks to its services.
 
+### Changing ports after the first build
+
+The dashboard hands the browser its endpoints on every request, so changing
+`API_PORT`, `WEB_PORT` or `SUPABASE_PORT` in `.env` needs
+`docker compose up -d` — a recreate, not an image rebuild. The browser talks
+only to the dashboard origin: the Next.js server proxies `/api` and `/control`
+to the API and `/auth/v1` + `/rest/v1` to Supabase. That also removes the
+mixed-content failure where an HTTPS dashboard tried to call an HTTP Supabase.
+
+Three values are **public** (visible to every visitor, like any `NEXT_PUBLIC_*`
+value) and may be overridden at runtime:
+
+| Variable | Purpose |
+| --- | --- |
+| `PUBLIC_SUPABASE_URL` | Empty (default) = same-origin proxy; set it only when the browser must reach Supabase directly |
+| `PUBLIC_SUPABASE_ANON_KEY` | The Supabase anon key; defaults to `NEXT_PUBLIC_SUPABASE_ANON_KEY` |
+| `PUBLIC_API_BASE_URL` | Empty (default) = same-origin `/api` proxy; set it only for a separate API origin |
+
+The service-role key, `JWT_SECRET`, `META_APP_SECRET`,
+`META_TOKEN_ENCRYPTION_KEY` and provider API keys stay private — never expose
+them through a `PUBLIC_*` variable. If you change `WEB_PORT`, also update
+`SITE_URL` to the matching origin so Supabase email links point at the right
+port; then run `docker compose up -d`.
+
 Stop the stack with `docker compose down`, or `docker compose down -v` to drop the
 Postgres volume as well.
 
