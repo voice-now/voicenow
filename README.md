@@ -224,7 +224,13 @@ verify token to paste into Meta. Each failing step names Meta's error and the
 next step. See
 [`docs/setup/whatsapp-manual.md`](docs/setup/whatsapp-manual.md) for the in-app
 route, the three alternatives (MCP agent, in-app, fully manual) and the error
-mapping.
+mapping. The fully manual route is
+[`docs/setup/meta-app-checklist.md`](docs/setup/meta-app-checklist.md): exact
+pages, what each step must show, and the error → cause → fix table — including
+the `subscribed_apps` subscription without which no webhook ever reaches the
+app. An agent driving the same setup itself should read
+[`docs/setup/agent-setup.md`](docs/setup/agent-setup.md), which lists the
+ordered calls, the response gates and the stop conditions.
 
 ```dotenv
 META_BYO_ENABLED=1
@@ -314,6 +320,12 @@ release copy, launch checklist) are in the launch pack at
 | --- | --- |
 | [`docs/providers.md`](docs/providers.md) | LLM / STT / TTS / realtime contract and adapter guide |
 | [`docs/plugins.md`](docs/plugins.md) | Plugin manifest, HMAC signing, SSRF rules, reference plugin |
+| [`docs/setup/meta-app-checklist.md`](docs/setup/meta-app-checklist.md) | Manual Meta app → WABA → webhook path, with pass criteria and the error table |
+| [`docs/setup/agent-setup.md`](docs/setup/agent-setup.md) | The same setup as ordered Graph calls and response gates for an AI agent |
+| [`docs/setup/whatsapp-manual.md`](docs/setup/whatsapp-manual.md) | In-app **Verify connection** route and Meta's error mapping |
+| [`docs/setup/whatsapp-mcp.md`](docs/setup/whatsapp-mcp.md) | Configure Meta's webhook through Meta's beta WhatsApp MCP server |
+| [`docs/setup/agent-mcp.md`](docs/setup/agent-mcp.md) | Voice Now's own MCP server: scoped agent tokens, bind, publish |
+| [`llms.txt`](llms.txt) | Machine-oriented index for AI agents: what this is, install, doc map |
 | [`docs/whatsapp-orchestrator.md`](docs/whatsapp-orchestrator.md) | Standalone WhatsApp reply path |
 | [`docs/deploy/`](docs/deploy/README.md) | Side-by-side deployment overview |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Branch/commit conventions, provider and plugin rules |
@@ -339,8 +351,10 @@ render.yaml          Render Blueprint (API + dashboard)
 railway.toml         Railway config-as-code for the API service
 deploy/              Coolify Compose stack and Railway per-service configs
 docs/                Provider, plugin and deployment guides
+docs/setup/          Meta app checklist, in-app verify, and the two MCP setup paths
 docs/deploy/         Deployment guides (Coolify, Railway, Render)
 docs/launch/         v1.0 launch checklist, demo script and release copy
+llms.txt             Machine-oriented doc index for AI agents
 tests/               pytest suite (providers, plugins, inbox, Meta, RAG, …)
 ```
 
