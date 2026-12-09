@@ -324,12 +324,13 @@ def required_for_tool(name: str, vertical: str) -> list[str]:
     return ["tanggal"] + [s for s in req_slots if s not in ("nama", "tanggal")]
 
 
-def tools_schema_for_vertical(vertical: str) -> list[dict]:
+def tools_schema_for_vertical(vertical: str, locale: str = "en") -> list[dict]:
     """Schema tool terfilter + required per profil vertical (BT-01/BT-02).
 
     Tool di luar daftar `tools` profil dibuang (mis. retail/logistik tanpa
     check_availability); required dua tool slot dihitung dari slots required
-    profil. Return list BARU; TOOLS_SCHEMA global tak tersentuh.
+    profil. Return list BARU; TOOLS_SCHEMA global tak tersentuh. ``locale``
+    localizes the model-facing descriptions (en default; id keeps the schema).
     """
     from src.booking import load_profile
 
@@ -382,10 +383,10 @@ def tools_schema_for_vertical(vertical: str) -> list[dict]:
             })
         else:
             out.append(t)
-    return out
+    return localize_tools_schema(out, locale) or []
 
 
-def tools_schema_for_tenant() -> list[dict] | None:
+def tools_schema_for_tenant(locale: str = "en") -> list[dict] | None:
     """Schema per vertical HANYA bila vertical di-pin server (contextvar/env).
 
     Tanpa pin → None (pemanggil pakai TOOLS_SCHEMA penuh — perilaku lama untuk
@@ -398,7 +399,7 @@ def tools_schema_for_tenant() -> list[dict] | None:
     if not v:
         return None
     try:
-        return tools_schema_for_vertical(v)
+        return tools_schema_for_vertical(v, locale)
     except (FileNotFoundError, ValueError):
         return None
 
@@ -1031,21 +1032,22 @@ WORKFLOW_TOOL_MAP: dict[str, list[str]] = {
 }
 
 
-def tools_schema_for_names(names: list[str] | None) -> list[dict]:
+def tools_schema_for_names(names: list[str] | None, locale: str = "en") -> list[dict]:
     """Schema tool terfilter by nama eksplisit (MKT-01 demo tools.enabled).
 
     Returns a NEW list; global TOOLS_SCHEMA tak tersentuh. Nama tidak dikenal
     diabaikan; None → schema penuh (perilaku lama); list kosong → []
     (tanpa tool — stream LLM meng-omit param tools untuk list kosong,
-    lihat src/services/llm.py).
+    lihat src/services/llm.py). ``locale`` picks the English copy (default).
     """
+    base = _base_tools_schema(locale)
     if not isinstance(names, list):
-        return list(TOOLS_SCHEMA)
+        return list(base)
     wanted = {n for n in names if isinstance(n, str) and n.strip()}
-    return [t for t in TOOLS_SCHEMA if t["function"]["name"] in wanted]
+    return [t for t in base if t["function"]["name"] in wanted]
 
 
-def tools_for_workflow(workflow_config: dict | None = None) -> list[dict]:
+def tools_for_workflow(workflow_config: dict | None = None, locale: str = "en") -> list[dict]:
     """Per-tenant tool schema filtered by workflow intents.
 
     Returns a NEW list; the global TOOLS_SCHEMA is never mutated so
@@ -1053,7 +1055,7 @@ def tools_for_workflow(workflow_config: dict | None = None) -> list[dict]:
     (HUM-04: 3 tool catat, bukan schema penuh — tenant/demo tak boleh dikirimi
     check_availability/find_tickets/update_ticket/navigate_browser).
     """
-    base = tools_schema_for_names(list(TENANT_TOOL_NAMES))
+    base = tools_schema_for_names(list(TENANT_TOOL_NAMES), locale)
     if not isinstance(workflow_config, dict):
         return base
     intents = workflow_config.get("intents")
@@ -1127,10 +1129,8 @@ def _schema(
 # default prompt language). ``TOOLS_SCHEMA`` stays the Indonesian source of
 # truth — nothing is removed — and these entries are used only when a prompt is
 # rendered with ``locale="en"`` (see prompts/sections.py `_build_tools_section`).
-# TODO(en): the per-parameter descriptions inside TOOLS_SCHEMA (and
-# create_ticket's `kebutuhan` guidance) are still Indonesian; they travel in the
-# tool schema sent to the model, not in the prompt text, so they are a separate
-# change with its own blast radius (REST/dashboard consumers read the schema).
+# Parameter descriptions are localized by ``localize_tools_schema`` below, so
+# the schema sent to the model is English too (``TOOLS_SCHEMA_EN``).
 TOOL_DESC_EN: dict[str, str] = {
     "check_availability": (
         "Check availability for a date & party size (room/table). Not for price "
@@ -1302,3 +1302,140 @@ TOOLS_SCHEMA: list[dict] = [
         },
     },
 ]
+
+
+# --- English parameter descriptions (locale="en" schema) ---------------------
+#
+# ``TOOLS_SCHEMA`` above is the Indonesian source of truth; these rows mirror
+# every model-facing parameter description. ``localize_tools_schema`` builds
+# ``TOOLS_SCHEMA_EN`` from them, and the locale-aware accessors below return the
+# English copy by default. The Indonesian schema object itself never mutates.
+
+_SLOT_ARGS_EN: dict[str, dict] = {
+    "nama": {"type": "string", "description": "Booking/patient/caller name."},
+    "tanggal": {"type": "string", "description": "Date EXACTLY as the caller said it."},
+    "pax": {"type": "integer", "description": "Number of people/patients."},
+    "malam": {"type": "integer", "description": "Number of nights (villa)."},
+    "jam": {"type": "string", "description": "Arrival time, e.g. '19.00' (restaurant/clinic)."},
+    "dokter": {"type": "string", "description": "Doctor's name (clinic)."},
+    "keluhan": {"type": "string", "description": "Patient complaint (clinic)."},
+    "area": {"type": "string", "description": "Table area: indoor / outdoor / bar (restaurant)."},
+    "room_pref": {"type": "string", "description": "Room preference (villa)."},
+    "catatan": {"type": "string", "description": "Additional notes."},
+    "kebutuhan": {
+        "type": "string",
+        "description": "The caller's need/request (retail/logistics), e.g. 'exchange an item', "
+        "'shipment complaint'.",
+    },
+    "resi": {"type": "string", "description": "Shipment tracking number (logistics)."},
+    "minat": {"type": "string", "description": "Unit/product of interest (property)."},
+}
+
+_VERTICAL_ARG_EN = {
+    "vertical": {
+        "type": "string",
+        "description": "Business vertical: 'villa' (default), 'restaurant', 'sales_meeting', 'clinic'.",
+        "enum": ["villa", "restaurant", "sales_meeting", "clinic", "voice_now",
+                 "retail", "properti", "logistik"],
+    },
+}
+
+# Per-tool parameters whose description is not a shared slot.
+TOOL_PARAM_DESC_EN: dict[str, dict[str, str]] = {
+    "create_ticket": {
+        "kebutuhan": (
+            "Summary of the request in the caller's own words, ONLY the details they "
+            "actually mentioned — e.g. 'table reservation <date> <time> for <party size>' "
+            "(LF-099: an example with real values used to be read by the agent as fact)."
+        ),
+        "nama": "Caller name — only when they mention it.",
+        "tanggal": "The date exactly as spoken, e.g. 'tomorrow', 'the tenth'.",
+        "jam": "The time exactly as spoken.",
+        "pax": "Number of people — only when mentioned.",
+        "catatan": "Other details the caller mentioned.",
+    },
+    "update_ticket": {
+        "id": "Ticket id from find_tickets.",
+    },
+    "escalate": {
+        "reason": "Escalation reason.",
+        "summary": "1-2 sentence AI summary for the staff callback (optional).",
+    },
+    "search_business_info": {
+        "query": "2–6 keywords; the item name exactly as the caller said it.",
+        "top_k": "Max results (default 5).",
+        "max_chars": "Cap on the total response (default 3200).",
+    },
+    "navigate_browser": {
+        "target": (
+            "Destination section/page. On the landing page prefer its own sections: "
+            "fitur (calls and chat), kalkulator, cara-kerja, industri, keamanan, faq. "
+            "Other pages only when needed: booking, bahasa, use-case-<industry>, "
+            "bantuan (support), keamanan-detail, privasi, syarat, refund."
+        ),
+        "reason": "Short reason.",
+    },
+    "fill_calculator": {
+        "orders_per_week": "Orders or customers missed per week.",
+        "order_value": "Value of one order in rupiah.",
+    },
+    "preview_ticket": {
+        "request": "Short request type, e.g. Table booking, Room reservation, Appointment.",
+        "business_name": "Business name in the roleplay, if mentioned.",
+        "customer_name": "Customer name in the roleplay, if mentioned.",
+        "when": "Day, date, or time as spoken, if mentioned.",
+        "party_size": "Number of people, if mentioned.",
+        "notes": "Other notes from the customer, if any.",
+    },
+}
+
+_PARAM_DESC_EN: dict[str, str] = {
+    **{key: spec["description"] for key, spec in _SLOT_ARGS_EN.items()},
+    **{key: spec["description"] for key, spec in _VERTICAL_ARG_EN.items()},
+}
+
+
+def localize_tools_schema(tools: list[dict] | None, locale: str = "en") -> list[dict] | None:
+    """Copy ``tools`` with English descriptions for ``locale="en"``.
+
+    Returns a new list of new dicts; the input (``TOOLS_SCHEMA`` or a per-tenant
+    copy) is never mutated. Unknown tool/parameter names keep their description,
+    and Indonesian (``locale="id"``) returns the input unchanged.
+    """
+    import copy
+
+    from src.prompts.locales import normalize_locale
+
+    if tools is None or normalize_locale(locale) != "en":
+        return tools
+    out: list[dict] = []
+    for tool in tools:
+        entry = copy.deepcopy(tool)
+        fn = entry.get("function") if isinstance(entry, dict) else None
+        if not isinstance(fn, dict):
+            out.append(entry)
+            continue
+        name = str(fn.get("name") or "")
+        desc = TOOL_DESC_EN.get(name)
+        if desc:
+            fn["description"] = desc
+        params = fn.get("parameters")
+        if isinstance(params, dict) and isinstance(params.get("properties"), dict):
+            per_tool = TOOL_PARAM_DESC_EN.get(name) or {}
+            for param, spec in params["properties"].items():
+                if not isinstance(spec, dict):
+                    continue
+                replacement = per_tool.get(param) or _PARAM_DESC_EN.get(param)
+                if replacement:
+                    spec["description"] = replacement
+        out.append(entry)
+    return out
+
+
+TOOLS_SCHEMA_EN: list[dict] = localize_tools_schema(TOOLS_SCHEMA, "en") or []
+
+
+def _base_tools_schema(locale: str = "en") -> list[dict]:
+    from src.prompts.locales import normalize_locale
+
+    return TOOLS_SCHEMA_EN if normalize_locale(locale) == "en" else TOOLS_SCHEMA

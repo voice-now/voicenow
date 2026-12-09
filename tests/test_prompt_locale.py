@@ -114,6 +114,39 @@ def test_s2s_tool_descriptions_follow_locale():
     assert T.tool_desc_s2s("unknown_tool") is None
 
 
+def test_tool_schema_parameter_descriptions_follow_locale():
+    import src.tools as tools
+
+    def params(entries, name):
+        entry = next(t for t in entries if t["function"]["name"] == name)
+        return entry["function"]["parameters"]["properties"]
+
+    en = params(tools.TOOLS_SCHEMA_EN, "create_ticket")
+    id_ = params(tools.TOOLS_SCHEMA, "create_ticket")
+    assert en["kebutuhan"]["description"].startswith("Summary of the request")
+    assert id_["kebutuhan"]["description"].startswith("Ringkasan permintaan")
+    # The Indonesian schema is the source of truth and is never mutated.
+    assert tools.TOOLS_SCHEMA is not tools.TOOLS_SCHEMA_EN
+
+    en_q = params(tools.TOOLS_SCHEMA_EN, "search_business_info")["query"]["description"]
+    id_q = params(tools.TOOLS_SCHEMA, "search_business_info")["query"]["description"]
+    assert en_q.startswith("2–6 keywords")
+    assert id_q.startswith("2–6 kata kunci")
+
+    # Locale-aware accessors: English is the default, id keeps the schema.
+    en_entry = tools.tools_schema_for_names(["search_business_info"])[0]
+    id_entry = tools.tools_schema_for_names(["search_business_info"], locale="id")[0]
+    assert en_entry["function"]["parameters"]["properties"]["query"]["description"].startswith(
+        "2–6 keywords")
+    assert id_entry["function"]["parameters"]["properties"]["query"]["description"].startswith(
+        "2–6 kata kunci")
+
+    vertical_en = tools.tools_schema_for_vertical("restaurant")
+    vertical_id = tools.tools_schema_for_vertical("restaurant", locale="id")
+    assert params(vertical_en, "create_ticket")["nama"]["description"].startswith("Caller name")
+    assert params(vertical_id, "create_ticket")["nama"]["description"].startswith("Nama penelepon")
+
+
 # ------------------------------------------------------------ system prompt ---
 
 def test_default_system_prompt_is_english(example_kb):
