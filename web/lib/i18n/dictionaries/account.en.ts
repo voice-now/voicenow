@@ -127,7 +127,7 @@ export const accountEn = {
         confirmError: 'Type {word} to send the request',
         submit: 'Send deletion request',
         forbidden: 'Only the account owner can request deletion. The request was not recorded.',
-        unavailable: "The request couldn't be recorded because the service is unavailable. Try again later, or email privacy@voicenow.id.",
+        unavailable: "The request couldn't be recorded because the service is unavailable. Try again later, or use the Privacy Policy page.",
         uncertain: "We couldn't confirm the request was recorded. Try again; the same request is never recorded twice.",
       },
     },

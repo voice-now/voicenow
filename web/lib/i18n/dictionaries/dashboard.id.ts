@@ -295,8 +295,7 @@ export const dashboardId: DashboardDict = {
     help: {
       title: 'Butuh bantuan?',
       chat: 'Chat dengan tim',
-      whatsapp: 'WhatsApp 0896-7694-9700',
-      email: 'support@voicenow.id',
+      docs: 'Dokumentasi',
       guide: 'Panduan',
     },
   },

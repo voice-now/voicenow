@@ -291,7 +291,7 @@ export const accountId: AccountDict = {
         confirmError: 'Ketik {word} untuk mengirim permintaan',
         submit: 'Kirim permintaan penghapusan',
         forbidden: 'Hanya pemilik akun yang dapat meminta penghapusan. Permintaan tidak dicatat.',
-        unavailable: 'Permintaan belum dapat dicatat karena layanan sedang tidak tersedia. Coba lagi nanti, atau kirim email ke privacy@voicenow.id.',
+        unavailable: 'Permintaan belum dapat dicatat karena layanan sedang tidak tersedia. Coba lagi nanti, atau lihat halaman Kebijakan Privasi.',
         uncertain: 'Kami belum dapat memastikan permintaan tercatat. Coba lagi; permintaan yang sama tidak akan tercatat dua kali.',
       },
     },

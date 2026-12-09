@@ -39,8 +39,8 @@ const AGENT_VARIANT: Record<HelpAgentState, StatusBadgeVariant> = {
   expired: 'amber',
 };
 
-const SUPPORT_EMAIL = 'support@voicenow.id';
-const PRIVACY_EMAIL = 'privacy@voicenow.id';
+const SUPPORT_DOCS_URL = projectUrl('/docs');
+const PRIVACY_POLICY_URL = projectUrl('/privacy');
 
 function ArrowLink({ href, children }: { href: string; children: ReactNode }) {
   return (
@@ -190,14 +190,19 @@ export function SettingsHelpSection() {
           <p className="text-xs text-muted-foreground">{h.contact.sub}</p>
           <dl className="space-y-1.5 pt-1">
             {([
-              [h.contact.support, SUPPORT_EMAIL],
-              [h.contact.privacy, PRIVACY_EMAIL],
-            ] as const).map(([label, email]) => (
-              <div key={email}>
+              [h.contact.support, SUPPORT_DOCS_URL],
+              [h.contact.privacy, PRIVACY_POLICY_URL],
+            ] as const).map(([label, href]) => (
+              <div key={href}>
                 <dt className="text-xs text-muted-foreground">{label}</dt>
                 <dd>
-                  <a href={`mailto:${email}`} className="break-all text-sm font-semibold text-primary hover:underline">
-                    {email}
+                  <a
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="break-all text-sm font-semibold text-primary hover:underline"
+                  >
+                    {href}
                   </a>
                 </dd>
               </div>
