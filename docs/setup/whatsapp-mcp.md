@@ -9,6 +9,13 @@ receives your Meta login.
 This is an optional shortcut. The manual wizard on `/setup` and `/connect`
 still works exactly the same; nothing here is required to run Voice Now.
 
+Prefer not to run an MCP client at all? The same three things this agent does —
+subscribing the app to the WABA, confirming the number, and reading the webhook
+values — can be done from the dashboard's **Verify connection** action, which
+calls Meta's Graph API from this install's backend. See
+[`whatsapp-manual.md`](whatsapp-manual.md) for the in-app and the fully manual
+routes.
+
 ## What the agent can and cannot do
 
 | The agent can | The agent cannot |
@@ -138,6 +145,12 @@ configures Meta. From your agent and Meta Business Suite collect:
 Enter them in the manual wizard on `/setup` or `/connect` and save. Voice Now
 stores the access token encrypted with `META_TOKEN_ENCRYPTION_KEY` and never
 returns it.
+
+After saving, press **Verify connection** on the same page. Voice Now then
+subscribes this app to the WABA itself, reads the number back from Meta, and
+shows the callback URL and this business's verify token to paste into Meta — so
+the MCP path and the in-app path agree instead of relying on what the agent
+reported. Details, states and error meanings: [`whatsapp-manual.md`](whatsapp-manual.md).
 
 ### Generate a System User token
 

@@ -14,6 +14,7 @@ import {
 import { toast } from 'sonner';
 import { ApiError, apiFetch } from '@/lib/api';
 import { getApiBase } from '@/lib/env';
+import { isLocalCallback, runtimeCallbackUrl } from '@/lib/meta-callback-url';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -38,23 +39,6 @@ function promptOne(callbackUrl: string, verifyToken: string): string {
   return `Configure webhooks for my WhatsApp business with callback ${callbackUrl} and verify token ${verifyToken}, and subscribe the messages and message_template_status_update fields.`;
 }
 
-function isLocalCallback(callbackUrl: string): boolean {
-  try {
-    const host = new URL(callbackUrl).hostname;
-    return (
-      host === 'localhost' ||
-      host === '127.0.0.1' ||
-      host === '0.0.0.0' ||
-      host === '[::1]' ||
-      host === '::1' ||
-      host.endsWith('.localhost') ||
-      host.endsWith('.local')
-    );
-  } catch {
-    return false;
-  }
-}
-
 async function copyValue(value: string, label: string): Promise<void> {
   try {
     await navigator.clipboard.writeText(value);
@@ -74,17 +58,6 @@ function clientOrigin(): string {
 
 function serverOrigin(): string {
   return '';
-}
-
-/** Callback URL derived from the origin the browser is actually using. */
-function runtimeCallbackUrl(data: WebhookToken, origin: string): string {
-  if (data.origin_configured) return data.callback_url;
-  if (!origin) return data.callback_url;
-  try {
-    return new URL(`${getApiBase()}/api/meta/webhook`, origin).toString();
-  } catch {
-    return data.callback_url;
-  }
 }
 
 /**
@@ -122,7 +95,7 @@ export function McpSetupPanel() {
     },
   });
 
-  const callbackUrl = token.data ? runtimeCallbackUrl(token.data, origin) : '';
+  const callbackUrl = token.data ? runtimeCallbackUrl(token.data, origin, getApiBase()) : '';
 
   return (
     <Card className="shadow-none" data-testid="whatsapp-mcp-panel">
