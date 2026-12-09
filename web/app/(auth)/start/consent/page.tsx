@@ -9,6 +9,7 @@ import ConsentCard, { recordConsent } from '@/components/onboarding/consent-card
 import { getSupabase } from '@/lib/supabase';
 import { useT } from '@/lib/i18n/use-t';
 import { loadMyTenant, type StartTenant } from '@/lib/start/tenant';
+import { resolveAfterStartDestination } from '@/lib/onboarding';
 import type { AcknowledgedSnapshot } from '@/lib/policy';
 
 /**
@@ -59,7 +60,10 @@ export default function StartConsentPage() {
         text: t.onboarding.consent.inboxDisclosure,
         locale: locale === 'en' ? 'en' : 'id',
       });
-      router.push(destination);
+      // D2: the first time, finish onboarding by connecting WhatsApp once.
+      // The stored skip keeps a person who pressed Later out of the wizard.
+      const target = destination === '/dashboard' ? await resolveAfterStartDestination() : destination;
+      router.push(target);
     } catch (err) {
       console.error(err);
       setError(t.onboarding.start.consentError);

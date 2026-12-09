@@ -57,6 +57,8 @@ WEBHOOK_PERMISSION = "whatsapp_business_management"
 TOKEN_CODES = frozenset({190})
 PARAMETER_CODES = frozenset({100})
 PERMISSION_CODES = frozenset({200, 10})
+# Meta's two throttling codes. They are retryable, unlike a rejected parameter.
+RATE_LIMIT_CODES = frozenset({4, 613})
 
 # A Meta user/system-user token starts with ``EAA`` and is far longer than the
 # 32-character app secret or webhook verify token a self-hoster sometimes
@@ -99,6 +101,10 @@ _NEXT_STEP_PERMISSION = (
 _NEXT_STEP_NETWORK = (
     "Check that this server can reach graph.facebook.com over HTTPS (egress firewall "
     "or proxy), then re-check."
+)
+_NEXT_STEP_RATE_LIMIT = (
+    "Meta is throttling this app. Wait a few minutes, then press the same button again. "
+    "Sending fewer requests at once avoids the limit."
 )
 _NEXT_STEP_UNEXPECTED = (
     "Re-check once. If Meta keeps answering differently from its documented payload, "
@@ -254,6 +260,17 @@ def problem_for_payload(
             graph_code=code,
             http_status=http_status,
         )
+    if code in RATE_LIMIT_CODES:
+        return GraphProblem(
+            kind="rate_limited",
+            message=(
+                "Meta is rate limiting this app"
+                + (f": {graph_message}" if graph_message else ".")
+            ),
+            next_step=_NEXT_STEP_RATE_LIMIT,
+            graph_code=code,
+            http_status=http_status,
+        )
     return GraphProblem(
         kind="graph_error",
         message=(
@@ -388,12 +405,15 @@ class MetaGraphClient:
         *,
         params: dict[str, str] | None,
         headers: dict[str, str],
+        json_body: dict[str, Any] | None = None,
     ) -> httpx.Response:
         """One HTTP attempt, with the resolver forced to IPv4 once required."""
         manager: Any = force_ipv4_resolution() if self._ipv4_forced else contextlib.nullcontext()
         with manager:
             with httpx.Client(timeout=self._timeout, transport=self._transport) as client:
-                return client.request(method, url, params=params, headers=headers)
+                return client.request(
+                    method, url, params=params, headers=headers, json=json_body
+                )
 
     def request(
         self,
@@ -401,6 +421,7 @@ class MetaGraphClient:
         path: str,
         *,
         params: dict[str, str] | None = None,
+        json_body: dict[str, Any] | None = None,
         permission: str = WEBHOOK_PERMISSION,
     ) -> dict[str, Any]:
         """Run one Graph call; raise :class:`GraphError` or ``ProviderUnavailable``."""
@@ -413,7 +434,7 @@ class MetaGraphClient:
         headers = {"Authorization": f"Bearer {self._token}", "Accept": "application/json"}
         for attempt in range(1, self._attempts + 1):
             try:
-                response = self._send(method, url, params=params, headers=headers)
+                response = self._send(method, url, params=params, headers=headers, json_body=json_body)
             except httpx.HTTPError as exc:
                 if self._ipv4_forced or not is_address_family_error(exc):
                     # No retry on other transport errors: only 5xx responses are
@@ -425,7 +446,7 @@ class MetaGraphClient:
                 self._ipv4_forced = True
                 self._ipv4_retry_used = True
                 try:
-                    response = self._send(method, url, params=params, headers=headers)
+                    response = self._send(method, url, params=params, headers=headers, json_body=json_body)
                 except httpx.HTTPError as retry_exc:
                     self._ipv4_failure = self.redact(_clean(retry_exc))
                     raise ProviderUnavailable(

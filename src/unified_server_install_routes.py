@@ -60,7 +60,13 @@ def _json(text: str) -> dict:
 
 @router.get("/install/state")
 def install_state():
-    """Public install facts the signup and invite pages need. No secrets."""
+    """Public install facts the signup, invite and first-run pages need.
+
+    No secrets. `checks` carries the three first-run status rows (D1): the
+    database answered because this call returned, the local model is
+    configured when a provider resolves, and containers are the caller's own
+    `/healthz` probe.
+    """
     try:
         state = install.install_state()
     except install.InstallError:
@@ -69,7 +75,26 @@ def install_state():
         **state.public(),
         "business_slug": install.business_slug(),
         "vertical": install.business_vertical(),
+        "checks": _first_run_checks(),
     }
+
+
+def _first_run_checks() -> dict[str, object]:
+    """Non-secret readiness facts for the first-run banner."""
+    model: dict[str, object] = {"configured": False, "provider": None}
+    try:
+        from src.providers.registry import get_registry
+
+        status = get_registry().status()
+        llm = status.get("llm") if isinstance(status, dict) else None
+        if isinstance(llm, dict):
+            model = {
+                "configured": bool(llm.get("configured")),
+                "provider": llm.get("provider"),
+            }
+    except Exception:  # noqa: BLE001 - the banner says "not configured" instead of failing
+        pass
+    return {"database": True, "model": model}
 
 
 @router.post("/install/claim")

@@ -161,6 +161,7 @@ from src.unified_server_booking_routes import router as booking_addon_router  # 
 from src.unified_server_install_routes import router as install_router  # noqa: E402
 from src.unified_server_team_routes import router as team_router  # noqa: E402
 from src.unified_server_meta_routes import router as meta_router  # noqa: E402
+from src.unified_server_onboarding_routes import router as onboarding_router  # noqa: E402
 from src.unified_server_flow_routes import router as flow_router  # noqa: E402
 from src.unified_server_policy_routes import router as policy_router  # noqa: E402
 from src.unified_server_mcp_routes import MCP_ROUTE as mcp_route  # noqa: E402
@@ -171,6 +172,7 @@ from src.control_plane.usage import router as usage_router  # noqa: E402
 app.include_router(booking_addon_router)
 app.include_router(install_router)
 app.include_router(meta_router)
+app.include_router(onboarding_router)
 app.include_router(team_router)
 app.include_router(tickets_router)
 app.include_router(promises_router)

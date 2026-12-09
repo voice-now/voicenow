@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { AuthAside, AuthBrand, AuthSocialButtons, GOOGLE_OAUTH_ENABLED } from '@/components/auth/auth-brand';
+import { FirstRunBannerSlot } from '@/components/onboarding/first-run-banner';
 import { focusFirstField, FieldError } from '@/components/ui/field-error';
 import { getSupabase } from '@/lib/supabase';
 import { useReverseAuthGate } from '@/components/auth/auth-gate';
@@ -91,6 +92,7 @@ function ExistingLogin() {
           <div className="lg:hidden">
             <AuthBrand />
           </div>
+          <FirstRunBannerSlot />
           <div className="rounded-xl border bg-card p-6 shadow-sm sm:p-8">
             <h1 className="text-2xl font-semibold leading-tight tracking-tight">{tl.title}</h1>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{tl.subtitle}</p>
