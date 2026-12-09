@@ -23,7 +23,6 @@ import {
 } from '@/lib/agent-features';
 import { apiErrorMessage } from '@/lib/i18n/errors';
 import { useT } from '@/lib/i18n/use-t';
-import { usePersonas } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
 /**
@@ -34,8 +33,6 @@ import { cn } from '@/lib/utils';
  * satu sumber kebenaran dengan panel lain. Tidak ada istilah teknis, nama model,
  * atau angka mentah di layar; slider selalu punya label, satuan, dan penjelasan.
  */
-
-const VOICE_LIMIT = 12;
 
 const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2';
 
@@ -132,8 +129,6 @@ function RangeRow({
 
 export function GuidedAudioQueuePanel() {
   const { t } = useT();
-  const personasQ = usePersonas();
-
   const [data, setData] = useState<BlueprintResponse | null>(null);
   const [original, setOriginal] = useState<Blueprint | null>(null);
   const [bp, setBp] = useState<Blueprint | null>(null);
@@ -182,9 +177,6 @@ export function GuidedAudioQueuePanel() {
     return () => window.removeEventListener('beforeunload', handler);
   }, [dirty]);
 
-  const personas = (personasQ.data?.personas ?? [])
-    .filter((persona) => persona.is_active && persona.scope !== 'demo')
-    .slice(0, VOICE_LIMIT);
   const published = data?.published ?? null;
 
   const audio = bp?.audio;
@@ -287,49 +279,12 @@ export function GuidedAudioQueuePanel() {
       <SectionCard
         title="Suara agen"
         description="Suara kurasi Indonesia. Dengarkan contohnya di halaman Atur agen bila tersedia."
-        aside={<span className="vn-chip">{audio?.voice_name || personas.find((persona) => persona.voice_id === audio?.voice_id)?.name || 'Belum dipilih'}</span>}
+        aside={<span className="vn-chip">{audio?.voice_name || audio?.voice_id || 'Belum dipilih'}</span>}
       >
-        {personasQ.isLoading ? (
-          <div className="grid gap-2 sm:grid-cols-2" aria-busy="true">
-            <Skeleton className="h-16 w-full" />
-            <Skeleton className="h-16 w-full" />
-          </div>
-        ) : personas.length === 0 ? (
-          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-            <Volume2 className="size-4" aria-hidden />
-            Katalog suara belum termuat.
-            <Button variant="outline" size="sm" onClick={() => void personasQ.refetch()}>Coba lagi</Button>
-          </div>
-        ) : (
-          <div className="grid max-h-64 gap-2 overflow-y-auto sm:grid-cols-2" role="group" aria-label="Pilihan suara agen">
-            {personas.map((persona) => {
-              const active = audio?.voice_id === persona.voice_id;
-              return (
-                <button
-                  key={persona.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => patch((next) => { next.audio = { ...(next.audio ?? { voice_id: '' }), voice_id: persona.voice_id, voice_name: persona.name }; })}
-                  className={cn(
-                    'flex min-h-16 flex-col gap-0.5 rounded-[10px] border px-3 py-2 text-left transition-colors',
-                    active
-                      ? 'border-[hsl(var(--primary))] bg-[hsl(var(--accent))]'
-                      : 'border-[hsl(var(--border))] hover:border-[hsl(var(--primary))]/40 hover:bg-[hsl(var(--secondary))]',
-                    FOCUS_RING,
-                  )}
-                >
-                  <span className="flex items-center justify-between gap-2">
-                    <span className="truncate text-sm font-semibold text-foreground">{persona.name}</span>
-                    {active ? <Check className="size-4 shrink-0 text-[hsl(var(--primary))]" aria-hidden /> : null}
-                  </span>
-                  <span className="text-[11px] text-muted-foreground">
-                    {persona.voice_label || persona.description || 'Aksen Indonesia'}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" data-testid="voice-catalog-deployment">
+          <Volume2 className="size-4" aria-hidden />
+          {audio?.voice_id ? `Suara terpasang: ${audio.voice_name || audio.voice_id}.` : 'Suara agen diatur lewat penyedia suara instalasi ini.'}
+        </div>
         {voiceMissing ? <p className="text-[11px] text-destructive">Pilih satu suara sebelum menyimpan.</p> : null}
       </SectionCard>
 

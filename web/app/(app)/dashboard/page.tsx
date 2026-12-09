@@ -23,10 +23,7 @@ import {
   useInboxQueue,
   useOpsState,
   usePatchBusinessSettings,
-  usePersonaIdentity,
-  usePersonas,
   useTickets,
-  type Persona,
   type Ticket,
 } from '@/lib/queries';
 import { ConsoleSkeleton, ConsoleState } from '@/components/vn/console-state';
@@ -48,7 +45,6 @@ import { knowledgeChecks } from '@/lib/dashboard/activation';
 import { fetchAutomations } from '@/lib/flow/api';
 import type { Automation } from '@/lib/flow/types';
 import { cn } from '@/lib/utils';
-import { effectivePersonaId, findPersona, personaDisplay } from '@/lib/persona-cards';
 
 type Period = 'today' | '7d' | '30d';
 
@@ -165,30 +161,14 @@ export default function DashboardPage() {
   const settings = settingsQ.data;
 
   const draft = (agentMe?.draft ?? {}) as Record<string, unknown>;
-  const publishedCfg = (agentMe?.published ?? {}) as Record<string, unknown>;
   const published = agentMe?.provider_published_at;
   const tenantStatus = String(agentMe?.status || '');
   const suspended = tenantStatus === 'suspended';
 
-  const { data: personasResp } = usePersonas();
-  const personas = personasResp?.personas ?? [];
-  const activePersonaId = String(publishedCfg.persona_id || '');
-  const activePersona: Persona | null =
-    (activePersonaId ? personas.find((p) => p.id === activePersonaId || p.slug === activePersonaId) : undefined) ?? null;
-  const identityQuery = usePersonaIdentity(activePersonaId, Boolean(published) && !activePersona);
-  const identityPersona = identityQuery.data ?? null;
-  const resolvedPersona: Persona | null = activePersona ?? (identityPersona
-    ? ({
-        id: identityPersona.id,
-        slug: identityPersona.slug ?? '',
-        name: identityPersona.name,
-        avatar_key: identityPersona.avatar_key ?? null,
-      } as unknown as Persona)
-    : null);
-  const dispName = resolvedPersona?.name || '';
-  const dispShort = dispName ? dispName.split('—')[0]?.trim() || dispName : '';
-  const draftPersona = findPersona(personas, effectivePersonaId(draft, publishedCfg));
-  const pillName = dispShort || (draftPersona ? personaDisplay(draftPersona).short : '') || (en ? 'Agent' : 'Agen');
+  // Persona identity is deployment data in the OSS core (no catalogue table),
+  // so the status panel names the agent, not a commercial persona card.
+  const agentDisplayName = agentMe?.name || (en ? 'Agent' : 'Agen');
+  const pillName = agentDisplayName;
 
   // Antrean = open + escalated dari /api/ops/state (satu sumber untuk strip,
   // daftar keputusan, dan badge rail). Server memotong tiap daftar di 100 baris.
@@ -522,7 +502,7 @@ export default function DashboardPage() {
           <div className="panel-head">
             <div className="panel-head__text">
               <h2 className="panel-title">{opsCopy.agentTitle}</h2>
-              <p className="panel-sub">{dispShort || (en ? 'No published persona yet' : 'Belum ada persona terbit')}</p>
+              <p className="panel-sub">{agentDisplayName}</p>
             </div>
             <span className="pill" data-tone={statusView.tone} role="status">{statusView.label}</span>
           </div>

@@ -17,7 +17,7 @@ export const authEn = {
   login: {
     skipToForm: 'Skip to the sign-in form',
     asideLabel: 'About Voice Now',
-    quote: '“My agent takes calls 24/7, even when I am busy looking after guests.”',
+    quote: '“My agent takes calls 24/6, even when I am busy looking after guests.”',
     features: [
       'An AI agent answers your business WhatsApp calls within seconds.',
       'Detects Indonesian, English, and whatever else your guests speak.',
@@ -92,10 +92,10 @@ export const authEn = {
   },
   onboarding: {
     loadingAria: 'Loading',
-    title: 'Agent setup — {step}/7',
+    title: 'Agent setup — {step}/6',
     stepperLabel: 'Setup steps',
     stepAria: 'Step {n}: {label}',
-    progressLabel: 'Step {n} of 7',
+    progressLabel: 'Step {n} of 6',
     nextStep: 'Next: {label}',
     lastStep: 'Final step',
     // cast supaya union ID|EN tetap Record<number, string> dan bisa diindeks angka
@@ -103,10 +103,9 @@ export const authEn = {
       1: 'Business profile',
       2: 'Configure agent',
       3: 'Knowledge base',
-      4: 'Persona & voice',
-      5: 'Test call',
-      6: 'Publish agent',
-      7: 'Connect WhatsApp',
+      4: 'Test call',
+      5: 'Publish agent',
+      6: 'Connect WhatsApp',
     } as Record<number, string>,
   },
 } satisfies AuthDict;

@@ -29,19 +29,9 @@ import {
   agentDraftDirty,
   useAgentMe,
   usePatchAgentConfig,
-  usePersonas,
   usePublishAgent,
   type AgentPatchSection,
-  type Persona,
 } from '@/lib/queries';
-import {
-  effectivePersonaId,
-  findPersona,
-  personaAccent,
-  personaDisplay,
-  recommendedPersonas,
-} from '@/lib/persona-cards';
-import { PersonaAvatar } from '@/components/admin/PersonaAvatar';
 import { cn } from '@/lib/utils';
 
 function selectCls(extra?: string) {
@@ -179,8 +169,6 @@ export default function AgentConfigPage() {
   const c = t.agentConfig;
   const { data: agentMe, isLoading, isError, error, refetch } = useAgentMe();
   const isNoTenant = error instanceof ApiError && error.status === 403;
-  const { data: personasResp, isError: personasError } = usePersonas();
-  const personas = useMemo<Persona[]>(() => personasResp?.personas ?? [], [personasResp]);
   const patchMut = usePatchAgentConfig();
   const publishMut = usePublishAgent();
 
@@ -189,7 +177,7 @@ export default function AgentConfigPage() {
   const workflow = useMemo(() => (agentMe?.workflow ?? {}) as Record<string, any>, [agentMe]);
 
   const [edits, setEdits] = useState<AgentPatchSection>({});
-  const basePersonaId = effectivePersonaId(draft, published);
+  const basePersonaId = String(draft.persona_id || published.persona_id || '');
   const [saveErr, setSaveErr] = useState<unknown>(null);
 
   const hasPending = useMemo(() => {
@@ -234,17 +222,9 @@ export default function AgentConfigPage() {
   }
   const dirty = serverDirty || hasPending;
 
-  const selectedPersonaId = edits.persona_id ?? basePersonaId;
-  const selectedPersona = findPersona(personas, selectedPersonaId);
-  const tenantVertical = String(draft.vertical || (agentMe as { vertical?: string })?.vertical || 'villa');
   const businessVertical = String((agentMe as { vertical?: string })?.vertical || '');
   const businessVerticalLabel =
     (t.common.vertical as unknown as Record<string, string>)[businessVertical] || c.template.businessTypeEmpty;
-  const personaShortlist = useMemo(
-    () => recommendedPersonas(personas, tenantVertical, selectedPersonaId),
-    [personas, tenantVertical, selectedPersonaId],
-  );
-  const [showAllPersonas, setShowAllPersonas] = useState(false);
 
   const queryClient = useQueryClient();
   const flowQuery = useQuery({ queryKey: ['flow'], queryFn: fetchFlow, staleTime: 30_000 });
@@ -255,11 +235,7 @@ export default function AgentConfigPage() {
   const flowCtx = flowQuery.data?.context;
   const sum = c.rail.summary;
   const summaryRows: Array<[string, string]> = [
-    [sum.voice, selectedPersona
-      ? [personaDisplay(selectedPersona).short, selectedPersona.voice_label || selectedPersona.voice_id]
-          .filter(Boolean)
-          .join(' · ')
-      : sum.none],
+    [sum.voice, basePersonaId || sum.none],
     [sum.template, currentFlow ? t.common.agentTemplate[currentFlow.template] ?? currentFlow.template : sum.none],
     [sum.needs, currentFlow ? sum.needsCount.replace('{n}', String(currentFlow.needs.filter((n) => n.on).length)) : sum.none],
     [sum.hours, kbBasic.business_hours ? String(kbBasic.business_hours) : sum.notSet],
@@ -298,7 +274,6 @@ export default function AgentConfigPage() {
     onError: (err) => setApplyErr(apiErrorMessage(err, t.common.httpError)),
   });
 
-  const shownPersonas = showAllPersonas || personaShortlist.length === 0 ? personas : personaShortlist;
   const personaVal = edits.persona ?? draft.persona ?? draft.personality ?? '';
   const greetingVal = edits.greeting ?? draft.greeting ?? '';
 
@@ -310,10 +285,6 @@ export default function AgentConfigPage() {
   const addressReg: 'kak' | 'netral' | 'profesional' | 'bapak_ibu' =
     edits.address_register ??
     (draftReg === 'kak' || draftReg === 'netral' || draftReg === 'bapak_ibu' ? draftReg : 'profesional');
-
-  function setPersonaId(id: string) {
-    setEdits((p) => ({ ...p, persona_id: id }));
-  }
 
   function setRules(patch: NonNullable<AgentPatchSection['rules']>) {
     setEdits((p) => ({
@@ -474,102 +445,6 @@ export default function AgentConfigPage() {
               </div>
             </div>
 
-            {personas.length > 0 ? (
-              <div data-testid="persona-config-picker" className="border-t border-[hsl(var(--hairline))] pt-4 space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-[13px] font-semibold">{c.voice.personaTitle}</p>
-                  <Link href="/agents/suara" className="btn btn--quiet btn--sm">
-                    <Volume2 className="size-3.5" aria-hidden />
-                    {en ? 'Voices & queue' : 'Pilih suara'}
-                  </Link>
-                </div>
-
-                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                  {shownPersonas.map((p) => {
-                    const selected = selectedPersonaId === p.id;
-                    const disp = personaDisplay(p);
-                    return (
-                      <div
-                        key={p.id}
-                        data-testid={`persona-config-card-${p.slug}`}
-                        className={cn(
-                          'relative rounded-[var(--radius-sm)] border p-2.5 text-left transition-colors focus-within:ring-2 focus-within:ring-[hsl(var(--ring))]',
-                          selected
-                            ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary-soft)/0.35)]'
-                            : 'border-[hsl(var(--border))] hover:border-[hsl(var(--primary)/0.4)]',
-                        )}
-                      >
-                        <button
-                          type="button"
-                          data-testid={`persona-config-select-${p.slug}`}
-                          aria-pressed={selected}
-                          onClick={() => setPersonaId(p.id)}
-                          className="flex w-full items-center gap-2.5 pr-6 text-left"
-                        >
-                          <PersonaAvatar avatarKey={p.avatar_key} avatarPath={p.avatar_path} name={p.name} size={40} allowLegacyPhoto />
-                          <span className="min-w-0 flex-1">
-                            <span className={cn('block truncate text-[13px] font-semibold leading-tight', selected && 'text-[hsl(var(--primary))]')}>
-                              {disp.short}
-                            </span>
-                            <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{disp.role}</span>
-                            <span className="mt-0.5 inline-block text-[10px] text-muted-foreground">
-                              {personaAccent(p, 'Aksen Indonesia', 'Aksen Inggris')}
-                            </span>
-                          </span>
-                        </button>
-                        <span
-                          aria-hidden
-                          className={cn(
-                            'pointer-events-none absolute right-2.5 top-2.5 flex size-4 items-center justify-center rounded-full border',
-                            selected
-                              ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]'
-                              : 'border-[hsl(var(--border))] bg-transparent text-transparent',
-                          )}
-                        >
-                          <Check className="size-2.5" strokeWidth={3} />
-                        </span>
-                        {selected ? (
-                          <span data-testid={`persona-config-selected-${p.slug}`} className="sr-only">
-                            {c.voice.personaSelected}
-                          </span>
-                        ) : null}
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {!showAllPersonas && personas.length > personaShortlist.length ? (
-                  <button
-                    type="button"
-                    data-testid="persona-config-show-all"
-                    aria-expanded="false"
-                    onClick={() => setShowAllPersonas(true)}
-                    className="text-xs font-medium text-primary hover:underline"
-                  >
-                    {c.voice.showAll.replace('{n}', String(personas.length))}
-                  </button>
-                ) : null}
-                {showAllPersonas ? (
-                  <button
-                    type="button"
-                    data-testid="persona-config-show-rec"
-                    aria-expanded="true"
-                    onClick={() => setShowAllPersonas(false)}
-                    className="text-xs font-medium text-primary hover:underline"
-                  >
-                    {c.voice.showRec}
-                  </button>
-                ) : null}
-              </div>
-            ) : (
-              <div className="border-t border-[hsl(var(--hairline))] pt-4">
-                <p className="text-[13px] font-semibold">{c.voice.personaTitle}</p>
-                <p data-testid="persona-config-empty" className={helperCls()}>
-                  {personasError ? c.voice.personaLoadFailed : c.voice.personaNone}
-                </p>
-              </div>
-            )}
-
             <div data-testid="agent-data-collection" className="border-t border-[hsl(var(--hairline))] pt-4 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[13px] font-semibold">{c.features.collectTitle}</p>
@@ -654,9 +529,7 @@ export default function AgentConfigPage() {
 
         <div className="well space-y-1.5">
           <p className="text-xs font-medium text-muted-foreground">
-            {selectedPersona
-              ? `${personaDisplay(selectedPersona).short}${selectedPersona.voice_label || selectedPersona.voice_id ? ` · ${selectedPersona.voice_label || selectedPersona.voice_id}` : ''}`
-              : c.greet.noPersona}
+            {basePersonaId || c.greet.noPersona}
           </p>
           <blockquote
             className="text-sm leading-relaxed text-foreground"
@@ -664,7 +537,6 @@ export default function AgentConfigPage() {
           >
             {greetingOf(
               { name: String(agentMe?.name || draft.agent_name || ''), greeting: greetingVal },
-              selectedPersona ? personaDisplay(selectedPersona).short : undefined,
             )}
           </blockquote>
         </div>

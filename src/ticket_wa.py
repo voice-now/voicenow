@@ -24,6 +24,8 @@ import re
 import sys
 import threading
 
+from src.prompts.locales import normalize_locale
+
 MAX_MESSAGE_LEN = 1000
 _sender_tick_lock = threading.Lock()
 
@@ -64,6 +66,9 @@ _TZ_LABEL = {"Asia/Jakarta": "WIB", "Asia/Makassar": "WITA", "Asia/Jayapura": "W
 _HARI = ("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
 _BULAN = ("Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus",
           "September", "Oktober", "November", "Desember")
+_WEEKDAYS_EN = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+_MONTHS_EN = ("January", "February", "March", "April", "May", "June", "July",
+              "August", "September", "October", "November", "December")
 
 
 def date_passed(when: dict) -> bool:
@@ -168,10 +173,12 @@ def customer_name(slots: dict) -> str:
     return nama
 
 
-def human_date(iso: str) -> str:
+def human_date(iso: str, locale: str = "id") -> str:
     from datetime import date
 
     d = date.fromisoformat(iso)
+    if normalize_locale(locale) == "en":
+        return f"{_WEEKDAYS_EN[d.weekday()]}, {_MONTHS_EN[d.month - 1]} {d.day}, {d.year}"
     return f"{_HARI[d.weekday()]}, {d.day} {_BULAN[d.month - 1]} {d.year}"
 
 
@@ -183,6 +190,7 @@ def build_draft(
     outside: bool = False,
     hours_state: str = "inside",
     created_at=None,
+    locale: str = "id",
 ) -> dict:
     """Susun draft pesan dari data TERSTRUKTUR tiket; staf meninjau/mengedit.
 
@@ -192,17 +200,27 @@ def build_draft(
     (authority gagal) TIDAK menjadi final (fail-closed). Teks bebas
     `kebutuhan` (bisa berisi transkrip berulang) tidak pernah disalin ke pesan.
     """
+    loc = normalize_locale(locale)
+    en = loc == "en"
     nama = customer_name(slots)
-    sapa = f"Halo {nama}," if nama else "Halo,"
+    sapa = f"Hello {nama}," if nama and en else f"Halo {nama}," if nama else ("Hello," if en else "Halo,")
     when = resolve_request_date(slots.get("tanggal"), created_at)
     jam = normalize_time(slots.get("jam"))
     _tz, tz_label = agent_tz()
     pax = _slot_str(slots, "pax")
-    pax_part = f" untuk {pax} orang" if pax else ""
-    date_part = f" pada {human_date(when['date'])}" if when["date"] else ""
-    time_part = f" pukul {jam} {tz_label}" if jam else ""
+    pax_part = (f" for {pax} people" if en else f" untuk {pax} orang") if pax else ""
+    date_part = (
+        f" on {human_date(when['date'], loc)}" if en else f" pada {human_date(when['date'], loc)}"
+    ) if when["date"] else ""
+    time_part = (f" at {jam} {tz_label}" if en else f" pukul {jam} {tz_label}") if jam else ""
     if action == "follow_up":
-        text = f"{sapa} terima kasih sudah menghubungi kami. Terkait permintaan reservasi Anda{pax_part}{date_part}{time_part}:"
+        text = (
+            f"{sapa} thank you for contacting us. About your reservation request"
+            f"{pax_part}{date_part}{time_part}:"
+            if en else
+            f"{sapa} terima kasih sudah menghubungi kami. Terkait permintaan reservasi Anda"
+            f"{pax_part}{date_part}{time_part}:"
+        )
         body_clean = (body or "").strip()
         if body_clean:
             return {"message": f"{text} {body_clean}"[:MAX_MESSAGE_LEN], "clarification": False,
@@ -216,26 +234,67 @@ def build_draft(
     past = date_passed(when)
     if missing or is_outside or hours_state == "unknown" or past:
         # Booking negatif: minta klarifikasi — BUKAN klaim tersedia/final.
-        intro = f"{sapa} terima kasih sudah menghubungi kami. Permintaan reservasi Anda{pax_part}{date_part}{time_part} sudah kami catat."
+        intro = (
+            f"{sapa} thank you for contacting us. We have noted your reservation request"
+            f"{pax_part}{date_part}{time_part}."
+            if en else
+            f"{sapa} terima kasih sudah menghubungi kami. Permintaan reservasi Anda"
+            f"{pax_part}{date_part}{time_part} sudah kami catat."
+        )
         if past:
-            ask = " Tanggal tersebut sudah lewat. Boleh kami tahu tanggal baru yang Anda inginkan?"
+            ask = (
+                " That date has passed. May we know the new date you would like?"
+                if en else
+                " Tanggal tersebut sudah lewat. Boleh kami tahu tanggal baru yang Anda inginkan?"
+            )
         elif is_outside and business_hours:
-            ask = f" Waktu tersebut di luar jam operasional kami ({business_hours}). Boleh pilih waktu lain?"
+            ask = (
+                f" That time is outside our business hours ({business_hours})."
+                " Could you choose another time?"
+                if en else
+                f" Waktu tersebut di luar jam operasional kami ({business_hours}). Boleh pilih waktu lain?"
+            )
         elif is_outside:
-            ask = " Waktu tersebut di luar jam operasional kami. Boleh pilih waktu lain?"
+            ask = (
+                " That time is outside our business hours. Could you choose another time?"
+                if en else
+                " Waktu tersebut di luar jam operasional kami. Boleh pilih waktu lain?"
+            )
         elif missing == ["tanggal", "jam"]:
-            ask = " Boleh kami tahu tanggal dan jam yang Anda inginkan?"
+            ask = (
+                " May we know the date and time you would like?"
+                if en else
+                " Boleh kami tahu tanggal dan jam yang Anda inginkan?"
+            )
         elif missing == ["tanggal"]:
-            ask = " Boleh dikonfirmasi tanggal yang Anda inginkan?"
+            ask = (
+                " Could you confirm the date you would like?"
+                if en else
+                " Boleh dikonfirmasi tanggal yang Anda inginkan?"
+            )
         elif missing == ["jam"]:
-            ask = " Boleh kami tahu jam kedatangan yang Anda inginkan?"
+            ask = (
+                " May we know the arrival time you would like?"
+                if en else
+                " Boleh kami tahu jam kedatangan yang Anda inginkan?"
+            )
         else:
-            ask = " Mohon balas pesan ini untuk memastikan waktunya; tim kami akan segera mengonfirmasi."
+            ask = (
+                " Please reply to this message to confirm the time; our team will"
+                " confirm shortly."
+                if en else
+                " Mohon balas pesan ini untuk memastikan waktunya; tim kami akan segera mengonfirmasi."
+            )
         return {"message": (intro + ask)[:MAX_MESSAGE_LEN], "clarification": True,
                 "needs_body": False, "missing": missing + (["lewat"] if past else [])}
 
-    text = (f"{sapa} terima kasih sudah menghubungi kami. Reservasi Anda{pax_part}{date_part}{time_part} "
-            "sudah kami konfirmasi. Sampai jumpa!")
+    text = (
+        f"{sapa} thank you for contacting us. Your reservation"
+        f"{pax_part}{date_part}{time_part} is confirmed. See you!"
+        if en else
+        f"{sapa} terima kasih sudah menghubungi kami. Reservasi Anda{pax_part}{date_part}{time_part} "
+        "sudah kami konfirmasi. Sampai jumpa!"
+    )
     return {"message": text[:MAX_MESSAGE_LEN], "clarification": False, "needs_body": False, "missing": []}
 
 

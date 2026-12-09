@@ -1,5 +1,5 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { getSupabase } from '@/lib/supabase';
 import { ApiError, apiFetch } from '@/lib/api';
@@ -9,7 +9,6 @@ import { focusFirstField } from '@/components/ui/field-error';
 import type { AcknowledgedSnapshot } from '@/lib/policy';
 import { friendlyErr } from '@/lib/onboarding-provision';
 import { useT } from '@/lib/i18n/use-t';
-import { usePersonas } from '@/lib/queries';
 
 // Langkah 5: Terbitkan & sambungkan WhatsApp. TRL-03 menghapus pemilih paket dari
 // SELURUH onboarding (docs/14 §1 baris 3b, keputusan user 2026-09-23): setiap akun
@@ -73,15 +72,9 @@ export default function StepPublish({
     cfg.workflow_template || cfg.template || TEMPLATE_BY_VERTICAL[String(tenant?.vertical || cfg.vertical || '')] || 'restoran',
   );
   const templateLabel = templateLabels[templateKey] || '—';
-  // DP-07 — persona = satu-satunya sumber suara (docs/25 D1/D6): ringkasan
-  // menampilkan NAMA persona terpilih (agent_config.persona_id), bukan
-  // voice_id legacy yang tak lagi diisi tenant baru.
-  const { data: personasResp } = usePersonas();
-  const voiceLabel = useMemo(() => {
-    const pid = String(cfg.persona_id || '');
-    if (!pid) return '—';
-    return (personasResp?.personas ?? []).find((p) => p.id === pid)?.name || '—';
-  }, [personasResp, cfg.persona_id]);
+  // Persona identity is deployment data in the OSS core (no catalogue table):
+  // the review summary shows the stored id instead of a commercial catalogue name.
+  const voiceLabel = String(cfg.persona_id || cfg.voice_id || '') || '—';
 
   function fail(e: unknown) {
     const raw = e instanceof Error ? e.message : String(e);

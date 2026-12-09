@@ -2,7 +2,6 @@
 
 import { keepPreviousData, useQuery, useMutation, useQueryClient, useInfiniteQuery } from '@tanstack/react-query';
 import { apiFetch, buildApiUrl } from './api';
-import { getSelectablePersonas } from './persona-cards';
 import { normalizeVoices } from './voices';
 
 // Types — mirror backend contracts
@@ -468,110 +467,6 @@ export type VoiceItem = {
 };
 
 export type VoicesResponse = { voices: VoiceItem[]; count: number; source: string };
-
-// VP-06 additive — persona suara (docs/24 §3; mirror src/services/voice_personas.py)
-
-export type PersonaLanguage = { locale: 'id' | 'en'; boost: string; quality: 'native' | 'accented' };
-
-export type Persona = {
-  id: string;
-  slug: string;
-  name: string;
-  description: string;
-  voice_id: string;
-  voice_label: string;
-  /** D-24 Adendum 5 Des 2026 — katalog Persona global. */
-  provider?: 'elevenlabs' | 'qwen';
-  scope?: 'tenant' | 'demo';
-  model: string;
-  gender: 'female' | 'male';
-  native_locale: 'id' | 'en';
-  languages: PersonaLanguage[];
-  speed: number;
-  volume: number;
-  pitch: number;
-  emotion: string;
-  is_active: boolean;
-  sort_order: number;
-  // UI-A04 — avatar visual key (UI-A03): nullable registry id
-  // (`persona-v1-NN` / `portrait-*` / `voice-neutral-v1`). Optional so legacy
-  // callers that never send/read the field stay compatible; omitted = keep
-  // server value.
-  avatar_key?: string | null;
-  // PERS-01/PERS-02 — additive relative display path from the canonical
-  // avatar catalog (`personas/portraits/*.jpg` or `personas/vectors/*.svg`).
-  // `avatar_key` stays the stored identity; the path only aids rendering.
-  avatar_path?: string | null;
-  // Opsi C 1 Nov 2026: fallback default locale (rizky/jennifer default) —
-  // hapus ditolak server (422); UI memakai ini untuk badge + disable tombol.
-  is_locale_default?: boolean;
-};
-
-export type PersonasResponse = { personas: Persona[] };
-
-// UI-A04 — avatar display catalog (GET /api/persona-avatars, UI-A03).
-// Safe metadata only; <img> fallback chain stays in web/lib/persona-avatar.ts.
-
-export type PersonaAvatarOption = {
-  id: string;
-  label: string;
-  path: string;
-  version?: string;
-  credit?: string;
-};
-
-export type PersonaAvatarsResponse = { avatars: PersonaAvatarOption[] };
-
-/** Global avatar catalog for the admin editor gallery (any logged-in role). */
-export function usePersonaAvatars() {
-  return useQuery({
-    queryKey: ['personaAvatars'] as const,
-    queryFn: () => apiFetch<PersonaAvatarsResponse>('/api/persona-avatars'),
-    retry: noAuthRetry,
-    refetchOnWindowFocus: false,
-    staleTime: 60_000,
-  });
-}
-
-/** Customer and demo share the active canonical Omni catalog and query cache. */
-export function usePersonas() {
-  return useQuery({
-    queryKey: ['personas'] as const,
-    queryFn: () => apiFetch<PersonasResponse>('/api/personas'),
-    select: (response) => ({ ...response, personas: getSelectablePersonas(response.personas ?? []) }),
-    retry: noAuthRetry,
-    refetchOnWindowFocus: false,
-    staleTime: 30_000,
-  });
-}
-
-/** FUP-05 — identitas satu persona (UUID/slug, TERMASUK nonaktif) via
- *  GET /api/personas/{id}. Dipakai dashboard/Uji Agen saat katalog aktif
- *  tidak menemukan published.persona_id (persona dinonaktifkan admin tetap
- *  punya identitas terbit yang sah). `enabled` dikontrol pemanggil. */
-export type PersonaIdentity = {
-  id: string;
-  slug: string | null;
-  name: string;
-  description?: string | null;
-  avatar_key?: string | null;
-  // PERS-01/PERS-02 — additive display path (portrait JPG or vector SVG).
-  avatar_path?: string | null;
-  is_active: boolean;
-  native_locale?: 'id' | 'en';
-};
-
-export function usePersonaIdentity(personaId: string | null | undefined, enabled: boolean) {
-  return useQuery({
-    queryKey: ['personaIdentity', personaId] as const,
-    queryFn: () => apiFetch<PersonaIdentity>(`/api/personas/${encodeURIComponent(String(personaId))}`),
-    enabled: enabled && Boolean(personaId),
-    retry: noAuthRetry,
-    refetchOnWindowFocus: false,
-    staleTime: 30_000,
-    gcTime: 60_000,
-  });
-}
 
 /** Section PATCH yang diizinkan backend (PatchBody extra=forbid → field asing 422).
  *  persona_id = VP-05/VP-06 — persona suara per agen (docs/24 §3: agent_config.persona_id).
