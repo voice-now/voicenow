@@ -217,8 +217,14 @@ Open **`/setup`** and use the **“Connect your Meta Business portfolio”** car
 (also linked from `/connect`). You supply the App ID, WABA ID, Phone Number ID,
 webhook verify token and a System User token; the token is encrypted at rest with
 `META_TOKEN_ENCRYPTION_KEY` (Fernet) and never returned by the API. The wizard
-shows the webhook URL (`<your public origin>/api/meta/webhook`) and verifies the
-Graph API call and the stored secrets for you.
+shows the webhook URL (`<your public origin>/api/meta/webhook`) and, after you
+save, runs **Verify connection**: the backend subscribes your app to the WABA,
+reads the number back from Meta, and shows the callback URL plus this business's
+verify token to paste into Meta. Each failing step names Meta's error and the
+next step. See
+[`docs/setup/whatsapp-manual.md`](docs/setup/whatsapp-manual.md) for the in-app
+route, the three alternatives (MCP agent, in-app, fully manual) and the error
+mapping.
 
 ```dotenv
 META_BYO_ENABLED=1

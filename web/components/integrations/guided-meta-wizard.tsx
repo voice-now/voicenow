@@ -1,17 +1,23 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
   CheckCircle2,
   ClipboardCopy,
   ExternalLink,
+  Eye,
+  EyeOff,
+  RefreshCw,
   ShieldCheck,
+  TriangleAlert,
   XCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ApiError, apiFetch } from '@/lib/api';
+import { getApiBase } from '@/lib/env';
+import { isLocalCallback, runtimeCallbackUrl } from '@/lib/meta-callback-url';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -35,15 +41,68 @@ type SaveResponse = MetaStatus & {
   verify_token_check: { configured: boolean; matches: boolean };
 };
 
-type VerifyResponse = {
-  verified: boolean;
-  phone_number: string | null;
-  verified_name: string | null;
-  quality_rating?: string | null;
-  webhook_ready: boolean;
-  verify_token_match: boolean;
-  webhook_url: string;
+type StepState = 'ok' | 'attention' | 'failed' | 'skipped';
+
+type StepError = {
+  kind: string;
+  message: string;
+  next_step: string;
+  graph_code: number | null;
+  http_status: number | null;
+};
+
+type Step = {
+  state: StepState;
+  ok: boolean;
   detail: string;
+  next_step: string | null;
+  error: StepError | null;
+};
+
+type SubscriptionStep = Step & {
+  subscribed: boolean | null;
+  apps: { id: string; name: string }[];
+};
+
+type PhoneItem = {
+  id: string;
+  display_phone_number: string | null;
+  verified_name: string | null;
+  quality_rating: string | null;
+  status: string | null;
+};
+
+type PhoneListStep = Step & { items: PhoneItem[]; bound_phone_listed: boolean | null };
+
+type PhoneStep = Step & {
+  display_phone_number: string | null;
+  verified_name: string | null;
+  quality_rating: string | null;
+  status: string | null;
+  code_verification_status: string | null;
+  listed: boolean | null;
+};
+
+type WebhookStep = {
+  callback_url: string;
+  verify_token: string | null;
+  verify_token_provisioned: boolean;
+  env_fallback_configured: boolean;
+  app_secret_configured: boolean;
+  origin_configured: boolean;
+  ready: boolean;
+};
+
+type SetupReport = {
+  ok: boolean;
+  ready: boolean;
+  webhook_ready: boolean;
+  checked_at: string;
+  graph_version: string;
+  subscription: SubscriptionStep;
+  phone_numbers: PhoneListStep;
+  phone_number: PhoneStep;
+  webhook: WebhookStep;
 };
 
 const LINKS = {
@@ -79,6 +138,43 @@ const PREPARE_STEPS = [
   },
 ] as const;
 
+const STEP_VARIANT: Record<StepState, 'default' | 'secondary' | 'destructive' | 'outline'> = {
+  ok: 'default',
+  attention: 'secondary',
+  failed: 'destructive',
+  skipped: 'outline',
+};
+
+function stepLabel(step: Step, labels: Record<StepState, string>): string {
+  return labels[step.state];
+}
+
+async function copyValue(value: string, label: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(value);
+    toast.success(`${label} copied`);
+  } catch {
+    toast.error(`Could not copy the ${label.toLowerCase()}`);
+  }
+}
+
+function subscribeOrigin(): () => void {
+  return () => {};
+}
+
+function clientOrigin(): string {
+  return window.location.origin;
+}
+
+function serverOrigin(): string {
+  return '';
+}
+
+function checkedAtLabel(iso: string): string {
+  const moment = new Date(iso);
+  return Number.isNaN(moment.getTime()) ? iso : moment.toLocaleString();
+}
+
 function Field({
   id,
   label,
@@ -94,12 +190,49 @@ function Field({
   );
 }
 
+function ReportStep({
+  title,
+  step,
+  label,
+  children,
+}: {
+  title: string;
+  step: Step;
+  label: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="rounded-lg border border-border p-4" data-step-state={step.state}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-medium">{title}</p>
+        <Badge variant={STEP_VARIANT[step.state]}>{label}</Badge>
+      </div>
+      {children ? <div className="mt-3">{children}</div> : null}
+      <p className="mt-3 flex items-start gap-2 text-sm text-muted-foreground">
+        {step.ok ? (
+          <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+        ) : (
+          <XCircle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
+        )}
+        {step.detail}
+      </p>
+      {step.next_step ? (
+        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+          <span className="font-medium">What to do next:</span> {step.next_step}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 /**
  * Guided self-hosted Meta Business Portfolio onboarding.
  *
  * Uses the project owner's own Meta app (BYO), so it works without Meta Tech
  * Provider approval. The access token is entered once, posted to the backend,
  * encrypted with Fernet, and cleared from the form; it is never echoed back.
+ * Verification runs on the backend, which subscribes the app to the WABA and
+ * reports the callback URL + this business's verify token to paste into Meta.
  */
 export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
   const queryClient = useQueryClient();
@@ -109,8 +242,12 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
   const [phoneNumberId, setPhoneNumberId] = useState('');
   const [accessToken, setAccessToken] = useState('');
   const [verifyToken, setVerifyToken] = useState('');
-  const [webhookUrl, setWebhookUrl] = useState('');
+  const [savedCallbackUrl, setSavedCallbackUrl] = useState('');
+  const [revealToken, setRevealToken] = useState(false);
   const [error, setError] = useState('');
+  // The API may sit behind the dashboard's /api proxy, so the public origin is
+  // the browser's, not request.base_url.
+  const origin = useSyncExternalStore(subscribeOrigin, clientOrigin, serverOrigin);
 
   const status = useQuery({
     queryKey: ['meta-byo-status'],
@@ -118,10 +255,6 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
     retry: false,
     staleTime: 15_000,
   });
-
-  useEffect(() => {
-    setWebhookUrl(`${window.location.origin}/api/meta/webhook`);
-  }, []);
 
   useEffect(() => {
     const data = status.data;
@@ -147,7 +280,7 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
     onSuccess: (data) => {
       setAccessToken('');
       setError('');
-      if (data.webhook_url) setWebhookUrl(data.webhook_url);
+      if (data.webhook_url) setSavedCallbackUrl(data.webhook_url);
       toast.success('Meta credentials saved');
       void queryClient.invalidateQueries({ queryKey: ['meta-byo-status'] });
       void queryClient.invalidateQueries({ queryKey: ['meta-channel'] });
@@ -160,27 +293,47 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
   });
 
   const verify = useMutation({
-    mutationFn: () => apiFetch<VerifyResponse>('/api/integrations/meta/byo/verify', { method: 'POST' }),
+    mutationFn: () => apiFetch<SetupReport>('/api/integrations/meta/verify', { method: 'POST' }),
     onSuccess: (data) => {
-      if (data.webhook_url) setWebhookUrl(data.webhook_url);
-      if (data.verified) toast.success('Meta phone verified');
-      else toast.error(data.detail || 'Meta phone could not be verified');
+      setError('');
+      if (data.ready) toast.success('Meta setup verified');
+      else
+        toast.error(
+          data.subscription.error?.message ||
+            data.phone_number.error?.message ||
+            data.phone_numbers.error?.message ||
+            'Some setup steps still need attention',
+        );
+      void queryClient.invalidateQueries({ queryKey: ['meta-graph-status'] });
     },
     onError: (cause) => {
       setError(cause instanceof ApiError ? cause.detail || cause.message : 'Verification request failed.');
     },
   });
 
-  async function copyWebhook() {
-    try {
-      await navigator.clipboard.writeText(webhookUrl);
-      toast.success('Webhook URL copied');
-    } catch {
-      toast.error('Could not copy the webhook URL');
-    }
-  }
+  // Read-only poll: refreshes the panel without subscribing anything.
+  const graphStatus = useQuery({
+    queryKey: ['meta-graph-status'],
+    queryFn: () => apiFetch<SetupReport>('/api/integrations/meta/graph-status'),
+    enabled: step === 'verify' && Boolean(status.data?.connected),
+    retry: false,
+    staleTime: 15_000,
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: false,
+  });
 
-  const result = verify.data;
+  const report = verify.data ?? graphStatus.data;
+  // The report carries the backend's callback URL and whether PUBLIC_BASE_URL
+  // is configured; before the first check the saved value or the browser
+  // origin is the truthful one.
+  const callbackUrl = report
+    ? runtimeCallbackUrl(report.webhook, origin, getApiBase())
+    : savedCallbackUrl ||
+      runtimeCallbackUrl(
+        { callback_url: `${origin}/api/meta/webhook`, origin_configured: false },
+        origin,
+        getApiBase(),
+      );
 
   return (
     <Card className="shadow-none" data-testid="guided-meta-wizard">
@@ -296,8 +449,13 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
             <div className="space-y-1.5">
               <Label htmlFor="meta-webhook-url">Webhook Callback URL</Label>
               <div className="flex gap-2">
-                <Input id="meta-webhook-url" className="h-11 font-mono text-xs" value={webhookUrl} readOnly />
-                <Button type="button" variant="outline" className="h-11 shrink-0" onClick={() => void copyWebhook()}>
+                <Input id="meta-webhook-url" className="h-11 font-mono text-xs" value={callbackUrl} readOnly />
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-11 shrink-0"
+                  onClick={() => void copyValue(callbackUrl, 'Callback URL')}
+                >
                   <ClipboardCopy className="size-4" aria-hidden />
                   Copy
                 </Button>
@@ -327,11 +485,25 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
 
           <TabsContent value="verify" className="space-y-4 pt-4">
             <p className="text-sm text-muted-foreground">
-              Check the phone profile from Meta Graph API and confirm that the server webhook secrets are configured.
+              Voice Now subscribes this app to your WABA, confirms the number is usable, and shows the two
+              values Meta needs. Running it again is safe.
             </p>
-            <Button className="min-h-11" loading={verify.isPending} onClick={() => verify.mutate()} data-testid="meta-byo-verify">
-              Verify connection
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                className="min-h-11"
+                loading={verify.isPending}
+                onClick={() => verify.mutate()}
+                data-testid="meta-graph-verify"
+              >
+                <RefreshCw className="size-4" aria-hidden />
+                {report ? 'Re-check' : 'Verify connection'}
+              </Button>
+              {report ? (
+                <span className="text-xs text-muted-foreground">
+                  Last checked {checkedAtLabel(report.checked_at)} (Graph {report.graph_version})
+                </span>
+              ) : null}
+            </div>
 
             {verify.isError || error ? (
               <p role="alert" className="text-sm text-destructive">
@@ -343,46 +515,167 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
               </p>
             ) : null}
 
-            {result ? (
-              <div className="space-y-3 rounded-lg border border-border p-4" data-testid="meta-byo-result">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant={result.verified ? 'default' : 'destructive'}>
-                    {result.verified ? 'Connected' : 'Action needed'}
-                  </Badge>
-                  <Badge variant={result.webhook_ready ? 'secondary' : 'outline'}>
-                    {result.webhook_ready ? 'Webhook ready' : 'Webhook not configured'}
-                  </Badge>
-                  <Badge variant={result.verify_token_match ? 'secondary' : 'outline'}>
-                    {result.verify_token_match ? 'Verify token matches' : 'Verify token mismatch'}
-                  </Badge>
-                </div>
-                <dl className="grid gap-2 text-sm sm:grid-cols-2">
-                  <div>
-                    <dt className="text-muted-foreground">Phone number</dt>
-                    <dd className="font-medium">{result.phone_number || 'Not available'}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted-foreground">Display name</dt>
-                    <dd className="font-medium">{result.verified_name || 'Not available'}</dd>
-                  </div>
-                </dl>
-                {result.detail ? (
-                  <p className="flex items-start gap-2 text-sm text-muted-foreground">
-                    {result.verified ? (
-                      <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
-                    ) : (
-                      <XCircle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
-                    )}
-                    {result.detail}
-                  </p>
-                ) : null}
-              </div>
+            {!report && graphStatus.isError && status.data?.connected ? (
+              <p role="alert" className="text-sm text-destructive">
+                Could not read the current Meta Graph status. Use Verify connection to run the checks.
+              </p>
             ) : null}
 
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              If verification fails, confirm the token still has whatsapp_business_messaging and
-              whatsapp_business_management, and that the server knows META_WEBHOOK_VERIFY_TOKEN and META_APP_SECRET.
-            </p>
+            {report ? (
+              <div className="space-y-3" data-testid="meta-graph-report">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant={report.ready ? 'default' : 'destructive'}>
+                    {report.ready ? 'Connected' : 'Action needed'}
+                  </Badge>
+                  <Badge variant={report.webhook_ready ? 'secondary' : 'outline'}>
+                    {report.webhook_ready ? 'Webhook ready' : 'Webhook not configured'}
+                  </Badge>
+                </div>
+
+                <ReportStep
+                  title="Subscription to the WABA"
+                  step={report.subscription}
+                  label={stepLabel(report.subscription, {
+                    ok: 'Subscribed',
+                    attention: 'Not subscribed',
+                    failed: 'Check failed',
+                    skipped: 'Skipped',
+                  })}
+                />
+
+                <ReportStep
+                  title="Phone number"
+                  step={report.phone_number}
+                  label={stepLabel(report.phone_number, {
+                    ok: 'Usable',
+                    attention: 'Action needed',
+                    failed: 'Check failed',
+                    skipped: 'Skipped',
+                  })}
+                >
+                  <dl className="grid gap-2 text-sm sm:grid-cols-2">
+                    <div>
+                      <dt className="text-muted-foreground">Number</dt>
+                      <dd className="font-medium">{report.phone_number.display_phone_number || 'Not available'}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">Display name</dt>
+                      <dd className="font-medium">{report.phone_number.verified_name || 'Not available'}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">Status</dt>
+                      <dd className="font-medium">{report.phone_number.status || 'Not reported'}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">Quality rating</dt>
+                      <dd className="font-medium">{report.phone_number.quality_rating || 'Not reported'}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">Code verification</dt>
+                      <dd className="font-medium">{report.phone_number.code_verification_status || 'Not reported'}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">Numbers on this WABA</dt>
+                      <dd className="font-medium">{report.phone_numbers.items.length}</dd>
+                    </div>
+                  </dl>
+                </ReportStep>
+
+                <div className="rounded-lg border border-border p-4" data-testid="meta-webhook-values">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-medium">Webhook values for Meta</p>
+                    <Badge variant={report.webhook.ready ? 'default' : 'secondary'}>
+                      {report.webhook.ready ? 'Ready' : 'Needs setup'}
+                    </Badge>
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                    Paste both into Meta: the WhatsApp product webhook configuration, then subscribe the
+                    <code className="mx-1">messages</code> field.
+                  </p>
+
+                  <div className="mt-3 space-y-1.5">
+                    <Label htmlFor="meta-graph-callback">Callback URL</Label>
+                    <div className="flex gap-2">
+                      <Input id="meta-graph-callback" className="h-11 font-mono text-xs" value={callbackUrl} readOnly />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="h-11 shrink-0"
+                        onClick={() => void copyValue(callbackUrl, 'Callback URL')}
+                      >
+                        <ClipboardCopy className="size-4" aria-hidden />
+                        Copy
+                      </Button>
+                    </div>
+                    {isLocalCallback(callbackUrl) ? (
+                      <p role="status" className="flex items-start gap-2 text-xs leading-relaxed text-amber-700 dark:text-amber-400">
+                        <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+                        <span>
+                          This install is on localhost, so Meta cannot reach this URL. Put the install behind a
+                          public HTTPS domain (or a tunnel), set <code>PUBLIC_BASE_URL</code>, and reload.
+                        </span>
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <div className="mt-3 space-y-1.5">
+                    <Label htmlFor="meta-graph-verify-token">Verify token</Label>
+                    <div className="flex gap-2">
+                      <Input
+                        id="meta-graph-verify-token"
+                        className="h-11 font-mono text-xs"
+                        type={revealToken ? 'text' : 'password'}
+                        value={report.webhook.verify_token || ''}
+                        placeholder={report.webhook.verify_token ? undefined : 'Run Verify connection to generate it'}
+                        readOnly
+                        autoComplete="off"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="h-11 shrink-0"
+                        aria-label={revealToken ? 'Hide verify token' : 'Reveal verify token'}
+                        aria-pressed={revealToken}
+                        onClick={() => setRevealToken((value) => !value)}
+                        disabled={!report.webhook.verify_token}
+                      >
+                        {revealToken ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="h-11 shrink-0"
+                        disabled={!report.webhook.verify_token}
+                        onClick={() => void copyValue(report.webhook.verify_token || '', 'Verify token')}
+                      >
+                        <ClipboardCopy className="size-4" aria-hidden />
+                        Copy
+                      </Button>
+                    </div>
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      Generated for this business. Rotate it under
+                      <span className="mx-1 font-medium">Settings &gt; Integrations</span>
+                      and update Meta right after.
+                    </p>
+                  </div>
+
+                  {!report.webhook.app_secret_configured ? (
+                    <p role="status" className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-amber-700 dark:text-amber-400">
+                      <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+                      <span>
+                        <code>META_APP_SECRET</code> is not set on this install, so Meta&apos;s webhook
+                        signatures cannot be validated. Add it to the environment and restart the API.
+                      </span>
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                If a check fails, the message names the Meta error and the next step. Nothing here changes
+                your Access Token; a new one only has to be saved in step 2.
+              </p>
+            )}
           </TabsContent>
         </Tabs>
       </CardContent>
