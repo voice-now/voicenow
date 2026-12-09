@@ -1,0 +1,220 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Button } from '@/components/ui/button';
+import { useT } from '@/lib/i18n/use-t';
+import {
+  fetchOnboardingState,
+  problemFrom,
+  skipStep,
+  type OnboardingStage,
+  type OnboardingState,
+  type WizardProblem,
+} from '@/lib/onboarding';
+import { AppCheckScreen, MetaChecklist } from '@/components/onboarding/connect-app-check';
+import { ValuesScreen } from '@/components/onboarding/connect-values';
+import { AccountScreen } from '@/components/onboarding/connect-account';
+import { LinkScreen, WebhookScreen } from '@/components/onboarding/connect-link-webhook';
+import { NumberScreen, ProofScreen } from '@/components/onboarding/connect-number-proof';
+import { InlineProblem, Stepper } from '@/components/onboarding/wizard-parts';
+
+/**
+ * The stepper D2 and D3 describe: App check, Values, Account, Link, Webhook,
+ * Number, Proof. The server's stage decides which screen is current; the only
+ * local state is the answer to "do you already have a Meta app?".
+ *
+ * "Later" is the visible skip after /start: it records the skip on the server
+ * and opens the dashboard, so the person is not sent back here.
+ */
+
+export type WizardScreen = 'auto' | 'checklist' | 'values';
+
+const TOTAL = 7;
+
+export function screenForStage(stage: OnboardingStage, numberRegistered: boolean): number {
+  switch (stage) {
+    case 'idle':
+      return 0;
+    case 'secrets_saved':
+    case 'token_verified':
+      return 2;
+    case 'waba_resolved':
+      return 3;
+    case 'app_linked':
+      return 4;
+    case 'webhook_registered':
+      return numberRegistered ? 6 : 5;
+    case 'number_ready':
+    case 'inbound_proven':
+      return 6;
+    default:
+      return 0;
+  }
+}
+
+export function ConnectWizard({
+  initial = null,
+  fromStart = false,
+  initialScreen = 'auto',
+}: {
+  initial?: OnboardingState | null;
+  fromStart?: boolean;
+  /** Test seam: renders a specific branch of the same tree without a click. */
+  initialScreen?: WizardScreen;
+}) {
+  const { t } = useT();
+  const w = t.onboarding.wizard;
+  const router = useRouter();
+  const [state, setState] = useState<OnboardingState | null>(initial);
+  const [screen, setScreen] = useState<WizardScreen>(initialScreen);
+  const [problem, setProblem] = useState<WizardProblem | null>(null);
+  const [loading, setLoading] = useState(!initial);
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    setProblem(null);
+    try {
+      setState(await fetchOnboardingState());
+      setScreen('auto');
+    } catch (error) {
+      setProblem(problemFrom(error));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!initial) void refresh();
+  }, [initial, refresh]);
+
+  const stepLabels = useMemo(
+    () => [
+      w.steps.appCheck,
+      w.steps.values,
+      w.steps.waba,
+      w.steps.link,
+      w.steps.webhook,
+      w.steps.number,
+      w.steps.proof,
+    ],
+    [w.steps],
+  );
+
+  const current = screen === 'checklist' ? 0 : screen === 'values' ? 1 : screenForStage(state?.stage ?? 'idle', Boolean(state?.number_registered));
+
+  const blocked = useMemo(() => {
+    if (state?.skips?.public_url && !state?.public_url_ok && current < 5) {
+      return { 4: w.webhook.badge };
+    }
+    return undefined;
+  }, [state?.skips, state?.public_url_ok, current, w.webhook.badge]);
+
+  async function later() {
+    try {
+      await skipStep('whatsapp');
+    } catch {
+      // The skip is a convenience: a failed write must not trap the person.
+    }
+    router.push('/dashboard');
+  }
+
+  if (loading) {
+    return <p role="status" className="text-sm text-muted-foreground">{w.loading}</p>;
+  }
+
+  if (!state) {
+    return (
+      <div className="space-y-3">
+        <InlineProblem problem={problem ?? { message: w.loadFailed, nextStep: '', kind: 'load_failed' }} />
+        <Button type="button" variant="outline" className="min-h-11" onClick={() => void refresh()}>
+          {w.retry}
+        </Button>
+      </div>
+    );
+  }
+
+  const total = TOTAL;
+  let body: React.ReactNode;
+  if (screen === 'checklist') {
+    body = <MetaChecklist onDone={() => setScreen('values')} />;
+  } else if (screen === 'values') {
+    body = <ValuesScreen initial={undefined} total={total} onSaved={(next) => apply(next)} />;
+  } else {
+    switch (state.stage) {
+      case 'idle':
+        body = (
+          <AppCheckScreen
+            onAnswer={(hasMetaApp) => setScreen(hasMetaApp ? 'values' : 'checklist')}
+          />
+        );
+        break;
+      case 'secrets_saved':
+      case 'token_verified':
+        body = <AccountScreen total={total} onBound={(next) => apply(next)} />;
+        break;
+      case 'waba_resolved':
+        body = <LinkScreen total={total} onLinked={(next) => apply(next)} />;
+        break;
+      case 'app_linked':
+        body = (
+          <WebhookScreen
+            total={total}
+            value={state.verify_token ?? ''}
+            onRegistered={(next) => apply(next)}
+            onSkip={() => void later()}
+          />
+        );
+        break;
+      case 'webhook_registered':
+        body = state.number_registered ? (
+          <ProofScreen
+            total={total}
+            number={state.display_phone_number || state.phone_number_id || ''}
+            initial={state.proof}
+            onReplied={(next) => apply(next)}
+          />
+        ) : (
+          <NumberScreen total={total} onRegistered={(next) => apply(next)} />
+        );
+        break;
+      default:
+        body = (
+          <ProofScreen
+            total={total}
+            number={state.display_phone_number || state.phone_number_id || ''}
+            initial={state.proof}
+            onReplied={(next) => apply(next)}
+          />
+        );
+    }
+  }
+
+  function apply(next: OnboardingState) {
+    setState(next);
+    setScreen('auto');
+  }
+
+  return (
+    <div className="space-y-4" data-testid="connect-wizard">
+      <header className="panel panel-pad">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-xl font-semibold tracking-tight">{w.title}</h1>
+            <p className="mt-1 max-w-prose text-sm text-muted-foreground">{w.lead}</p>
+          </div>
+          {fromStart ? (
+            <Button type="button" variant="outline" className="min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[hsl(var(--ring))]" onClick={() => void later()}>
+              {w.later}
+            </Button>
+          ) : null}
+        </div>
+        <div className="mt-4">
+          <Stepper steps={stepLabels} current={current} blocked={blocked} />
+        </div>
+        {fromStart ? <p className="mt-2 text-xs text-muted-foreground">{w.laterHint}</p> : null}
+      </header>
+      <div data-testid={`connect-screen-${screen === 'auto' ? state.stage : screen}`}>{body}</div>
+    </div>
+  );
+}

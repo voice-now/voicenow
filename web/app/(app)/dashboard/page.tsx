@@ -36,6 +36,7 @@ import { PromiseQueue } from '@/components/operations/ticket-promise';
 import { TicketDrawer } from '@/components/board/ticket-drawer';
 import { SetupGuide } from '@/components/dashboard/setup-guide';
 import { InstallBusinessCard } from '@/components/dashboard/install-business-card';
+import { WhatsappStatusCard } from '@/components/integrations/whatsapp-status-card';
 import { StaffDashboard } from '@/components/dashboard/staff-dashboard';
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api';
@@ -371,6 +372,8 @@ export default function DashboardPage() {
       </div>
 
       <InstallBusinessCard />
+
+      <WhatsappStatusCard />
 
       <Dialog
         open={pauseOpen}

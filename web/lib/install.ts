@@ -24,6 +24,11 @@ export type InstallState = {
   refusal_message: string;
   disabled_message: string;
   business_slug?: string;
+  /** Non-secret first-run readiness rows for the /login banner (D1). */
+  checks?: {
+    database: boolean;
+    model: { configured: boolean; provider: string | null };
+  };
 };
 
 export type InstallClaim = {

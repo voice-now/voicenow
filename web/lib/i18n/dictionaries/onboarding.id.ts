@@ -1,4 +1,196 @@
 /** Kamus onboarding — ID adalah sumber copy; tipe di file ini yang dijaga parity-nya oleh onboarding.en.ts. */
+/** Copy for the one-paste WhatsApp wizard and the first-run banner. */
+export type OnboardingWizardDict = {
+  title: string;
+  lead: string;
+  stepOf: string;
+  steps: {
+    appCheck: string;
+    values: string;
+    waba: string;
+    link: string;
+    webhook: string;
+    number: string;
+    proof: string;
+  };
+  stateDone: string;
+  stateCurrent: string;
+  stateBlocked: string;
+  loading: string;
+  loadFailed: string;
+  retry: string;
+  later: string;
+  laterHint: string;
+  back: string;
+  intro: {
+    title: string;
+    lead: string;
+    yes: string;
+    no: string;
+    oneThing: string;
+  };
+  checklist: {
+    title: string;
+    lead: string;
+    items: {
+            title: string;
+            body: string;
+            action: string;
+            href: string;
+          }[];
+    done: string;
+  };
+  values: {
+    title: string;
+    lead: string;
+    appId: string;
+    appIdHint: string;
+    appSecret: string;
+    appSecretHint: string;
+    token: string;
+    tokenHint: string;
+    submit: string;
+    saving: string;
+    success: string;
+    invalidAppId: string;
+    invalidSecret: string;
+    invalidToken: string;
+    failed: string;
+    expiringTitle: string;
+    expiringBody: string;
+    expiringLink: string;
+    permanent: string;
+    continueAnyway: string;
+  };
+  account: {
+    title: string;
+    lead: string;
+    loading: string;
+    foundTitle: string;
+    foundVia: string;
+    paths: {
+      me_businesses: string;
+      me_assigned: string;
+      phone_match: string;
+      manual: string;
+    };
+    emptyTitle: string;
+    emptyBody: string;
+    manualLabel: string;
+    manualHint: string;
+    openManager: string;
+    phoneLabel: string;
+    phoneHint: string;
+    findWithNumber: string;
+    submit: string;
+    saving: string;
+    failed: string;
+    notOnAccount: string;
+  };
+  link: {
+    title: string;
+    lead: string;
+    submit: string;
+    saving: string;
+    success: string;
+    failed: string;
+    wrongApp: string;
+  };
+  webhook: {
+    title: string;
+    lead: string;
+    checkNow: string;
+    checking: string;
+    okTitle: string;
+    okBody: string;
+    submit: string;
+    saving: string;
+    success: string;
+    blockedTitle: string;
+    blockedBody: string;
+    emptyBody: string;
+    localBody: string;
+    notHttpsBody: string;
+    unreachableBody: string;
+    rejectedBody: string;
+    wrongAnswerBody: string;
+    cloudflaredTitle: string;
+    cloudflaredBody: string;
+    cloudflaredCommand: string;
+    tailscaleTitle: string;
+    tailscaleBody: string;
+    tailscaleCommand: string;
+    afterTitle: string;
+    afterBody: string;
+    skip: string;
+    skipHint: string;
+    verifyToken: string;
+    callbackUrl: string;
+    copy: string;
+    copied: string;
+    badge: string;
+  };
+  number: {
+    title: string;
+    lead: string;
+    pinLabel: string;
+    pinHint: string;
+    submit: string;
+    saving: string;
+    success: string;
+    failed: string;
+    invalidPin: string;
+  };
+  proof: {
+    title: string;
+    lead: string;
+    waiting: string;
+    waitingBody: string;
+    received: string;
+    receivedBody: string;
+    replied: string;
+    repliedBody: string;
+    openInbox: string;
+    openDashboard: string;
+    failed: string;
+  };
+  status: {
+    title: string;
+    connected: string;
+    notConnected: string;
+    tokenExpiring: string;
+    expiresAt: string;
+    neverExpires: string;
+    connect: string;
+    disconnect: string;
+    open: string;
+    waba: string;
+    phone: string;
+    publicUrlMissing: string;
+    disconnectConfirm: string;
+    disconnectYes: string;
+    disconnectNo: string;
+    loadFailed: string;
+    retry: string;
+  };
+  banner: {
+    title: string;
+    body: string;
+    action: string;
+    checks: {
+      database: string;
+      model: string;
+      containers: string;
+    };
+    ok: string;
+    missing: string;
+    unknown: string;
+    modelProvider: string;
+    loading: string;
+    failed: string;
+  };
+};
+
 export type OnboardingDict = {
   /** Halaman /connect — persetujuan lalu Meta Embedded Signup, satu arah. */
   connect: {
@@ -338,6 +530,7 @@ export type OnboardingDict = {
     saveError: string;
     reread: string;
   };
+  wizard: OnboardingWizardDict;
 };
 
 export const onboardingId: OnboardingDict = {
@@ -710,5 +903,216 @@ export const onboardingId: OnboardingDict = {
     checkboxLabel: 'I have read and accept the points above',
     saveError: 'Consent could not be saved. Try again — the agent is published only after consent is recorded.',
     reread: 'Reread',
+  },
+  // TODO(id): translate
+  wizard: {
+    title: 'Connect your WhatsApp number',
+    lead: 'Seven short steps. Your progress is saved after each one.',
+    stepOf: 'Step {n} of {total}',
+    steps: {
+      appCheck: 'App check',
+      values: 'Values',
+      waba: 'Account',
+      link: 'Link',
+      webhook: 'Webhook',
+      number: 'Number',
+      proof: 'Proof',
+    },
+    stateDone: 'Done',
+    stateCurrent: 'Now',
+    stateBlocked: 'Blocked',
+    loading: 'Reading the saved progress…',
+    loadFailed: 'The saved progress could not be read. Check the API, then reload this page.',
+    retry: 'Try again',
+    later: 'Later',
+    laterHint: 'Your progress stays saved. Finish any time from Integrations.',
+    back: 'Back',
+    intro: {
+      title: 'Do you already have a Meta app for WhatsApp?',
+      lead: 'The Meta app holds the App ID and the App secret, and it sends message events to this install.',
+      yes: 'Yes, I have one',
+      no: 'No, show me the steps',
+      oneThing: 'One question first',
+    },
+    checklist: {
+      title: 'Create the Meta app in four steps',
+      lead: 'Open each page in Meta, then come back here. You paste the values on the next screen.',
+      items: [
+        {
+          title: 'Create a business app',
+          body: 'Choose the Business type. The app name can be anything.',
+          action: 'Open Meta apps',
+          href: 'https://developers.facebook.com/apps/',
+        },
+        {
+          title: 'Copy the App ID and App secret',
+          body: 'In App settings, Basic. Press Show to reveal the secret.',
+          action: 'Open app settings',
+          href: 'https://developers.facebook.com/apps/',
+        },
+        {
+          title: 'Add the WhatsApp use case',
+          body: 'In Use cases, choose Connect with customers through WhatsApp. The temporary token lives there.',
+          action: 'Open use cases',
+          href: 'https://developers.facebook.com/apps/',
+        },
+        {
+          title: 'Create a System User token',
+          body: 'In Business settings, System users. Grant whatsapp_business_management and whatsapp_business_messaging.',
+          action: 'Open System users',
+          href: 'https://business.facebook.com/settings/system-users',
+        },
+      ],
+      done: 'Done, continue',
+    },
+    values: {
+      title: 'Paste the three values',
+      lead: 'The server checks them with Meta before it stores anything. The token is encrypted at rest.',
+      appId: 'App ID',
+      appIdHint: 'All digits. From App settings, Basic.',
+      appSecret: 'App secret',
+      appSecretHint: '32 characters. Press Show, then copy.',
+      token: 'Access token',
+      tokenHint: 'Starts with EAA and is about 200 characters.',
+      submit: 'Save the token',
+      saving: 'Checking with Meta…',
+      success: 'Saved. The token is encrypted and works right away.',
+      invalidAppId: 'The App ID must be all digits. Copy it from App settings, Basic, then paste it again.',
+      invalidSecret: 'The App secret must be 32 hexadecimal characters. Press Show, copy the secret, then paste it again.',
+      invalidToken: 'This is not a WhatsApp access token. A token starts with EAA and is about 200 characters.',
+      failed: 'Meta did not accept these values. Read the message below and correct that field.',
+      expiringTitle: 'The token expires in {hours} hours',
+      expiringBody: 'A temporary token works for a short test. Create a System User token in Meta Business settings for one that does not expire.',
+      expiringLink: 'Open System users',
+      permanent: 'This token does not expire.',
+      continueAnyway: 'Continue with this token',
+    },
+    account: {
+      title: 'Choose the WhatsApp Business Account',
+      lead: 'The server asked Meta which accounts this token can reach.',
+      loading: 'Asking Meta…',
+      foundTitle: 'Accounts found',
+      foundVia: 'Found through {path}.',
+      paths: {
+        me_businesses: 'your business portfolio',
+        me_assigned: 'assigned accounts',
+        phone_match: 'the phone number',
+        manual: 'manual entry',
+      },
+      emptyTitle: 'No account was found',
+      emptyBody: 'Copy the WhatsApp Business Account ID from WhatsApp Manager and paste it below.',
+      manualLabel: 'WhatsApp Business Account ID',
+      manualHint: 'All digits, from WhatsApp Manager.',
+      openManager: 'Open WhatsApp Manager',
+      phoneLabel: 'Phone Number ID',
+      phoneHint: 'The number inside the account, all digits.',
+      findWithNumber: 'Find with this number',
+      submit: 'Use this account',
+      saving: 'Checking the number…',
+      failed: 'The account could not be saved. Read the message below and correct it.',
+      notOnAccount: 'That phone number is not part of this account. Compare both ids in WhatsApp Manager, then choose again.',
+    },
+    link: {
+      title: 'Link the app to the account',
+      lead: 'Meta only sends events to an app it lists under this account. One call, safe to repeat.',
+      submit: 'Link the app',
+      saving: 'Linking…',
+      success: 'Meta lists this app under the account.',
+      failed: 'Meta did not list this app. Read the message below and try again.',
+      wrongApp: 'Another app is subscribed to this account. Save the App ID that owns this token, then link again.',
+    },
+    webhook: {
+      title: 'Register the webhook',
+      lead: 'Meta calls this install at one address. The server checks that the address answers before it registers anything.',
+      checkNow: 'Check again',
+      checking: 'Checking the address…',
+      okTitle: 'The address answers',
+      okBody: 'Meta can reach {url}. Registration can run.',
+      submit: 'Register the webhook',
+      saving: 'Registering…',
+      success: 'Meta has the callback URL and the messages field.',
+      blockedTitle: 'This install has no public address yet',
+      blockedBody: 'Meta cannot reach a localhost address, so the webhook stays unregistered. Open a public tunnel, set PUBLIC_BASE_URL, then press Check again.',
+      emptyBody: 'PUBLIC_BASE_URL is empty. Set it to the https address of a tunnel, then press Check again.',
+      localBody: 'PUBLIC_BASE_URL points at this machine, which Meta cannot reach. Point it at a tunnel address, then press Check again.',
+      notHttpsBody: 'PUBLIC_BASE_URL must be an https address. A tunnel gives exactly that.',
+      unreachableBody: 'The address did not answer. Check the tunnel is running, then press Check again.',
+      rejectedBody: 'The address answered but rejected the handshake token. Check the install runs the same verify token, then press again.',
+      wrongAnswerBody: 'The address answered with a different challenge. Check the dashboard proxy reaches the API, then press again.',
+      cloudflaredTitle: 'cloudflared quick tunnel',
+      cloudflaredBody: 'Run this on the host, copy the https address it prints, then set PUBLIC_BASE_URL to it.',
+      cloudflaredCommand: 'cloudflared tunnel --url http://localhost:3001',
+      tailscaleTitle: 'tailscale funnel',
+      tailscaleBody: 'Run this on the host, then use the https address Tailscale prints.',
+      tailscaleCommand: 'tailscale funnel 3001',
+      afterTitle: 'Then set the value and recreate the stack',
+      afterBody: 'docker compose up -d reads the new value. docker compose restart keeps the old one.',
+      skip: 'Skip for now',
+      skipHint: 'A badge stays until the address is set. Nothing else is lost.',
+      verifyToken: 'Verify token for Meta',
+      callbackUrl: 'Callback URL',
+      copy: 'Copy',
+      copied: 'Copied',
+      badge: 'Cannot receive messages yet',
+    },
+    number: {
+      title: 'Register the number',
+      lead: 'A number is registered on the Cloud API once. Choose a six-digit PIN now; it is never stored or logged.',
+      pinLabel: 'Six-digit PIN',
+      pinHint: 'Six digits. Write it down; this page does not save it.',
+      submit: 'Register the number',
+      saving: 'Registering…',
+      success: 'Meta registered the number. Send one message from your phone to prove it.',
+      failed: 'Meta did not register the number. Read the message below and try again.',
+      invalidPin: 'The PIN must be six digits. Enter the six digits you chose, then try again.',
+    },
+    proof: {
+      title: 'Send one message to the number',
+      lead: 'From your own phone, send any message to {number}. This page checks the inbox every few seconds.',
+      waiting: 'Waiting for the message',
+      waitingBody: 'No message has arrived yet. Check the number and send again.',
+      received: 'Message received',
+      receivedBody: 'The message reached this install. The agent is replying.',
+      replied: 'The agent replied',
+      repliedBody: 'Setup is done. The status card now shows Connected.',
+      openInbox: 'Open the inbox',
+      openDashboard: 'Open the dashboard',
+      failed: 'The inbox could not be read. Check the API, then reload this page.',
+    },
+    status: {
+      title: 'WhatsApp channel',
+      connected: 'Connected',
+      notConnected: 'Not connected',
+      tokenExpiring: 'Token expires in {hours} hours',
+      expiresAt: 'Expires {date}',
+      neverExpires: 'This token does not expire',
+      connect: 'Connect again',
+      disconnect: 'Disconnect',
+      open: 'Open the wizard',
+      waba: 'Account {id}',
+      phone: 'Number {id}',
+      publicUrlMissing: 'Cannot receive messages yet',
+      disconnectConfirm: 'Disconnect this number? Messages stop until you connect again.',
+      disconnectYes: 'Disconnect',
+      disconnectNo: 'Keep it',
+      loadFailed: 'The channel status could not be read.',
+      retry: 'Try again',
+    },
+    banner: {
+      title: 'This install is ready for its owner',
+      body: 'Create the owner account to finish setup. The three checks below come from this install.',
+      action: 'Create the owner account',
+      checks: {
+        database: 'Database',
+        model: 'Local model',
+        containers: 'Containers',
+      },
+      ok: 'Ready',
+      missing: 'Not configured',
+      unknown: 'Unreachable',
+      modelProvider: 'via {provider}',
+      loading: 'Checking this install…',
+      failed: 'The install check could not be read. Reload the page, or sign in below if you already have an account.',
+    },
   },
 };

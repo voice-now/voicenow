@@ -27,9 +27,9 @@ from src import (
     meta_voice,
     meta_webhook_tokens,
 )
+from src.meta_onboarding import service as onboarding
 from src.channels import gate
 from src.channels.registry import channel_catalog
-from src.channels.whatsapp_meta import ADAPTER as whatsapp_adapter
 from src.providers.registry import get_registry
 from src.tenant_staff_access import resolve_staff_access
 
@@ -118,8 +118,62 @@ def _webhook_url(request: Request) -> str:
     return f"{_public_base_url(request)}/api/meta/webhook"
 
 
-def _webhook_env_ready() -> bool:
-    return bool(_verify_token().strip() and os.environ.get("META_APP_SECRET", "").strip())
+def _app_secret_configured(tenant_id: str | None = None) -> bool:
+    """True when the signature key exists: env first, then the wizard's stored copy.
+
+    `META_APP_SECRET` keeps precedence so an existing install behaves exactly
+    as before. Without it, the value the wizard saved is decrypted, which is
+    what makes it usable without recreating the container (D8).
+    """
+    if os.environ.get("META_APP_SECRET", "").strip():
+        return True
+    if not tenant_id:
+        return False
+    try:
+        return bool(onboarding.app_secret_for_tenant(tenant_id))
+    except Exception:  # noqa: BLE001 - an unreadable store must not accept events
+        return False
+
+
+def _webhook_env_ready(tenant_id: str | None = None) -> bool:
+    return bool(_verify_token().strip() and _app_secret_configured(tenant_id))
+
+
+def _webhook_secret(tenant_id: str | None) -> str:
+    env_secret = os.environ.get("META_APP_SECRET", "").strip()
+    if env_secret:
+        return env_secret
+    if not tenant_id:
+        return ""
+    try:
+        return onboarding.app_secret_for_tenant(tenant_id) or ""
+    except Exception:  # noqa: BLE001 - fail closed
+        return ""
+
+
+def _webhook_tenant(payload: dict[str, Any]) -> str | None:
+    """Resolve the business from the delivery's own phone_number_id.
+
+    The payload is read before the signature check only to pick the key the
+    signature must be checked with. Nothing in it is acted on until the HMAC
+    matches, and an unknown number simply leaves the env-only path in place.
+    """
+    entries = payload.get("entry") if isinstance(payload, dict) else None
+    for entry in entries if isinstance(entries, list) else []:
+        changes = entry.get("changes") if isinstance(entry, dict) else None
+        for change in changes if isinstance(changes, list) else []:
+            value = change.get("value") if isinstance(change, dict) else None
+            metadata = value.get("metadata") if isinstance(value, dict) else None
+            phone = str((metadata or {}).get("phone_number_id") or "").strip()
+            if not phone:
+                continue
+            try:
+                tenant = meta_channel.tenant_for_phone_number_id(phone)
+            except HTTPException:
+                tenant = None
+            if tenant:
+                return tenant
+    return None
 
 
 def _webhook_token_payload(request: Request, entry: dict[str, Any], *, rotated: bool) -> JSONResponse:
@@ -219,7 +273,7 @@ async def byo_save(request: Request) -> dict[str, Any]:
         **status,
         "saved": True,
         "webhook_url": _webhook_url(request),
-        "webhook_ready": _webhook_env_ready(),
+        "webhook_ready": _webhook_env_ready(actor.tenant_id),
         "verify_token_check": _verify_token_check(provided),
     }
 
@@ -252,7 +306,7 @@ def byo_verify(request: Request) -> dict[str, Any]:
         if not verified:
             detail = "Meta Graph API returned no phone profile"
 
-    webhook_ready = _webhook_env_ready()
+    webhook_ready = _webhook_env_ready(actor.tenant_id)
     stored_verify = metadata.get("verify_token")
     server_verify = _verify_token().strip()
     verify_token_match = bool(
@@ -307,7 +361,7 @@ def _webhook_setup(request: Request, tenant_id: str, *, provision: bool) -> dict
     )
     tenant_token = entry["token"] if entry else None
     env_token = _verify_token().strip()
-    app_secret_configured = bool(os.environ.get("META_APP_SECRET", "").strip())
+    app_secret_configured = _app_secret_configured(tenant_id)
     return {
         "callback_url": _webhook_url(request),
         "verify_token": tenant_token,
@@ -402,11 +456,13 @@ async def webhook(request: Request):
     """Terima notifikasi Meta setelah verifikasi HMAC atas **raw body**.
 
     Fail-closed: secret kosong, tanda tangan hilang/salah, atau body kebesaran →
-    403/413 sebelum satu byte pun diparse.
+    403/413. The body is parsed once to resolve which business the delivery
+    belongs to, because that business may hold the App secret saved by the
+    wizard (D8). The HMAC is checked against that key before the adapter or the
+    runtime sees anything, so an unsigned delivery is still rejected.
     """
-    secret = os.environ.get("META_APP_SECRET", "")
     signature = request.headers.get("X-Hub-Signature-256", "")
-    if not secret or len(signature) != 71:
+    if len(signature) != 71 or not signature.startswith("sha256="):
         raise HTTPException(403, "invalid signature")
     body = bytearray()
     async for part in request.stream():
@@ -414,18 +470,19 @@ async def webhook(request: Request):
         if len(body) > MAX_WEBHOOK_BYTES:
             raise HTTPException(413, "callback too large")
     raw = bytes(body)
-    expected = "sha256=" + hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(signature.encode(), expected.encode()):
-        raise HTTPException(403, "invalid signature")
-    # Adapter memakai jalur verifikasi yang sama; keduanya harus setuju.
-    if not whatsapp_adapter.verify_signature(request.headers, raw):
-        raise HTTPException(403, "invalid signature")
     try:
         data = json.loads(raw)
     except ValueError as exc:
         raise HTTPException(400, "invalid callback") from exc
     if not isinstance(data, dict) or not isinstance(data.get("entry"), list):
         raise HTTPException(400, "invalid callback")
+    tenant = _webhook_tenant(data)
+    secret = _webhook_secret(tenant)
+    if not secret:
+        raise HTTPException(403, "invalid signature")
+    expected = "sha256=" + hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(signature.encode(), expected.encode()):
+        raise HTTPException(403, "invalid signature")
     return await meta_events.ingest_async(data)
 
 
