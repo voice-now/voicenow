@@ -1,6 +1,6 @@
 """Ingest constants and shared helpers (hash, HTML strip, embed client).
 
-Part of ``src/storage/rag_ingest.py``; see ``src/_route_parts.py``.
+Part of ``src/storage/rag_ingest.py``; see ``src/_source_parts.py``.
 """
 from __future__ import annotations
 

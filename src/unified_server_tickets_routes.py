@@ -10,7 +10,7 @@ kirim WA Web selesai (bukan bukti diterima handset); `unknown` tidak pernah
 di-resend otomatis.
 
 Split layout (``src/routes/tickets/``), loaded in this order by
-``src/_route_parts.py``:
+``src/_source_parts.py``:
 
   common    tenant/locale helpers, ops events, staff proxy seams
   schemas   request bodies
@@ -26,7 +26,7 @@ every monkeypatched name on this path keep working unchanged.
 
 from __future__ import annotations
 
-from src._route_parts import load_parts
+from src._source_parts import load_parts
 
 load_parts(
     globals(),

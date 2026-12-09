@@ -1,6 +1,6 @@
 """``normalize_for_tts`` and the ``tts_markup_allowed`` policy switch.
 
-Part of ``src/prompts/tts.py``; see ``src/_route_parts.py``.
+Part of ``src/prompts/tts.py``; see ``src/_source_parts.py``.
 """
 from __future__ import annotations
 

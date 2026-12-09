@@ -1,6 +1,6 @@
 """The ordered section registry for the section-based system prompt.
 
-Part of ``src/prompts/compose.py``; see ``src/_route_parts.py`` for why the parts
+Part of ``src/prompts/compose.py``; see ``src/_source_parts.py`` for why the parts
 are executed into the facade's namespace instead of being imported.
 """
 from __future__ import annotations

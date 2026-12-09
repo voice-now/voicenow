@@ -3,7 +3,7 @@
 Migrated from src/prompts.py in Task 2. Same behavior, new home.
 
 Split layout (``src/prompts/parts/tts/``), loaded in this order by
-``src/_route_parts.py``:
+``src/_source_parts.py``:
 
   numbers    number/price/magnitude → spoken words (Indonesian and English)
   time       clock, date and opening-hours → spoken Indonesian
@@ -19,7 +19,7 @@ submodules, so ``from src.prompts.tts import ...``, ``dir()`` and the
 
 from __future__ import annotations
 
-from src._route_parts import load_parts
+from src._source_parts import load_parts
 
 load_parts(
     globals(),

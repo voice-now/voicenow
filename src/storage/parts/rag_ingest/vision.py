@@ -1,6 +1,6 @@
 """NR-13: read PDF pages without text through a vision model.
 
-Part of ``src/storage/rag_ingest.py``; see ``src/_route_parts.py``.
+Part of ``src/storage/rag_ingest.py``; see ``src/_source_parts.py``.
 """
 from __future__ import annotations
 

@@ -1,6 +1,6 @@
 """Tenant PERSONA resolution: vertical profile, template, goal, exemplars.
 
-Part of ``src/prompts/compose.py``; see ``src/_route_parts.py``.
+Part of ``src/prompts/compose.py``; see ``src/_source_parts.py``.
 """
 from __future__ import annotations
 

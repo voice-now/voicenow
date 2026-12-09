@@ -1,6 +1,6 @@
 """Render a KB section by name (offerings/policies/FAQ/legal/payment).
 
-Part of ``src/prompts/knowledge.py``; see ``src/_route_parts.py``.
+Part of ``src/prompts/knowledge.py``; see ``src/_source_parts.py``.
 """
 from __future__ import annotations
 

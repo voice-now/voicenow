@@ -1,6 +1,6 @@
 """Agent routes — tenant resolution, PostgREST access and payload helpers.
 
-Part of the module above; see src/_route_parts.py.
+Part of the module above; see src/_source_parts.py.
 """
 from __future__ import annotations
 

@@ -6,7 +6,7 @@ disisipkan ke teks hanya bila ada, jadi villa, restoran, atau klinik
 semuanya lewat schema yang sama tanpa key kamar-spesifik.
 
 Split layout (``src/prompts/parts/knowledge/``), loaded in this order by
-``src/_route_parts.py``:
+``src/_source_parts.py``:
 
   store      path resolution, draft scope, schema validation, ``load_yaml``
   sections   ``render_section`` and the offerings/policies/FAQ/legal/payment text
@@ -20,7 +20,7 @@ submodules, so ``from src.prompts.knowledge import ...``, ``dir()`` and the
 
 from __future__ import annotations
 
-from src._route_parts import load_parts
+from src._source_parts import load_parts
 
 load_parts(
     globals(),

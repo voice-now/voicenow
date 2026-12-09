@@ -1,6 +1,6 @@
 """``extract_text`` / ``extract_text_from_url`` and the SSRF-safe fetch.
 
-Part of ``src/storage/rag_ingest.py``; see ``src/_route_parts.py``.
+Part of ``src/storage/rag_ingest.py``; see ``src/_source_parts.py``.
 """
 from __future__ import annotations
 

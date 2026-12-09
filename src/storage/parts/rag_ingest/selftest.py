@@ -1,6 +1,6 @@
 """Module selftest and CLI: ``python -m src.storage.rag_ingest --selftest``.
 
-Part of ``src/storage/rag_ingest.py``; see ``src/_route_parts.py``.
+Part of ``src/storage/rag_ingest.py``; see ``src/_source_parts.py``.
 """
 from __future__ import annotations
 

@@ -1,6 +1,6 @@
 """Deterministic pause markup before the important part of a sentence.
 
-Part of ``src/prompts/tts.py``; see ``src/_route_parts.py``.
+Part of ``src/prompts/tts.py``; see ``src/_source_parts.py``.
 """
 from __future__ import annotations
 

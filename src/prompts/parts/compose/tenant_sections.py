@@ -1,6 +1,6 @@
 """Tenant ``## SECTION`` renderers and ``build_tenant_system_prompt``.
 
-Part of ``src/prompts/compose.py``; see ``src/_route_parts.py``.
+Part of ``src/prompts/compose.py``; see ``src/_source_parts.py``.
 """
 from __future__ import annotations
 

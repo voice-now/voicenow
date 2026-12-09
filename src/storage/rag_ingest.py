@@ -7,7 +7,7 @@ delete cascade, backfill.
 Ponytail: reuse city, stdlib-first, no vector DB separate, no embed on voice path.
 
 Split layout (``src/storage/parts/rag_ingest/``), loaded in this order by
-``src/_route_parts.py``:
+``src/_source_parts.py``:
 
   config     ingest constants and the hash/strip/embed-client helpers
   vision     NR-13: PDF pages without text read through a vision model
@@ -24,7 +24,7 @@ monkeypatched name on this path keep working unchanged.
 
 from __future__ import annotations
 
-from src._route_parts import load_parts
+from src._source_parts import load_parts
 
 load_parts(
     globals(),

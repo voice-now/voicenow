@@ -11,7 +11,7 @@ section ordering, name selection, renderer table, demo content, standard
 section rendering and token substitution.
 
 Split layout (``src/prompts/parts/compose/``), loaded in this order by
-``src/_route_parts.py``:
+``src/_source_parts.py``:
 
   registry         the ordered section tables and ``selected_section_names``
   system           ``_Options``, section order/selection and ``build_system_prompt``
@@ -25,7 +25,7 @@ monkeypatched name on this path keep working unchanged.
 
 from __future__ import annotations
 
-from src._route_parts import load_parts
+from src._source_parts import load_parts
 
 load_parts(
     globals(),

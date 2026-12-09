@@ -21,7 +21,7 @@ Kontrak:
   POST   /api/automations/{id}/dry-run    uji interaktif tanpa kirim apa pun
 
 Split layout (``src/routes/flow/``), loaded in this order by
-``src/_route_parts.py``:
+``src/_source_parts.py``:
 
   common       transport, tenant context, automation-webhook settings
   views        flow/automation views and the shared checks
@@ -36,7 +36,7 @@ monkeypatched name on this path keep working unchanged.
 
 from __future__ import annotations
 
-from src._route_parts import load_parts
+from src._source_parts import load_parts
 
 load_parts(
     globals(),

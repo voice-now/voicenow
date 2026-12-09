@@ -16,7 +16,7 @@ dependency repo (pola marketing_api). Pipeline TIDAK PERNAH membaca draft:
 PATCH hanya menyentuh kolom agent_config_draft / workflow_config.
 
 Split layout (``src/routes/agent/``), one file per resource, loaded in this
-order by ``src/_route_parts.py``:
+order by ``src/_source_parts.py``:
 
   shared    tenant resolution, PostgREST access, payload/readiness helpers
   schemas   request models (draft, publish gate, settings)
@@ -37,7 +37,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from src._route_parts import load_parts
+from src._source_parts import load_parts
 
 
 # ---------- integrations & settings (INT-08) -----------------------------------

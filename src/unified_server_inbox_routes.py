@@ -10,7 +10,7 @@ Semua query diskalakan per tenant dan setiap balasan staf melewati
 :func:`src.inbox_wa.send_staff_reply` (adapter WhatsApp resmi + jendela 24 jam).
 
 Split layout (``src/routes/inbox/``), loaded in this order by
-``src/_route_parts.py``:
+``src/_source_parts.py``:
 
   common         identity/scope seams, channel + readiness guards
   consent        /consent, /consent/revoke, /consent/revocation-state
@@ -25,7 +25,7 @@ monkeypatched name on this path keep working unchanged.
 
 from __future__ import annotations
 
-from src._route_parts import load_parts
+from src._source_parts import load_parts
 
 load_parts(
     globals(),

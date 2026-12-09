@@ -1,6 +1,6 @@
 """System-prompt build: options, section order, selection and rendering.
 
-Part of ``src/prompts/compose.py``; see ``src/_route_parts.py``.
+Part of ``src/prompts/compose.py``; see ``src/_source_parts.py``.
 """
 from __future__ import annotations
 
