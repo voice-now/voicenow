@@ -10,6 +10,7 @@ Facade menyimpan re-export alias (compat pemanggil lama).
 from __future__ import annotations
 
 import os
+import sqlite3
 from datetime import datetime, timezone
 from typing import Any
 
@@ -289,3 +290,23 @@ def analytics_summary(tenant_id: str, days: int = 7) -> dict:
         "dialihkan": int(dialihkan or 0),
         "per_hari": per_hari,
     }
+
+
+def entry_context_summary(tenant_id: str = "default") -> list[dict]:
+    """FUN-02: hitungan panggilan per titik masuk demo (dashboard chips).
+
+    NULL entry_context (jalur non-demo / demo tanpa konteks) = 'lainnya'."""
+    from .migrate import init_db
+
+    init_db()
+    conn = _dbc._connect()
+    conn.row_factory = sqlite3.Row
+    try:
+        rows = conn.execute(
+            "SELECT COALESCE(entry_context, 'lainnya') AS entry, COUNT(*) AS n "
+            "FROM calls WHERE tenant_id = ? GROUP BY entry ORDER BY n DESC",
+            (tenant_id,),
+        ).fetchall()
+        return [{"entry": r["entry"], "count": int(r["n"])} for r in rows]
+    finally:
+        conn.close()
