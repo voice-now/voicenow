@@ -492,6 +492,100 @@ async def _finish(registry: ProviderRegistry, reply: AgentReply, profile: Tenant
 
 
 # ---------------------------------------------------------------------------
+# Turn stages — one responsibility each; ``reply`` only orders them
+# ---------------------------------------------------------------------------
+
+
+def _inbound_message(tenant_id: str, event: ChannelInboundEvent) -> tuple[str, MediaRef | None] | AgentReply:
+    """Guard and normalise the inbound event: its text and audio reference.
+
+    Rejections stay typed and happen before the tenant profile is read, exactly
+    as they did when this logic sat at the top of :func:`reply`.
+    """
+    if event.tenant_id != tenant_id or event.kind != "message":
+        return AgentReply(False, reason="chat_input_invalid", detail="event is not a message for this tenant")
+    text = (event.text or "").strip()
+    audio_ref = next((m for m in event.media if m.kind == "audio"), None)
+    if not text and audio_ref is None:
+        return AgentReply(False, reason="empty_message", detail="no text or voice note")
+    return text, audio_ref
+
+
+async def _tenant_profile(tenant_id: str, loader: ProfileLoader | None) -> TenantProfile | AgentReply:
+    """Tenant profile from the (injectable) loader; unreadable becomes a typed failure."""
+    try:
+        return await asyncio.to_thread(loader or load_profile, tenant_id)
+    except Exception as exc:
+        log.warning("tenant profile unavailable (%s)", type(exc).__name__)
+        return AgentReply(False, reason="profile_unavailable", detail=type(exc).__name__)
+
+
+async def _booking_offer(
+    hook: BookingHook | None, tenant_id: str, conversation: str, event: ChannelInboundEvent, text: str
+) -> AgentReply | None:
+    """Existing reservation/booking offer for a transcript; failures stay soft.
+
+    Text messages already went through ``booking_reply`` in ``meta_runtime``;
+    a transcript has not, so only the voice-note path calls this.
+    """
+    try:
+        return await asyncio.to_thread(
+            hook or booking_lookup, tenant_id, conversation, dataclasses.replace(event, text=text)
+        )
+    except Exception as exc:
+        log.warning("booking lookup unavailable (%s)", type(exc).__name__)
+        return None
+
+
+async def _conversation_turns(
+    tenant_id: str, event: ChannelInboundEvent, text: str, conversation: str, reader: HistoryReader | None
+) -> tuple[list[dict[str, str]], list[dict[str, str]], str]:
+    """Model turns, the staff-epoch turns and the ticket key for this conversation."""
+    rows, generation = await asyncio.to_thread(reader or read_history, tenant_id, conversation)
+    turns = history_turns(rows, text, exclude_event_id=event.event_id)
+    epoch = history_turns(rows, text, exclude_event_id=event.event_id, epoch_only=True)
+    return turns, epoch, chat_call_id(tenant_id, conversation, generation)
+
+
+def _turn_tool(
+    tenant_id: str, call_id: str, profile: TenantProfile, executor: ToolExecutor | None, text: str
+) -> Callable[[str, Mapping[str, Any] | None], Awaitable[dict[str, Any]]]:
+    """Tool runner bound to this turn's server context and request text."""
+
+    async def tool(name: str, args: Mapping[str, Any] | None) -> dict[str, Any]:
+        return await run_tool(
+            name, args, tenant_id=tenant_id, call_id=call_id, vertical=profile.vertical,
+            executor=executor or execute_tool, request_text=text,
+        )
+
+    return tool
+
+
+async def _model_answer(
+    registry: ProviderRegistry, profile: TenantProfile, turns: list[dict[str, str]], tool: Callable[..., Awaitable[dict]]
+) -> tuple[str, list[str]] | AgentReply:
+    """Model answer plus the write tools it used; provider failures stay typed."""
+    try:
+        llm = registry.resolve("llm")
+    except ProviderNotConfigured as exc:
+        return AgentReply(False, reason="provider_not_configured", detail=str(exc)[:200])
+    try:
+        answer, wrote = await _complete(llm, system_prompt(profile), turns, tool)
+    except ProviderError as exc:
+        log.warning("chat completion failed (%s)", type(exc).__name__)
+        return AgentReply(False, reason="provider_error", detail=type(exc).__name__)
+    if not answer:
+        return AgentReply(False, reason="empty_reply", detail="provider produced no text")
+    return answer, wrote
+
+
+def _model_answer_reply(answer: str, wrote: list[str]) -> VoiceAgentReply:
+    """A recorded request is a staff decision; chat ownership moves after the reply is sent."""
+    handoff = "escalated" if "escalate" in wrote else "needs_staff_decision" if wrote else None
+    return VoiceAgentReply(True, text=answer[:MAX_REPLY_CHARS], handoff_reason=handoff)
+
+
+# ---------------------------------------------------------------------------
 # Entry point
 # ---------------------------------------------------------------------------
 
@@ -508,72 +602,35 @@ async def reply(
     booking: BookingHook | None = None,
 ) -> AgentReply:
     """Agent reply for one WhatsApp message/voice note. Typed failures never raise."""
-    if event.tenant_id != tenant_id or event.kind != "message":
-        return AgentReply(False, reason="chat_input_invalid", detail="event is not a message for this tenant")
+    inbound = _inbound_message(tenant_id, event)
+    if isinstance(inbound, AgentReply):
+        return inbound
+    text, audio_ref = inbound
     registry = registry or get_registry()
-    text = (event.text or "").strip()
-    audio_ref = next((m for m in event.media if m.kind == "audio"), None)
-    if not text and audio_ref is None:
-        return AgentReply(False, reason="empty_message", detail="no text or voice note")
-    try:
-        profile = await asyncio.to_thread(profile_loader or load_profile, tenant_id)
-    except Exception as exc:
-        log.warning("tenant profile unavailable (%s)", type(exc).__name__)
-        return AgentReply(False, reason="profile_unavailable", detail=type(exc).__name__)
+    profile = await _tenant_profile(tenant_id, profile_loader)
+    if isinstance(profile, AgentReply):
+        return profile
+    from src.meta_runtime import conversation_for
 
+    conversation = conversation_for(event.sender, channel=event.channel)
     voice_in = not text
     if voice_in:
         heard = await _transcribe(registry, tenant_id, audio_ref, profile, media_fetcher or fetch_media)  # type: ignore[arg-type]
         if isinstance(heard, AgentReply):
             return heard
         text = heard
-
-    from src.meta_runtime import conversation_for
-
-    conversation = conversation_for(event.sender, channel=event.channel)
-    if voice_in:
-        # Text messages already went through booking_reply in meta_runtime; a transcript has not.
-        try:
-            booked = await asyncio.to_thread(
-                booking or booking_lookup, tenant_id, conversation, dataclasses.replace(event, text=text)
-            )
-        except Exception as exc:
-            log.warning("booking lookup unavailable (%s)", type(exc).__name__)
-            booked = None
+        booked = await _booking_offer(booking, tenant_id, conversation, event, text)
         if booked is not None:
             return await _finish(registry, booked, profile, voice_in)
-
-    rows, generation = await asyncio.to_thread(history_reader or read_history, tenant_id, conversation)
-    turns = history_turns(rows, text, exclude_event_id=event.event_id)
-    epoch = history_turns(rows, text, exclude_event_id=event.event_id, epoch_only=True)
-    call_id = chat_call_id(tenant_id, conversation, generation)
-
-    async def tool(name: str, args: Mapping[str, Any] | None) -> dict[str, Any]:
-        return await run_tool(
-            name, args, tenant_id=tenant_id, call_id=call_id, vertical=profile.vertical,
-            executor=tool_executor or execute_tool, request_text=text,
-        )
-
+    turns, epoch, call_id = await _conversation_turns(tenant_id, event, text, conversation, history_reader)
+    tool = _turn_tool(tenant_id, call_id, profile, tool_executor, text)
     flow_reply = await _apply_flow(_flow_step(profile, epoch), profile, tool)
     if flow_reply is not None:
         return await _finish(registry, flow_reply, profile, voice_in)
-
-    try:
-        llm = registry.resolve("llm")
-    except ProviderNotConfigured as exc:
-        return AgentReply(False, reason="provider_not_configured", detail=str(exc)[:200])
-    try:
-        answer, wrote = await _complete(llm, system_prompt(profile), turns, tool)
-    except ProviderError as exc:
-        log.warning("chat completion failed (%s)", type(exc).__name__)
-        return AgentReply(False, reason="provider_error", detail=type(exc).__name__)
-    if not answer:
-        return AgentReply(False, reason="empty_reply", detail="provider produced no text")
-    # A recorded request is a staff decision; chat ownership moves after the reply is sent.
-    handoff = "escalated" if "escalate" in wrote else "needs_staff_decision" if wrote else None
-    return await _finish(
-        registry, VoiceAgentReply(True, text=answer[:MAX_REPLY_CHARS], handoff_reason=handoff), profile, voice_in
-    )
+    answered = await _model_answer(registry, profile, turns, tool)
+    if isinstance(answered, AgentReply):
+        return answered
+    return await _finish(registry, _model_answer_reply(*answered), profile, voice_in)
 
 
 __all__ = [
