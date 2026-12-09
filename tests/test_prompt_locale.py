@@ -281,6 +281,34 @@ def test_flow_renderer_defaults_english_and_id_locale_keeps_indonesian():
     assert "You are" in sections_en[0] and "Anda" in sections_id[0]
 
 
+# ------------------------------------------------------ capture policy ---
+
+def test_capture_status_instructions_follow_locale():
+    from src import speech_policy as SP
+
+    en = SP.capture_instruction(SP.SAVED, "voice", {"nama": "Sari"})
+    id_ = SP.capture_instruction(SP.SAVED, "voice", {"nama": "Sari"}, locale="id")
+    assert en.startswith("Recorded (nama Sari)")
+    assert id_.startswith("Tercatat (nama Sari)")
+    assert "konfirmasi tim" not in en
+    assert "confirmation" in SP.capture_instruction(SP.SAVED, "text")
+    assert "konfirmasi tim" in id_
+
+    correction_en = SP.capture_instruction(SP.SAVED, "voice", phase="correction")
+    correction_id = SP.capture_instruction(
+        SP.SAVED, "voice", phase="correction", locale="id")
+    assert correction_en.startswith("Correction/follow-up details saved")
+    assert correction_id.startswith("Koreksi/detail susulan tersimpan")
+
+    for status in (SP.NOT_SAVED, SP.STAFF_FINAL, SP.UNCERTAIN, SP.ESCALATED):
+        for channel in ("voice", "text"):
+            english = SP.capture_instruction(status, channel)
+            indonesian = SP.capture_instruction(status, channel, locale="id")
+            assert english != indonesian
+            assert _id_hits(english) == 0, (status, channel, english)
+            assert _id_hits(indonesian) > 0, (status, channel, indonesian)
+
+
 # ------------------------------------------------------------------ phrases ---
 
 def test_phrases_default_english_and_id_opt_in():
