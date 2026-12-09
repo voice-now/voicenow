@@ -58,13 +58,15 @@ ALLOWED: dict[str, tuple[tuple[str, str], ...]] = {
     "src/unified_server_agent_routes.py": (("\"quota\"", "owner notification preference key"),),
     # Template gallery badge consumed by the shipped dashboard; removing it needs
     # a coordinated web release (web/lib/elevenagents-api.ts declares the field).
-    "src/contracts/d24.py": (
+    "src/contracts/d24/templates.py": (
+        ("recommended_plan", "dashboard template badge (web contract)"),
+        ("recommended_plan: str", "dashboard template badge (web contract)"),
+    ),
+    "src/contracts/d24/channel.py": (
         (
             "ai_paused_quota",
             "legacy persisted handoff reason, still accepted on read for one release",
         ),
-        ("recommended_plan", "dashboard template badge (web contract)"),
-        ("recommended_plan: str", "dashboard template badge (web contract)"),
     ),
 }
 
