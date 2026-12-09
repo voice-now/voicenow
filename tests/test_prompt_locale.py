@@ -214,6 +214,64 @@ def test_greeting_defaults_english(monkeypatch):
         "Villa Demo", "Rina", "profesional", locale="id"))
 
 
+def test_greeting_follows_the_tenant_language(monkeypatch):
+    monkeypatch.setenv("AGENT_TZ", "Asia/Makassar")
+
+    # No language configured -> English.
+    en = TP.build_tenant_greeting({}, "Villa Demo", "Rina")
+    assert en.startswith("Hello, good")
+    assert "this is Rina from Vila Demo" in en
+
+    # Tenant configured Indonesian -> Indonesian greeting.
+    id_ = TP.build_tenant_greeting({"language": "id"}, "Villa Demo", "Rina")
+    assert id_.startswith("Halo, selamat")
+    assert "dengan Rina dari Vila Demo" in id_
+
+    # "auto" and unknown values fall back to English; an explicit locale wins.
+    assert TP.build_tenant_greeting({"language": "auto"}, "Villa Demo", "Rina").startswith("Hello")
+    assert TP.build_tenant_greeting({"language": "fr"}, "Villa Demo", "Rina").startswith("Hello")
+    assert TP.build_tenant_greeting(
+        {"language": "id"}, "Villa Demo", "Rina", locale="en").startswith("Hello")
+
+    # Variant sets used by the greeting cache follow the same rule.
+    assert all(v.startswith("Hello") for v in TP.greeting_variants_for_tenant({}))
+    assert all(v.startswith("Halo") for v in TP.greeting_variants_for_tenant({"language": "id"}))
+
+    # A stored greeting is owner content: verbatim in both languages.
+    assert TP.build_tenant_greeting(
+        {"greeting": "Halo! Terima kasih."}, "Villa Demo", locale="en"
+    ) == "Halo! Terima kasih."
+
+    # TenantProfile.language exposes the same agent_config source.
+    from src.orchestrator.whatsapp import TenantProfile
+
+    profile = TenantProfile(tenant_id="tenant-1", agent_config={"language": "id"})
+    assert profile.language == "id"
+    assert TP.build_tenant_greeting(
+        dict(profile.agent_config), "Villa Demo", "Rina").startswith("Halo, selamat")
+
+
+def test_kb_identity_greeting_follows_the_kb_language(monkeypatch):
+    monkeypatch.setenv("AGENT_TZ", "Asia/Makassar")
+    from src.prompts import knowledge
+
+    def kb(language: str | None) -> dict:
+        identity = {"name": "Villa Demo", "agent_name": "Rina"}
+        if language is not None:
+            identity["language"] = language
+        return {"identity": identity, "offerings": [], "policies": {}, "faq": []}
+
+    with knowledge.draft_scope(kb(None)):
+        assert TP.greeting_from_kb_identity().startswith("Hello, good")
+        assert TP.greeting_from_kb_identity(locale="id").startswith("Halo, selamat")
+        assert all(v.startswith("Hello") for v in TP.greeting_variants_from_kb_identity())
+
+    with knowledge.draft_scope(kb("id")):
+        assert TP.greeting_from_kb_identity().startswith("Halo, selamat")
+        assert TP.greeting_from_kb_identity(locale="en").startswith("Hello")
+        assert all(v.startswith("Halo") for v in TP.greeting_variants_from_kb_identity())
+
+
 # ------------------------------------------------- vertical persona + goal ---
 
 def test_vertical_persona_and_call_goal_follow_locale(monkeypatch):

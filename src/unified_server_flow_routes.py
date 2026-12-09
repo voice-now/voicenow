@@ -599,7 +599,10 @@ def test_flow(request: Request, body: FlowTest) -> dict[str, Any]:
     payload = outcome.as_dict()
     payload.update({
         "greeting": flow_trace.greeting_for(
-            flow, {"name": row.get("name"), "greeting": agent.get("greeting")}, persona
+            flow,
+            {"name": row.get("name"), "greeting": agent.get("greeting"),
+             "language": agent.get("language")},
+            persona,
         ),
         "vertical_label": _vertical_label(
             ctx.get("vertical"), str(agent.get("language") or "en")

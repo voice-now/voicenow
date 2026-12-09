@@ -518,6 +518,23 @@ def test_uji_returns_a_runtime_trace(client, routes):
     assert body["greeting"]
 
 
+def test_uji_greeting_follows_the_tenant_language(client, routes, monkeypatch):
+    import src.unified_server_flow_routes as fr
+
+    base = {**ROW, "agent_config": {"kb_basic": ROW["agent_config"]["kb_basic"]},
+            "agent_config_draft": {}}
+    monkeypatch.setattr(fr, "_tenant_row", lambda tid: dict(base))
+    body = client.post("/api/agents/me/flow/uji", headers=_auth(),
+                       json={"flow": _built(), "utterances": []}).json()
+    assert body["greeting"].startswith("Hello, thank you for contacting Warung Sari.")
+
+    indonesian = {**base, "agent_config": {**base["agent_config"], "language": "id"}}
+    monkeypatch.setattr(fr, "_tenant_row", lambda tid: dict(indonesian))
+    body = client.post("/api/agents/me/flow/uji", headers=_auth(),
+                       json={"flow": _built(), "utterances": []}).json()
+    assert body["greeting"].startswith("Halo, terima kasih sudah menghubungi Warung Sari.")
+
+
 def test_uji_reads_the_draft_flow_so_the_owner_tests_before_publishing(client, routes, monkeypatch):
     """Alur yang diuji adalah DRAF, bukan yang sudah terbit."""
     import src.unified_server_flow_routes as fr

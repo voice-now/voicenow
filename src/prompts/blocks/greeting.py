@@ -119,7 +119,8 @@ def time_salutation(now, locale: str = "en") -> str:
 
 
 def default_greeting(
-    business_name: str, agent_name: str, register: str = "profesional", locale: str = "en",
+    business_name: str, agent_name: str, register: str = "profesional",
+    locale: str | None = None,
 ) -> str:
     """Template sapaan default: "Halo, {salam}, dengan {nama} dari {bisnis}. …?"
 
@@ -127,6 +128,10 @@ def default_greeting(
     `business_name_for_speech` (G-03) supaya "strip"/PT/.id tak ikut terucap.
     Salam waktu mengikuti `AGENT_TZ`; bait mengikuti register
     `identity.address_register` (kak/bapak_ibu/profesional/netral).
+
+    English is the default when ``locale`` is not given; the caller that has a
+    tenant config or KB should pass the tenant language (see
+    :func:`greeting_locale`). The Indonesian template stays behind ``"id"``.
     """
     from zoneinfo import ZoneInfo
 
@@ -150,12 +155,25 @@ def _address_reg_or_default(register: str | None) -> str:
     return register if register in _REGISTER_BAIT else "profesional"
 
 
+def greeting_locale(agent_config: dict | None = None, locale: str | None = None) -> str:
+    """Language for the greeting: explicit ``locale`` wins, else the tenant's.
+
+    ``agent_config.language`` is the tenant-configured field (the same value
+    ``TenantProfile.language`` exposes) and is written into the KB by
+    ``kb_render``. A tenant without a language (or ``"auto"``) gets English.
+    """
+    if locale is not None:
+        return _loc(locale)
+    cfg = agent_config if isinstance(agent_config, dict) else {}
+    return _loc(cfg.get("language"))
+
+
 def greeting_variants_for_identity(
     business_name: str | None,
     agent_name: str | None,
     register: str | None,
     explicit: str | None = None,
-    locale: str = "en",
+    locale: str | None = None,
 ) -> list[str]:
     """Teks greeting yang mungkin diucapkan sepanjang hari (§6.5).
 
@@ -182,21 +200,31 @@ def greeting_variants_for_identity(
     return out
 
 
-def greeting_variants_for_tenant(agent_config: dict | None = None, locale: str = "en") -> list[str]:
-    """Varian greeting dari agent_config tenant (jalur host/main)."""
+def greeting_variants_for_tenant(
+    agent_config: dict | None = None, locale: str | None = None,
+) -> list[str]:
+    """Varian greeting dari agent_config tenant (jalur host/main).
+
+    The tenant's configured language decides by default; an explicit ``locale``
+    still wins. A tenant without a language gets the English greeting.
+    """
     cfg = agent_config if isinstance(agent_config, dict) else {}
     return greeting_variants_for_identity(
         cfg.get("business_name") or cfg.get("tenant_name") or cfg.get("name"),
         cfg.get("agent_name"),
         cfg.get("address_register"),
         cfg.get("greeting"),
-        locale=locale,
+        locale=greeting_locale(cfg, locale),
     )
 
 
-def greeting_variants_from_kb_identity(locale: str = "en") -> list[str]:
+def greeting_variants_from_kb_identity(locale: str | None = None) -> list[str]:
     """Varian greeting dari KB container (jalur pipeline/harness) — cermin
-    `greeting_from_kb_identity`, tapi mengembalikan semua varian salam waktu."""
+    `greeting_from_kb_identity`, tapi mengembalikan semua varian salam waktu.
+
+    ``identity.language`` (written from the tenant config by ``kb_render``)
+    decides by default; an explicit ``locale`` still wins.
+    """
     try:
         from src.prompts.knowledge import identity
 
@@ -211,7 +239,7 @@ def greeting_variants_from_kb_identity(locale: str = "en") -> list[str]:
         return greeting_variants_for_identity(
             business_name or raw_name, raw_name or business_name, str(register),
             str(ident.get("greeting") or "").strip() or None,
-            locale=locale,
+            locale=greeting_locale(ident, locale),
         )
     except Exception:
         return []
@@ -238,7 +266,8 @@ def resolve_agent_name(agent_config: dict, persona_name: str | None = None) -> s
 
 
 def build_tenant_greeting(
-    agent_config: dict, tenant_name: str, persona_name: str | None = None, locale: str = "en",
+    agent_config: dict, tenant_name: str, persona_name: str | None = None,
+    locale: str | None = None,
 ) -> str:
     """Sapaan audio tenant: agent_config.greeting apa adanya, else turunan identitas.
 
@@ -246,6 +275,12 @@ def build_tenant_greeting(
     `AGENT_TZ` + bait register, dan nama ucap = nama yang cocok suara
     (`agent_name_for_voice`: nama bisnis/"Asisten"/kosong → OMNI_AGENT_NAME,
     default Rizky).
+
+    English-first: without an explicit ``locale`` the tenant's configured
+    language (``agent_config.language`` — the same value
+    ``TenantProfile.language`` exposes) decides. A tenant without a language
+    gets English; one configured ``id`` gets the Indonesian greeting. A stored
+    ``greeting`` is owner content and is used verbatim in either language.
     """
     from src.prompts.blocks.persona import agent_name_for_voice
     cfg = agent_config if isinstance(agent_config, dict) else {}
@@ -259,9 +294,13 @@ def build_tenant_greeting(
         # kehilangan kalimatnya sendiri.
         return apply_agent_name(g, agent_name)
     register = cfg.get("address_register") or "profesional"  # FX-05: default owner 29 Sep
-    return default_greeting(business_name or agent_name, agent_name, str(register), locale=locale)
+    return default_greeting(
+        business_name or agent_name, agent_name, str(register),
+        locale=greeting_locale(cfg, locale),
+    )
 
-def greeting_from_kb_identity(locale: str = "en") -> str | None:
+
+def greeting_from_kb_identity(locale: str | None = None) -> str | None:
     """Sapaan audio dari KB container (identity.greeting / agent_name+name).
 
     Jalur container tidak punya agent_config — KB yang di-seed provision adalah
@@ -271,6 +310,10 @@ def greeting_from_kb_identity(locale: str = "en") -> str | None:
     HUM-06 (§6.4): tanpa `identity.greeting` → template CS telepon + salam waktu
     + bait register; nama ucap lewat `agent_name_for_voice` (nama bisnis tidak
     pernah diucapkan sebagai nama orang).
+
+    English-first: ``identity.language`` (the tenant language written by
+    ``kb_render``) decides by default; an explicit ``locale`` still wins and a
+    KB without a language gets English.
     """
     try:
         from src.prompts.knowledge import identity
@@ -295,7 +338,7 @@ def greeting_from_kb_identity(locale: str = "en") -> str | None:
                 register = "profesional"
             return default_greeting(
                 business_name or agent_name, agent_name or business_name, str(register),
-                locale=locale,
+                locale=greeting_locale(ident, locale),
             )
     except Exception as e:
         print(f"[tenant_prompt] greeting KB gagal (fail-open): {e}", file=sys.stderr)
