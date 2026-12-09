@@ -55,6 +55,7 @@ availability:
   calendar_id_env: PROPERTI_CALENDAR_ID
 prompt_layer:
   persona_template: "Kamu adalah {agent_name}, asisten {business_name} di {location}."
+  persona_template_en: "You are {agent_name}, the assistant at {business_name} in {location}."
   exemplars:
     # HUM-05 (§6.3): penelepon bertanya ketersediaan — agen TIDAK mengonfirmasi
     # maupun mengecek, hanya mencatat lalu meneruskan; dua detail inti ditanya

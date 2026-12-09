@@ -73,6 +73,7 @@ availability:
 
 prompt_layer:
   persona_template: "Kamu adalah {agent_name}, asisten restoran {business_name} di {location}."
+  persona_template_en: "You are {agent_name}, the restaurant assistant at {business_name} in {location}."
   exemplars:
     # HUM-05 (§6.3): contoh memperlihatkan create_ticket benar-benar dipanggil,
     # satu pertanyaan lanjutan gabungan, lalu penutup satu kalimat; cek sambungan

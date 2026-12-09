@@ -181,6 +181,41 @@ def test_greeting_defaults_english(monkeypatch):
         "Villa Demo", "Rina", "profesional", locale="id"))
 
 
+# ------------------------------------------------- vertical persona + goal ---
+
+def test_vertical_persona_and_call_goal_follow_locale(monkeypatch):
+    monkeypatch.setenv("TENANT_VERTICAL", "restaurant")
+    en_persona = sections._render_persona(mode="legacy", locale="en")
+    id_persona = sections._render_persona(mode="legacy", locale="id")
+    assert "You are" in en_persona and "the restaurant assistant" in en_persona
+    assert "Kamu adalah" in id_persona and "asisten restoran" in id_persona
+
+    en_goal = sections._render_goal("legacy", locale="en")
+    id_goal = sections._render_goal("legacy", locale="id")
+    assert en_goal is not None and id_goal is not None
+    assert "table reservation" in en_goal
+    assert "permintaan reservasi meja" in id_goal
+    # The English playbook is not a translation-by-absence: the rules travel too.
+    assert "never re-ask" in en_goal
+    assert "jangan" not in en_goal.casefold()
+
+
+def test_tenant_prompt_vertical_is_english_by_default(example_kb):
+    prompt = TP.build_tenant_system_prompt(
+        {"agent_name": "Sari"}, "Warung Sari", vertical="restaurant",
+    )
+    assert "the restaurant assistant at Warung Sari" in prompt
+    assert "table reservation" in prompt
+    assert "Kamu adalah" not in prompt
+    assert "asisten restoran" not in prompt
+
+    indonesian = TP.build_tenant_system_prompt(
+        {"agent_name": "Sari"}, "Warung Sari", vertical="restaurant", locale="id",
+    )
+    assert "asisten restoran Warung Sari" in indonesian
+    assert "permintaan reservasi meja" in indonesian
+
+
 # ------------------------------------------------------------------ phrases ---
 
 def test_phrases_default_english_and_id_opt_in():

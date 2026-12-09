@@ -1284,20 +1284,20 @@
     "sha256": "dc937b59892604f5a86ac96936cd7ff09e25f18ae6b758e8014a24c7fa039e91"
   },
   "sections.render_goal[restaurant,legacy]": {
-    "length": 677,
-    "sha256": "07aea9bee13b09b9e0510a709af488ccd4b3f8c20d7b18e2b608076fc319ba2c"
+    "length": 724,
+    "sha256": "c296d4cb18bdca3ef20c38f81dff4093013e5d84dfefc6054f8c85ac70232772"
   },
   "sections.render_goal[restaurant,s2s]": {
-    "length": 430,
-    "sha256": "76ba551d4da38c049f4e1c4bbd42080ec64424dd72e1734e95197e1a8c653af8"
+    "length": 491,
+    "sha256": "0daec1b8a7e43045aef65851b6eb527f1ab1957f627f942ec0ad5329e669ed1e"
   },
   "sections.render_goal[villa,legacy]": {
-    "length": 687,
-    "sha256": "3d9bc42c7bd98b68c2439c096199b52286b8aaff9da61f64c1cc934c976c461c"
+    "length": 804,
+    "sha256": "7215cc2e7949fe0aeb91692c3842740e371dbcd0aa921e57f8b48af3b4a2649a"
   },
   "sections.render_goal[villa,s2s]": {
-    "length": 462,
-    "sha256": "dd9cb0f08635ad0a37d50b8322ccd5cb832515bc8f2664efa2a700577f60c576"
+    "length": 608,
+    "sha256": "393118abc7957b5dc7a13447babe0a5b08aaf178975eb224230769c3a36fff3a"
   },
   "sections.render_objections[empty]": {
     "length": 0,
@@ -1380,8 +1380,8 @@
     "sha256": "964bc63e67bc58f258579e5e6bc6d0d8b94a18bd1d04b9dec61b743f53734444"
   },
   "sections.render_persona[vertical=restaurant]": {
-    "length": 75,
-    "sha256": "e20da88c054a0c3ef42687f62ab17dfa57428be9944fb74ef5753e3d58782e4c"
+    "length": 82,
+    "sha256": "1e006ff3278809dd2372709a52e6f2f94ecf502aa8fc834f153d5fbf721770d2"
   },
   "sections.render_persona[vertical=unknown]": {
     "length": 74,
@@ -1672,8 +1672,8 @@
     "sha256": "ca700d0505f4de3f6208b5987fce612bf0212059aa873274a211832687b063d0"
   },
   "system.en.s2s_vertical_villa": {
-    "length": 7490,
-    "sha256": "82094f8453aec8a7c625fddb21a1f4bf4b26117838810d37bf81aef1cd6fcfc5"
+    "length": 7636,
+    "sha256": "4ea5c91fba7a8d7aa1035a2c115d8a6ac6ec8f5533e12aa6b1889b268777d11f"
   },
   "system.en.support": {
     "length": 5659,
@@ -1704,8 +1704,8 @@
     "sha256": "8a257275d5f270b23432719028a24c2932ac092ecdc3a00217dde2c803dad061"
   },
   "system.en.vertical_restaurant": {
-    "length": 10644,
-    "sha256": "53a7aadbefafad3ed9113d56a267478610f6ba6c005f106dd623ca35532d2d2f"
+    "length": 10698,
+    "sha256": "7b629b6b03ac36f55e2eb71babd282d5bd5d77e2f422c815139e4bdde9756a0a"
   },
   "system.id.call_id": {
     "length": 9927,
@@ -2924,12 +2924,12 @@
     "sha256": "1c138524d47182cc8b321c34f33d302ef5f33e38a3cb65250f6d161ca949863e"
   },
   "tenant.en.booking_vertical": {
-    "length": 9211,
-    "sha256": "cff8c009de0ce6c7f4414dba6ea2e5d32891a148b9d1c1adc31249b406ebab9b"
+    "length": 9265,
+    "sha256": "f4904ba41ca138ce61ffe5bc7e7d4b5a1b451423b184e71d0e3655a326fadda3"
   },
   "tenant.en.booking_vertical_s2s": {
-    "length": 9683,
-    "sha256": "8432e884c7d73ef674ebfdab44d866c808c3e6ed4c614ad80b29161a39500e36"
+    "length": 9730,
+    "sha256": "518cd31a2f1332bc25d889d377745a0aaaa5530cb2ac4b38eccdc00d1ff224d6"
   },
   "tenant.en.empty_kb": {
     "length": 7214,
@@ -2940,8 +2940,8 @@
     "sha256": "e03b4a59ff304c4832aeb62b0e724101a053a6d8885bdaa711ad2130dc915667"
   },
   "tenant.en.flow": {
-    "length": 12952,
-    "sha256": "dc6ef7b39be716e31b9c8b2a2fda98a542d0db363c58551964c87df5b13013df"
+    "length": 12990,
+    "sha256": "137d54518cddb1d97635f828cccd6dc73abc07fac9036246b3c4ec6e9a614875"
   },
   "tenant.en.flow_fallback": {
     "length": 10937,
@@ -2952,8 +2952,8 @@
     "sha256": "44c2f39fafecd3620edbe5aff0bc3241f76621e2f9737a258a5ece2c2ecb0c29"
   },
   "tenant.en.flow_s2s": {
-    "length": 13531,
-    "sha256": "ab768d095b8fb78313d20e67ddadc5be4e166b9f1e8b1fe4cdc6a819ecd9d5f8"
+    "length": 13578,
+    "sha256": "4cc66663a836e98c9cda8e7271b82e2574d2fee2288fc21230cc1817f5305a30"
   },
   "tenant.en.full": {
     "length": 7221,
