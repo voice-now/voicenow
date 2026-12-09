@@ -9,7 +9,15 @@ listed once its work is merged.
 
 ## [Unreleased]
 
-Nothing yet.
+### Changed
+
+- Consent step and `.env.example` describe the shipped product: what stays on
+  the operator's server, what is stored in which table, that nothing leaves the
+  box by default, and what the operator owns. The previous text promised a
+  managed-service trial and retention windows this build does not implement.
+- New operator page [`docs/setup/privacy-and-data.md`](docs/setup/privacy-and-data.md)
+  lists the data locations, the outbound calls and the deletion paths that
+  exist, including the parts that still need manual SQL.
 
 ## [v1.0.0] — not yet tagged
 

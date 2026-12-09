@@ -153,8 +153,9 @@ Docs and deploy guides are in the repo. Happy to answer anything.
 
 - _Question about scaling:_ explain single API replica, Postgres as the shared
   state, and that horizontal scaling is on the roadmap.
-- _Question about data retention:_ point to the retention module and the
-  `inbox_retention` settings; be explicit that defaults are conservative.
+- _Question about data retention:_ point to `docs/setup/privacy-and-data.md`.
+  Nothing is deleted automatically in this build; deletion is an operator
+  command, and the page names the parts that still need manual SQL.
 - _Question about voice latency:_ explain that STT/TTS are HTTP adapters, so
   latency is dominated by the provider; local CPU models are slower.
 

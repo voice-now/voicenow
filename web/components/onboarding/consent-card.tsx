@@ -1,35 +1,16 @@
 'use client';
-import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { getSupabase } from '@/lib/supabase';
 import { useT } from '@/lib/i18n/use-t';
 
-// CNS-04: gate persetujuan sebelum nomor WhatsApp tersambung.
-// CNS-05 (keputusan user 2026-09-23) memindahkannya ke LANGKAH 5: kartu ini kini
-// komponen terkendali tanpa tombol sendiri — tombol utama WizardNav langkah 5
-// ("Setuju & terbitkan agen") yang menjadi aksinya (satu primary action per area,
-// docs/16 §5), dan langkah 6 kembali murni QR.
-// Kenapa ada: pelanggan menautkan nomor bisnisnya ke layanan yang — menurut ketentuan
-// kami sendiri (docs /terms v1.3) — bisa ditinjau atau dibatasi Meta tanpa pengembalian
-// dana. Sampai CNS-04, fakta itu tidak pernah tampil di titik keputusan.
-//
-// Versi yang dicatat ke public.consents adalah versi teks yang BENAR-BENAR tampil,
-// bukan "yang terbaru" — mengubah copy consent di kamus WAJIB menaikkan DOC_VERSION.
-// c1.1 (24 Sep): checkbox dipersingkat jadi "Saya telah membaca dan menyetujui
-// ketentuan di atas" — klausul materialnya (bukan layanan resmi Meta, WhatsApp
-// dapat meninjau/membatasi nomor) tetap tampil penuh di §5 dokumen yang wajib
-// digulir sebelum checkbox aktif, jadi tidak ada fakta yang hilang dari titik keputusan.
-// c1.3 (21 Okt): identitas baru untuk copy consent yang diubah setelah c1.2 dipin
-// (9dafa0e2); isi c1.2 lama diarsip di docs/legal/archive/.
-// c1.4 (26 Okt): §3 direkonsiliasi dengan N02 — agen tidak pernah mengirim sendiri;
-// satu-satunya kirim = pesan status pemesanan yang disetujui staf satu per satu,
-// hanya ke penelepon bisnis, bila fitur aktif dan sesi tersambung. Isi c1.3
-// diarsip di docs/legal/archive/.
+// Self-hosted copy: what is stored, where, that nothing leaves the server, and
+// what stays the operator's responsibility. The Inbox paragraph is the canonical
+// notice from the API (inboxDisclosure); its version is single-sourced in
+// src/control_plane/ai_inbox_consent.py and pinned by tests/test_consent_notice_copy.py.
 import { POLICY_DEFAULT, policyFailureMessage, readPolicy, type AcknowledgedSnapshot, type PolicyResult } from '@/lib/policy';
 import { usePolicy } from '@/lib/queries';
-import { projectUrl } from '@/lib/project-site';
 
 export async function policySnapshot(): Promise<PolicyResult> {
   const read = await readPolicy();
@@ -246,51 +227,15 @@ export default function ConsentCard({ tenantId, onReadyChange, onSnapshotChange,
             <p>{tc.s3a}</p>
             <p>{tc.s3b}</p>
 
-            <h3 data-testid="consent-inbox-title">{tc.inboxTitle}</h3>
-            <p data-testid="consent-inbox-disclosure">{tc.inboxDisclosure}</p>
-
             <h3>{tc.s4Title}</h3>
             <p>{tc.s4a}</p>
             <p>{tc.s4b}</p>
 
-            <h3>{tc.s5Title}</h3>
-            <p>{bold(tc.s5a)}</p>
-            <p>{bold(tc.s5b)}</p>
-            <p>{tc.s5c}</p>
-            <p>{bold(tc.s5d)}</p>
-            <p>{bold(tc.s5e)}</p>
-            <p>{tc.s5f}</p>
+            <h3 data-testid="consent-inbox-title">{tc.inboxTitle}</h3>
+            <p data-testid="consent-inbox-disclosure">{tc.inboxDisclosure}</p>
 
-            <h3>{tc.s6Title}</h3>
-            <p>{bold(tc.s6a)}</p>
-            <p>{bold(tc.s6b)}</p>
-            <p>{tc.s6c}</p>
-            <p>{bold(tc.s6d)}</p>
-            <p className="text-xs italic">{tc.s6note}</p>
-
-            <h3>{tc.s7Title}</h3>
-            <p>{tc.s7a}</p>
-            <p>{bold(tc.s7b)}</p>
-            <p>{bold(tc.s7c)}</p>
-
-            <h3>{tc.s8Title}</h3>
-            <p>{bold(tc.s8a)}</p>
-            <p>{bold(tc.s8b)}</p>
-
-            <h3>{tc.s9Title}</h3>
-            <p>{tc.s9a}</p>
-
-            <p className="pt-2">
-              {tc.closingPre}
-              <Link href={projectUrl('/terms')} target="_blank" rel="noreferrer" className="font-medium text-primary underline underline-offset-2">
-                {tc.termsLink}
-              </Link>
-              {tc.closingMid}
-              <Link href={projectUrl('/privacy')} target="_blank" rel="noreferrer" className="font-medium text-primary underline underline-offset-2">
-                {tc.privacyLink}
-              </Link>
-              {tc.closingPost}
-            </p>
+            <h3>{tc.contactTitle}</h3>
+            <p>{tc.contactA}</p>
           </div>
         </div>
 

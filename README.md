@@ -349,6 +349,7 @@ release copy, launch checklist) are in the launch pack at
 | [`docs/setup/whatsapp-manual.md`](docs/setup/whatsapp-manual.md) | In-app **Verify connection** route and Meta's error mapping |
 | [`docs/setup/whatsapp-mcp.md`](docs/setup/whatsapp-mcp.md) | Configure Meta's webhook through Meta's beta WhatsApp MCP server |
 | [`docs/setup/agent-mcp.md`](docs/setup/agent-mcp.md) | Voice Now's own MCP server: scoped agent tokens, bind, publish |
+| [`docs/setup/privacy-and-data.md`](docs/setup/privacy-and-data.md) | What a self-hosted install stores, what leaves the server, and how deletion works |
 | [`llms.txt`](llms.txt) | Machine-oriented index for AI agents: what this is, install, doc map |
 | [`docs/whatsapp-orchestrator.md`](docs/whatsapp-orchestrator.md) | Standalone WhatsApp reply path |
 | [`docs/deploy/`](docs/deploy/README.md) | Side-by-side deployment overview |
@@ -375,7 +376,7 @@ render.yaml          Render Blueprint (API + dashboard)
 railway.toml         Railway config-as-code for the API service
 deploy/              Coolify Compose stack and Railway per-service configs
 docs/                Provider, plugin and deployment guides
-docs/setup/          Meta app checklist, in-app verify, and the two MCP setup paths
+docs/setup/          Meta app checklist, in-app verify, the two MCP setup paths, privacy and data
 docs/deploy/         Deployment guides (Coolify, Railway, Render)
 docs/launch/         v1.0 launch checklist, demo script and release copy
 llms.txt             Machine-oriented doc index for AI agents
