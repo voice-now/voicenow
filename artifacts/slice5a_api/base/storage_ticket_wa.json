@@ -1,0 +1,143 @@
+{
+  "count": 33,
+  "module": "src.storage.ticket_wa",
+  "names": {
+    "INTENT_STATUSES": {
+      "kind": "value",
+      "value": [
+        "pending",
+        "sent",
+        "failed",
+        "unknown"
+      ]
+    },
+    "REVIEW01_SCHEMA": {
+      "kind": "value",
+      "value": "\nALTER TABLE ticket_wa_intents ADD COLUMN attempt_token TEXT;\nALTER TABLE ticket_wa_intents ADD COLUMN attempt_at TEXT;\nPRAGMA user_version = 8;\n"
+    },
+    "SCHEMA": {
+      "kind": "value",
+      "value": "\nCREATE TABLE IF NOT EXISTS ticket_wa_intents (\n    id INTEGER PRIMARY KEY AUTOINCREMENT,\n    tenant_id TEXT NOT NULL DEFAULT 'default',\n    ticket_id INTEGER,\n    ticket_call_id TEXT NOT NULL,\n    action TEXT NOT NULL,\n    revision INTEGER NOT NULL DEFAULT 1,\n    message TEXT NOT NULL,\n    recipient TEXT,\n    status TEXT NOT NULL DEFAULT 'pending',\n    detail TEXT,\n    created_by TEXT,\n    idempotency_key TEXT NOT NULL,\n    clarification INTEGER NOT NULL DEFAULT 0,\n    created_at TEXT NOT NULL,\n    updated_at TEXT NOT NULL\n);\nCREATE UNIQUE INDEX IF NOT EXISTS twi_idem_idx ON ticket_wa_intents(idempotency_key);\nCREATE INDEX IF NOT EXISTS twi_scope_idx ON ticket_wa_intents(tenant_id, ticket_call_id, status);\nCREATE TABLE IF NOT EXISTS ticket_wa_intent_events (\n    id INTEGER PRIMARY KEY AUTOINCREMENT,\n    intent_id INTEGER NOT NULL,\n    ts TEXT NOT NULL,\n    kind TEXT NOT NULL,\n    detail TEXT\n);\nCREATE INDEX IF NOT EXISTS twie_intent_idx ON ticket_wa_intent_events(intent_id);\n"
+    },
+    "_atomic_conn": {
+      "kind": "callable",
+      "signature": "()"
+    },
+    "_conn": {
+      "kind": "callable",
+      "signature": "()"
+    },
+    "_intent_row_to_dict": {
+      "kind": "callable",
+      "signature": "(row) -> 'dict'"
+    },
+    "_now": {
+      "kind": "callable",
+      "signature": "() -> 'str'"
+    },
+    "add_intent_event": {
+      "kind": "callable",
+      "signature": "(intent_id: 'int', kind: 'str', detail: 'str | None' = None) -> 'None'"
+    },
+    "annotations": {
+      "kind": "opaque",
+      "type": "_Feature"
+    },
+    "attempt_lease_seconds": {
+      "kind": "callable",
+      "signature": "() -> 'int'"
+    },
+    "claim_intent": {
+      "kind": "callable",
+      "signature": "(intent_id: 'int', revision: 'int', message: 'str', attempt_token: 'str') -> 'bool'"
+    },
+    "complete_attempt": {
+      "kind": "callable",
+      "signature": "(intent_id: 'int', attempt_token: 'str', new_status: 'str', detail: 'str | None' = None, event_kind: 'str | None' = None) -> 'bool'"
+    },
+    "complete_intent": {
+      "kind": "callable",
+      "signature": "(intent_id: 'int', expected_status: 'str', new_status: 'str', detail: 'str | None' = None, event_kind: 'str | None' = None) -> 'bool'"
+    },
+    "contextmanager": {
+      "kind": "callable",
+      "signature": "(func)"
+    },
+    "dispatch_ownership": {
+      "kind": "callable",
+      "signature": "(intent_id: 'int', *, db_path=None)"
+    },
+    "enqueue_intent": {
+      "kind": "callable",
+      "signature": "(tenant_id: 'str', ticket_id: 'int | None', ticket_call_id: 'str', action: 'str', message: 'str', recipient: 'str', idempotency_key: 'str', created_by: 'str | None' = None, clarification: 'bool' = False) -> 'tuple[dict | None, bool, dict | None, str | None]'"
+    },
+    "get_active_intent": {
+      "kind": "callable",
+      "signature": "(tenant_id: 'str', ticket_call_id: 'str', action: 'str') -> 'dict | None'"
+    },
+    "get_intent": {
+      "kind": "callable",
+      "signature": "(intent_id: 'int', tenant_id: 'str | None' = None) -> 'dict | None'"
+    },
+    "get_intent_by_idempotency_key": {
+      "kind": "callable",
+      "signature": "(key: 'str') -> 'dict | None'"
+    },
+    "get_ticket_by_call": {
+      "kind": "callable",
+      "signature": "(tenant_id: 'str', ticket_call_id: 'str') -> 'dict | None'"
+    },
+    "get_ticket_by_source": {
+      "kind": "callable",
+      "signature": "(tenant_id: 'str', call_id: 'str', source: 'str | None' = None) -> 'dict | None'"
+    },
+    "hold_before_submit": {
+      "kind": "callable",
+      "signature": "(intent_id: 'int', attempt_token: 'str') -> 'None'"
+    },
+    "insert_intent": {
+      "kind": "callable",
+      "signature": "(tenant_id: 'str', ticket_id: 'int | None', ticket_call_id: 'str', action: 'str', message: 'str', recipient: 'str', idempotency_key: 'str', created_by: 'str | None' = None, revision: 'int' = 1, clarification: 'bool' = False) -> 'int'"
+    },
+    "intent_owned_by": {
+      "kind": "callable",
+      "signature": "(intent_id: 'int', attempt_token: 'str') -> 'bool'"
+    },
+    "list_intent_events": {
+      "kind": "callable",
+      "signature": "(intent_id: 'int', limit: 'int' = 50) -> 'list[dict]'"
+    },
+    "list_intents": {
+      "kind": "callable",
+      "signature": "(tenant_id: 'str', ticket_call_id: 'str', limit: 'int' = 50, *, ticket_id: 'int | None' = None) -> 'list[dict]'"
+    },
+    "list_pending_intents": {
+      "kind": "callable",
+      "signature": "(tenant_id: 'str', limit: 'int' = 5) -> 'list[dict]'"
+    },
+    "resolve_intent": {
+      "kind": "callable",
+      "signature": "(intent_id: 'int', tenant_id: 'str', outcome: 'str', note: 'str | None' = None) -> 'dict | None'"
+    },
+    "resolve_ticket_status": {
+      "kind": "callable",
+      "signature": "(tenant_id: 'str', ticket_call_id: 'str', status: 'str', *, ticket_id: 'int | None' = None) -> 'int | None'"
+    },
+    "revise_intent": {
+      "kind": "callable",
+      "signature": "(intent_id: 'int', message: 'str', *, actor: 'str | None' = None) -> 'dict | None'"
+    },
+    "set_intent_status": {
+      "kind": "callable",
+      "signature": "(intent_id: 'int', status: 'str', detail: 'str | None' = None, event: 'bool' = True, event_kind: 'str | None' = None) -> 'bool'"
+    },
+    "ticket_source": {
+      "kind": "callable",
+      "signature": "(tenant_id: 'str', call_id: 'str', ticket_id: 'int') -> 'str'"
+    },
+    "touch_attempt": {
+      "kind": "callable",
+      "signature": "(intent_id: 'int', attempt_token: 'str') -> 'bool'"
+    }
+  }
+}

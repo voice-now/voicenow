@@ -1,0 +1,786 @@
+{
+  "capture_correction": {
+    "id": 2,
+    "instruksi": "Say ONE sentence: the request has been recorded and the team follows up, its status is still waiting for the team's confirmation. Do not read the details back, do not ask for other data, do not promise availability.",
+    "ok": true,
+    "phase": "correction",
+    "slots": {
+      "kebutuhan": "booking villa dua malam · tambahan: antar jemput",
+      "nama": "Sari",
+      "tanggal": "2037-12-01"
+    }
+  },
+  "capture_initial": {
+    "id": 2,
+    "instruksi": "Say ONE sentence: the request has been recorded and the team follows up, its status is still waiting for the team's confirmation. Do not read the details back, do not ask for other data, do not promise availability.",
+    "ok": true,
+    "phase": "initial",
+    "slots": {
+      "kebutuhan": "booking villa dua malam",
+      "nama": "Sari"
+    }
+  },
+  "capture_no_call": {
+    "id": 3,
+    "instruksi": "Say ONE sentence: the request has been recorded and the team follows up, its status is still waiting for the team's confirmation. Do not read the details back, do not ask for other data, do not promise availability.",
+    "ok": true,
+    "phase": "initial",
+    "slots": {
+      "kebutuhan": "permintaan tanpa panggilan"
+    }
+  },
+  "capture_outside_hours": {
+    "error": "di_luar_jam_buka",
+    "instruksi": "Waktu yang diminta (2037-11-05 22.00) di luar jam buka (Senin-Sabtu sembilan pagi sampai lima sore). JANGAN bilang sudah dicatat atau diteruskan. Jawab singkat dan sopan seperti staf reservasi, nada ramah: \"Mohon maaf, kami buka Senin-Sabtu sembilan pagi sampai lima sore.\" lalu tawarkan waktu lain di dalam jam buka; bila penelepon memilih waktu baru, panggil create_ticket lagi dengan waktu itu.",
+    "jam_buka": "Senin-Sabtu 09.00-17.00",
+    "ok": false,
+    "outside_hours": true
+  },
+  "capture_too_long": {
+    "error": "permintaan_terlalu_panjang",
+    "instruksi": "The latest addition/change to the request was NOT saved, so the team has not received it. Say honestly and briefly that the addition cannot be recorded through this call (correct it if you said it was recorded/added earlier). Do not mention the system, database, or an error, and do not promise the team will act on that addition.",
+    "ok": false,
+    "tidak_tersimpan": true
+  },
+  "create_bad_args": {
+    "error": "args required (dict)",
+    "ok": false
+  },
+  "create_confirmed": {
+    "id": 1,
+    "ok": true,
+    "slots": {
+      "malam": 2,
+      "nama": "Budi",
+      "pax": 2,
+      "tanggal": "2037-11-05"
+    }
+  },
+  "create_duplicate": {
+    "id": 1,
+    "ok": true,
+    "slots": {
+      "malam": 2,
+      "nama": "Budi",
+      "pax": 2,
+      "tanggal": "2037-11-05"
+    }
+  },
+  "create_honorific_name": {
+    "invalid": [
+      "nama=Kak (sebutkan nama pemesan, bukan sapaan)"
+    ],
+    "ok": false
+  },
+  "create_missing_slot": {
+    "missing": [
+      "tanggal",
+      "pax"
+    ],
+    "ok": false
+  },
+  "create_unconfirmed": {
+    "error": "belum konfirmasi caller",
+    "ok": false
+  },
+  "customer_name_caller_copy": "",
+  "customer_name_display_label": "",
+  "customer_name_plain": "Rina",
+  "detect_outside_hours_host": [
+    false,
+    null
+  ],
+  "draft_confirm_en": {
+    "clarification": false,
+    "message": "Hello Rina, thank you for contacting us. Your reservation for 4 people on Thursday, November 5, 2037 at 19.00 WITA is confirmed. See you!",
+    "missing": [],
+    "needs_body": false
+  },
+  "draft_confirm_final": {
+    "clarification": false,
+    "message": "Halo Rina, terima kasih sudah menghubungi kami. Reservasi Anda untuk 4 orang pada Kamis, 5 November 2037 pukul 19.00 WITA sudah kami konfirmasi. Sampai jumpa!",
+    "missing": [],
+    "needs_body": false
+  },
+  "draft_confirm_missing_both": {
+    "clarification": true,
+    "message": "Halo Rina, terima kasih sudah menghubungi kami. Permintaan reservasi Anda sudah kami catat. Boleh kami tahu tanggal dan jam yang Anda inginkan?",
+    "missing": [
+      "tanggal",
+      "jam"
+    ],
+    "needs_body": false
+  },
+  "draft_confirm_missing_jam": {
+    "clarification": true,
+    "message": "Halo Rina, terima kasih sudah menghubungi kami. Permintaan reservasi Anda pada Kamis, 5 November 2037 sudah kami catat. Boleh kami tahu jam kedatangan yang Anda inginkan?",
+    "missing": [
+      "jam"
+    ],
+    "needs_body": false
+  },
+  "draft_confirm_outside_hours": {
+    "clarification": true,
+    "message": "Halo Rina, terima kasih sudah menghubungi kami. Permintaan reservasi Anda untuk 4 orang pada Kamis, 5 November 2037 pukul 19.00 WITA sudah kami catat. Waktu tersebut di luar jam operasional kami (09.00-17.00). Boleh pilih waktu lain?",
+    "missing": [],
+    "needs_body": false
+  },
+  "draft_confirm_past": {
+    "clarification": true,
+    "message": "Halo Rina, terima kasih sudah menghubungi kami. Permintaan reservasi Anda pada Rabu, 1 Januari 2020 pukul 19.00 WITA sudah kami catat. Tanggal tersebut sudah lewat. Boleh kami tahu tanggal baru yang Anda inginkan?",
+    "missing": [
+      "lewat"
+    ],
+    "needs_body": false
+  },
+  "draft_confirm_unknown_hours": {
+    "clarification": true,
+    "message": "Halo Rina, terima kasih sudah menghubungi kami. Permintaan reservasi Anda untuk 4 orang pada Kamis, 5 November 2037 pukul 19.00 WITA sudah kami catat. Mohon balas pesan ini untuk memastikan waktunya; tim kami akan segera mengonfirmasi.",
+    "missing": [],
+    "needs_body": false
+  },
+  "draft_follow_up_needs_body": {
+    "clarification": true,
+    "message": "Halo Rina, terima kasih sudah menghubungi kami. Terkait permintaan reservasi Anda untuk 4 orang pada Kamis, 5 November 2037 pukul 19.00 WITA:",
+    "missing": [],
+    "needs_body": true
+  },
+  "draft_follow_up_with_body": {
+    "clarification": false,
+    "message": "Halo Rina, terima kasih sudah menghubungi kami. Terkait permintaan reservasi Anda untuk 4 orang pada Kamis, 5 November 2037 pukul 19.00 WITA: Silakan datang tepat waktu.",
+    "missing": [],
+    "needs_body": false
+  },
+  "draft_inside_tenant": {
+    "clarification": false,
+    "message": "Halo Rina, terima kasih sudah menghubungi kami. Reservasi Anda untuk 2 orang pada Kamis, 5 November 2037 pukul 10.00 WITA sudah kami konfirmasi. Sampai jumpa!",
+    "missing": [],
+    "needs_body": false
+  },
+  "draft_no_name": {
+    "clarification": false,
+    "message": "Halo, terima kasih sudah menghubungi kami. Reservasi Anda pada Kamis, 5 November 2037 pukul 19.00 WITA sudah kami konfirmasi. Sampai jumpa!",
+    "missing": [],
+    "needs_body": false
+  },
+  "escalate_existing_call": {
+    "escalation": true,
+    "id": 1,
+    "instruksi": "Say that the request has been recorded and staff will call back, then ask if there is anything else. The call is NOT disconnected.",
+    "ok": true,
+    "reason": "minta dihubungi staf"
+  },
+  "escalate_without_call": {
+    "escalation": true,
+    "id": 4,
+    "instruksi": "Say that the request has been recorded and staff will call back, then ask if there is anything else. The call is NOT disconnected.",
+    "ok": true,
+    "reason": "keluhan"
+  },
+  "has_ticket_known": true,
+  "has_ticket_none": false,
+  "has_ticket_unknown": false,
+  "hours_state_host": [
+    "unknown",
+    null
+  ],
+  "hours_state_inside": [
+    "inside",
+    "Senin-Sabtu 09.00-17.00"
+  ],
+  "hours_state_outside": [
+    "outside",
+    "Senin-Sabtu 09.00-17.00"
+  ],
+  "human_date_en": "Thursday, November 5, 2037",
+  "human_date_id": "Kamis, 5 November 2037",
+  "intent_complaint": "pesanan saya salah",
+  "intent_empty": null,
+  "intent_human_request": "bisa bicara dengan manusia",
+  "intent_info_question": null,
+  "intent_negated_human": null,
+  "intent_reservation": "reservasi",
+  "list_all": {
+    "ok": true,
+    "tickets": [
+      {
+        "ai_summary": null,
+        "call_id": "call-fixture-1",
+        "created_at": "<timestamp>",
+        "escalation_reason": null,
+        "id": 1,
+        "notes": null,
+        "slots_json": "{\"nama\": \"Budi\", \"tanggal\": \"2037-11-05\", \"pax\": 4, \"malam\": 2}",
+        "status": "open",
+        "tenant_id": "default",
+        "updated_at": "<timestamp>",
+        "vertical": "villa"
+      }
+    ]
+  },
+  "list_by_name": {
+    "ok": true,
+    "tickets": [
+      {
+        "ai_summary": null,
+        "call_id": "call-fixture-1",
+        "created_at": "<timestamp>",
+        "escalation_reason": null,
+        "id": 1,
+        "notes": null,
+        "slots_json": "{\"nama\": \"Budi\", \"tanggal\": \"2037-11-05\", \"pax\": 4, \"malam\": 2}",
+        "status": "open",
+        "tenant_id": "default",
+        "updated_at": "<timestamp>",
+        "vertical": "villa"
+      }
+    ]
+  },
+  "list_other_tenant": {
+    "ok": true,
+    "tickets": []
+  },
+  "normalize_time_colon": "07.30",
+  "normalize_time_dot": "18.00",
+  "normalize_time_empty": null,
+  "normalize_time_garbage": null,
+  "normalize_time_spoken": "19.00",
+  "queue_claim": true,
+  "queue_claim_twice": false,
+  "queue_complete": true,
+  "queue_complete_events": [
+    {
+      "detail": null,
+      "id": 4,
+      "intent_id": 2,
+      "kind": "sent",
+      "ts": "<timestamp>"
+    },
+    {
+      "detail": "attempt_token=<token>",
+      "id": 3,
+      "intent_id": 2,
+      "kind": "attempt",
+      "ts": "<timestamp>"
+    },
+    {
+      "detail": null,
+      "id": 2,
+      "intent_id": 2,
+      "kind": "created",
+      "ts": "<timestamp>"
+    }
+  ],
+  "queue_complete_intent": true,
+  "queue_complete_intent_again": false,
+  "queue_enqueue_action_mismatch": [
+    null,
+    false,
+    null,
+    "idempotency_key_conflict"
+  ],
+  "queue_enqueue_active_conflict": [
+    null,
+    false,
+    {
+      "action": "confirm",
+      "attempt_at": null,
+      "attempt_token": null,
+      "clarification": false,
+      "created_at": "<timestamp>",
+      "created_by": null,
+      "detail": null,
+      "id": 2,
+      "idempotency_key": "idem-enqueue-1",
+      "message": "Pesan konfirmasi",
+      "recipient": "+6281234567890",
+      "revision": 1,
+      "status": "pending",
+      "tenant_id": "default",
+      "ticket_call_id": "call-fixture-1",
+      "ticket_id": 1,
+      "updated_at": "<timestamp>"
+    },
+    null
+  ],
+  "queue_enqueue_duplicate": [
+    {
+      "action": "confirm",
+      "attempt_at": null,
+      "attempt_token": null,
+      "clarification": false,
+      "created_at": "<timestamp>",
+      "created_by": null,
+      "detail": null,
+      "id": 2,
+      "idempotency_key": "idem-enqueue-1",
+      "message": "Pesan konfirmasi",
+      "recipient": "+6281234567890",
+      "revision": 1,
+      "status": "pending",
+      "tenant_id": "default",
+      "ticket_call_id": "call-fixture-1",
+      "ticket_id": 1,
+      "updated_at": "<timestamp>"
+    },
+    true,
+    null,
+    null
+  ],
+  "queue_enqueue_missing_ticket": [
+    null,
+    false,
+    null,
+    "ticket_not_found"
+  ],
+  "queue_enqueue_new": {
+    "conflict": null,
+    "duplicate": false,
+    "error": null,
+    "intent": {
+      "action": "confirm",
+      "attempt_at": null,
+      "attempt_token": null,
+      "clarification": false,
+      "created_at": "<timestamp>",
+      "created_by": null,
+      "detail": null,
+      "id": 2,
+      "idempotency_key": "idem-enqueue-1",
+      "message": "Pesan konfirmasi",
+      "recipient": "+6281234567890",
+      "revision": 1,
+      "status": "pending",
+      "tenant_id": "default",
+      "ticket_call_id": "call-fixture-1",
+      "ticket_id": 1,
+      "updated_at": "<timestamp>"
+    }
+  },
+  "queue_get": {
+    "action": "follow_up",
+    "attempt_at": null,
+    "attempt_token": null,
+    "clarification": false,
+    "created_at": "<timestamp>",
+    "created_by": null,
+    "detail": null,
+    "id": 1,
+    "idempotency_key": "idem-insert-1",
+    "message": "Pesan pertama",
+    "recipient": "+6281234567890",
+    "revision": 1,
+    "status": "pending",
+    "tenant_id": "default",
+    "ticket_call_id": "call-fixture-1",
+    "ticket_id": 1,
+    "updated_at": "<timestamp>"
+  },
+  "queue_get_wrong_tenant": null,
+  "queue_hold_after": {
+    "action": "follow_up",
+    "attempt_at": null,
+    "attempt_token": null,
+    "clarification": false,
+    "created_at": "<timestamp>",
+    "created_by": null,
+    "detail": "actor_unavailable",
+    "id": 5,
+    "idempotency_key": "idem-hold-1",
+    "message": "Pesan hold",
+    "recipient": "+6281234567890",
+    "revision": 4,
+    "status": "pending",
+    "tenant_id": "default",
+    "ticket_call_id": "call-fixture-1",
+    "ticket_id": 1,
+    "updated_at": "<timestamp>"
+  },
+  "queue_hold_before": {
+    "action": "follow_up",
+    "attempt_at": "<timestamp>",
+    "attempt_token": "fixture-token-hold",
+    "clarification": false,
+    "created_at": "<timestamp>",
+    "created_by": null,
+    "detail": "mengirim",
+    "id": 5,
+    "idempotency_key": "idem-hold-1",
+    "message": "Pesan hold",
+    "recipient": "+6281234567890",
+    "revision": 4,
+    "status": "unknown",
+    "tenant_id": "default",
+    "ticket_call_id": "call-fixture-1",
+    "ticket_id": 1,
+    "updated_at": "<timestamp>"
+  },
+  "queue_hold_drain_status": true,
+  "queue_insert_id_delta": true,
+  "queue_list": [
+    {
+      "action": "follow_up",
+      "attempt_at": null,
+      "attempt_token": null,
+      "clarification": false,
+      "created_at": "<timestamp>",
+      "created_by": null,
+      "detail": null,
+      "id": 1,
+      "idempotency_key": "idem-insert-1",
+      "message": "Pesan pertama",
+      "recipient": "+6281234567890",
+      "revision": 1,
+      "status": "pending",
+      "tenant_id": "default",
+      "ticket_call_id": "call-fixture-1",
+      "ticket_id": 1,
+      "updated_at": "<timestamp>"
+    }
+  ],
+  "queue_owned": true,
+  "queue_owned_wrong_token": false,
+  "queue_pending": [
+    {
+      "action": "follow_up",
+      "attempt_at": null,
+      "attempt_token": null,
+      "clarification": false,
+      "created_at": "<timestamp>",
+      "created_by": null,
+      "detail": null,
+      "id": 1,
+      "idempotency_key": "idem-insert-1",
+      "message": "Pesan pertama",
+      "recipient": "+6281234567890",
+      "revision": 1,
+      "status": "pending",
+      "tenant_id": "default",
+      "ticket_call_id": "call-fixture-1",
+      "ticket_id": 1,
+      "updated_at": "<timestamp>"
+    }
+  ],
+  "queue_resolve_expired_first": {
+    "action": "follow_up",
+    "attempt_at": null,
+    "attempt_token": null,
+    "clarification": false,
+    "created_at": "<timestamp>",
+    "created_by": null,
+    "detail": "catatan staff",
+    "id": 4,
+    "idempotency_key": "idem-resolve-expired",
+    "message": "Pesan resolve expired",
+    "recipient": "+6281234567890",
+    "revision": 3,
+    "status": "sent",
+    "tenant_id": "default",
+    "ticket_call_id": "call-fixture-1",
+    "ticket_id": 1,
+    "updated_at": "<timestamp>"
+  },
+  "queue_resolve_expired_second": null,
+  "queue_resolve_held_drain_status": true,
+  "queue_resolve_held_drained": {
+    "action": "follow_up",
+    "attempt_at": null,
+    "attempt_token": null,
+    "clarification": false,
+    "created_at": "<timestamp>",
+    "created_by": null,
+    "detail": "actor_unavailable",
+    "id": 3,
+    "idempotency_key": "idem-resolve-held",
+    "message": "Pesan resolve held",
+    "recipient": "+6281234567890",
+    "revision": 2,
+    "status": "pending",
+    "tenant_id": "default",
+    "ticket_call_id": "call-fixture-1",
+    "ticket_id": 1,
+    "updated_at": "<timestamp>"
+  },
+  "queue_resolve_held_first": null,
+  "queue_resolve_held_second": null,
+  "queue_revise": {
+    "action": "follow_up",
+    "attempt_at": null,
+    "attempt_token": null,
+    "clarification": false,
+    "created_at": "<timestamp>",
+    "created_by": null,
+    "detail": null,
+    "id": 1,
+    "idempotency_key": "idem-insert-1",
+    "message": "Pesan sesudah revisi",
+    "recipient": "+6281234567890",
+    "revision": 2,
+    "status": "pending",
+    "tenant_id": "default",
+    "ticket_call_id": "call-fixture-1",
+    "ticket_id": 1,
+    "updated_at": "<timestamp>"
+  },
+  "queue_revise_again": {
+    "action": "follow_up",
+    "attempt_at": null,
+    "attempt_token": null,
+    "clarification": false,
+    "created_at": "<timestamp>",
+    "created_by": null,
+    "detail": null,
+    "id": 1,
+    "idempotency_key": "idem-insert-1",
+    "message": "Pesan revisi kedua",
+    "recipient": "+6281234567890",
+    "revision": 3,
+    "status": "pending",
+    "tenant_id": "default",
+    "ticket_call_id": "call-fixture-1",
+    "ticket_id": 1,
+    "updated_at": "<timestamp>"
+  },
+  "queue_set_status": true,
+  "queue_set_status_again": false,
+  "queue_set_status_invalid": false,
+  "queue_touch": true,
+  "recipient_label_only": null,
+  "recipient_missing": null,
+  "recipient_number": "+6281234567890",
+  "recipient_view_label_only": {
+    "recipient": null,
+    "recipient_label": "Salsa",
+    "recipient_status": "label_only"
+  },
+  "recipient_view_missing": {
+    "recipient": null,
+    "recipient_label": null,
+    "recipient_status": "missing"
+  },
+  "recipient_view_number": {
+    "recipient": "+6281234567890",
+    "recipient_label": null,
+    "recipient_status": "number_unverified"
+  },
+  "resolve_date_empty": {
+    "basis": "missing",
+    "date": null,
+    "said": null
+  },
+  "resolve_date_explicit": {
+    "basis": "explicit",
+    "date": "2037-11-05",
+    "said": "2037-11-05"
+  },
+  "resolve_date_invalid": {
+    "basis": "unclear",
+    "date": null,
+    "said": "tanggal 31"
+  },
+  "resolve_date_midnight_ambiguous": {
+    "basis": "unclear",
+    "date": null,
+    "said": "besok"
+  },
+  "resolve_date_relative": {
+    "basis": "relative",
+    "date": "2037-11-05",
+    "said": "besok"
+  },
+  "resolve_date_short": {
+    "basis": "relative",
+    "date": "2037-12-02",
+    "said": "tgl 2"
+  },
+  "resolve_date_spoken": {
+    "basis": "relative",
+    "date": "2037-11-10",
+    "said": "tanggal sepuluh"
+  },
+  "resolve_date_words": {
+    "basis": "relative",
+    "date": "2037-11-21",
+    "said": "dua puluh satu november"
+  },
+  "sender_delivered": [
+    {
+      "idempotency_key": null,
+      "message": "Pesan terkirim",
+      "recipient": "+6281234567890",
+      "tenant_id": "default"
+    }
+  ],
+  "sender_enabled": true,
+  "sender_enabled_after": false,
+  "sender_enabled_default": false,
+  "sender_sent_events": [
+    {
+      "detail": null,
+      "id": 22,
+      "intent_id": 7,
+      "kind": "sent",
+      "ts": "<timestamp>"
+    },
+    {
+      "detail": "attempt_token=<token>",
+      "id": 21,
+      "intent_id": 7,
+      "kind": "attempt",
+      "ts": "<timestamp>"
+    },
+    {
+      "detail": null,
+      "id": 20,
+      "intent_id": 7,
+      "kind": "created",
+      "ts": "<timestamp>"
+    }
+  ],
+  "sender_sent_intent": {
+    "action": "confirm",
+    "attempt_at": null,
+    "attempt_token": null,
+    "clarification": false,
+    "created_at": "<timestamp>",
+    "created_by": null,
+    "detail": "mengirim",
+    "id": 7,
+    "idempotency_key": "idem-send-1",
+    "message": "Pesan terkirim",
+    "recipient": "+6281234567890",
+    "revision": 2,
+    "status": "sent",
+    "tenant_id": "default",
+    "ticket_call_id": "call-fixture-1",
+    "ticket_id": 1,
+    "updated_at": "<timestamp>"
+  },
+  "sender_tick_disabled": 0,
+  "sender_tick_sent_count": 1,
+  "sender_unavailable_count": 0,
+  "sender_unavailable_events": [
+    {
+      "detail": "channel_unavailable",
+      "id": 26,
+      "intent_id": 8,
+      "kind": "failed",
+      "ts": "<timestamp>"
+    },
+    {
+      "detail": "channel unavailable: fixture: channel offline",
+      "id": 25,
+      "intent_id": 8,
+      "kind": "attempt-result",
+      "ts": "<timestamp>"
+    },
+    {
+      "detail": "attempt_token=<token>",
+      "id": 24,
+      "intent_id": 8,
+      "kind": "attempt",
+      "ts": "<timestamp>"
+    },
+    {
+      "detail": null,
+      "id": 23,
+      "intent_id": 8,
+      "kind": "created",
+      "ts": "<timestamp>"
+    }
+  ],
+  "sender_unavailable_intent": {
+    "action": "confirm",
+    "attempt_at": null,
+    "attempt_token": null,
+    "clarification": false,
+    "created_at": "<timestamp>",
+    "created_by": null,
+    "detail": "channel_unavailable",
+    "id": 8,
+    "idempotency_key": "idem-send-2",
+    "message": "Pesan kanal mati",
+    "recipient": "+6281234567890",
+    "revision": 3,
+    "status": "failed",
+    "tenant_id": "default",
+    "ticket_call_id": "call-fixture-1",
+    "ticket_id": 1,
+    "updated_at": "<timestamp>"
+  },
+  "slots_for_hours_check": {
+    "jam": "19.00",
+    "tanggal": "2037-11-05"
+  },
+  "ticket_by_call": {
+    "call_id": "call-fixture-1",
+    "created_at": "<timestamp>",
+    "id": 1,
+    "notes": null,
+    "slots_json": "{\"nama\": \"Budi\", \"tanggal\": \"2037-11-05\", \"pax\": 4, \"malam\": 2}",
+    "status": "escalated",
+    "tenant_id": "default",
+    "updated_at": "<timestamp>",
+    "vertical": "villa"
+  },
+  "ticket_by_call_after_status": {
+    "call_id": "call-fixture-1",
+    "created_at": "<timestamp>",
+    "id": 1,
+    "notes": null,
+    "slots_json": "{\"nama\": \"Budi\", \"tanggal\": \"2037-11-05\", \"pax\": 4, \"malam\": 2}",
+    "status": "confirmed",
+    "tenant_id": "default",
+    "updated_at": "<timestamp>",
+    "vertical": "villa"
+  },
+  "ticket_by_source_primary": {
+    "ai_summary": "ringkasan",
+    "call_id": "call-fixture-1",
+    "created_at": "<timestamp>",
+    "escalation_reason": "minta dihubungi staf",
+    "id": 1,
+    "notes": null,
+    "slots_json": "{\"nama\": \"Budi\", \"tanggal\": \"2037-11-05\", \"pax\": 4, \"malam\": 2}",
+    "status": "escalated",
+    "tenant_id": "default",
+    "updated_at": "<timestamp>",
+    "vertical": "villa"
+  },
+  "ticket_by_source_unknown_event": null,
+  "ticket_resolve_status": 1,
+  "ticket_source": "primary",
+  "update_bad_id": {
+    "error": "id required (int)",
+    "ok": false
+  },
+  "update_missing_ticket": {
+    "error": "ticket not found: 999",
+    "ok": false
+  },
+  "update_not_writable": {
+    "error": "slot not writable: nama",
+    "ok": false
+  },
+  "update_unknown_slot": {
+    "error": "unknown slot: warna",
+    "ok": false
+  },
+  "update_writable_slot": {
+    "id": 1,
+    "ok": true,
+    "phase": "correction",
+    "slots": {
+      "malam": 2,
+      "nama": "Budi",
+      "pax": 4,
+      "tanggal": "2037-11-05"
+    }
+  },
+  "update_wrong_call": {
+    "error": "ticket_call_or_status_mismatch",
+    "instruksi": "The latest addition/change to the request was NOT saved, so the team has not received it. Say honestly and briefly that the addition cannot be recorded through this call (correct it if you said it was recorded/added earlier). Do not mention the system, database, or an error, and do not promise the team will act on that addition.",
+    "ok": false,
+    "tidak_tersimpan": true
+  }
+}

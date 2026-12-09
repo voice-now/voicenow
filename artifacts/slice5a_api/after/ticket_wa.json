@@ -1,0 +1,239 @@
+{
+  "count": 41,
+  "module": "src.ticket_wa",
+  "names": {
+    "ChannelSendUnavailable": {
+      "kind": "class",
+      "methods": {},
+      "signature": null
+    },
+    "MAX_MESSAGE_LEN": {
+      "kind": "value",
+      "value": 1000
+    },
+    "_BULAN": {
+      "kind": "value",
+      "value": [
+        "Januari",
+        "Februari",
+        "Maret",
+        "April",
+        "Mei",
+        "Juni",
+        "Juli",
+        "Agustus",
+        "September",
+        "Oktober",
+        "November",
+        "Desember"
+      ]
+    },
+    "_HARI": {
+      "kind": "value",
+      "value": [
+        "Senin",
+        "Selasa",
+        "Rabu",
+        "Kamis",
+        "Jumat",
+        "Sabtu",
+        "Minggu"
+      ]
+    },
+    "_MONTHS_EN": {
+      "kind": "value",
+      "value": [
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December"
+      ]
+    },
+    "_NUM_WORDS": {
+      "flags": 32,
+      "kind": "pattern",
+      "pattern": "\\b(?:(satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan) puluh(?: (satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan))?|(satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan) belas|(sepuluh)|(sebelas)|(satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan))\\b"
+    },
+    "_RELATIVE_DAYS": {
+      "kind": "value",
+      "value": {
+        "besok": 1,
+        "besok malam": 1,
+        "besok sore": 1,
+        "hari ini": 0,
+        "lusa": 2,
+        "malam ini": 0,
+        "nanti malam": 0,
+        "sore ini": 0,
+        "today": 0,
+        "tomorrow": 1
+      }
+    },
+    "_TZ_LABEL": {
+      "kind": "value",
+      "value": {
+        "Asia/Jakarta": "WIB",
+        "Asia/Jayapura": "WIT",
+        "Asia/Makassar": "WITA"
+      }
+    },
+    "_U": {
+      "kind": "value",
+      "value": "(satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan)"
+    },
+    "_UNIT": {
+      "kind": "value",
+      "value": {
+        "delapan": 8,
+        "dua": 2,
+        "empat": 4,
+        "enam": 6,
+        "lima": 5,
+        "satu": 1,
+        "sembilan": 9,
+        "tiga": 3,
+        "tujuh": 7
+      }
+    },
+    "_WEEKDAYS_EN": {
+      "kind": "value",
+      "value": [
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+        "Sunday"
+      ]
+    },
+    "_actor_dispatch_state": {
+      "kind": "callable",
+      "signature": "(tenant: 'str', stored_actor: 'str | None') -> 'str'"
+    },
+    "_anchor": {
+      "kind": "callable",
+      "signature": "(created_at)"
+    },
+    "_load_business_hours": {
+      "kind": "callable",
+      "signature": "() -> 'str'"
+    },
+    "_process_pending_intents_locked": {
+      "kind": "callable",
+      "signature": "(tenant_id: 'str', limit: 'int' = 5) -> 'int'"
+    },
+    "_sender_tick_lock": {
+      "kind": "opaque",
+      "type": "lock"
+    },
+    "_slot_str": {
+      "kind": "callable",
+      "signature": "(slots: 'dict', key: 'str') -> 'str'"
+    },
+    "_verified_conversation": {
+      "kind": "callable",
+      "signature": "(tenant_id: 'str', recipient: 'str')"
+    },
+    "_whatsapp_binding": {
+      "kind": "callable",
+      "signature": "(tenant_id: 'str') -> 'dict | None'"
+    },
+    "_words_to_digits": {
+      "kind": "callable",
+      "signature": "(text: 'str') -> 'str'"
+    },
+    "agent_tz": {
+      "kind": "callable",
+      "signature": "() -> 'tuple'"
+    },
+    "annotations": {
+      "kind": "opaque",
+      "type": "_Feature"
+    },
+    "build_draft": {
+      "kind": "callable",
+      "signature": "(action: 'str', slots: 'dict', body: 'str' = '', business_hours: 'str | None' = None, outside: 'bool' = False, hours_state: 'str' = 'inside', created_at=None, locale: 'str' = 'id') -> 'dict'"
+    },
+    "customer_name": {
+      "kind": "callable",
+      "signature": "(slots: 'dict') -> 'str'"
+    },
+    "date_passed": {
+      "kind": "callable",
+      "signature": "(when: 'dict') -> 'bool'"
+    },
+    "detect_hours_state": {
+      "kind": "callable",
+      "signature": "(slots: 'dict') -> 'tuple[str, str | None]'"
+    },
+    "detect_outside_hours": {
+      "kind": "callable",
+      "signature": "(slots: 'dict') -> 'tuple[bool, str | None]'"
+    },
+    "human_date": {
+      "kind": "callable",
+      "signature": "(iso: 'str', locale: 'str' = 'id') -> 'str'"
+    },
+    "normalize_locale": {
+      "kind": "callable",
+      "signature": "(locale: 'str | None') -> 'str'"
+    },
+    "normalize_time": {
+      "kind": "callable",
+      "signature": "(jam) -> 'str | None'"
+    },
+    "os": {
+      "kind": "module",
+      "name": "os"
+    },
+    "process_pending_intents": {
+      "kind": "callable",
+      "signature": "(tenant_id: 'str', limit: 'int' = 5) -> 'int'"
+    },
+    "re": {
+      "kind": "module",
+      "name": "re"
+    },
+    "recipient_view": {
+      "kind": "callable",
+      "signature": "(call_id: 'str | None', tenant_id: 'str') -> 'dict'"
+    },
+    "resolve_recipient": {
+      "kind": "callable",
+      "signature": "(call_id: 'str | None', tenant_id: 'str') -> 'str | None'"
+    },
+    "resolve_request_date": {
+      "kind": "callable",
+      "signature": "(tanggal, created_at=None) -> 'dict'"
+    },
+    "send_via_channel": {
+      "kind": "callable",
+      "signature": "(tenant_id: 'str', recipient: 'str', message: 'str', *, idempotency_key: 'str | None' = None) -> 'str'"
+    },
+    "slots_for_hours_check": {
+      "kind": "callable",
+      "signature": "(slots: 'dict', created_at=None) -> 'dict'"
+    },
+    "sys": {
+      "kind": "module",
+      "name": "sys"
+    },
+    "threading": {
+      "kind": "module",
+      "name": "threading"
+    },
+    "ticket_sender_enabled": {
+      "kind": "callable",
+      "signature": "() -> 'bool'"
+    }
+  }
+}

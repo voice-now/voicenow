@@ -102,6 +102,13 @@ def _json_value(value):
             item_ok, norm_item = _json_value(item)
             if not (key_ok and item_ok):
                 return False, None
+            try:
+                hash(norm_key)
+            except TypeError:
+                # A dict keyed by a tuple (``audit.ROUTES``) normalises to a list,
+                # which cannot be a dict key. Record the key as its JSON text so
+                # the lock stays deterministic; hashable keys are unaffected.
+                norm_key = json.dumps(norm_key, sort_keys=True)
             pairs.append([norm_key, norm_item])
         pairs.sort(key=lambda pair: json.dumps(pair[0], sort_keys=True))
         return True, dict(pairs)
