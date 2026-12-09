@@ -161,7 +161,7 @@ export const onboardingEn = {
     phoneLabel: 'Admin WhatsApp number',
     phoneOptional: 'Optional',
     phonePlaceholder: 'Example: 08123456789',
-    phoneHint: 'We use it for trial reminders & support. It is not the number your agent answers on, and never for third-party marketing.',
+    phoneHint: 'Your own admin contact. It is not the number your agent answers on, and the product never uses it for third-party marketing.',
     phoneInvalid: 'That number looks off — digits only, starting with 62 or 0. Example: 08123456789.',
     languageLabel: 'Agent primary language',
     languageHint: 'The agent greets and answers in this language. You can change it anytime in agent settings.',

@@ -89,8 +89,7 @@ export const dashboardEn = {
     help: {
       title: 'Need help?',
       chat: 'Chat with the team',
-      whatsapp: 'WhatsApp 0896-7694-9700',
-      email: 'support@voicenow.id',
+      docs: 'Documentation',
       guide: 'Guide',
     },
   },

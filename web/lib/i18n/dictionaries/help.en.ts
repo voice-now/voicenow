@@ -96,7 +96,7 @@ export const helpEn = {
       },
       deletion: {
         q: 'How do I delete my account and data?',
-        a: 'Request it in Settings → Account → Request account deletion (or email privacy@voicenow.id). Deletion is completed within 30 days of receiving the request. Billing records and consent proofs are kept as the law requires.',
+        a: 'Request it in Settings → Account → Request account deletion (or use the contact details on the Privacy Policy page). Deletion is completed within 30 days of receiving the request. Billing records and consent proofs are kept as the law requires.',
         link: 'Read the Privacy Policy',
       },
     },

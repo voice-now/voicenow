@@ -167,7 +167,7 @@ export const helpId: HelpDict = {
       // web/app/(marketing)/terms/page.tsx:183,288.
       deletion: {
         q: 'Bagaimana cara menghapus akun dan data saya?',
-        a: 'Ajukan dari Pengaturan → Akun → Minta penghapusan akun (atau email privacy@voicenow.id). Penghapusan selesai paling lambat 30 hari setelah permintaan diterima. Catatan tagihan dan bukti persetujuan tetap disimpan sesuai kewajiban hukum.',
+        a: 'Ajukan dari Pengaturan → Akun → Minta penghapusan akun (atau lihat kontak di halaman Kebijakan Privasi). Penghapusan selesai paling lambat 30 hari setelah permintaan diterima. Catatan tagihan dan bukti persetujuan tetap disimpan sesuai kewajiban hukum.',
         link: 'Baca Kebijakan Privasi',
       },
     },

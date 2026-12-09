@@ -3,7 +3,7 @@
 import { useId } from 'react';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/lib/i18n/use-t';
-import { LEGAL_ENTITY } from '@/lib/legal-entity';
+import { projectUrl } from '@/lib/project-site';
 
 /**
  * Sign-up CTA copy owned by this widget.
@@ -39,8 +39,8 @@ export function NotifyMe() {
   const { launchLocale } = useT();
   const hintId = useId();
   const copy = launchCopy[launchLocale];
-  const url = new URL(`https://wa.me/${LEGAL_ENTITY.phone.replace(/\D/g, '')}`);
-  url.searchParams.set('text', copy.draft);
+  const url = new URL(projectUrl('/docs'));
+  url.searchParams.set('from', 'notify-me');
   return (
     <div lang={launchLocale} className="space-y-2">
       <Button asChild variant="outline" className="h-auto min-h-11 max-w-full whitespace-normal rounded-lg px-4 py-2 text-center leading-snug">

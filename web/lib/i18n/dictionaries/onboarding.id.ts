@@ -508,7 +508,7 @@ export const onboardingId: OnboardingDict = {
     phoneLabel: 'Nomor WhatsApp admin',
     phoneOptional: 'Opsional',
     phonePlaceholder: 'Contoh: 08123456789',
-    phoneHint: 'Kami pakai untuk pengingat trial & bantuan. Bukan nomor yang dijawab agen, dan tidak untuk pemasaran pihak ketiga.',
+    phoneHint: 'Kontak admin milikmu sendiri. Bukan nomor yang dijawab agen, dan produk tidak memakainya untuk pemasaran pihak ketiga.',
     phoneInvalid: 'Nomor belum benar — isi angka saja, diawali 62 atau 0. Contoh: 08123456789.',
     languageLabel: 'Bahasa utama agen',
     languageHint: 'Agen menyapa dan menjawab dalam bahasa ini. Bisa diubah kapan saja di konfigurasi agen.',
