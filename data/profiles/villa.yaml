@@ -70,6 +70,7 @@ availability:
 # MT-6 prompt_layer — villa byte-identik: persona_template identik dengan templates.py PERSONA_TEMPLATE
 prompt_layer:
   persona_template: "Kamu adalah {agent_name}, resepsionis {business_name} di {location}."
+  persona_template_en: "You are {agent_name}, the receptionist at {business_name} in {location}."
   exemplars:
     # FX-07: register netral-profesional — dulu "Bentar ya Kak, saya cek dulu" +
     # "Nah, ini dia, Kak" (pola terlarang NAT-08 + sapaan Kak yang tak

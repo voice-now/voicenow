@@ -75,13 +75,18 @@ def _render_tanggal_s2s(now=None, locale: str = "en") -> str:
     else:
         cur = now
     besok = cur + timedelta(days=1)
+    # WA-TIME (3 Nov): jam saat ini ikut — dulu hanya tanggal sehingga "apakah
+    # buka sekarang?" (01.18 WITA) dijawab tanpa acuan jam. English keeps the
+    # same clock format as `_render_waktu` (digits); Indonesian keeps the S2S
+    # ticketing contract words (`tts.time_words_id`, "jam tiga sore").
+    if normalize_locale(locale) == "en":
+        return (
+            f"Today is {_EN_HARI[cur.weekday()]}, {cur.day} {_EN_BULAN[cur.month]} {cur.year} "
+            f"({_tz_wib_label(tz, cur)}); it is now {cur.hour:02d}.{cur.minute:02d}; "
+            f"'tomorrow' = {besok.day} {_EN_BULAN[besok.month]} {besok.year}."
+        )
     from src.prompts.tts import time_words_id
 
-    # TODO(en): the clock time and the day/month words stay Indonesian
-    # (`tts.time_words_id` is also the S2S ticketing contract — "jam tiga
-    # sore"), so both locales render the same date/time value for now.
-    # WA-TIME (3 Nov): jam saat ini ikut — dulu hanya tanggal sehingga "apakah
-    # buka sekarang?" (01.18 WITA) dijawab tanpa acuan jam.
     return (
         f"Hari ini {_ID_HARI[cur.weekday()]}, {cur.day} {_ID_BULAN[cur.month]} {cur.year} "
         f"({_tz_wib_label(tz, cur)}); sekarang pukul {time_words_id(cur.hour, cur.minute)}; "
@@ -94,9 +99,13 @@ def render_s2s_now_line(locale: str = "en") -> str:
     from zoneinfo import ZoneInfo
     tz = ZoneInfo(os.environ.get("AGENT_TZ", "Asia/Makassar"))
     cur = _now(tz)
+    if normalize_locale(locale) == "en":
+        return (
+            f"Current time: {_EN_HARI[cur.weekday()]}, "
+            f"{cur.hour:02d}.{cur.minute:02d} ({_tz_wib_label(tz, cur)})."
+        )
     from src.prompts.tts import time_words_id
 
-    # TODO(en): same Indonesian clock words as `_render_tanggal_s2s`.
     return (
         f"Waktu sekarang: {_ID_HARI[cur.weekday()]}, "
         f"pukul {time_words_id(cur.hour, cur.minute)} ({_tz_wib_label(tz, cur)})."

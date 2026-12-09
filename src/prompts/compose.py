@@ -58,7 +58,7 @@ from src.prompts.blocks.kb_identity import (
     _kb_business_name,
     _kb_location,
 )
-from src.prompts.blocks.objective import _render_goal
+from src.prompts.blocks.objective import _render_goal, goal_text_for_locale
 from src.prompts.blocks.persona import (
     EXTRA_PERSONA_HEAD,
     _render_persona,
@@ -143,7 +143,7 @@ _MODE_SECTIONS: dict[str, Callable[[str, str], str]] = {
     # PERSONA: the persona_override/tone branch in build_system_prompt wins; outside
     # that, the S2S variant uses the staff shape + voice-aligned name (§6.1/§6.4).
     "PERSONA": lambda mode, locale: _render_persona(mode=mode, locale=locale),
-    "TUJUAN_PANGGILAN": lambda mode, locale: _render_goal(mode),
+    "TUJUAN_PANGGILAN": lambda mode, locale: _render_goal(mode, locale),
     "ATURAN_BICARA": _render_bicara,
     "BAHASA": lambda mode, locale: bahasa_rules(mode, locale=locale),
     "SITUASI": lambda mode, locale: situasi_rules(_kb_address(), locale=locale),
@@ -250,6 +250,9 @@ def _selected_names(order: tuple[str, ...], intent: str, mode: str, demo: bool) 
 def _renderer_table(call_id: str | None, loc: str) -> dict[str, Callable[[], str]]:
     """Default renderers plus the per-call KONFIRMASI close-variant picker."""
     renderers = {**dict(SECTIONS), **_S2S_ONLY_SECTIONS}
+    # INFO INTI labels follow the prompt locale (not only the S2S section name).
+    renderers["INFO_INTI"] = lambda: _render_info_inti(loc)
+    renderers["TANGGAL"] = lambda: _render_tanggal_s2s(locale=loc)
     if call_id:
         renderers["KONFIRMASI"] = lambda: konfirmasi_rules(
             _kb_address(), call_id=call_id, locale=loc,
@@ -266,7 +269,7 @@ def _demo_info_inti(locale: str) -> str:
     if description:
         about = "About the product and benefits: " if locale == "en" else "Tentang produk dan manfaat: "
         content += "\n" + about + description
-    return content + "\n" + knowledge.render_info_inti({"identity": ident})
+    return content + "\n" + knowledge.render_info_inti({"identity": ident}, locale)
 
 
 def _demo_context(context: str, locale: str) -> str:
@@ -466,11 +469,14 @@ def _clean_exemplars(raw) -> dict[str, str] | None:
     return cleaned or None
 
 
-def _load_vertical_profile(vertical: str) -> tuple[str | None, dict, dict[str, str] | None]:
+def _load_vertical_profile(vertical: str, loc: str) -> tuple[str | None, dict, dict[str, str] | None]:
     """Read persona template, call goal and exemplars from a vertical profile.
 
     A missing/broken profile is recorded in provenance and degrades to the
-    generic persona instead of failing the build.
+    generic persona instead of failing the build. ``persona_template`` is the
+    tuned Indonesian text and ``persona_template_en`` its English mirror; a
+    profile without the requested row yields ``None`` so the caller keeps the
+    locale's generic template.
     """
     from src import prompt_provenance as provenance
 
@@ -482,7 +488,7 @@ def _load_vertical_profile(vertical: str) -> tuple[str | None, dict, dict[str, s
             provenance.record("PROFIL", "fallback", "profil_tidak_ditemukan")
             profile = {}
         prompt_layer = profile.get("prompt_layer") or {}
-        template = prompt_layer.get("persona_template")
+        template = prompt_layer.get("persona_template_en" if loc == "en" else "persona_template")
         template = template if isinstance(template, str) and template.strip() else None
         goal = profile.get("call_goal") if isinstance(profile.get("call_goal"), dict) else {}
         return template, goal, _clean_exemplars(prompt_layer.get("exemplars"))
@@ -503,7 +509,7 @@ def _resolve_tenant_persona(
     goal: dict = {}
     exemplars: dict[str, str] | None = None
     if vertical:
-        profile_template, goal, exemplars = _load_vertical_profile(vertical)
+        profile_template, goal, exemplars = _load_vertical_profile(vertical, loc)
         if profile_template:
             template = profile_template
     own_exemplars = _clean_exemplars(cfg.get("exemplars"))
@@ -566,14 +572,14 @@ def _tenant_base_parts(
     ]
 
 
-def _tenant_goal_section(goal: dict) -> str | None:
+def _tenant_goal_section(goal: dict, loc: str) -> str | None:
     """TUJUAN_PANGGILAN block from a profile ``call_goal``; ``None`` when absent."""
-    if not goal.get("output_id"):
+    output, rules = goal_text_for_locale(goal, loc)
+    if not output:
         return None
-    lines = [f"- {str(goal['output_id']).strip()}"]
-    for rule in goal.get("rules_id") or []:
-        if isinstance(rule, str) and rule.strip():
-            lines.append(f"- {rule.strip()}")
+    lines = [f"- {output}"]
+    for rule in rules:
+        lines.append(f"- {rule}")
     return "## TUJUAN_PANGGILAN\n" + "\n".join(lines)
 
 
@@ -768,7 +774,7 @@ def build_tenant_system_prompt(
     )
     register = cfg.get("address_register") or "profesional"
     parts = _tenant_base_parts(persona, register, mode, call_id, loc)
-    goal_section = _tenant_goal_section(goal)
+    goal_section = _tenant_goal_section(goal, loc)
     if goal_section:
         parts.append(goal_section)
     examples_section = _tenant_examples_section(exemplars, mode, loc)

@@ -579,6 +579,7 @@
       "icon": "phone",
       "desc": "Menjawab pertanyaan dan mencatat permintaan.",
       "goal": "menjawab pertanyaan dan mencatat permintaan pelanggan untuk dikonfirmasi tim",
+      "goal_en": "answer customer questions and record requests for the team to confirm",
       "primary": {
         "restaurant": [
           "reservasi",
@@ -625,6 +626,7 @@
       "icon": "message",
       "desc": "Menampung keluhan, lalu meneruskan ke staf.",
       "goal": "menampung keluhan dan pertanyaan status, lalu meneruskannya ke staf",
+      "goal_en": "take complaints and status questions, then pass them to staff",
       "needs": {
         "base": [
           "keluhan"
@@ -650,6 +652,7 @@
       "icon": "chart",
       "desc": "Melayani calon pembeli dan mencatat minat.",
       "goal": "melayani calon pelanggan dan mencatat minat mereka untuk ditindaklanjuti tim",
+      "goal_en": "serve prospective customers and record their interest for the team to follow up",
       "needs": [
         "harga",
         "brosur"
@@ -665,6 +668,7 @@
       "icon": "plus",
       "desc": "Atur sendiri kebutuhannya nanti.",
       "goal": "menjawab pertanyaan pelanggan dari data bisnis",
+      "goal_en": "answer customer questions from the business data",
       "needs": [],
       "automations": []
     }
@@ -672,27 +676,33 @@
   "verticals": [
     {
       "id": "restaurant",
-      "label": "Restoran"
+      "label": "Restoran",
+      "label_en": "Restaurant"
     },
     {
       "id": "villa",
-      "label": "Villa dan penginapan"
+      "label": "Villa dan penginapan",
+      "label_en": "Villa and lodging"
     },
     {
       "id": "clinic",
-      "label": "Klinik"
+      "label": "Klinik",
+      "label_en": "Clinic"
     },
     {
       "id": "retail",
-      "label": "Toko"
+      "label": "Toko",
+      "label_en": "Shop"
     },
     {
       "id": "properti",
-      "label": "Properti"
+      "label": "Properti",
+      "label_en": "Property"
     },
     {
       "id": "logistik",
-      "label": "Pengiriman"
+      "label": "Pengiriman",
+      "label_en": "Shipping"
     }
   ],
   "rules": [

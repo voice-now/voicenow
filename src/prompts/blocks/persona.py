@@ -131,9 +131,11 @@ def _render_persona(
     vertical = os.environ.get("TENANT_VERTICAL")
     base: str | None = None
     if vertical:
-        # TODO(en): `prompt_layer.persona_template` comes from data/profiles/*.yaml
-        # (Indonesian content, tenant-editable). It is data, not template code, so
-        # the English prompt still uses the stored Indonesian persona for verticals.
+        # The vertical playbook ships one persona per locale: `persona_template`
+        # is the tuned Indonesian text and `persona_template_en` its English
+        # mirror. A profile without the English row falls back to the generic
+        # English template below rather than leaking Indonesian into an English
+        # prompt; an unknown locale normalises to English.
         try:
             import re as _re
 
@@ -142,7 +144,8 @@ def _render_persona(
             from src.booking import load_profile
 
             profile = load_profile(vertical)
-            tmpl = (profile.get("prompt_layer") or {}).get("persona_template")
+            layer = profile.get("prompt_layer") or {}
+            tmpl = layer.get("persona_template_en") if loc == "en" else layer.get("persona_template")
             if isinstance(tmpl, str) and tmpl.strip():
                 base = tmpl.format(**merged)
         except Exception:
