@@ -101,6 +101,25 @@ def credential_storage_ready() -> bool:
         return False
 
 
+def encrypt_secret(value: str) -> str:
+    """Fernet-encrypt one secret with ``META_TOKEN_ENCRYPTION_KEY``.
+
+    The single encryption scheme for Meta credentials. Callers that need a
+    holding place before a full binding exists (the dashboard one-time token
+    link) store this ciphertext and decrypt it with :func:`decrypt_secret`; the
+    plain value never reaches the database, a log or a response.
+    """
+    return _cipher().encrypt(str(value).encode("utf-8")).decode("ascii")
+
+
+def decrypt_secret(value: str) -> str:
+    """Decrypt a value produced by :func:`encrypt_secret`."""
+    try:
+        return _cipher().decrypt(str(value).encode("ascii")).decode("utf-8")
+    except InvalidToken as exc:
+        raise HTTPException(503, "stored Meta credential could not be read") from exc
+
+
 def _mode_of(alias: str) -> str:
     # Whole-row json reads NULL when the coexistence migration has not landed
     # yet, so callers keep working against the previous schema.
@@ -430,6 +449,8 @@ __all__ = [
     "channel_credentials",
     "coexistence_enabled",
     "credential_storage_ready",
+    "decrypt_secret",
+    "encrypt_secret",
     "event_key",
     "literal",
     "meta_enabled",

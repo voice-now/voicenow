@@ -248,6 +248,20 @@ fallback. Prerequisites, the three copy-paste prompts, the System User token
 deep link and troubleshooting are in
 [`docs/setup/whatsapp-mcp.md`](docs/setup/whatsapp-mcp.md).
 
+### Finish the setup from that same agent (VoiceNow MCP)
+
+VoiceNow also exposes its own MCP server at `/api/mcp`, so the agent that talks
+to Meta can bind the WABA and phone number and publish the flow without you
+copying ids between windows. Create a scoped **agent token** in
+**Settings → Agents & API**, connect the endpoint as a remote (Streamable HTTP)
+MCP server, and give the agent the token as a Bearer credential.
+
+The WhatsApp access token is never a tool argument: binding accepts ids only,
+and when no token is stored the tool returns a single-use dashboard link where
+**you** paste the token. Endpoint setup for Claude Code/Desktop and Codex, the
+tool/scope table and one worked prompt are in
+[`docs/setup/agent-mcp.md`](docs/setup/agent-mcp.md).
+
 The opt-in standalone WhatsApp reply path is described in
 [`docs/whatsapp-orchestrator.md`](docs/whatsapp-orchestrator.md).
 

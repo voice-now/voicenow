@@ -166,6 +166,15 @@ ROUTES: dict[tuple[str, str], Rule] = {
     ("DELETE", "/api/knowledge/documents/{doc_id}"): Rule("kb.delete", "knowledge", "document:{doc_id}"),
     ("POST", "/api/knowledge/documents/{doc_id}/reindex"): Rule("kb.reindex", "knowledge", "document:{doc_id}"),
     ("PATCH", "/api/settings/business"): Rule("settings.update", "settings", None, ("*",)),
+    # Agent MCP (migrations/0009): tokens are credentials, so only the label and
+    # the requested scopes are recorded. The WhatsApp access token submitted
+    # through the one-time link page is never an audit detail.
+    ("POST", "/api/settings/agent-tokens"):
+        Rule("settings.agent_token_created", "settings", None, ("name", "scopes")),
+    ("DELETE", "/api/settings/agent-tokens/{token_id}"):
+        Rule("settings.agent_token_revoked", "settings", "agent_token:{token_id}"),
+    ("POST", "/api/integrations/whatsapp-token-link/complete"):
+        Rule("settings.whatsapp_token_stored", "settings"),
     ("POST", "/api/message-templates"): Rule("template.create", "settings", "template:@id", ("name",)),
     ("PUT", "/api/message-templates/{template_id}"):
         Rule("template.update", "settings", "template:{template_id}", ("name",)),
@@ -175,6 +184,9 @@ ROUTES: dict[tuple[str, str], Rule] = {
 # Mutating routes deliberately not recorded, with the reason (reviewed with ROUTES).
 EXCLUDED: dict[str, str] = {
     "POST /api/meta/webhook": "signed provider event; content and credentials never enter the activity log",
+    "POST /api/mcp":
+        "tenant MCP endpoint: every tool call writes its own row in agent_token_audit, "
+        "and agent transcript arguments must never enter the activity log",
     "POST /api/elevenlabs/webhook": "signed provider post-call webhook; content and credentials never enter the activity log",
     "POST /api/demo/signed-url": "anonymous public demo signed-URL request (rate-limited, no account mutation)",
     # D-24 Adendum 7 Des 2026: transport demo Qwen (token/config/SDP/tool) tidak
