@@ -19,7 +19,14 @@ import httpx
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 
-from src import inbox_wa, meta_channel, meta_events, meta_voice, meta_webhook_tokens
+from src import (
+    inbox_wa,
+    meta_channel,
+    meta_events,
+    meta_graph_setup,
+    meta_voice,
+    meta_webhook_tokens,
+)
 from src.channels import gate
 from src.channels.registry import channel_catalog
 from src.channels.whatsapp_meta import ADAPTER as whatsapp_adapter
@@ -143,6 +150,11 @@ def _verify_token_check(provided: str | None) -> dict[str, Any]:
     return {"configured": configured, "matches": matches}
 
 
+def _graph_transport() -> httpx.BaseTransport | None:
+    """Transport seam for the Graph setup calls (real network by default)."""
+    return None
+
+
 def _fetch_phone_profile(
     phone_number_id: str,
     token: str,
@@ -260,6 +272,85 @@ def byo_verify(request: Request) -> dict[str, Any]:
         "webhook_url": _webhook_url(request),
         "detail": detail,
     }
+
+
+def _setup_report(
+    tenant_id: str,
+    *,
+    subscribe: bool,
+    transport: httpx.BaseTransport | None,
+) -> dict[str, Any]:
+    """Run the Graph setup checks for the bound channel (token stays backend-side)."""
+    metadata = meta_channel.byo_metadata(tenant_id)
+    if not metadata:
+        raise HTTPException(404, "no Meta binding to verify")
+    waba_id, phone_number_id, token = meta_channel.channel_credentials(tenant_id)
+    try:
+        return meta_graph_setup.verify_setup(
+            waba_id=waba_id,
+            phone_number_id=phone_number_id,
+            token=token,
+            app_id=metadata.get("app_id"),
+            subscribe=subscribe,
+            transport=transport,
+        )
+    except ValueError:
+        raise HTTPException(422, "invalid Meta channel binding") from None
+
+
+def _webhook_setup(request: Request, tenant_id: str, *, provision: bool) -> dict[str, Any]:
+    """Callback URL + tenant verify token the owner must paste into Meta."""
+    entry = (
+        meta_webhook_tokens.provision(tenant_id)
+        if provision
+        else meta_webhook_tokens.current(tenant_id)
+    )
+    tenant_token = entry["token"] if entry else None
+    env_token = _verify_token().strip()
+    app_secret_configured = bool(os.environ.get("META_APP_SECRET", "").strip())
+    return {
+        "callback_url": _webhook_url(request),
+        "verify_token": tenant_token,
+        "verify_token_provisioned": bool(tenant_token),
+        "env_fallback_configured": bool(env_token),
+        "app_secret_configured": app_secret_configured,
+        "origin_configured": bool(_configured_public_base_url()),
+        "ready": bool(app_secret_configured and (tenant_token or env_token)),
+    }
+
+
+def _setup_response(
+    request: Request,
+    report: dict[str, Any],
+    tenant_id: str,
+    *,
+    provision: bool,
+) -> JSONResponse:
+    webhook = _webhook_setup(request, tenant_id, provision=provision)
+    report["webhook"] = webhook
+    report["webhook_ready"] = webhook["ready"]
+    report["ready"] = bool(report["ok"] and webhook["ready"])
+    return JSONResponse(report, headers={"Cache-Control": "no-store"})
+
+
+@router.post("/integrations/meta/verify")
+def verify_meta_setup(request: Request) -> JSONResponse:
+    """Subscribe the app to the WABA and report number, subscription and webhook state.
+
+    Owner-only, idempotent: re-running it is the Re-check action and always
+    returns the same report shape (only ``checked_at`` moves).
+    """
+    actor = _owner(request)
+    report = _setup_report(actor.tenant_id, subscribe=True, transport=_graph_transport())
+    return _setup_response(request, report, actor.tenant_id, provision=True)
+
+
+@router.get("/integrations/meta/graph-status")
+def meta_graph_status(request: Request) -> JSONResponse:
+    """Read-only Graph status for the panel to poll (no subscribe, no writes)."""
+    actor = _owner(request)
+    report = _setup_report(actor.tenant_id, subscribe=False, transport=_graph_transport())
+    return _setup_response(request, report, actor.tenant_id, provision=False)
 
 
 @router.get("/providers/status")
