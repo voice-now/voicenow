@@ -72,8 +72,8 @@ export const onboardingEn = {
     next: 'Continue',
     saving: 'Saving…',
     error: 'Could not save yet. Check your connection and try again. Your draft is still here.',
-    consentTitle: 'Consent',
-    consentLead: '',
+    consentTitle: 'Consent and data',
+    consentLead: 'This installation runs on your server. Nothing leaves it by default.',
     consentBack: 'Back',
     consentAgree: 'Agree and continue',
     consentAgreeTest: 'Agree and open Test agent',
@@ -335,84 +335,42 @@ export const onboardingEn = {
     why3: 'You can disconnect at any time from Integrations, or from the Business Platform settings in the WhatsApp app.',
   },
   consent: {
-    title: 'Connecting your WhatsApp number',
+    title: 'Consent and data',
     intro:
-      'In a moment you will connect your business WhatsApp number through Meta’s official signup (Embedded Signup), and that number will be linked to Voice Now. This page explains exactly what happens after that — what the agent does, what it never does, what we store, and what stays entirely in your hands. We wrote it at length not to complicate things, but because you deserve to know all of it before you decide, not afterwards.',
-    s1Title: '1. How your number is connected',
+      'This installation runs on a server you control, with your own Meta app and your own model provider keys. Below is what it stores, what leaves that server, and what stays your responsibility.',
+    s1Title: '1. What this installation stores',
     s1a:
-      'Voice Now uses the official WhatsApp Business Platform (Cloud API) through Meta signup: you choose your WhatsApp Business account and number, then grant the permissions we need. In **Coexistence** mode the WhatsApp Business app on your phone keeps working as usual — you still receive and reply to chats yourself, and your conversation history stays in your app. In **API-only number** mode the number is used only by Voice Now and cannot be opened in the WhatsApp app. No number is moved without your choice.',
+      'Conversations and messages: public.inbox_threads and public.inbox_messages in your Postgres database. Calls, tickets and reservations: the calls, tickets and reservations tables in your local SQLite file. Knowledge documents and text chunks: public.rag_documents and public.rag_chunks in Postgres.',
     s1b:
-      'Linking credentials are stored encrypted on our servers and are used only by your own agent. No other customer uses the same credentials, and tokens are never displayed in the interface.',
-    s2Title: '2. What your agent does',
+      'Your Meta System User token is stored encrypted (Fernet, META_TOKEN_ENCRYPTION_KEY) in public.meta_channels. Model keys are read from your environment file and are not stored in the database.',
+    s2Title: '2. How long data is kept',
     s2a:
-      'The agent answers incoming voice calls to that number, then speaks with the caller according to the persona, operating hours, and knowledge base you just set up. It records orders, schedules appointments, takes complaints, and hands anything beyond its abilities over to your staff.',
+      'You decide. The software does not delete business data on a schedule, and there is no retention default.',
     s2b:
-      'AI Inbox can also reply to incoming chats under the permission below. The agent does not place outgoing calls or call anyone back.',
-    s3Title: '3. What your agent never does',
+      'Deletion is an operator task, not a dashboard button. docs/setup/privacy-and-data.md lists the commands that exist and the parts that still need manual SQL.',
+    s3Title: '3. What leaves this server',
     s3a:
-      'The agent does not place outgoing calls or call anyone back. AI Inbox replies to customers who contact your business through chat. Ticket follow-up messages from chats or calls are sent only after you or your staff review and approve each draft in the dashboard. Every message requires a verified recipient, enabled sending, and a connected WhatsApp session. This app does not send promotional messages to numbers that have not contacted your business.',
+      'Nothing by default. No telemetry, no usage reporting, no phone-home. Telemetry is off, and browser analytics start only if you set a key.',
     s3b:
-      'The official Cloud API path has narrower sending and receiving capabilities than the normal app. The app enforces the limits above: automatic replies follow your AI Inbox consent, while ticket quick-action messages require staff approval for each draft.',
-    inboxTitle: 'AI Inbox — automatic chat replies (combined permission)',
+      'When you connect a channel, messages are exchanged with Meta/WhatsApp and replies come from the model provider you configured. Those calls, plus the provider URLs you set, are the only outbound traffic.',
+    s4Title: '4. What is your responsibility',
+    s4a:
+      'Your Meta app, your WhatsApp Business Account and number, your model provider bills, and the data of your customers. You are the controller of that data; this software processes it for you on your server.',
+    s4b:
+      'Your agent speaks with a natural voice. Tell callers they are talking to an automated assistant; you can change the greeting at any time.',
+    inboxTitle: '5. AI Inbox — automatic chat replies (combined permission)',
     inboxDisclosure:
       'AI Inbox is the Voice Now feature that helps reply to customer chats on the official WhatsApp number you connected through the WhatsApp Business Platform. With this consent you allow Voice Now to read your customer messages, including supported photos, audio, or documents, and to send automatic text replies composed from your published business knowledge base, without staff approval for each reply. The AI answers in the language the customer used; when no safe answer is available the conversation is handed to your staff and a ticket may be created. Staff can take over the conversation at any time and hand it back to the AI. Ticket quick-action messages still require staff review and approval one by one before sending. AI Inbox is active for as long as your tenant is running; turning it off in Settings stops automatic replies. Content and history needed for the inbox, tickets, and audit may be stored per the Privacy Policy. You can revoke the AI Inbox permission at any time in Settings under Inbox; revocation stops automatic replies and does not affect the voice call service.',
-    s4Title: '4. Control stays with you',
-    s4a:
-      'You can disconnect at any time from the Integrations page in the dashboard, without contacting us and without waiting for anyone’s approval. In Coexistence mode Meta also provides disconnection from the WhatsApp Business app (Settings → Account → Business Platform), and the number works as it did before we existed.',
-    s4b:
-      'Your agent configuration, knowledge base, and order history stay saved, so reconnecting later takes just one more Meta signup.',
-    s5Title: '5. Our relationship with WhatsApp and Meta',
-    s5a:
-      '**Voice Now is an independent service built on top of WhatsApp. We are not an official Meta partner and are not affiliated with Meta.**',
-    s5b:
-      'Because of that, there is one thing you should know clearly: **Meta has the right to review or restrict any number that uses the WhatsApp Business Platform, and we cannot guarantee it will not happen to your number.** We do not know Meta’s internal criteria, and no provider truly does. Anyone promising immunity from this is promising something they do not control.',
-    s5c:
-      'There are two things we can do: be prepared if it happens, and build the official path so that one day this question is no longer relevant.',
-    s5d:
-      '**If your number is reviewed or restricted, our Recovery Commitment applies:** we help you move to a backup number quickly, move your entire agent configuration and knowledge base to that new number, and give you a re-announcement guide so your customers know where to call. Your orders and data move along with it; nothing starts from zero.',
-    s5e:
-      'Because this decision rests entirely with Meta and is outside our control, **a review or restriction by WhatsApp is not grounds for a refund.** In its place you get the recovery described above.',
-    s5f:
-      'We recommend one simple precaution: use a dedicated WhatsApp Business number for your business, not the personal number you use day to day.',
-    s6Title: '6. Two ways to connect a number',
-    s6a:
-      '**API-only number:** the number is used entirely by Voice Now through the WhatsApp Cloud API, and from that moment it cannot be opened in the WhatsApp app. AI phone calls are available in this mode once the number meets Meta’s eligibility rules.',
-    s6b:
-      '**Coexistence:** the WhatsApp Business app on your phone keeps working alongside the Cloud API on one number. You can still reply to chats from your phone, but **AI phone calls are not available for this number.** This mode requires WhatsApp Business app 2.24.17 or newer.',
-    s6c:
-      'You choose that yourself while connecting the number, and the next screen explains the consequences before the Meta window opens. We will not move your number without your approval, and no number is forced to migrate.',
-    s6d:
-      'Call and chat availability still depends on the number’s eligibility and settings in Meta. Meta may also review or restrict a number under its policies.',
-    s6note:
-      'The notes above about the Cloud API and coexistence mode refer to Meta’s official WhatsApp Business Platform documentation, last checked 28 November 2026.',
-    s7Title: '7. Your callers’ data',
-    s7a:
-      'From every call we store the caller’s number, the time and duration of the call, and the details the caller states themselves — for example a name, a booking date, a party size, or the substance of a complaint. That data appears in your dashboard as orders and tickets.',
-    s7b:
-      '**We do not record call audio, and we do not store conversation transcripts.** Audio is processed momentarily to produce an answer, then not kept.',
-    s7c:
-      'You should know: over your customers’ data, **you are the controller and we are only the processor.** As a result, the obligations towards callers rest with you. Your agent speaks with a voice that sounds natural and with a persona you choose, so some callers may not realise they are speaking with an automated assistant. Telling your callers that — through the agent’s greeting, an announcement, or any other way you choose — is your responsibility, and in many circumstances also your legal obligation. We provide a greeting field you can change at any time for this purpose.',
-    s8Title: '8. Trial and billing',
-    s8a:
-      'You pay nothing today. The trial runs for **7 days with 300 credits** — up to 15 minutes of calls or 300 AI chat replies, mixed freely — counted from the moment the WhatsApp number is successfully connected, not from when you signed up. The trial is once per WhatsApp number.',
-    s8b:
-      '**We do not issue automatic charges.** No card is stored and nothing is debited on its own. When the trial ends or the quota runs out, you pick your own plan from the Billing page, using your own usage figures as the basis. If you choose not to continue, the agent stops answering after the applicable grace period. Tickets and call metadata are retained while your account is active and deleted within 30 days after a verified deletion request. Stopped service-server copies are kept for 30 days for restoration on request, then deleted. Copies and records follow Privacy Policy Article 6: snapshots 30 days from creation; deletion records at least 37 days, and longer when backups or replay still need them; technical logs 14 days. Billing records and consent proofs are excluded from general deletion.',
-    s9Title: '9. Service termination',
-    s9a:
-      'We may suspend the service if we detect abuse, legal violations, or a security risk that endangers the platform. Outside those circumstances, the service runs for as long as your subscription is active.',
-    closingPre: 'The full terms are in the ',
-    termsLink: 'Terms of Service',
-    closingMid: ' and the ',
-    privacyLink: 'Privacy Policy',
-    closingPost: '. If there is anything you want to ask first, our team is reachable before you continue.',
-    scrollboxAria: 'Terms for connecting your WhatsApp number — scroll to the end to continue',
-    readingProgress: 'Terms reading progress',
-    lockHintScroll: 'Scroll the terms above to the very end to unlock this box.',
+    contactTitle: '6. Contact',
+    contactA:
+      'This project is open source under Apache-2.0. Questions and issues go to github.com/voice-now/voicenow/issues.',
+    scrollboxAria: 'Consent and data — scroll to the end to continue',
+    readingProgress: 'Reading progress',
+    lockHintScroll: 'Scroll the text above to the end to unlock this box.',
     lockHintReady: 'Thank you — tick the box to agree.',
     scrollDown: '↓ Continue to the bottom',
-    checkboxLabel:
-      'I have read and agree to the terms above',
-    saveError: 'We could not save your consent. Try again — the agent is published only once it is recorded.',
+    checkboxLabel: 'I have read and accept the points above',
+    saveError: 'Consent could not be saved. Try again — the agent is published only after consent is recorded.',
     reread: 'Reread',
   },
 } satisfies OnboardingDict;
