@@ -79,7 +79,8 @@ def test_record_inbound_marks_stop_as_opt_out(monkeypatch):
     assert record.opted_out is True
     assert record.motif == "opt_out"
     # Mode thread dipaksa human saat opt-out.
-    assert "mode = CASE WHEN excluded.opted_out THEN 'human'" in captured["sql"]
+    assert "WHEN excluded.opted_out THEN 'human'" in captured["sql"]
+    assert "state = CASE" in captured["sql"]
 
 
 def test_record_inbound_requires_event_id():
@@ -149,35 +150,64 @@ def test_set_mode_bumps_generation_and_fences(monkeypatch):
 
     def fake_json(sql, default):
         captured.append(sql)
-        return {"mode": "human", "generation": 2, "handoff_reason": "staff_takeover"}
+        return {"mode": "human", "state": "human", "generation": 2, "handoff_reason": "staff_takeover"}
 
+    monkeypatch.setattr(
+        inbox_wa,
+        "thread",
+        lambda *a, **k: {
+            "conversation_id": "628111",
+            "channel": "whatsapp",
+            "mode": "ai",
+            "state": "ai_handling",
+            "generation": 1,
+            "opted_out": False,
+            "handoff_reason": None,
+            "assignee_id": None,
+        },
+    )
     monkeypatch.setattr(inbox_wa, "_json", fake_json)
     monkeypatch.setattr(inbox_wa, "record_outbound", lambda *a, **k: {"id": "m1"})
     row = inbox_wa.set_mode(
         TENANT, "628111", "human", actor_id="owner-1", reason="staff_takeover"
     )
-    assert row["mode"] == "human" and row["generation"] == 2
+    assert row["mode"] == "human" and row["state"] == "human" and row["generation"] == 2
     sql = captured[0]
     assert "generation=t.generation+1" in sql
     assert f"'{TENANT}'" in sql
+    assert "state=" in sql
 
 
 def test_set_mode_to_ai_is_blocked_for_opted_out(monkeypatch):
+    monkeypatch.setattr(
+        inbox_wa,
+        "thread",
+        lambda *a, **k: {
+            "conversation_id": "628111",
+            "channel": "whatsapp",
+            "mode": "human",
+            "state": "human",
+            "generation": 2,
+            "opted_out": True,
+            "handoff_reason": None,
+            "assignee_id": None,
+        },
+    )
     monkeypatch.setattr(inbox_wa, "_json", lambda sql, default: None)
     with pytest.raises(inbox_wa.InboxError):
         inbox_wa.set_mode(TENANT, "628111", "ai")
 
 
-def test_handoff_sets_human_mode(monkeypatch):
+def test_handoff_sets_needs_human(monkeypatch):
     calls: list[dict] = []
     monkeypatch.setattr(
         inbox_wa,
-        "set_mode",
-        lambda tenant, conversation, mode, **kwargs: calls.append({"mode": mode, **kwargs})
-        or {"mode": mode, "generation": 1},
+        "set_state",
+        lambda tenant, conversation, state, **kwargs: calls.append({"state": state, **kwargs})
+        or {"mode": "human", "state": state, "generation": 1},
     )
     inbox_wa.handoff(TENANT, "628111", "ai_paused_usage_limit")
-    assert calls[0]["mode"] == "human"
+    assert calls[0]["state"] == "needs_human"
     assert calls[0]["reason"] == "ai_paused_usage_limit"
 
 
@@ -189,6 +219,100 @@ def test_set_ai_disabled_updates_flag(monkeypatch):
     )
     row = inbox_wa.set_ai_disabled(TENANT, "628111", True)
     assert row["ai_disabled"] is True
+
+
+def test_list_threads_can_read_every_channel(monkeypatch):
+    captured: list[str] = []
+
+    def fake(sql, default):
+        captured.append(sql)
+        return []
+
+    monkeypatch.setattr(inbox_wa, "_json", fake)
+    inbox_wa.list_threads(TENANT, channel=None)
+    assert "t.channel=" not in captured[0]
+    # A channel-scoped read keeps its filter (the web chat console relies on it).
+    inbox_wa.list_threads(TENANT, channel="webchat")
+    assert "webchat".encode().hex() in captured[1]
+
+
+def test_set_state_persists_state_assignee_and_waiting_clock(monkeypatch):
+    captured: list[str] = []
+    monkeypatch.setattr(
+        inbox_wa,
+        "thread",
+        lambda *a, **k: {
+            "conversation_id": "site-local:" + "c" * 20,
+            "channel": "webchat",
+            "mode": "ai",
+            "state": "ai_handling",
+            "generation": 1,
+            "opted_out": False,
+            "handoff_reason": None,
+            "assignee_id": None,
+        },
+    )
+
+    def fake(sql, default):
+        captured.append(sql)
+        return {
+            "conversation_id": "site-local:" + "c" * 20,
+            "channel": "webchat",
+            "mode": "human",
+            "state": "human",
+            "generation": 2,
+            "assignee_id": "11111111-1111-4111-8111-111111111111",
+        }
+
+    monkeypatch.setattr(inbox_wa, "_json", fake)
+    monkeypatch.setattr(inbox_wa, "record_outbound", lambda *a, **k: {"id": "m1"})
+    row = inbox_wa.assign(
+        TENANT,
+        "site-local:" + "c" * 20,
+        "11111111-1111-4111-8111-111111111111",
+        actor_id="11111111-1111-4111-8111-111111111111",
+        channel="webchat",
+    )
+    assert row["state"] == "human"
+    sql = captured[0]
+    assert "state=" in sql and "assignee_id=" in sql
+    assert "waiting_since=now()" in sql
+    assert "generation=t.generation+1" in sql
+
+
+def test_readiness_any_prefers_a_first_class_channel(monkeypatch):
+    monkeypatch.setattr(
+        inbox_wa,
+        "readiness",
+        lambda tenant, *, channel="whatsapp": (channel == "webchat", "ready" if channel == "webchat" else "channel_unbound"),
+    )
+    ready, reason, channels = inbox_wa.readiness_any(TENANT)
+    assert ready is True and reason == "ready" and channels == ("webchat",)
+
+
+def test_readiness_any_reports_channel_unbound_only_without_a_channel(monkeypatch):
+    monkeypatch.setattr(
+        inbox_wa,
+        "readiness",
+        lambda tenant, *, channel="whatsapp": (False, "channel_unbound"),
+    )
+    assert inbox_wa.readiness_any(TENANT) == (False, "channel_unbound", ())
+
+
+def test_closed_thread_reopens_for_ai_on_a_new_message(monkeypatch):
+    captured: list[str] = []
+
+    def fake(sql, default):
+        captured.append(sql)
+        return {"mode": "ai", "generation": 1, "opted_out": False, "stored": True}
+
+    monkeypatch.setattr(inbox_wa, "_json", fake)
+    inbox_wa.record_inbound(
+        TENANT, event_id="evt-1", sender="site-local:" + "c" * 20, text="hello", channel="webchat"
+    )
+    sql = captured[0]
+    assert "t.state = 'closed' AND t.assignee_id IS NULL THEN 'ai'" in sql
+    assert "closed_at = NULL" in sql
 
 
 # ---------------------------------------------------------------------------

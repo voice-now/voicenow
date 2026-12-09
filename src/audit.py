@@ -97,6 +97,9 @@ ROUTES: dict[tuple[str, str], Rule] = {
     ("POST", "/api/inbox/consent/revoke"): Rule("inbox.consent_revoke", "inbox"),
     # mode human → inbox.takeover, ai → inbox.resume; the conversation id is a phone number: never kept.
     ("POST", "/api/inbox/mode"): Rule("inbox.mode", "inbox", None, ("mode",)),
+    # AI-first handoff: ownership changes are audited as their own actions.
+    ("POST", "/api/inbox/state"): Rule("inbox.state", "inbox", None, ("state",)),
+    ("POST", "/api/inbox/assign"): Rule("inbox.assign", "inbox"),
     ("POST", "/api/inbox/reconcile"): Rule("inbox.reconcile", "inbox", None, ("outcome",)),
     # Account binding: the 8-digit code and its hash are never kept (no detail fields).
     # Batch 3: staff reply text and the conversation id (phone number) are never kept.

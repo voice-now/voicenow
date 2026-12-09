@@ -164,7 +164,7 @@ def runtime(monkeypatch):
         lambda tenant, *args: {"tenant_id": TENANT, "phone_number_id": "1234567890", "access_token": "tok"},
     )
     monkeypatch.setattr(meta_runtime, "get_adapter", lambda kind: state["adapter"])
-    monkeypatch.setattr(meta_runtime, "_chat_access_denial", lambda tenant: None)
+    monkeypatch.setattr(meta_runtime, "_chat_access_denial", lambda tenant, channel="whatsapp": None)
     monkeypatch.setattr(meta_runtime, "orchestrator_handles_audio", lambda: True)
     from src import booking_inbox
 
