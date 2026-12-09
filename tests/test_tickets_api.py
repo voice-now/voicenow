@@ -1,6 +1,13 @@
 # tests/test_tickets_api.py
 import os
-os.environ["VOICE_AGENT_DB"] = "/tmp/test-pr1-api.db"
+import tempfile
+import uuid
+
+# A per-process database file: two worktrees or two runs of this suite must never
+# share the same SQLite file (they used to collide on /tmp/test-pr1-api.db).
+os.environ["VOICE_AGENT_DB"] = os.path.join(
+    tempfile.gettempdir(), "test-tickets-api-%s.db" % uuid.uuid4().hex
+)
 import json
 from fastapi import FastAPI
 from fastapi.testclient import TestClient

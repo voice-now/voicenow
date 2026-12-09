@@ -69,9 +69,13 @@ The **Webhook values for Meta** block shows both values with copy buttons:
   happens under **Settings → Integrations**; update Meta right after, because the
   old value stops matching immediately.
 
-Paste both in **Meta app dashboard → WhatsApp → Configuration → Webhook**, then
-subscribe the `messages` field (and `message_template_status_update` if you use
-templates).
+Paste both in **Meta app dashboard → Webhooks** (`/apps/<APP_ID>/use_cases/customize/webhooks/`),
+select the **Whatsapp Business Account** product tab, then **Verify and save**. There is no
+"WhatsApp → Configuration" item in the current dashboard; the WhatsApp *use case* is where
+the token lives (Step 1. Try it out). After saving, subscribe the `messages` field (and
+`message_template_status_update` if you use templates) on that same tab, and make sure the
+app is subscribed to the WABA (`POST /{waba_id}/subscribed_apps`) — without that step no
+events are delivered at all, however correct the callback is.
 
 Two environment values must be present on the server, and the panel says so
 plainly when they are not:
@@ -159,8 +163,9 @@ each step must show before you continue, and the Meta error → cause → fix ta
    System User token as a Bearer credential. Without this subscription Meta
    delivers no events, even when the callback verifies and `messages` is
    subscribed.
-4. In the app dashboard's WhatsApp use-case setup (older dashboards show the
-   form under **WhatsApp → Configuration → Webhook**), set the callback URL to
+4. In the app dashboard's **Webhooks** page
+   (`/apps/<APP_ID>/use_cases/customize/webhooks/`), select the **Whatsapp
+   Business Account** product tab, set the callback URL to
    `<your public origin>/api/meta/webhook` and the verify token to the value the
    dashboard shows (or to `META_WEBHOOK_VERIFY_TOKEN` if you prefer one
    operator-wide value), then subscribe the `messages` field.
