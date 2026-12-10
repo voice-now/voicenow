@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+import { ChevronLeft } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -152,13 +154,27 @@ export function GraphEditorShell({ initial }: { initial: GraphView }) {
   const messages = (path: string) => messagesAt(mapped, state.selected, path);
 
   return (
-    <div className="flex flex-col gap-4" data-testid="graph-editor">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-lg font-semibold">{g.title}</h2>
-          <p className="mt-1 max-w-[70ch] text-sm leading-relaxed text-muted-foreground">{g.subtitle}</p>
+    <div
+      className="flex min-h-0 flex-col bg-[hsl(var(--card))]"
+      style={{ height: 'calc(100dvh - var(--vn-top-h))' }}
+      data-testid="graph-editor"
+    >
+      <div className="flex items-center gap-3 border-b border-[hsl(var(--border))] px-3 py-2">
+        <Link
+          href="/agents/alur"
+          className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-sm text-muted-foreground transition-colors hover:text-[hsl(var(--foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
+        >
+          <ChevronLeft className="h-4 w-4" aria-hidden />
+          {g.back}
+        </Link>
+        <div className="ml-auto flex items-center gap-2">
+          <EditorToolbar
+            saving={saving}
+            problems={problems}
+            lastSave={lastSave}
+            onSave={() => void onSave()}
+          />
         </div>
-        <Badge variant="outline">{source === 'graph' ? g.sourceGraph : g.sourceSteps}</Badge>
       </div>
 
       {source === 'steps' ? (
@@ -172,14 +188,8 @@ export function GraphEditorShell({ initial }: { initial: GraphView }) {
 
       {isEmptyGraph(state.doc) ? <TemplatePicker onPick={onTemplate} /> : null}
 
-      <div className="grid min-h-0 grid-cols-1 gap-4 xl:min-h-[540px] xl:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="relative flex min-h-0 flex-col gap-3">
-          <EditorToolbar
-            saving={saving}
-            problems={problems}
-            lastSave={lastSave}
-            onSave={() => void onSave()}
-          />
+      <div className="grid min-h-0 flex-1 grid-cols-1 items-stretch xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="relative flex min-h-0 flex-col">
           <Canvas
             doc={state.doc}
             order={state.order}
