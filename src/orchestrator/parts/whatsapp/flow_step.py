@@ -19,8 +19,40 @@ def _flow_step(profile: TenantProfile, turns: list[dict[str, str]]) -> Any:
     if not tenant_has_flow(config):
         return None
     try:
-        from src.flow.chat import decide
+        from src.flow.chat import ChatTurn, decide
+        from src.flow.graph.flag import LANGGRAPH, flow_engine
+        from src.flow.graph.session import stored_graph, turn_reply
         from src.flow.schema import flow_from_tenant
+
+        # One selector for every conversation entry point. A tenant whose flow
+        # is still version 1 has no graph document yet, so the legacy runtime
+        # keeps handling it until scripts/migrate_flows_to_graph.py --apply has
+        # run; that fallback is logged rather than silent.
+        if flow_engine() == LANGGRAPH:
+            graph = stored_graph(config)
+            if graph is None:
+                log.info(
+                    "the graph engine is selected but no version-2 graph is stored; "
+                    "using the legacy runtime until the flow is migrated"
+                )
+            else:
+                reply = turn_reply(graph, turns)
+                if reply is None:
+                    return None  # let the orchestrator's model answer
+                if reply.get("kind") == "handoff":
+                    request = reply.get("handoff") or {}
+                    reason = str(request.get("reason") or "handoff")
+                    return ChatTurn(
+                        action="graph_handoff",
+                        need={"id": "graph", "name": reason},
+                        graph_reply=reason,
+                    )
+                return ChatTurn(
+                    action="reply",
+                    need={"id": "graph", "name": "graph"},
+                    request=str(reply.get("text") or ""),
+                    graph_reply=str(reply.get("text") or ""),
+                )
 
         flow, _migrated = flow_from_tenant(config, None, vertical=profile.vertical)
         offerings = config.get("offerings") if isinstance(config.get("offerings"), list) else None
@@ -34,6 +66,15 @@ async def _apply_flow(
     step: Any, profile: TenantProfile, tool: Callable[..., Awaitable[dict]]
 ) -> VoiceAgentReply | None:
     """ask/link are answered deterministically; capture/handoff record then hand over to staff."""
+    if getattr(step, "action", "") == "reply" and getattr(step, "graph_reply", ""):
+        return VoiceAgentReply(True, text=step.graph_reply)
+    if getattr(step, "action", "") == "graph_handoff" and getattr(step, "graph_reply", ""):
+        text = (
+            f"Saya teruskan ke tim ({step.graph_reply}). Mereka akan membalas di sini."
+            if profile.indonesian
+            else f"I've passed this to our team ({step.graph_reply}). They'll reply here."
+        )
+        return VoiceAgentReply(True, text=text, handoff_reason="workflow_handoff")
     if step is None or not step.need:
         return None
     name = str(step.need.get("name") or "request")

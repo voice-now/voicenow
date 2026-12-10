@@ -17,18 +17,20 @@ from src.flow.graph import (
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_legacy_is_the_default():
-    assert flow_engine({}) == LEGACY
-    assert flow_engine({ENV_VAR: ""}) == LEGACY
-    assert flow_engine({ENV_VAR: "  "}) == LEGACY
-    assert langgraph_enabled({}) is False
+def test_langgraph_is_the_default():
+    assert flow_engine({}) == LANGGRAPH
+    assert flow_engine({ENV_VAR: ""}) == LANGGRAPH
+    assert flow_engine({ENV_VAR: "  "}) == LANGGRAPH
+    assert langgraph_enabled({}) is True
 
 
-def test_langgraph_is_opt_in():
+def test_legacy_remains_selectable():
+    assert flow_engine({ENV_VAR: "legacy"}) == LEGACY
+    assert flow_engine({ENV_VAR: " LEGACY "}) == LEGACY
+    assert langgraph_enabled({ENV_VAR: "legacy"}) is False
     assert flow_engine({ENV_VAR: "langgraph"}) == LANGGRAPH
     assert flow_engine({ENV_VAR: " LANGGRAPH "}) == LANGGRAPH
     assert langgraph_enabled({ENV_VAR: "langgraph"}) is True
-    assert langgraph_enabled({ENV_VAR: "legacy"}) is False
 
 
 def test_unknown_engine_is_rejected_instead_of_silently_falling_back():

@@ -265,6 +265,21 @@ def test_flow(request: Request, body: FlowTest) -> dict[str, Any]:
     )
     persona = str(agent.get("persona_name") or "agen")
     payload = outcome.as_dict()
+    # The engine selector is read once per conversation entry point. The graph
+    # result is additive here: the UI keeps the legacy trace it already renders,
+    # and the stored graph (when the flow has been migrated) is shown next to it.
+    from src.flow.graph.session import engine_for, turn_reply
+
+    engine, graph_doc = engine_for(agent)
+    payload["engine"] = engine
+    if graph_doc is not None:
+        try:
+            payload["graph"] = turn_reply(
+                graph_doc,
+                [{"role": "user", "content": utterance} for utterance in utterances],
+            )
+        except Exception as exc:  # a broken stored graph must not break Uji agen
+            payload["graph"] = {"error": type(exc).__name__}
     payload.update({
         "greeting": flow_trace.greeting_for(
             flow,

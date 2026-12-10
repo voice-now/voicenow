@@ -57,6 +57,9 @@ class ChatTurn:
     data: dict = field(default_factory=dict)
     request: str = ""
     notes: str = ""
+    #: Text produced by a stored version-2 graph (graph engine selected).
+    #: Empty for the legacy runtime, so its behaviour is unchanged.
+    graph_reply: str = ""
 
     def ticket_slots(self):
         labels = {f["key"]: f for f in self.need.get("fields", [])}

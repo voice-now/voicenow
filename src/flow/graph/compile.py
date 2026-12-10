@@ -1,12 +1,13 @@
 """Compile a version-2 agent graph into a LangGraph ``StateGraph``.
 
-Run-2a scope: six node types (``start``, ``say``, ``prompt_agent``, ``tool``,
-``update_state``, ``end``), three condition types (``unconditional``, ``llm``,
-``expression``), and one checkpointer - the caller supplies it, so production
-code keeps using the legacy runtime unless ``FLOW_ENGINE=langgraph`` is read by
-an entry point that opts in.
+Run-2b scope: seven node types (``start``, ``say``, ``prompt_agent``, ``tool``,
+``update_state``, ``handoff``, ``end``), three condition types
+(``unconditional``, ``llm``, ``expression``), and one checkpointer - the caller
+supplies it.
 
-State shape: ``{messages, node_id, variables, stop_reason?, warnings?}``.
+State shape: ``{messages, node_id, variables, stop_reason?, warnings?}`` plus
+the handoff keys (``handoff``, ``handoffs``, ``handoff_decision``, ``outcome``)
+and ``wait_for_user_response``.
 ``variables`` is carried through untouched unless a ``tool``/``update_state``
 node writes to it, ``stop_reason`` records a terminal failure, and ``warnings``
 holds non-fatal ``update_state`` notes. ``messages`` is an append-only list of
@@ -29,14 +30,16 @@ checkpoint write. The proof script sets it explicitly.
 """
 from __future__ import annotations
 
+import re
 from typing import Annotated, Any, Callable, Mapping, TypedDict
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
+from langgraph.types import interrupt
 
 from .expr import ExpressionError, evaluate
 from .tools import ToolRegistryError, ToolSpec, call_tool, normalize_registry
-from .validate import START_NODE_ID, GraphError, validate_graph
+from .validate import HANDOFF_DECISIONS, START_NODE_ID, GraphError, validate_graph
 
 #: Base prompt for a ``prompt_agent`` turn. The node's ``additional_prompt`` is
 #: appended to this string for that turn only; neither string is persisted.
@@ -60,6 +63,20 @@ class FlowState(TypedDict, total=False):
     variables: dict[str, Any]
     stop_reason: str
     warnings: list[str]
+    #: The handoff currently waiting for a human decision.
+    handoff: dict[str, Any]
+    #: Decisions already made, keyed by handoff node id (idempotency record).
+    handoffs: dict[str, dict[str, Any]]
+    #: The most recent resume input, after a decision was accepted.
+    handoff_decision: dict[str, Any]
+    #: Terminal outcome (``success`` when a handoff closes the conversation).
+    outcome: str
+    #: True when the latest ``say`` node asked the customer to answer.
+    wait_for_user_response: bool
+
+
+#: The handoff node types that route to a human instead of a model.
+HANDOFF_NODE = "handoff"
 
 
 def _start_node(node_id: str) -> Callable[[FlowState], dict[str, Any]]:
@@ -69,12 +86,40 @@ def _start_node(node_id: str) -> Callable[[FlowState], dict[str, Any]]:
     return run
 
 
-def _say_node(node_id: str, text: str) -> Callable[[FlowState], dict[str, Any]]:
+def _fill(text: str, variables: Mapping[str, Any]) -> str:
+    """Resolve ``{name}`` holes from state variables, like the step runtime.
+
+    A missing variable keeps its placeholder so a half-filled message is
+    visibly half-filled instead of silently losing text.
+    """
+    if "{" not in text:
+        return text
+
+    def replace(match: Any) -> str:
+        key = match.group(1)
+        value = variables.get(key)
+        return match.group(0) if value is None else str(value)
+
+    return _PLACEHOLDER.sub(replace, text)
+
+
+_PLACEHOLDER = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
+
+
+def _say_node(
+    node_id: str, text: str, wait_for_user_response: bool = False
+) -> Callable[[FlowState], dict[str, Any]]:
     def run(state: FlowState) -> dict[str, Any]:
-        return {
-            "messages": [{"role": "assistant", "content": text}],
+        update: dict[str, Any] = {
             "node_id": node_id,
+            "wait_for_user_response": bool(wait_for_user_response),
         }
+        rendered = _fill(text, state.get("variables") or {})
+        if rendered:
+            # A wait step has no text of its own; it must not add an empty
+            # assistant message to the conversation.
+            update["messages"] = [{"role": "assistant", "content": rendered}]
+        return update
 
     return run
 
@@ -176,6 +221,92 @@ def _update_state_node(
     return run
 
 
+def _handoff_request_node(
+    node_id: str,
+    reason: str,
+    summary_expr: Any,
+) -> Callable[[FlowState], dict[str, Any]]:
+    """Write the handoff request into state before the interrupt.
+
+    A LangGraph state update only commits when a node returns, so the request
+    and the wait are two nodes: the first one makes ``handoff`` visible in the
+    stopped checkpoint, the second one calls ``interrupt``.
+    """
+
+    def run(state: FlowState) -> dict[str, Any]:
+        variables = dict(state.get("variables") or {})
+        warnings = list(state.get("warnings") or [])
+        summary: Any = None
+        if summary_expr is not None:
+            try:
+                summary = evaluate(summary_expr, variables)
+            except ExpressionError as exc:
+                warnings.append(
+                    f"handoff {node_id!r}: summary_expr stored null: {exc}"
+                )
+        request = {"reason": reason, "summary": summary, "node_id": node_id}
+        update: dict[str, Any] = {"node_id": node_id, "handoff": request}
+        if warnings:
+            update["warnings"] = warnings
+        return update
+
+    return run
+
+
+def _handoff_wait_node(node_id: str) -> Callable[[FlowState], dict[str, Any]]:
+    """Pause for the human decision and record it once resumed."""
+
+    def run(state: FlowState) -> dict[str, Any]:
+        request = state.get("handoff") or {"reason": "", "summary": None, "node_id": node_id}
+        # LangGraph re-executes this node on resume; interrupt() returns the
+        # human's input then.
+        decision = interrupt(request)
+        record = _normalize_handoff_input(decision, node_id)
+        handoffs = dict(state.get("handoffs") or {})
+        handoffs[node_id] = record
+        update: dict[str, Any] = {
+            "node_id": node_id,
+            "handoffs": handoffs,
+            "handoff_decision": record,
+        }
+        variables = dict(state.get("variables") or {})
+        if record["decision"] == "close":
+            update["outcome"] = "success"
+            variables["handoff_note"] = record["note"]
+            update["variables"] = variables
+        elif record["note"]:
+            variables["handoff_note"] = record["note"]
+            update["variables"] = variables
+        return update
+
+    return run
+
+
+def _normalize_handoff_input(value: Any, node_id: str) -> dict[str, Any]:
+    """Validate the resume input; the rejection message is plain on purpose."""
+    if not isinstance(value, dict):
+        raise ValueError(
+            "The handoff decision must be an object like "
+            '{"decision": "accept" | "close", "note": "..."}.'
+        )
+    decision = str(value.get("decision") or "").strip().lower()
+    if decision not in HANDOFF_DECISIONS:
+        raise ValueError(
+            'The handoff decision must be "accept" or "close"; '
+            f"got {value.get('decision')!r}."
+        )
+    note = value.get("note")
+    if note is None:
+        note = ""
+    if not isinstance(note, str):
+        raise ValueError("The handoff note must be text.")
+    return {
+        "node_id": node_id,
+        "decision": decision,
+        "note": note[:1000],
+    }
+
+
 def _route_node(
     ordered_edges: list[dict[str, Any]], llm: LlmCallable, stop_target: str
 ) -> Callable[[FlowState], str]:
@@ -183,26 +314,7 @@ def _route_node(
         # A tool node with on_error="stop" already recorded why it stopped.
         if state.get("stop_reason"):
             return END
-        messages = list(state.get("messages") or [])
-        variables = dict(state.get("variables") or {})
-        for edge in ordered_edges:
-            condition = edge["forward_condition"]
-            kind = condition["type"]
-            if kind == "unconditional":
-                return edge["target"]
-            if kind == "llm" and llm(messages, condition["sentence"]):
-                return edge["target"]
-            if kind == "expression":
-                try:
-                    if evaluate(condition["expr"], variables):
-                        return edge["target"]
-                except ExpressionError:
-                    # An expression that cannot be evaluated is a false edge;
-                    # later edges in edge_order still get their turn.
-                    continue
-        # Validator guarantees every node reaches an end, but a false
-        # condition has no target; record why and finish instead of raising.
-        return stop_target
+        return _route_edges(state, ordered_edges, llm, stop_target)
 
     return route
 
@@ -213,6 +325,91 @@ def _stop_target(node_ids: Mapping[str, Any]) -> str:
     while internal in node_ids:
         internal += "_"
     return internal
+
+
+def _internal_id(base: str, node_ids: Mapping[str, Any],
+                 extra: Mapping[str, str] | None = None) -> str:
+    """An internal LangGraph node id that no document node already uses."""
+    taken = set(node_ids) | set((extra or {}).values())
+    candidate = base
+    while candidate in taken:
+        candidate += "_"
+    return candidate
+
+
+def _downstream_end(nodes: Mapping[str, Any], edges: Mapping[str, Any],
+                    start: str) -> str | None:
+    """Nearest end node reachable from ``start``, preferring ``outcome=success``.
+
+    Breadth first, so "nearest" is the shortest path. When no success end is
+    downstream, the first end of any outcome is used; when there is none at
+    all the caller adds an internal success end.
+    """
+    adjacency: dict[str, list[str]] = {}
+    for edge in edges.values():
+        if not isinstance(edge, dict):
+            continue
+        adjacency.setdefault(str(edge.get("source")), []).append(
+            str(edge.get("target"))
+        )
+    seen = {start}
+    queue = [start]
+    fallback: str | None = None
+    while queue:
+        current = queue.pop(0)
+        node = nodes.get(current)
+        if isinstance(node, dict) and node.get("type") == "end":
+            if node.get("outcome") == "success":
+                return current
+            if fallback is None:
+                fallback = current
+        for target in adjacency.get(current, []):
+            if target not in seen:
+                seen.add(target)
+                queue.append(target)
+    return fallback
+
+
+def _handoff_route(
+    node_id: str,
+    ordered_edges: list[dict[str, Any]],
+    llm: LlmCallable,
+    stop_target: str,
+    close_target: str,
+) -> Callable[[FlowState], str]:
+    """Route a handoff: ``accept`` follows edge_order, ``close`` ends."""
+
+    def route(state: FlowState) -> str:
+        if state.get("stop_reason"):
+            return END
+        decision = state.get("handoff_decision") or {}
+        if decision.get("node_id") == node_id and decision.get("decision") == "close":
+            return close_target
+        return _route_edges(state, ordered_edges, llm, stop_target)
+
+    return route
+
+
+def _route_edges(
+    state: FlowState, ordered_edges: list[dict[str, Any]], llm: LlmCallable,
+    stop_target: str,
+) -> str:
+    messages = list(state.get("messages") or [])
+    variables = dict(state.get("variables") or {})
+    for edge in ordered_edges:
+        condition = edge["forward_condition"]
+        kind = condition["type"]
+        if kind == "unconditional":
+            return edge["target"]
+        if kind == "llm" and llm(messages, condition["sentence"]):
+            return edge["target"]
+        if kind == "expression":
+            try:
+                if evaluate(condition["expr"], variables):
+                    return edge["target"]
+            except ExpressionError:
+                continue
+    return stop_target
 
 
 def compile_graph(
@@ -243,12 +440,35 @@ def compile_graph(
 
     builder = StateGraph(FlowState)
     stop_target = _stop_target(nodes)
+    # A handoff may close before any success end is downstream; give it one so
+    # "close" always lands on an outcome=success terminal node.
+    close_target = "__handoff_close__"
+    while close_target in nodes:
+        close_target += "_"
+    close_targets: dict[str, str] = {}
+    for node_id, node in nodes.items():
+        if node.get("type") == HANDOFF_NODE:
+            close_targets[node_id] = (
+                _downstream_end(nodes, edges, node_id) or close_target
+            )
+    if any(target == close_target for target in close_targets.values()):
+        builder.add_node(close_target, _end_node(close_target))
+        builder.add_edge(close_target, END)
+
+    wait_nodes: dict[str, str] = {}
     for node_id, node in nodes.items():
         node_type = node["type"]
         if node_type == "start":
             builder.add_node(node_id, _start_node(node_id))
         elif node_type == "say":
-            builder.add_node(node_id, _say_node(node_id, node["message"]["text"]))
+            builder.add_node(
+                node_id,
+                _say_node(
+                    node_id,
+                    node["message"]["text"],
+                    bool(node.get("wait_for_user_response")),
+                ),
+            )
         elif node_type == "prompt_agent":
             builder.add_node(
                 node_id,
@@ -271,6 +491,20 @@ def compile_graph(
             builder.add_node(
                 node_id, _update_state_node(node_id, node["updates"])
             )
+        elif node_type == HANDOFF_NODE:
+            wait_id = _internal_id(f"__{node_id}_wait__", nodes, wait_nodes)
+            wait_nodes[node_id] = wait_id
+            builder.add_node(
+                node_id,
+                _handoff_request_node(
+                    node_id,
+                    node["reason"],
+                    node.get("summary_expr"),
+                ),
+            )
+            builder.add_node(wait_id, _handoff_wait_node(node_id))
+            # The request node commits state, then the wait node interrupts.
+            builder.add_edge(node_id, wait_id)
         else:  # end
             builder.add_node(node_id, _end_node(node_id))
 
@@ -280,6 +514,26 @@ def compile_graph(
 
     for node_id, node in nodes.items():
         ordered_edges = [edges[edge_id] for edge_id in node.get("edge_order", [])]
+        if node["type"] == HANDOFF_NODE:
+            wait_id = wait_nodes[node_id]
+            if ordered_edges:
+                builder.add_conditional_edges(
+                    wait_id,
+                    _handoff_route(
+                        node_id,
+                        ordered_edges,
+                        llm,
+                        stop_target,
+                        close_targets[node_id],
+                    ),
+                )
+            else:
+                # No outgoing edge: accepting a handoff has nowhere to go, so
+                # the graph finishes at the close target. The validator rejects
+                # this shape (it cannot reach an end), but the compiler stays
+                # total.
+                builder.add_edge(wait_id, close_targets[node_id])
+            continue
         if ordered_edges:
             builder.add_conditional_edges(
                 node_id, _route_node(ordered_edges, llm, stop_target)

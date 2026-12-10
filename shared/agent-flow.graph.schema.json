@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://voicenow.id/schemas/agent-flow.graph.schema.json",
   "title": "Alur agen (graf) versi 2",
-  "description": "Declarative conversation graph executed by the LangGraph adapter (run 2a). Structural shape only: the semantic rules (one start_node, edge_order completeness, reachability, condition and message modes, expression depth, injected tool names, update limits) are enforced by src/flow/graph/validate.py and src/flow/graph/expr.py. Version 1 of shared/agent-flow.schema.json remains the legacy rules document and is untouched.",
+  "description": "Declarative conversation graph executed by the LangGraph adapter (run 2b). Structural shape only: the semantic rules (one start_node, edge_order completeness, reachability, condition and message modes, expression depth, injected tool names, update limits) are enforced by src/flow/graph/validate.py and src/flow/graph/expr.py. Version 1 of shared/agent-flow.schema.json remains the legacy rules document and is untouched.",
   "type": "object",
   "required": [
     "version",
@@ -54,6 +54,9 @@
           "$ref": "#/$defs/updateStateNode"
         },
         {
+          "$ref": "#/$defs/handoffNode"
+        },
+        {
           "$ref": "#/$defs/endNode"
         }
       ]
@@ -80,6 +83,9 @@
         "edge_order": {
           "$ref": "#/$defs/edgeOrder"
         }
+      },
+      "patternProperties": {
+        "^x-": {}
       }
     },
     "sayNode": {
@@ -98,7 +104,14 @@
         },
         "message": {
           "$ref": "#/$defs/message"
+        },
+        "wait_for_user_response": {
+          "type": "boolean",
+          "description": "True when the message is a question the customer must answer before the graph continues."
         }
+      },
+      "patternProperties": {
+        "^x-": {}
       }
     },
     "promptAgentNode": {
@@ -118,6 +131,9 @@
           "type": "string",
           "description": "Added to the base prompt for this node's turn only; never persisted in messages."
         }
+      },
+      "patternProperties": {
+        "^x-": {}
       }
     },
     "toolNode": {
@@ -156,6 +172,9 @@
           ],
           "description": "continue writes the error and follows edge_order; stop ends the run at this node."
         }
+      },
+      "patternProperties": {
+        "^x-": {}
       }
     },
     "updateStateNode": {
@@ -194,6 +213,9 @@
             }
           }
         }
+      },
+      "patternProperties": {
+        "^x-": {}
       }
     },
     "endNode": {
@@ -213,6 +235,9 @@
           "type": "string",
           "minLength": 1
         }
+      },
+      "patternProperties": {
+        "^x-": {}
       }
     },
     "message": {
@@ -333,6 +358,34 @@
           "maxProperties": 1
         }
       ]
+    },
+    "handoffNode": {
+      "type": "object",
+      "required": [
+        "type",
+        "reason"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "type": {
+          "const": "handoff"
+        },
+        "edge_order": {
+          "$ref": "#/$defs/edgeOrder"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Why a human is needed; shown to staff."
+        },
+        "summary_expr": {
+          "$ref": "#/$defs/expression",
+          "description": "Expression evaluated on entry; its value is recorded as the handoff summary."
+        }
+      }
     }
   }
 }

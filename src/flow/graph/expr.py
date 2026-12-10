@@ -11,6 +11,7 @@ Supported shapes::
     "text" | 1 | 2.5 | true | false | null
     {"$var": "name"}
     {"eq"|"neq"|"gt"|"gte"|"lt"|"lte": [left, right]}
+    {"has": [container, item]}
     {"all_of"|"any_of"|"not": [expression, ...]}
     {"add"|"sub"|"mul"|"div": [left, right]}
 
@@ -31,7 +32,7 @@ from typing import Any, Mapping
 #: enough that recursive evaluation is safe on any interpreter.
 MAX_DEPTH = 64
 
-COMPARISONS: tuple[str, ...] = ("eq", "neq", "gt", "gte", "lt", "lte")
+COMPARISONS: tuple[str, ...] = ("eq", "neq", "gt", "gte", "lt", "lte", "has")
 LOGIC: tuple[str, ...] = ("all_of", "any_of", "not")
 ARITHMETIC: tuple[str, ...] = ("add", "sub", "mul", "div")
 OPERATORS: tuple[str, ...] = COMPARISONS + LOGIC + ARITHMETIC
@@ -143,6 +144,18 @@ def _compare(key: str, left: Any, right: Any) -> bool:
         return bool(left == right)
     if key == "neq":
         return bool(left != right)
+    if key == "has":
+        return _has(left, right)
+    numbers = _numeric_pair(left, right)
+    if numbers is not None:
+        first, second = numbers
+        if key == "gt":
+            return bool(first > second)
+        if key == "gte":
+            return bool(first >= second)
+        if key == "lt":
+            return bool(first < second)
+        return bool(first <= second)
     try:
         if key == "gt":
             return bool(left > right)
@@ -156,6 +169,35 @@ def _compare(key: str, left: Any, right: Any) -> bool:
             f"expression {_quote(key)} cannot compare "
             f"{type(left).__name__} with {type(right).__name__}"
         ) from exc
+
+
+def _numeric_pair(left: Any, right: Any) -> tuple[float, float] | None:
+    """Both values as floats when they look numeric, else ``None``."""
+    if isinstance(left, bool) or isinstance(right, bool):
+        return None
+    if not isinstance(left, (int, float, str)):
+        return None
+    if not isinstance(right, (int, float, str)):
+        return None
+    try:
+        return float(left), float(right)
+    except (TypeError, ValueError):
+        return None
+
+
+def _has(container: Any, item: Any) -> bool:
+    """Membership: substring for text, item in list for collections.
+
+    Mirrors the step runtime's ``has`` operator, which lowercases both sides
+    and asks whether the value occurs in the variable.
+    """
+    if isinstance(container, (list, tuple, set, frozenset)):
+        return item in container
+    if container is None or item is None:
+        return False
+    haystack = str(container).strip().lower()
+    needle = str(item).strip().lower()
+    return bool(needle) and needle in haystack
 
 
 def _arithmetic(key: str, left: Any, right: Any) -> int | float:

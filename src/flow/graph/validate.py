@@ -1,4 +1,4 @@
-"""Semantic validator for the version-2 agent graph (run 2a).
+"""Semantic validator for the version-2 agent graph (run 2b).
 
 The JSON document describes the whole conversation; this module enforces the
 rules JSON Schema cannot express: exactly one well-named start, at least one
@@ -17,17 +17,18 @@ from typing import Any, Mapping
 
 from .expr import ExpressionError, validate_expression
 
-#: Node types implemented in run 2a. Anything else is rejected by name.
+#: Node types implemented in run 2b. Anything else is rejected by name.
 NODE_TYPES: tuple[str, ...] = (
     "start",
     "say",
     "prompt_agent",
     "tool",
     "update_state",
+    "handoff",
     "end",
 )
 
-#: Conditions the compiler can evaluate in run 2a.
+#: Conditions the compiler can evaluate in run 2b.
 CONDITIONS: tuple[str, ...] = ("unconditional", "llm", "expression")
 
 #: Kept as a compatibility name for callers that imported the run-1 tuple.
@@ -39,7 +40,7 @@ DEFERRED_CONDITIONS: tuple[str, ...] = ()
 #: The one start node id required by the graph model.
 START_NODE_ID = "start_node"
 
-#: Say modes the compiler implements in run 2a.
+#: Say modes the compiler implements in run 2b.
 RUN1_SAY_MODES: tuple[str, ...] = ("literal",)
 
 #: Maximum assignments in one ``update_state`` node.
@@ -47,6 +48,9 @@ MAX_UPDATE_STATE_ASSIGNMENTS = 50
 
 #: The two failure policies for a ``tool`` node.
 TOOL_ON_ERROR: tuple[str, ...] = ("continue", "stop")
+
+#: The two decisions a human can make at a ``handoff`` interrupt.
+HANDOFF_DECISIONS: tuple[str, ...] = ("accept", "close")
 
 
 class GraphError(ValueError):
@@ -105,7 +109,7 @@ def _check_nodes(
         if node_type not in NODE_TYPES:
             errors.append(
                 f"node {node_id!r}: unknown node type {node_type!r}; "
-                f"run 2a implements {', '.join(NODE_TYPES)}"
+                f"run 2b implements {', '.join(NODE_TYPES)}"
             )
             continue
         if node_type == "start":
@@ -122,6 +126,8 @@ def _check_nodes(
             errors.extend(_check_tool(node_id, node, tools))
         elif node_type == "update_state":
             errors.extend(_check_update_state(node_id, node))
+        elif node_type == "handoff":
+            errors.extend(_check_handoff(node_id, node))
     return errors, start_ids, end_ids
 
 
@@ -205,6 +211,25 @@ def _check_say(node_id: str, node: dict[str, Any]) -> list[str]:
             )
     if mode == "literal" and not isinstance(message.get("text"), str):
         errors.append(f"node {node_id!r}: say message with mode 'literal' requires text")
+    wait = node.get("wait_for_user_response")
+    if wait is not None and not isinstance(wait, bool):
+        errors.append(
+            f"node {node_id!r}: wait_for_user_response must be a boolean, "
+            f"got {wait!r}"
+        )
+    return errors
+
+
+def _check_handoff(node_id: str, node: dict[str, Any]) -> list[str]:
+    errors: list[str] = []
+    reason = node.get("reason")
+    if not isinstance(reason, str) or not reason.strip():
+        errors.append(f"node {node_id!r}: handoff requires a non-empty 'reason'")
+    if "summary_expr" in node:
+        try:
+            validate_expression(node["summary_expr"])
+        except ExpressionError as exc:
+            errors.append(f"node {node_id!r}: handoff summary_expr: {exc}")
     return errors
 
 
@@ -254,7 +279,7 @@ def _check_condition(edge_id: str, edge: dict[str, Any]) -> list[str]:
     if kind not in CONDITIONS:
         return [
             f"edge {edge_id!r}: unknown condition type {kind!r}; "
-            f"run 2a allows {', '.join(CONDITIONS)}"
+            f"run 2b allows {', '.join(CONDITIONS)}"
         ]
     if kind == "llm" and not isinstance(condition.get("sentence"), str):
         return [f"edge {edge_id!r}: llm condition requires a sentence string"]

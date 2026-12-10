@@ -188,9 +188,9 @@ def test_conditions_accept_expression_and_reject_unknown_or_incomplete_ones():
 
 def test_unknown_node_type_is_rejected_with_its_name():
     flow = base_flow()
-    flow["nodes"]["agent"]["type"] = "handoff"
+    flow["nodes"]["agent"]["type"] = "teleport"
     messages = errors_for(flow)
-    assert any("unknown node type 'handoff'" in e for e in messages), messages
+    assert any("unknown node type 'teleport'" in e for e in messages), messages
 
 
 def test_say_prompt_mode_parses_but_waits_for_run_2():
