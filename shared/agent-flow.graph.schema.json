@@ -1,0 +1,240 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://voicenow.id/schemas/agent-flow.graph.schema.json",
+  "title": "Alur agen (graf) versi 2",
+  "description": "Declarative conversation graph executed by the LangGraph adapter (run 1). Structural shape only: the semantic rules (one start_node, edge_order completeness, reachability, run-1 condition and message modes) are enforced by src/flow/graph/validate.py. Version 1 of shared/agent-flow.schema.json remains the legacy rules document and is untouched.",
+  "type": "object",
+  "required": [
+    "version",
+    "nodes",
+    "edges"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "type": "integer",
+      "const": 2
+    },
+    "nodes": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/node"
+      }
+    },
+    "edges": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/edge"
+      }
+    }
+  },
+  "$defs": {
+    "node": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/startNode"
+        },
+        {
+          "$ref": "#/$defs/sayNode"
+        },
+        {
+          "$ref": "#/$defs/promptAgentNode"
+        },
+        {
+          "$ref": "#/$defs/endNode"
+        }
+      ]
+    },
+    "edgeOrder": {
+      "type": "array",
+      "description": "Exactly the ids of this node's outgoing edges, in evaluation order.",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "startNode": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "start"
+        },
+        "edge_order": {
+          "$ref": "#/$defs/edgeOrder"
+        }
+      }
+    },
+    "sayNode": {
+      "type": "object",
+      "required": [
+        "type",
+        "message"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "say"
+        },
+        "edge_order": {
+          "$ref": "#/$defs/edgeOrder"
+        },
+        "message": {
+          "$ref": "#/$defs/message"
+        }
+      }
+    },
+    "promptAgentNode": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "prompt_agent"
+        },
+        "edge_order": {
+          "$ref": "#/$defs/edgeOrder"
+        },
+        "additional_prompt": {
+          "type": "string",
+          "description": "Added to the base prompt for this node's turn only; never persisted in messages."
+        }
+      }
+    },
+    "endNode": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "end"
+        },
+        "edge_order": {
+          "$ref": "#/$defs/edgeOrder"
+        },
+        "outcome": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "message": {
+      "type": "object",
+      "required": [
+        "mode"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "literal",
+            "prompt"
+          ],
+          "description": "'prompt' parses but is rejected until run 2."
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    },
+    "edge": {
+      "type": "object",
+      "required": [
+        "source",
+        "target",
+        "forward_condition"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1
+        },
+        "forward_condition": {
+          "$ref": "#/$defs/condition"
+        }
+      }
+    },
+    "condition": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/unconditionalCondition"
+        },
+        {
+          "$ref": "#/$defs/llmCondition"
+        },
+        {
+          "$ref": "#/$defs/expressionCondition"
+        }
+      ]
+    },
+    "unconditionalCondition": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "unconditional"
+        }
+      }
+    },
+    "llmCondition": {
+      "type": "object",
+      "required": [
+        "type",
+        "sentence"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "llm"
+        },
+        "sentence": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Yes/no sentence handed to the injected llm callable with the conversation messages."
+        }
+      }
+    },
+    "expressionCondition": {
+      "type": "object",
+      "required": [
+        "type",
+        "expression"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "expression"
+        },
+        "expression": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Parses in run 1 but the validator rejects it until run 2."
+        }
+      }
+    }
+  }
+}
