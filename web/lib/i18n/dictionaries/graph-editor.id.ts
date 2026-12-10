@@ -14,6 +14,13 @@ export type GraphEditorDict = {
   saving: string;
   saved: string;
   reload: string;
+  tabs: {
+    label: string;
+    general: string;
+    knowledge: string;
+    tests: string;
+    edges: string;
+  };
   nodeTypes: Record<
     'start' | 'say' | 'wait' | 'prompt_agent' | 'tool' | 'update_state' | 'handoff' | 'end',
     string
@@ -25,13 +32,29 @@ export type GraphEditorDict = {
   nodeList: {
     title: string;
     meta: string;
-    add: string;
-    addType: string;
     empty: string;
     moveFirst: string;
     duplicate: string;
     remove: string;
   };
+  palette: { label: string; menu: string };
+  inspector: {
+    label: string;
+    separator: string;
+    duplicate: string;
+    remove: string;
+    knowledge: { title: string; body: string };
+    tests: { title: string; body: string };
+  };
+  problems: {
+    title: string;
+    none: string;
+    count: string;
+    hint: string;
+    graph: string;
+    node: string;
+  };
+  toolbar: { validationIdle: string; validationClean: string; validationFailed: string };
   reasons: {
     missing: string;
     multiple_outgoing: string;
@@ -49,13 +72,25 @@ export type GraphEditorDict = {
     start: { hint: string };
     say: {
       message: string;
+      messagePrompt: string;
       hint: string;
+      promptHint: string;
       placeholder: string;
+      promptPlaceholder: string;
+      mode: { label: string; literal: string; prompt: string; promptUnavailable: string };
       channel: string;
       customer: string;
       team: string;
       wait: string;
       waitHint: string;
+    };
+    variables: {
+      trigger: string;
+      title: string;
+      hint: string;
+      empty: string;
+      emptyHint: string;
+      insert: string;
     };
     prompt: { prompt: string; hint: string; placeholder: string };
     capture: {
@@ -143,7 +178,7 @@ export type GraphEditorDict = {
     preview: string;
     ops: Record<ComparisonOp, string>;
   };
-  validation: { count: string; none: string; saveHint: string; failedSave: string };
+  validation: { failedSave: string };
   migration: {
     title: string;
     body: string;
@@ -178,6 +213,13 @@ export const graphEditorId: GraphEditorDict = {
   saving: 'Menyimpan…',
   saved: 'Graf tersimpan.',
   reload: 'Muat ulang',
+  tabs: {
+    label: 'Tab inspektur node',
+    general: 'Umum',
+    knowledge: 'Pengetahuan',
+    tests: 'Tes',
+    edges: 'Edge',
+  },
   nodeTypes: {
     start: 'Mulai',
     say: 'Ucapan',
@@ -201,12 +243,41 @@ export const graphEditorId: GraphEditorDict = {
   nodeList: {
     title: 'Node',
     meta: '{n} node',
-    add: 'Tambah',
-    addType: 'Pilih jenis node',
     empty: 'Belum ada node.',
     moveFirst: 'Pindahkan ke awal rantai',
     duplicate: 'Duplikat',
     remove: 'Hapus',
+  },
+  palette: {
+    label: 'Tambah node setelah {id}',
+    menu: 'Jenis node',
+  },
+  inspector: {
+    label: 'Inspektur node',
+    separator: '·',
+    duplicate: 'Duplikat node',
+    remove: 'Hapus node',
+    knowledge: {
+      title: 'Basis pengetahuan belum dibuat',
+      body: 'Mesin ini belum punya lampiran basis pengetahuan untuk graf, jadi tidak ada yang bisa diisi di sini. Tidak ada yang disimpan atau dibaca agen dari tab ini.',
+    },
+    tests: {
+      title: 'Tes belum dibuat',
+      body: 'Belum ada penjalan tes untuk graf ini. Tab ini tidak berpura-pura menyediakannya.',
+    },
+  },
+  problems: {
+    title: 'Masalah',
+    none: 'Tidak ada masalah',
+    count: '{n} masalah',
+    hint: 'Dari validasi server pada penyimpanan terakhir. Perbaiki isian bertanda lalu simpan lagi.',
+    graph: 'Seluruh graf',
+    node: '{id} · {n}',
+  },
+  toolbar: {
+    validationIdle: 'Validasi server berjalan saat Anda menyimpan.',
+    validationClean: 'Server menerima penyimpanan terakhir.',
+    validationFailed: 'Server menolak penyimpanan terakhir; tidak ada yang disimpan.',
   },
   reasons: {
     missing: 'Node atau edge itu sudah tidak ada. Muat ulang halaman.',
@@ -227,14 +298,33 @@ export const graphEditorId: GraphEditorDict = {
       'Id node dipakai mesin untuk menyimpan posisi percakapan. Ganti dengan menghapus lalu menambah node baru; edge yang menunjuk ke sini ikut disambungkan ulang.',
     start: { hint: 'Node mulai tidak punya isian. Percakapan selalu dimulai dari sini.' },
     say: {
-      message: 'Pesan',
-      hint: 'Teks yang diucapkan atau dikirim agen. Tidak ada variabel yang diisi otomatis.',
-      placeholder: 'Halo, ada yang bisa saya bantu?',
+      message: 'Pesan literal',
+      messagePrompt: 'Prompt',
+      hint: 'Agen mengirim teks ini apa adanya; {name} diisi dari variabel saat node berjalan.',
+      promptHint:
+        'Mesin belum menjalankan pesan say mode prompt; menyimpan dokumen ini akan ditolak sampai mode itu tersedia.',
+      placeholder: 'Masukkan pesan persis yang akan diucapkan agen',
+      promptPlaceholder: 'Jelaskan bagaimana agen seharusnya menjawab',
+      mode: {
+        label: 'Mode pesan',
+        literal: 'Literal',
+        prompt: 'Prompt',
+        promptUnavailable:
+          'Mode prompt belum tersedia: mesin ini hanya mengirim pesan say literal.',
+      },
       channel: 'Penerima',
       customer: 'Pelanggan',
       team: 'Tim (notifikasi)',
       wait: 'Tunggu jawaban pelanggan',
       waitHint: 'Jika aktif, percakapan berhenti di sini sampai pelanggan membalas.',
+    },
+    variables: {
+      trigger: 'Ketik { untuk menambah variabel',
+      title: 'Sisipkan variabel',
+      hint: 'Disisipkan di posisi kursor. Mesin mengisi {name} saat node berjalan.',
+      empty: 'Belum ada variabel.',
+      emptyHint: 'Tambahkan field tangkapan atau baris ubah state dulu.',
+      insert: 'Sisipkan {name}',
     },
     prompt: {
       prompt: 'Instruksi tambahan',
@@ -351,9 +441,6 @@ export const graphEditorId: GraphEditorDict = {
     ops: { eq: 'sama dengan', neq: 'tidak sama', gte: 'lebih atau sama', lte: 'kurang atau sama', has: 'mengandung' },
   },
   validation: {
-    count: '{n} masalah',
-    none: 'Tidak ada masalah dari server pada penyimpanan terakhir.',
-    saveHint: 'Dokumen ini ditolak server dan tidak disimpan. Perbaiki isian bertanda, lalu simpan lagi.',
     failedSave: 'Server menolak graf ini. Tidak ada yang disimpan.',
   },
   migration: {

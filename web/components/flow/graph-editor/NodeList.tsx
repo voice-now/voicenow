@@ -1,55 +1,32 @@
 'use client';
 
-import {
-  ArrowUpToLine,
-  Clock,
-  Copy,
-  MessageSquare,
-  PenLine,
-  Play,
-  Plus,
-  Sparkles,
-  Square,
-  Trash2,
-  UserRound,
-  Wrench,
-} from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+import { ArrowUpToLine, CircleAlert, Copy, Square, Trash2 } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { Pane, PaneBody, PaneHeader } from '@/components/layout/prototype-workspace';
-import { ADDABLE_NODE_TYPES } from '@/lib/flow/graph-types';
-import type { AddableNodeType, GraphDoc, NodeType } from '@/lib/flow/graph-types';
+import type { AddableNodeType, GraphDoc } from '@/lib/flow/graph-types';
 import { useT } from '@/lib/i18n/use-t';
 import { cn } from '@/lib/utils';
 
-import { deleteNode, duplicateNode, insertNode, moveNodeFirst, nodeSummary } from './model';
+import {
+  deleteNode,
+  duplicateNode,
+  insertNode,
+  moveNodeFirst,
+  nodeProblemReasons,
+  nodeSummary,
+} from './model';
 import type { MappedErrors } from './model';
 import type { ChangeDoc, Refuse } from './editor-props';
-
-export const NODE_ICONS: Record<NodeType, LucideIcon> = {
-  start: Play,
-  say: MessageSquare,
-  wait: Clock,
-  prompt_agent: Sparkles,
-  tool: Wrench,
-  update_state: PenLine,
-  handoff: UserRound,
-  end: Square,
-};
+import { NodePalette } from './NodePalette';
+import { NODE_ICONS } from './node-icons';
 
 /**
- * The left pane: nodes in flow order from `start`, with the three rewiring
- * actions. Nothing here mutates the document; every action goes through the
- * pure model and the pane is re-rendered from the new document.
+ * The left pane: one card-shaped row per node in flow order. Nothing here
+ * mutates the document; every action goes through the pure model and the pane
+ * is re-rendered from the new document. The add handle at the bottom of a card
+ * opens the palette anchored to that node.
  */
 export function NodeList({
   doc,
@@ -70,140 +47,131 @@ export function NodeList({
 }) {
   const { t } = useT();
   const g = t.graphEditor.nodeList;
-  const add = (type: AddableNodeType) => {
-    const result = insertNode(doc, type, selected || 'start_node');
+
+  const add = (type: AddableNodeType, anchorId: string) => {
+    const result = insertNode(doc, type, anchorId);
     if (!result.id) return;
     onChangeDoc(result.doc);
     onSelect(result.id);
   };
 
   return (
-    <Pane label={g.title} testId="graph-node-list" className="min-h-0">
-      <PaneHeader
-        title={g.title}
-        meta={g.meta.replace('{n}', String(order.length))}
-        actions={
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button type="button" variant="outline" size="sm">
-                <Plus className="h-4 w-4" aria-hidden />
-                {g.add}
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuLabel>{g.addType}</DropdownMenuLabel>
-              {ADDABLE_NODE_TYPES.map((type) => {
-                const Icon = NODE_ICONS[type];
-                return (
-                  <DropdownMenuItem key={type} onSelect={() => add(type)}>
-                    <Icon className="h-4 w-4" aria-hidden />
-                    <span className="ml-2">{t.graphEditor.nodeTypes[type]}</span>
-                  </DropdownMenuItem>
-                );
-              })}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        }
-      />
-      <PaneBody className="p-2">
-        {order.length === 0 ? (
-          <p className="p-3 text-sm text-muted-foreground">{g.empty}</p>
-        ) : null}
-        <ol className="space-y-1">
-          {order.map((id, index) => {
+    <Pane label={g.title} testId="graph-node-list" className="min-h-0 flex-1">
+      <PaneHeader title={g.title} meta={g.meta.replace('{n}', String(order.length))} />
+      <PaneBody className="p-3 pb-16">
+        {order.length === 0 ? <p className="p-2 text-sm text-muted-foreground">{g.empty}</p> : null}
+        <ol className="space-y-2">
+          {order.map((id) => {
             const node = doc.nodes[id];
             if (!node) return null;
             const Icon = NODE_ICONS[node.type] ?? Square;
-            const issues = mapped?.byNode[id]?.length ?? 0;
-            const summary = nodeSummary(node);
+            const problems = nodeProblemReasons(mapped, id);
+            const summary = nodeSummary(node) || t.graphEditor.nodeHints[node.type];
             const active = id === selected;
             return (
               <li key={id}>
                 <div
                   className={cn(
-                    'group flex items-start gap-2 rounded-[10px] border px-2 py-2',
-                    active
-                      ? 'border-[hsl(var(--primary))] bg-[hsl(var(--accent))]'
-                      : 'border-transparent hover:bg-[hsl(var(--secondary))]',
+                    'rounded-xl border bg-[hsl(var(--card))] transition-colors',
+                    problems.length
+                      ? 'border-[hsl(var(--destructive))]'
+                      : active
+                        ? 'border-[hsl(var(--primary))]'
+                        : 'border-[hsl(var(--border))]',
                   )}
+                  data-testid={`graph-node-row-${id}`}
+                  data-invalid={problems.length ? 'true' : undefined}
                 >
-                  <button
-                    type="button"
-                    onClick={() => onSelect(id)}
-                    aria-current={active ? 'true' : undefined}
-                    className="flex min-w-0 flex-1 items-start gap-2 rounded-[8px] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
-                  >
-                    <span className="mt-0.5 text-muted-foreground">
-                      <Icon className="h-4 w-4" aria-hidden />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-1.5">
-                        <span className="truncate text-sm font-medium">{id}</span>
-                        {issues ? (
-                          <Badge variant="destructive" className="px-1.5 py-0 text-[10px]">
-                            {issues}
-                          </Badge>
+                  <div className="flex items-start gap-2 p-3">
+                    <button
+                      type="button"
+                      onClick={() => onSelect(id)}
+                      aria-current={active ? 'true' : undefined}
+                      className="flex min-w-0 flex-1 items-start gap-2 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
+                    >
+                      <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-md bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]">
+                        <Icon className="h-3.5 w-3.5" aria-hidden />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-1.5">
+                          <span className="truncate text-sm font-medium">{id}</span>
+                          <span className="truncate text-xs text-muted-foreground">
+                            {t.graphEditor.nodeTypes[node.type]}
+                          </span>
+                        </span>
+                        <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                          {summary}
+                        </span>
+                        {problems.length ? (
+                          <span className="mt-1 flex items-center gap-1 text-xs text-[hsl(var(--destructive))]">
+                            <CircleAlert className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                            <span className="truncate">{problems[0]}</span>
+                            {problems.length > 1 ? (
+                              <Badge variant="destructive" className="px-1.5 py-0 text-[10px]">
+                                {problems.length}
+                              </Badge>
+                            ) : null}
+                          </span>
                         ) : null}
                       </span>
-                      <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                        {summary || t.graphEditor.nodeHints[node.type]}
-                      </span>
-                    </span>
-                  </button>
-                  <div className="flex shrink-0 items-center opacity-60 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="h-7 w-7"
-                      aria-label={g.moveFirst}
-                      title={g.moveFirst}
-                      onClick={() => {
-                        const result = moveNodeFirst(doc, id);
-                        if (result.ok) onChangeDoc(result.doc);
-                        else onRefuse(result.reason);
-                      }}
-                    >
-                      <ArrowUpToLine className="h-3.5 w-3.5" aria-hidden />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="h-7 w-7"
-                      aria-label={g.duplicate}
-                      title={g.duplicate}
-                      onClick={() => {
-                        const result = duplicateNode(doc, id);
-                        if (!result.id) return;
-                        onChangeDoc(result.doc);
-                        onSelect(result.id);
-                      }}
-                    >
-                      <Copy className="h-3.5 w-3.5" aria-hidden />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="h-7 w-7 text-destructive"
-                      aria-label={g.remove}
-                      title={g.remove}
-                      onClick={() => {
-                        const result = deleteNode(doc, id);
-                        if (!result.ok) {
-                          onRefuse(result.reason);
-                          return;
-                        }
-                        onChangeDoc(result.doc);
-                        if (id === selected) onSelect('');
-                      }}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden />
-                    </Button>
+                    </button>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 border-t border-[hsl(var(--border))] px-3 py-1.5">
+                    <NodePalette anchorId={id} onPick={(type) => add(type, id)} />
+                    <div className="flex items-center gap-0.5">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7"
+                        aria-label={g.moveFirst}
+                        title={g.moveFirst}
+                        onClick={() => {
+                          const result = moveNodeFirst(doc, id);
+                          if (result.ok) onChangeDoc(result.doc);
+                          else onRefuse(result.reason);
+                        }}
+                      >
+                        <ArrowUpToLine className="h-3.5 w-3.5" aria-hidden />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7"
+                        aria-label={g.duplicate}
+                        title={g.duplicate}
+                        onClick={() => {
+                          const result = duplicateNode(doc, id);
+                          if (!result.id) return;
+                          onChangeDoc(result.doc);
+                          onSelect(result.id);
+                        }}
+                      >
+                        <Copy className="h-3.5 w-3.5" aria-hidden />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 text-destructive"
+                        aria-label={g.remove}
+                        title={g.remove}
+                        onClick={() => {
+                          const result = deleteNode(doc, id);
+                          if (!result.ok) {
+                            onRefuse(result.reason);
+                            return;
+                          }
+                          onChangeDoc(result.doc);
+                          if (id === selected) onSelect('');
+                        }}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                      </Button>
+                    </div>
                   </div>
                 </div>
-                {index < order.length - 1 ? <div className="ml-4 h-2 border-l border-[hsl(var(--border))]" /> : null}
               </li>
             );
           })}
