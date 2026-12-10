@@ -1,12 +1,14 @@
-"""LangGraph flow adapter (run 2b plus 2c1 capture/notify, selected by ``FLOW_ENGINE``).
+"""LangGraph flow adapter (run 2b, 2c1 capture/notify and 2c2 timers).
 
 One responsibility per module:
 
   validate  the semantic validator for the version-2 graph document
   compile   the compiler from that document to a LangGraph ``StateGraph``,
-            including answer capture and the team notify channel
+            including answer capture, the team notify channel, ``wait`` and
+            the ``on_timeout`` timer seam
   flag      the ``FLOW_ENGINE`` selector (``langgraph`` is the default)
   handoff   the human handoff resume contract around ``interrupt()``
+  timers    the durable timer table, its atomic claim, the resume and one tick
   expr      the closed, deterministic expression evaluator
   tools     the injected tool registry and its timeout wrapper
 
@@ -16,7 +18,14 @@ uses. The schema lives at ``shared/agent-flow.graph.schema.json``.
 """
 from __future__ import annotations
 
-from .compile import BASE_PROMPT, FlowState, LlmCallable, NotifierCallable, compile_graph
+from .compile import (
+    BASE_PROMPT,
+    FlowState,
+    LlmCallable,
+    NotifierCallable,
+    TimerCallable,
+    compile_graph,
+)
 from .expr import ExpressionError, evaluate, validate_expression
 from .flag import ENV_VAR, ENGINES, LANGGRAPH, LEGACY, flow_engine, langgraph_enabled
 from .handoff import (
@@ -25,6 +34,17 @@ from .handoff import (
     normalize_resume,
     pending_handoff,
     resume_handoff,
+)
+from .timers import (
+    MAX_ATTEMPTS,
+    TIMED_OUT_VARIABLE,
+    TIMEOUT_KIND,
+    WAIT_KIND,
+    TimerError,
+    TimerStale,
+    fire,
+    run_tick,
+    scheduler,
 )
 from .tools import ToolRegistryError, ToolSpec
 from .validate import (
@@ -40,6 +60,8 @@ from .validate import (
     SAY_CHANNEL_TEAM,
     SAY_CHANNELS,
     START_NODE_ID,
+    TIMEOUT_NODE_TYPES,
+    TIMEOUT_UNITS,
     GraphError,
     validate_graph,
 )
@@ -61,6 +83,7 @@ __all__ = [
     "LANGGRAPH",
     "LEGACY",
     "LlmCallable",
+    "MAX_ATTEMPTS",
     "MAX_UPDATE_STATE_ASSIGNMENTS",
     "NODE_TYPES",
     "NotifierCallable",
@@ -69,15 +92,26 @@ __all__ = [
     "SAY_CHANNEL_CUSTOMER",
     "SAY_CHANNEL_TEAM",
     "START_NODE_ID",
+    "TIMED_OUT_VARIABLE",
+    "TIMEOUT_KIND",
+    "TIMEOUT_NODE_TYPES",
+    "TIMEOUT_UNITS",
+    "TimerCallable",
+    "TimerError",
+    "TimerStale",
     "ToolRegistryError",
     "ToolSpec",
+    "WAIT_KIND",
     "compile_graph",
     "evaluate",
+    "fire",
     "flow_engine",
     "langgraph_enabled",
     "normalize_resume",
     "pending_handoff",
     "resume_handoff",
+    "run_tick",
+    "scheduler",
     "validate_graph",
     "validate_expression",
 ]
