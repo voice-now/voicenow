@@ -9,14 +9,14 @@ import { createRequire } from 'node:module';
 
 const WEB_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ts = createRequire(path.join(WEB_DIR, 'package.json'))('typescript');
-for (const f of ['lib/api.ts', 'lib/env.ts', 'lib/policy.ts']) {
+for (const f of ['lib/api.ts', 'lib/runtime-env.ts', 'lib/policy.ts']) {
   assert.ok(fs.existsSync(path.join(WEB_DIR, f)), `missing ${f}`);
 }
 const apiSrc = fs.readFileSync(path.join(WEB_DIR, 'lib', 'api.ts'), 'utf8');
 assert.ok(apiSrc.includes('getApiBase'), 'api.ts must expose configured base contract');
 
-const envSrc = fs.readFileSync(path.join(WEB_DIR, 'lib', 'env.ts'), 'utf8');
-assert.ok(envSrc.includes('NEXT_PUBLIC_API_BASE_URL'), 'env.ts must read configured base');
+const envSrc = fs.readFileSync(path.join(WEB_DIR, 'lib', 'runtime-env.ts'), 'utf8');
+assert.ok(envSrc.includes('NEXT_PUBLIC_API_BASE_URL'), 'runtime-env.ts must read configured base');
 
 const policySrc = fs.readFileSync(path.join(WEB_DIR, 'lib', 'policy.ts'), 'utf8');
 assert.ok(policySrc.includes('buildApiUrl'), 'policy.ts must use canonical buildApiUrl');
@@ -232,7 +232,14 @@ test('readPolicy fails closed on 401/404/malformed/null/array bodies', async () 
 test('bundle consent version equals the server constant (bump both together)', () => {
   // LF-063: the c1.5 server bump left the reader on c1.4 → every onboarding
   // consent was "metadata unavailable" and provisioning answered 409.
-  const py = fs.readFileSync(path.join(WEB_DIR, '..', 'src', 'policy_metadata.py'), 'utf8');
+  // The module became a package in the clean-code slice; read every part so a
+  // future split cannot silently hide the constant from this test.
+  const pkg = path.join(WEB_DIR, '..', 'src', 'policy_metadata');
+  const py = fs
+    .readdirSync(pkg)
+    .filter((f) => f.endsWith('.py'))
+    .map((f) => fs.readFileSync(path.join(pkg, f), 'utf8'))
+    .join('\n');
   const server = py.match(/^CONSENT_VERSION\s*=\s*"([^"]+)"/m)?.[1];
   assert.equal(server, POLICY_DEFAULT.consent_version);
   assert.equal(isPolicyMetadata({ ...POLICY_DEFAULT }), true);
