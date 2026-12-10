@@ -5,9 +5,17 @@ Run-2b scope: seven node types (``start``, ``say``, ``prompt_agent``, ``tool``,
 (``unconditional``, ``llm``, ``expression``), and one checkpointer - the caller
 supplies it.
 
+Run-2c1 adds two conversation behaviours without a scheduler. A
+``prompt_agent`` or ``say`` node may declare ``capture`` fields; on entry the
+adapter runs the legacy ``src.flow.runtime.extract_values`` extractor against
+the latest user message and writes only the values it actually read into
+``variables`` (an unread field stays absent, never ``null``). A ``say`` node
+may also address ``channel: "team"``, which calls the injected notifier and
+adds no assistant message.
+
 State shape: ``{messages, node_id, variables, stop_reason?, warnings?}`` plus
 the handoff keys (``handoff``, ``handoffs``, ``handoff_decision``, ``outcome``)
-and ``wait_for_user_response``.
+and ``wait_for_user_response`` and ``conversation_id``.
 ``variables`` is carried through untouched unless a ``tool``/``update_state``
 node writes to it, ``stop_reason`` records a terminal failure, and ``warnings``
 holds non-fatal ``update_state`` notes. ``messages`` is an append-only list of
@@ -37,9 +45,18 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
+from src.flow.runtime import extract_values
+
 from .expr import ExpressionError, evaluate
 from .tools import ToolRegistryError, ToolSpec, call_tool, normalize_registry
-from .validate import HANDOFF_DECISIONS, START_NODE_ID, GraphError, validate_graph
+from .validate import (
+    HANDOFF_DECISIONS,
+    SAY_CHANNEL_CUSTOMER,
+    SAY_CHANNEL_TEAM,
+    START_NODE_ID,
+    GraphError,
+    validate_graph,
+)
 
 #: Base prompt for a ``prompt_agent`` turn. The node's ``additional_prompt`` is
 #: appended to this string for that turn only; neither string is persisted.
@@ -48,6 +65,10 @@ BASE_PROMPT = "You are the agent handling this conversation."
 #: ``llm(messages, sentence_or_prompt) -> bool | str``. Bool for conditions,
 #: optional assistant text for a ``prompt_agent`` turn.
 LlmCallable = Callable[[list[dict[str, Any]], str], bool | str]
+
+#: ``notifier({"text", "node_id", "conversation_id"}) -> None``. The team
+#: channel seam; an exception is recorded as a warning and never breaks a turn.
+NotifierCallable = Callable[[dict[str, Any]], None]
 
 
 def _append_messages(left: list[dict[str, Any]],
@@ -73,6 +94,8 @@ class FlowState(TypedDict, total=False):
     outcome: str
     #: True when the latest ``say`` node asked the customer to answer.
     wait_for_user_response: bool
+    #: Caller-owned conversation identity, handed to a team notifier.
+    conversation_id: str
 
 
 #: The handoff node types that route to a human instead of a model.
@@ -106,16 +129,98 @@ def _fill(text: str, variables: Mapping[str, Any]) -> str:
 _PLACEHOLDER = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
 
 
+def _capture_fields(capture: Any) -> list[dict[str, Any]]:
+    """Translate ``capture`` entries into the field shape the legacy extractor reads.
+
+    The graph spelling is ``kind``; :func:`src.flow.runtime.extract_values`
+    reads ``type``. Everything else (``unit``, ``options``, ``label``, ``ask``)
+    is passed through unchanged so the extractor sees the same definitions the
+    legacy runtime builds from a need's fields.
+    """
+    fields: list[dict[str, Any]] = []
+    for item in capture if isinstance(capture, list) else []:
+        if not isinstance(item, dict):
+            continue
+        key = str(item.get("key") or "")
+        if not key:
+            continue
+        field: dict[str, Any] = {
+            "key": key,
+            "type": str(item.get("kind") or item.get("type") or "text"),
+        }
+        for name in ("label", "ask", "unit"):
+            value = item.get(name)
+            if value:
+                field[name] = str(value)
+        options = item.get("options")
+        if isinstance(options, list):
+            field["options"] = [str(option) for option in options if str(option)]
+        fields.append(field)
+    return fields
+
+
+def _latest_user_text(messages: list[dict[str, Any]]) -> str:
+    for message in reversed(messages):
+        if isinstance(message, dict) and message.get("role") == "user":
+            return str(message.get("content") or "")
+    return ""
+
+
+def _capture_values(messages: list[dict[str, Any]], capture: Any) -> dict[str, str]:
+    """Run the legacy extractor against the incoming user message.
+
+    The node's capture entries are questions it asks, so every key counts as
+    already asked: the legacy extractor accepts a bare number or time only for
+    a field the agent asked about. A field the extractor cannot read is left
+    out of the returned mapping, which keeps the variable absent.
+    """
+    fields = _capture_fields(capture)
+    if not fields:
+        return {}
+    text = _latest_user_text(messages)
+    if not text:
+        return {}
+    return extract_values({"fields": fields}, text, [field["key"] for field in fields])
+
+
 def _say_node(
-    node_id: str, text: str, wait_for_user_response: bool = False
+    node_id: str,
+    text: str,
+    wait_for_user_response: bool = False,
+    *,
+    channel: str = SAY_CHANNEL_CUSTOMER,
+    notifier: NotifierCallable | None = None,
+    capture: Any = None,
 ) -> Callable[[FlowState], dict[str, Any]]:
     def run(state: FlowState) -> dict[str, Any]:
+        messages = list(state.get("messages") or [])
+        variables = dict(state.get("variables") or {})
+        captured = _capture_values(messages, capture)
         update: dict[str, Any] = {
             "node_id": node_id,
             "wait_for_user_response": bool(wait_for_user_response),
         }
-        rendered = _fill(text, state.get("variables") or {})
-        if rendered:
+        if captured:
+            # Visible to this node's text and to the outgoing edges this turn.
+            variables.update(captured)
+            update["variables"] = variables
+        rendered = _fill(text, variables)
+        if channel == SAY_CHANNEL_TEAM:
+            if rendered:
+                payload = {
+                    "text": rendered,
+                    "node_id": node_id,
+                    "conversation_id": str(state.get("conversation_id") or ""),
+                }
+                try:
+                    if notifier is None:
+                        raise RuntimeError("no notifier was injected")
+                    notifier(payload)
+                except Exception as exc:  # noqa: BLE001 - a notify must never break a turn
+                    warnings = list(state.get("warnings") or [])
+                    warnings.append(f"say {node_id!r}: team notify failed: {exc}")
+                    update["warnings"] = warnings
+        elif rendered:
             # A wait step has no text of its own; it must not add an empty
             # assistant message to the conversation.
             update["messages"] = [{"role": "assistant", "content": rendered}]
@@ -125,7 +230,7 @@ def _say_node(
 
 
 def _prompt_agent_node(
-    node_id: str, additional_prompt: str, llm: LlmCallable
+    node_id: str, additional_prompt: str, llm: LlmCallable, capture: Any = None
 ) -> Callable[[FlowState], dict[str, Any]]:
     turn_prompt = BASE_PROMPT
     if additional_prompt:
@@ -133,10 +238,18 @@ def _prompt_agent_node(
 
     def run(state: FlowState) -> dict[str, Any]:
         messages = list(state.get("messages") or [])
+        variables = dict(state.get("variables") or {})
+        captured = _capture_values(messages, capture)
+        if captured:
+            variables.update(captured)
         # The system prompt lives on this turn's copy only, never in state.
         turn = [{"role": "system", "content": turn_prompt}, *messages]
         reply = llm(turn, turn_prompt)
         update: dict[str, Any] = {"node_id": node_id}
+        if captured:
+            # Edges are evaluated after this node returns, so the answer is
+            # already visible to the "answered" expression in the same turn.
+            update["variables"] = variables
         if isinstance(reply, str) and reply:
             update["messages"] = [{"role": "assistant", "content": reply}]
         return update
@@ -417,6 +530,7 @@ def compile_graph(
     *,
     llm: LlmCallable,
     tools: Mapping[str, Any] | None = None,
+    notifier: NotifierCallable | None = None,
     checkpointer: BaseCheckpointSaver | None = None,
 ) -> Any:
     """Validate ``flow`` and compile it into a runnable LangGraph.
@@ -434,6 +548,8 @@ def compile_graph(
         raise GraphError(errors)
     if not callable(llm):
         raise GraphError(["compile: llm must be a callable"])
+    if notifier is not None and not callable(notifier):
+        raise GraphError(["compile: notifier must be a callable"])
 
     nodes: dict[str, Any] = flow["nodes"]
     edges: dict[str, Any] = flow["edges"]
@@ -467,12 +583,20 @@ def compile_graph(
                     node_id,
                     node["message"]["text"],
                     bool(node.get("wait_for_user_response")),
+                    channel=str(node.get("channel") or SAY_CHANNEL_CUSTOMER),
+                    notifier=notifier,
+                    capture=node.get("capture"),
                 ),
             )
         elif node_type == "prompt_agent":
             builder.add_node(
                 node_id,
-                _prompt_agent_node(node_id, node.get("additional_prompt", ""), llm),
+                _prompt_agent_node(
+                    node_id,
+                    node.get("additional_prompt", ""),
+                    llm,
+                    capture=node.get("capture"),
+                ),
             )
         elif node_type == "tool":
             tool_name = node["tool"]

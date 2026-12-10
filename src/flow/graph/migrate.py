@@ -28,7 +28,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Mapping
 
-from .validate import START_NODE_ID, validate_graph
+from .validate import SAY_CHANNEL_TEAM, START_NODE_ID, validate_graph
 
 #: The nine step-list types and their graph node mapping.
 STEP_TYPES: tuple[str, ...] = (
@@ -47,6 +47,17 @@ END_NODE_ID = "end_node"
 
 #: Branch operators the expression language can evaluate.
 SUPPORTED_OPS: tuple[str, ...] = ("eq", "neq", "lte", "gte", "has")
+
+#: Ask step answer types mapped to the field kinds the legacy extractor reads.
+ASK_CAPTURE_KINDS: dict[str, str] = {
+    "choice": "choice",
+    "yesno": "yesno",
+    "number": "number",
+    "rating": "number",
+    "date": "date",
+    "time": "time",
+    "text": "text",
+}
 
 _NODE_ID = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 _INVALID = re.compile(r"[^A-Za-z0-9_]+")
@@ -174,6 +185,24 @@ def _not(expression: dict[str, Any]) -> dict[str, Any]:
     return {"not": [expression]}
 
 
+def _ask_capture(step: dict[str, Any], key: str, question: str) -> dict[str, Any]:
+    """One ``capture`` field for an ask step's answer.
+
+    The key matches what the step runtime writes on an answer: ``answer_<id>``
+    drives the answered edge, ``jawaban`` is the variable a downstream branch
+    reads (``_step_ask`` sets it). The extractor therefore sees the same
+    definitions whether the question came from a live call or from this graph.
+    """
+    kind = ASK_CAPTURE_KINDS.get(str(step.get("answer") or "choice"), "text")
+    field: dict[str, Any] = {"key": key, "kind": kind, "ask": question}
+    options = step.get("options")
+    if isinstance(options, list):
+        cleaned = [str(option) for option in options if str(option).strip()]
+        if cleaned:
+            field["options"] = cleaned
+    return field
+
+
 def _finish(
     source_kind: str,
     builder: _Builder,
@@ -264,15 +293,17 @@ def migrate_steps_document(document: Mapping[str, Any] | None) -> MigrationResul
                 **audit,
             }
             if kind == "notify":
-                # Kept as x- metadata: the step runtime sends this to the team
-                # number, while the graph has one message stream today.
+                # The graph say node calls the injected team notifier instead of
+                # adding an assistant message, matching the step runtime.
+                node["channel"] = SAY_CHANNEL_TEAM
                 node["x-legacy-target"] = "team"
                 decisions.append(
                     _decision(
                         where,
-                        "notify is delivered on the graph message stream",
-                        "the step runtime sends notify to the team number; the "
-                        "graph say node emits an assistant message in this run",
+                        "notify is delivered through the injected team notifier",
+                        "the graph say node has channel 'team' and emits no "
+                        "assistant message; the caller must inject a notifier "
+                        "into compile_graph",
                     )
                 )
             builder.nodes[node_id] = node
@@ -308,15 +339,19 @@ def migrate_steps_document(document: Mapping[str, Any] | None) -> MigrationResul
 
         if kind == "ask":
             text = str(step.get("text") or "")
+            answer_key = f"answer_{node_id}"
             builder.nodes[node_id] = {
                 "type": "prompt_agent",
                 "additional_prompt": text,
+                "capture": [
+                    _ask_capture(step, answer_key, text),
+                    _ask_capture(step, "jawaban", text),
+                ],
                 **audit,
             }
             yes_target = build_chain(step.get("yes") or [], continuation)
             no_target = build_chain(step.get("no") or [], continuation)
-            answer_var = f"answer_{node_id}"
-            answered = {"neq": [{"$var": answer_var}, None]}
+            answered = {"neq": [{"$var": answer_key}, None]}
             edge_order = _branch_edges(
                 builder,
                 node_id,
@@ -326,15 +361,16 @@ def migrate_steps_document(document: Mapping[str, Any] | None) -> MigrationResul
                 _not(answered),
             )
             builder.nodes[node_id]["edge_order"] = edge_order
-            decisions.append(
-                _decision(
-                    where,
-                    f"the resumer must set variables[{answer_var!r}] when the "
-                    "customer answers",
-                    "a prompt_agent turn does not itself parse or store the "
-                    "answer; the edge 'answered' tests that variable",
+            if builder.nodes[node_id]["capture"][0]["kind"] == "text":
+                decisions.append(
+                    _decision(
+                        where,
+                        f"the free-text answer is not written to "
+                        f"variables[{answer_key!r}]",
+                        "the legacy extractor deliberately leaves free text to the "
+                        "model; the caller must set the answer variable",
+                    )
                 )
-            )
             decisions.append(
                 _decision(
                     where,

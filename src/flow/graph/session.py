@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any, Mapping
 
-from .compile import BASE_PROMPT, compile_graph
+from .compile import BASE_PROMPT, NotifierCallable, compile_graph
 from .flag import LANGGRAPH, flow_engine
 
 #: Config keys a migrated graph may live under. ``flow_graph`` is what
@@ -58,6 +58,8 @@ def run_graph_turn(
     *,
     variables: Mapping[str, Any] | None = None,
     tools: Mapping[str, Any] | None = None,
+    notifier: NotifierCallable | None = None,
+    conversation_id: str = "",
 ) -> dict[str, Any]:
     """Run one turn; returns the final state plus a ``handoff`` request if any.
 
@@ -68,12 +70,14 @@ def run_graph_turn(
         dict(document),
         llm=_deterministic_llm,
         tools=tools,
+        notifier=notifier,
         checkpointer=None,
     )
     initial = {
         "messages": [dict(turn) for turn in turns],
         "node_id": "",
         "variables": dict(variables or {}),
+        "conversation_id": conversation_id,
     }
     result = dict(graph.invoke(initial) or {})
     return result
@@ -81,9 +85,18 @@ def run_graph_turn(
 
 def turn_reply(document: Mapping[str, Any], turns: list[dict[str, Any]],
                *, variables: Mapping[str, Any] | None = None,
-               tools: Mapping[str, Any] | None = None) -> dict[str, Any] | None:
+               tools: Mapping[str, Any] | None = None,
+               notifier: NotifierCallable | None = None,
+               conversation_id: str = "") -> dict[str, Any] | None:
     """A small, JSON-shaped reply for an entry point: text, handoff or nothing."""
-    result = run_graph_turn(document, turns, variables=variables, tools=tools)
+    result = run_graph_turn(
+        document,
+        turns,
+        variables=variables,
+        tools=tools,
+        notifier=notifier,
+        conversation_id=conversation_id,
+    )
     interrupts = result.get("__interrupt__") or ()
     if interrupts:
         value = getattr(interrupts[0], "value", None)

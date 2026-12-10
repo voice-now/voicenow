@@ -182,7 +182,9 @@ def test_unknown_step_type_is_converted_to_a_reported_placeholder():
 def test_non_mechanical_parts_are_listed_as_human_decisions():
     result = migrate_steps_document(nine_step_document())
     decisions = [item["decision"] for item in result.decisions]
-    assert any("answer_a1" in item for item in decisions)
+    # Run 2c1 captures deterministic ask answers instead of leaving them to the
+    # caller; only the timeout still needs the scheduler (run 2c2).
+    assert any("timeout" in item for item in decisions)
     assert any("can_speak" in item for item in decisions)
     assert any("injected tool registry" in item for item in decisions)
     assert all(item["kind"] == "needs-human-decision" for item in result.decisions)

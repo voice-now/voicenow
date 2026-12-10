@@ -105,6 +105,23 @@
         "message": {
           "$ref": "#/$defs/message"
         },
+        "channel": {
+          "type": "string",
+          "enum": [
+            "customer",
+            "team"
+          ],
+          "default": "customer",
+          "description": "'team' calls the injected notifier and adds no assistant message."
+        },
+        "capture": {
+          "type": "array",
+          "maxItems": 20,
+          "description": "Fields the legacy extractor reads from the incoming user message on entry.",
+          "items": {
+            "$ref": "#/$defs/captureField"
+          }
+        },
         "wait_for_user_response": {
           "type": "boolean",
           "description": "True when the message is a question the customer must answer before the graph continues."
@@ -130,6 +147,67 @@
         "additional_prompt": {
           "type": "string",
           "description": "Added to the base prompt for this node's turn only; never persisted in messages."
+        },
+        "capture": {
+          "type": "array",
+          "maxItems": 20,
+          "description": "Fields the legacy extractor reads from the incoming user message on entry.",
+          "items": {
+            "$ref": "#/$defs/captureField"
+          }
+        }
+      },
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "captureField": {
+      "type": "object",
+      "required": [
+        "key",
+        "kind"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "text",
+            "number",
+            "date",
+            "time",
+            "choice",
+            "yesno",
+            "phone"
+          ],
+          "description": "Field kind understood by src.flow.runtime.extract_values."
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "ask": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "req": {
+          "type": "boolean"
+        },
+        "unit": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "options": {
+          "type": "array",
+          "maxItems": 24,
+          "items": {
+            "type": "string"
+          }
         }
       },
       "patternProperties": {
