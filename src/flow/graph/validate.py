@@ -1,9 +1,11 @@
-"""Semantic validator for the version-2 agent graph (run 1).
+"""Semantic validator for the version-2 agent graph (run 2a).
 
 The JSON document describes the whole conversation; this module enforces the
 rules JSON Schema cannot express: exactly one well-named start, at least one
 end, edges that point at real nodes, complete ``edge_order`` lists, run-1
-condition/message modes, and reachability in both directions.
+condition/message modes plus the run-2a ``tool``/``update_state`` nodes and
+closed expression conditions, injected tool names, and reachability in both
+directions.
 
 Pure functions only: no I/O, no model calls, no LangGraph import. The compiler
 calls :func:`validate_graph` before it builds anything, so an invalid graph can
@@ -11,22 +13,40 @@ never reach the adapter.
 """
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Mapping
 
-#: Node types implemented in run 1. Anything else is rejected by name.
-NODE_TYPES: tuple[str, ...] = ("start", "say", "prompt_agent", "end")
+from .expr import ExpressionError, validate_expression
 
-#: Conditions the compiler can evaluate in run 1.
-RUN1_CONDITIONS: tuple[str, ...] = ("unconditional", "llm")
+#: Node types implemented in run 2a. Anything else is rejected by name.
+NODE_TYPES: tuple[str, ...] = (
+    "start",
+    "say",
+    "prompt_agent",
+    "tool",
+    "update_state",
+    "end",
+)
 
-#: Conditions that parse but are reserved for run 2.
-DEFERRED_CONDITIONS: tuple[str, ...] = ("expression",)
+#: Conditions the compiler can evaluate in run 2a.
+CONDITIONS: tuple[str, ...] = ("unconditional", "llm", "expression")
+
+#: Kept as a compatibility name for callers that imported the run-1 tuple.
+RUN1_CONDITIONS: tuple[str, ...] = CONDITIONS
+
+#: Conditions that parse but are reserved for a later run.
+DEFERRED_CONDITIONS: tuple[str, ...] = ()
 
 #: The one start node id required by the graph model.
 START_NODE_ID = "start_node"
 
-#: Say modes the compiler implements in run 1.
+#: Say modes the compiler implements in run 2a.
 RUN1_SAY_MODES: tuple[str, ...] = ("literal",)
+
+#: Maximum assignments in one ``update_state`` node.
+MAX_UPDATE_STATE_ASSIGNMENTS = 50
+
+#: The two failure policies for a ``tool`` node.
+TOOL_ON_ERROR: tuple[str, ...] = ("continue", "stop")
 
 
 class GraphError(ValueError):
@@ -68,7 +88,9 @@ def _check_structure(flow: Any) -> tuple[list[str], dict[str, Any], dict[str, An
     return errors, nodes, edges
 
 
-def _check_nodes(nodes: dict[str, Any]) -> tuple[list[str], list[str], list[str]]:
+def _check_nodes(
+    nodes: dict[str, Any], tools: Mapping[str, Any] | None
+) -> tuple[list[str], list[str], list[str]]:
     errors: list[str] = []
     start_ids: list[str] = []
     end_ids: list[str] = []
@@ -83,7 +105,7 @@ def _check_nodes(nodes: dict[str, Any]) -> tuple[list[str], list[str], list[str]
         if node_type not in NODE_TYPES:
             errors.append(
                 f"node {node_id!r}: unknown node type {node_type!r}; "
-                f"run 1 implements {', '.join(NODE_TYPES)}"
+                f"run 2a implements {', '.join(NODE_TYPES)}"
             )
             continue
         if node_type == "start":
@@ -96,7 +118,72 @@ def _check_nodes(nodes: dict[str, Any]) -> tuple[list[str], list[str], list[str]
             additional = node.get("additional_prompt", "")
             if not isinstance(additional, str):
                 errors.append(f"node {node_id!r}: additional_prompt must be a string")
+        elif node_type == "tool":
+            errors.extend(_check_tool(node_id, node, tools))
+        elif node_type == "update_state":
+            errors.extend(_check_update_state(node_id, node))
     return errors, start_ids, end_ids
+
+
+def _check_tool(
+    node_id: str, node: dict[str, Any], tools: Mapping[str, Any] | None
+) -> list[str]:
+    errors: list[str] = []
+    name = node.get("tool")
+    if not isinstance(name, str) or not name:
+        errors.append(f"node {node_id!r}: tool node requires a non-empty 'tool' name")
+    elif tools is not None and name not in tools:
+        known = ", ".join(sorted(tools)) or "none"
+        errors.append(
+            f"node {node_id!r}: unknown tool {name!r}; "
+            f"the injected registry has {known}"
+        )
+    arguments = node.get("arguments", {})
+    if not isinstance(arguments, dict):
+        errors.append(f"node {node_id!r}: tool arguments must be an object")
+    result_key = node.get("result_key", "tool_result")
+    if not isinstance(result_key, str) or not result_key:
+        errors.append(
+            f"node {node_id!r}: tool result_key must be a non-empty string"
+        )
+    on_error = node.get("on_error", "continue")
+    if on_error not in TOOL_ON_ERROR:
+        errors.append(
+            f"node {node_id!r}: tool on_error must be one of "
+            f"{', '.join(TOOL_ON_ERROR)}, got {on_error!r}"
+        )
+    return errors
+
+
+def _check_update_state(node_id: str, node: dict[str, Any]) -> list[str]:
+    updates = node.get("updates")
+    if not isinstance(updates, list):
+        return [f"node {node_id!r}: update_state requires an 'updates' array"]
+    if len(updates) > MAX_UPDATE_STATE_ASSIGNMENTS:
+        return [
+            f"node {node_id!r}: update_state allows at most "
+            f"{MAX_UPDATE_STATE_ASSIGNMENTS} updates, got {len(updates)}"
+        ]
+    errors: list[str] = []
+    for index, update in enumerate(updates):
+        if not isinstance(update, dict):
+            errors.append(
+                f"node {node_id!r}: update {index} must be an object"
+            )
+            continue
+        key = update.get("key")
+        if not isinstance(key, str) or not key:
+            errors.append(
+                f"node {node_id!r}: update {index} requires a non-empty 'key'"
+            )
+        if "expr" not in update:
+            errors.append(f"node {node_id!r}: update {index} requires an 'expr'")
+            continue
+        try:
+            validate_expression(update["expr"])
+        except ExpressionError as exc:
+            errors.append(f"node {node_id!r}: update {index}: {exc}")
+    return errors
 
 
 def _check_say(node_id: str, node: dict[str, Any]) -> list[str]:
@@ -164,20 +251,22 @@ def _check_condition(edge_id: str, edge: dict[str, Any]) -> list[str]:
     if not isinstance(condition, dict):
         return [f"edge {edge_id!r}: forward_condition must be an object"]
     kind = condition.get("type")
-    if kind in DEFERRED_CONDITIONS:
-        return [
-            f"edge {edge_id!r}: condition type {kind!r} is not supported until run 2; "
-            f"run 1 allows {', '.join(RUN1_CONDITIONS)}"
-        ]
-    if kind not in RUN1_CONDITIONS:
+    if kind not in CONDITIONS:
         return [
             f"edge {edge_id!r}: unknown condition type {kind!r}; "
-            f"run 1 allows {', '.join(RUN1_CONDITIONS)}"
+            f"run 2a allows {', '.join(CONDITIONS)}"
         ]
     if kind == "llm" and not isinstance(condition.get("sentence"), str):
         return [f"edge {edge_id!r}: llm condition requires a sentence string"]
     if kind == "llm" and not condition["sentence"].strip():
         return [f"edge {edge_id!r}: llm condition sentence must not be empty"]
+    if kind == "expression":
+        if "expr" not in condition:
+            return [f"edge {edge_id!r}: expression condition requires an 'expr'"]
+        try:
+            validate_expression(condition["expr"])
+        except ExpressionError as exc:
+            return [f"edge {edge_id!r}: {exc}"]
     return []
 
 
@@ -262,11 +351,18 @@ def _check_reachability(nodes: dict[str, Any], edges: dict[str, Any],
     return errors
 
 
-def validate_graph(flow: Any) -> list[str]:
-    """Return every validation message; ``[]`` means the graph is valid."""
+def validate_graph(
+    flow: Any, *, tools: Mapping[str, Any] | None = None
+) -> list[str]:
+    """Return every validation message; ``[]`` means the graph is valid.
+
+    ``tools`` is the injected registry. When it is supplied every ``tool`` node
+    name must exist in it; when it is ``None`` names are structurally checked
+    but not resolved (callers without a registry can still lint the document).
+    """
     errors, nodes, edges = _check_structure(flow)
 
-    node_errors, start_ids, end_ids = _check_nodes(nodes)
+    node_errors, start_ids, end_ids = _check_nodes(nodes, tools)
     errors.extend(node_errors)
 
     if len(start_ids) != 1:
