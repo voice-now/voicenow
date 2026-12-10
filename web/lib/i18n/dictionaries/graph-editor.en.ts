@@ -13,6 +13,13 @@ export const graphEditorEn: GraphEditorDict = {
   saving: 'Saving…',
   saved: 'Graph saved.',
   reload: 'Reload',
+  tabs: {
+    label: 'Node inspector tabs',
+    general: 'General',
+    knowledge: 'Knowledge',
+    tests: 'Tests',
+    edges: 'Edges',
+  },
   nodeTypes: {
     start: 'Start',
     say: 'Say',
@@ -36,12 +43,41 @@ export const graphEditorEn: GraphEditorDict = {
   nodeList: {
     title: 'Nodes',
     meta: '{n} nodes',
-    add: 'Add',
-    addType: 'Pick a node type',
     empty: 'No nodes yet.',
     moveFirst: 'Move to the front of its chain',
     duplicate: 'Duplicate',
     remove: 'Delete',
+  },
+  palette: {
+    label: 'Add a node after {id}',
+    menu: 'Node types',
+  },
+  inspector: {
+    label: 'Node inspector',
+    separator: '·',
+    duplicate: 'Duplicate node',
+    remove: 'Delete node',
+    knowledge: {
+      title: 'Knowledge is not built yet',
+      body: 'This engine has no knowledge-base attachment for a graph, so there is nothing to edit here. Nothing on this tab is stored or read by the agent.',
+    },
+    tests: {
+      title: 'Tests are not built yet',
+      body: 'There is no test runner for this graph yet. This tab does not pretend to offer one.',
+    },
+  },
+  problems: {
+    title: 'Problems',
+    none: 'No problems',
+    count: '{n} problems',
+    hint: 'From the server validation on the last save. Fix the marked fields and save again.',
+    graph: 'Graph-wide',
+    node: '{id} · {n}',
+  },
+  toolbar: {
+    validationIdle: 'Server validation runs when you save.',
+    validationClean: 'The server accepted the last save.',
+    validationFailed: 'The server refused the last save; nothing was written.',
   },
   reasons: {
     missing: 'That node or edge is gone. Reload the page.',
@@ -62,14 +98,33 @@ export const graphEditorEn: GraphEditorDict = {
       'The engine uses the node id to remember where the conversation is. To rename it, add a new node and delete this one; edges that pointed here are rewired.',
     start: { hint: 'The start node has nothing to fill in. The conversation always begins here.' },
     say: {
-      message: 'Message',
-      hint: 'The text the agent says or sends. Nothing is substituted automatically.',
-      placeholder: 'Hello, how can I help?',
+      message: 'Literal message',
+      messagePrompt: 'Prompt',
+      hint: 'The agent sends this text as written; {name} is filled from variables when the node runs.',
+      promptHint:
+        'The engine does not run prompt-mode say messages yet; saving this document will be refused until it does.',
+      placeholder: 'Enter the exact message that the agent will say',
+      promptPlaceholder: 'Describe how the agent should respond',
+      mode: {
+        label: 'Message mode',
+        literal: 'Literal',
+        prompt: 'Prompt',
+        promptUnavailable:
+          'Prompt mode is not available yet: this engine sends literal say messages only.',
+      },
       channel: 'Audience',
       customer: 'Customer',
       team: 'Team (notification)',
       wait: 'Wait for the customer to answer',
       waitHint: 'When on, the conversation stops here until the customer replies.',
+    },
+    variables: {
+      trigger: 'Type { to add variables',
+      title: 'Insert a variable',
+      hint: 'Inserted at the caret. The engine fills {name} when the node runs.',
+      empty: 'No variables yet.',
+      emptyHint: 'Add a captured field or an update-state row first.',
+      insert: 'Insert {name}',
     },
     prompt: {
       prompt: 'Additional prompt',
@@ -187,9 +242,6 @@ export const graphEditorEn: GraphEditorDict = {
     ops: { eq: 'equals', neq: 'does not equal', gte: 'at least', lte: 'at most', has: 'contains' },
   },
   validation: {
-    count: '{n} issues',
-    none: 'The server found no issues on the last save.',
-    saveHint: 'The server refused this document, so nothing was written. Fix the marked fields and save again.',
     failedSave: 'The server refused this graph. Nothing was written.',
   },
   migration: {

@@ -314,6 +314,96 @@ test('server paths map onto the node, the capture row and the edge', () => {
   assert.deepEqual(model.messagesAt(mapped, ids[2], 'channel'), ['channel must be one of customer, team']);
 });
 
+// ------------------------------------------------------------ problems ----
+
+test('server problems reach the node row, its fields and the pinned list', () => {
+  const doc = clone(TEMPLATES.blank);
+  const errors = [
+    { path: 'nodes[1].channel', message: 'channel must be one of customer, team' },
+    { path: 'nodes[1]', message: 'node level refusal' },
+    { path: 'nodes[1].capture[0].key', message: 'capture 0 requires a non-empty key' },
+    { path: 'graph', message: 'exactly one start node is required' },
+  ];
+  const mapped = model.mapServerErrors(doc, errors);
+
+  assert.equal(mapped.total, 4);
+  assert.equal(model.nodeProblemCount(mapped, 'greet'), 3);
+  assert.equal(model.nodeProblemCount(mapped, 'end_node'), 0);
+  assert.deepEqual(model.nodeProblemReasons(mapped, 'greet'), [
+    'channel must be one of customer, team',
+    'node level refusal',
+    'capture 0 requires a non-empty key',
+  ]);
+  // Only the node-level message has no field to sit under; field messages stay
+  // with their field so the form can render them inline.
+  assert.deepEqual(model.nodeLevelMessages(mapped, 'greet'), ['node level refusal']);
+  assert.deepEqual(model.messagesAt(mapped, 'greet', 'channel'), [
+    'channel must be one of customer, team',
+  ]);
+  assert.deepEqual(model.messagesAt(mapped, 'greet', 'capture'), [
+    'capture 0 requires a non-empty key',
+  ]);
+  // The pill reads the same mapped state, in flow order; graph-wide messages
+  // are kept apart so the panel can show them without inventing a node.
+  assert.deepEqual(model.problemGroups(mapped, model.flowOrder(doc)), [
+    { nodeId: 'greet', messages: model.nodeProblemReasons(mapped, 'greet') },
+  ]);
+  assert.deepEqual(model.problemGroups(mapped, []), [
+    { nodeId: 'greet', messages: model.nodeProblemReasons(mapped, 'greet') },
+  ]);
+  assert.equal(mapped.graph.length, 1);
+});
+
+// ---------------------------------------------------------------- palette --
+
+test('the palette shows our seven types in the product order', () => {
+  assert.deepEqual(model.PALETTE_TYPES, [
+    'say',
+    'prompt_agent',
+    'tool',
+    'update_state',
+    'handoff',
+    'wait',
+    'end',
+  ]);
+});
+
+test('arrow keys move the palette selection, Enter chooses, Escape closes', () => {
+  assert.deepEqual(model.paletteIntent('ArrowDown', 0), { type: 'active', index: 1 });
+  assert.deepEqual(model.paletteIntent('ArrowDown', 6), { type: 'active', index: 0 });
+  assert.deepEqual(model.paletteIntent('ArrowUp', 0), { type: 'active', index: 6 });
+  assert.deepEqual(model.paletteIntent('Home', 4), { type: 'active', index: 0 });
+  assert.deepEqual(model.paletteIntent('End', 0), { type: 'active', index: 6 });
+  assert.deepEqual(model.paletteIntent('Enter', 3), { type: 'choose', index: 3 });
+  assert.deepEqual(model.paletteIntent(' ', 2), { type: 'choose', index: 2 });
+  assert.deepEqual(model.paletteIntent('Escape', 2), { type: 'close' });
+  assert.deepEqual(model.paletteIntent('Tab', 2), { type: 'close' });
+  assert.deepEqual(model.paletteIntent('a', 2), { type: 'none' });
+  // An out-of-range active row clamps instead of swallowing the key.
+  assert.deepEqual(model.paletteIntent('ArrowDown', 99), { type: 'active', index: 0 });
+  assert.deepEqual(model.paletteIntent('Enter', 99), { type: 'choose', index: 6 });
+});
+
+// --------------------------------------------------------------- variables --
+
+test('the variable picker inserts {name} at the caret, in the engine syntax', () => {
+  assert.deepEqual(model.insertVariable('Hi there', 'name', 3), {
+    text: 'Hi {name}there',
+    caret: 9,
+  });
+  assert.deepEqual(model.insertVariable('Hi ', 'name', 3), { text: 'Hi {name}', caret: 9 });
+  // The helper opens on a typed brace; the brace is replaced, not doubled.
+  assert.deepEqual(model.insertVariable('Hi {', 'name', 4), { text: 'Hi {name}', caret: 9 });
+  assert.deepEqual(model.insertVariable('Hi {{', 'name', 5), { text: 'Hi {name}', caret: 9 });
+  // A selection is replaced, and an empty message gets a bare token.
+  assert.deepEqual(model.insertVariable('Hi Bob', 'name', 3, 6), {
+    text: 'Hi {name}',
+    caret: 9,
+  });
+  assert.deepEqual(model.insertVariable('', 'name', -2), { text: '{name}', caret: 6 });
+  assert.ok(!model.insertVariable('', 'name', 0).text.includes('{{'));
+});
+
 // ------------------------------------------------------------- helpers ----
 
 test('default nodes carry only fields their schema type allows', () => {

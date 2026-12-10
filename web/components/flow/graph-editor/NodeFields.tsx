@@ -10,6 +10,7 @@ import { useT } from '@/lib/i18n/use-t';
 
 import { CaptureRows } from './CaptureRows';
 import { Field } from './Field';
+import { MessageField } from './MessageField';
 import { TimeoutFields } from './DataFields';
 import { expressionText, expressionValue } from './model';
 import type { FieldMessages, NodeUpdate } from './editor-props';
@@ -19,33 +20,38 @@ type FormProps = {
   doc: GraphDoc;
   update: NodeUpdate;
   messages: FieldMessages;
+  variables: string[];
 };
 
 /** `say`: what is said, to whom, and whether the customer answers it. */
-export function SayFields({ node, doc, update, messages }: FormProps) {
+export function SayFields({ node, doc, update, messages, variables }: FormProps) {
   const { t } = useT();
   const g = t.graphEditor.form.say;
   const text = node.message?.text ?? '';
+  const mode = node.message?.mode === 'prompt' ? 'prompt' : 'literal';
   return (
     <div className="space-y-4">
-      <Field
+      <MessageField
         id="say-message"
-        label={g.message}
-        hint={g.hint}
+        label={mode === 'prompt' ? g.messagePrompt : g.message}
+        hint={mode === 'prompt' ? g.promptHint : g.hint}
+        placeholder={mode === 'prompt' ? g.promptPlaceholder : g.placeholder}
+        text={text}
         errors={messages('message.text')}
-      >
-        <Textarea
-          id="say-message"
-          value={text}
-          rows={4}
-          placeholder={g.placeholder}
-          onChange={(event) =>
+        variables={variables}
+        mode={{
+          value: mode,
+          onChange: (mode) =>
             update((next) => {
-              next.message = { mode: 'literal', text: event.target.value };
-            })
-          }
-        />
-      </Field>
+              next.message = { mode, text: next.message?.text ?? '' };
+            }),
+        }}
+        onChange={(value) =>
+          update((next) => {
+            next.message = { mode: next.message?.mode ?? 'literal', text: value };
+          })
+        }
+      />
       <Field id="say-channel" label={g.channel} errors={messages('channel')}>
         <Select
           value={node.channel ?? 'customer'}
@@ -88,29 +94,25 @@ export function SayFields({ node, doc, update, messages }: FormProps) {
 }
 
 /** `prompt_agent`: the extra prompt for this turn and the fields it captures. */
-export function PromptFields({ node, doc, update, messages }: FormProps) {
+export function PromptFields({ node, doc, update, messages, variables }: FormProps) {
   const { t } = useT();
   const g = t.graphEditor.form.prompt;
   return (
     <div className="space-y-4">
-      <Field
+      <MessageField
         id="prompt-additional"
         label={g.prompt}
         hint={g.hint}
+        placeholder={g.placeholder}
+        text={node.additional_prompt ?? ''}
         errors={messages('additional_prompt')}
-      >
-        <Textarea
-          id="prompt-additional"
-          value={node.additional_prompt ?? ''}
-          rows={4}
-          placeholder={g.placeholder}
-          onChange={(event) =>
-            update((next) => {
-              next.additional_prompt = event.target.value;
-            })
-          }
-        />
-      </Field>
+        variables={variables}
+        onChange={(value) =>
+          update((next) => {
+            next.additional_prompt = value;
+          })
+        }
+      />
       <CaptureRows node={node} update={update} messages={messages} />
       {node.on_timeout ? (
         <TimeoutFields node={node} doc={doc} update={update} messages={messages} removable />

@@ -78,6 +78,25 @@ export function collectVariables(doc: GraphDoc): string[] {
   return [...found].sort();
 }
 
+/**
+ * Insert a `{name}` placeholder at the caret. A `{` (or the `{{` a tenant may
+ * already have typed) immediately before the caret is replaced by the
+ * placeholder, so the picker finishes the token instead of doubling it. The
+ * engine substitutes single braces (`compile._fill`), so that is what we write.
+ */
+export function insertVariable(
+  text: string,
+  name: string,
+  start: number,
+  end = start,
+): { text: string; caret: number } {
+  const from = Math.min(Math.max(start, 0), text.length);
+  const to = Math.min(Math.max(end, from), text.length);
+  const before = text.slice(0, from).replace(/\{{1,2}$/, '');
+  const token = `{${name}}`;
+  return { text: `${before}${token}${text.slice(to)}`, caret: before.length + token.length };
+}
+
 function singleKey(value: unknown): [string, unknown] | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const entries = Object.entries(value as Record<string, unknown>);
@@ -133,4 +152,3 @@ export function buildCondition(builder: ConditionBuilder): Condition {
   const expr: Expression = trees.length === 1 ? trees[0] : { [builder.joiner]: trees };
   return { type: 'expression', expr: builder.negate ? { not: [expr] } : expr };
 }
-

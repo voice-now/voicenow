@@ -13,3 +13,4 @@ export * from './model-core';
 export * from './model-rewire';
 export * from './model-expressions';
 export * from './model-errors';
+export * from './model-palette';

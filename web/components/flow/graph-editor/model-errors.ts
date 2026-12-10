@@ -67,6 +67,40 @@ export function messagesAt(
     .map((item) => item.message);
 }
 
-export function nodeMessages(mapped: MappedErrors | null, nodeId: string): string[] {
-  return (mapped?.byNode[nodeId] ?? []).map((item) => `${item.field || 'node'}: ${item.message}`);
+/** The reason a node row shows: the message text without its field prefix. */
+export function nodeProblemReasons(mapped: MappedErrors | null, nodeId: string): string[] {
+  return (mapped?.byNode[nodeId] ?? []).map((item) => item.message);
+}
+
+export function nodeProblemCount(mapped: MappedErrors | null, nodeId: string): number {
+  return mapped?.byNode[nodeId]?.length ?? 0;
+}
+
+/**
+ * Messages the node itself owns (path `nodes[i]`, no field), which no field
+ * can show inline. Field messages stay under their field.
+ */
+export function nodeLevelMessages(mapped: MappedErrors | null, nodeId: string): string[] {
+  return (mapped?.byNode[nodeId] ?? [])
+    .filter((item) => item.kind === 'node' && !item.field)
+    .map((item) => item.message);
+}
+
+export type ProblemGroup = { nodeId: string; messages: string[] };
+
+/**
+ * Problems grouped by node in flow order, plus any node the order does not
+ * know (an unreachable node still has to appear). Graph-wide messages are not
+ * in here; `mapped.graph` holds them.
+ */
+export function problemGroups(mapped: MappedErrors | null, order: string[]): ProblemGroup[] {
+  if (!mapped) return [];
+  const known = order.filter((id) => mapped.byNode[id]?.length);
+  const rest = Object.keys(mapped.byNode).filter(
+    (id) => mapped.byNode[id].length && !known.includes(id),
+  );
+  return [...known, ...rest].map((nodeId) => ({
+    nodeId,
+    messages: (mapped.byNode[nodeId] ?? []).map((item) => item.message),
+  }));
 }

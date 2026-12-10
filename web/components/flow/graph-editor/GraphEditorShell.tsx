@@ -1,24 +1,23 @@
 'use client';
 
-import { Loader2, Save } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Pane, PaneBody, PaneHeader } from '@/components/layout/prototype-workspace';
 import { graphErrorFallback, migrateFlowGraph, parseGraphErrors, saveFlowGraph } from '@/lib/flow/graph-api';
 import type { GraphDoc, GraphNode, GraphView, ServerError } from '@/lib/flow/graph-types';
 import { apiErrorMessage } from '@/lib/i18n/errors';
 import { useT } from '@/lib/i18n/use-t';
 
-import { EdgeList } from './EdgeList';
+import { EditorToolbar } from './EditorToolbar';
+import { Inspector } from './Inspector';
 import { MigrationBanner } from './MigrationBanner';
-import { NodeForm } from './NodeForm';
 import { NodeList } from './NodeList';
+import { ProblemsPill } from './ProblemsPill';
 import { TemplatePicker } from './TemplatePicker';
-import { ValidationBanner } from './ValidationBanner';
 import {
+  deleteNode,
+  duplicateNode,
   emptyGraph,
   flowOrder,
   fromGraph,
@@ -39,7 +38,7 @@ function firstEditable(doc: GraphDoc): string {
  * The whole editor. Data comes in from the page (`GraphView`) and every write
  * is the server's answer: this component never decides that a document is
  * valid, it only lets the tenant attempt the save and puts the refusal next to
- * the field that caused it.
+ * the field, on the node row, in the toolbar count and in the bottom pill.
  */
 export function GraphEditorShell({ initial }: { initial: GraphView }) {
   const { t } = useT();
@@ -54,9 +53,11 @@ export function GraphEditorShell({ initial }: { initial: GraphView }) {
   // The document that produced the errors: positions are stable, so an edit
   // after a failed save cannot move a message onto a different node.
   const [errorDoc, setErrorDoc] = useState<GraphDoc | null>(null);
+  const [lastSave, setLastSave] = useState<'idle' | 'failed' | 'clean'>('idle');
   const [saving, setSaving] = useState(false);
   const [migrating, setMigrating] = useState(false);
   const mapped = useMemo(() => mapServerErrors(errorDoc ?? state.doc, errors), [errorDoc, state.doc, errors]);
+  const problems = mapped.total;
 
   const select = (id: string) => setState((current) => ({ ...current, selected: id }));
 
@@ -79,6 +80,23 @@ export function GraphEditorShell({ initial }: { initial: GraphView }) {
 
   const refuse = (reason: EditorReason) => toast.error(g.reasons[reason] ?? g.reasons.missing);
 
+  const duplicate = (id: string) => {
+    const result = duplicateNode(state.doc, id);
+    if (!result.id) return;
+    changeDoc(result.doc);
+    select(result.id);
+  };
+
+  const remove = (id: string) => {
+    const result = deleteNode(state.doc, id);
+    if (!result.ok) {
+      refuse(result.reason);
+      return;
+    }
+    changeDoc(result.doc);
+    if (state.selected === id) select('');
+  };
+
   const onSave = async () => {
     setSaving(true);
     try {
@@ -87,11 +105,13 @@ export function GraphEditorShell({ initial }: { initial: GraphView }) {
       setState(fromGraph(saved, state.selected));
       setErrors([]);
       setErrorDoc(null);
+      setLastSave('clean');
       toast.success(g.saved);
     } catch (error) {
       const parsed = parseGraphErrors(error);
       setErrors(parsed);
       setErrorDoc(toGraph(state));
+      setLastSave('failed');
       toast.error(
         parsed.length ? g.validation.failedSave : graphErrorFallback(error, t.common.httpError.generic),
       );
@@ -110,6 +130,7 @@ export function GraphEditorShell({ initial }: { initial: GraphView }) {
       setWarnings(result.warnings ?? []);
       setErrors([]);
       setErrorDoc(null);
+      setLastSave('idle');
       toast.success(result.applied ? g.migration.applied : g.migration.alreadyGraph);
     } catch (error) {
       const parsed = parseGraphErrors(error);
@@ -124,10 +145,10 @@ export function GraphEditorShell({ initial }: { initial: GraphView }) {
     setState(fromGraph(next, firstEditable(next)));
     setErrors([]);
     setErrorDoc(null);
+    setLastSave('idle');
     toast.success(g.templates.picked);
   };
 
-  const node = state.selected ? state.doc.nodes[state.selected] : undefined;
   const messages = (path: string) => messagesAt(mapped, state.selected, path);
 
   return (
@@ -137,16 +158,8 @@ export function GraphEditorShell({ initial }: { initial: GraphView }) {
           <h2 className="text-lg font-semibold">{g.title}</h2>
           <p className="mt-1 max-w-[70ch] text-sm leading-relaxed text-muted-foreground">{g.subtitle}</p>
         </div>
-        <div className="flex items-center gap-2">
-          <Badge variant="outline">{source === 'graph' ? g.sourceGraph : g.sourceSteps}</Badge>
-          <Button type="button" onClick={() => void onSave()} disabled={saving}>
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Save className="h-4 w-4" aria-hidden />}
-            {saving ? g.saving : g.save}
-          </Button>
-        </div>
+        <Badge variant="outline">{source === 'graph' ? g.sourceGraph : g.sourceSteps}</Badge>
       </div>
-
-      <ValidationBanner errors={errors} mapped={mapped} onSelect={select} />
 
       {source === 'steps' ? (
         <MigrationBanner
@@ -159,44 +172,38 @@ export function GraphEditorShell({ initial }: { initial: GraphView }) {
 
       {isEmptyGraph(state.doc) ? <TemplatePicker onPick={onTemplate} /> : null}
 
-      <div className="grid min-h-0 gap-4 xl:grid-cols-[320px_minmax(0,1fr)]">
-        <NodeList
+      <div className="grid min-h-0 grid-cols-1 gap-4 xl:min-h-[540px] xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="relative flex min-h-0 flex-col gap-3">
+          <EditorToolbar
+            saving={saving}
+            problems={problems}
+            lastSave={lastSave}
+            onSave={() => void onSave()}
+          />
+          <NodeList
+            doc={state.doc}
+            order={state.order}
+            selected={state.selected}
+            mapped={mapped}
+            onSelect={select}
+            onChangeDoc={changeDoc}
+            onRefuse={refuse}
+          />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-start p-3">
+            <ProblemsPill mapped={mapped} order={state.order} onSelect={select} />
+          </div>
+        </div>
+        <Inspector
           doc={state.doc}
-          order={state.order}
-          selected={state.selected}
+          nodeId={state.selected}
           mapped={mapped}
-          onSelect={select}
+          update={update}
+          messages={messages}
           onChangeDoc={changeDoc}
           onRefuse={refuse}
+          onDuplicate={duplicate}
+          onDelete={remove}
         />
-        <Pane label={g.form.title} testId="graph-node-form" className="min-h-0">
-          <PaneHeader
-            title={node ? g.form.title : g.form.noSelection}
-            meta={node ? state.selected : g.form.noSelectionHint}
-          />
-          <PaneBody>
-            {node ? (
-              <>
-                <NodeForm
-                  doc={state.doc}
-                  nodeId={state.selected}
-                  update={update}
-                  messages={messages}
-                  mapped={mapped}
-                />
-                <EdgeList
-                  doc={state.doc}
-                  nodeId={state.selected}
-                  mapped={mapped}
-                  onChangeDoc={changeDoc}
-                  onRefuse={refuse}
-                />
-              </>
-            ) : (
-              <p className="p-4 text-sm text-muted-foreground">{g.form.noSelectionHint}</p>
-            )}
-          </PaneBody>
-        </Pane>
       </div>
     </div>
   );
