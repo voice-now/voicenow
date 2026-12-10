@@ -14,6 +14,8 @@ import { dashboardId } from './dictionaries/dashboard.id';
 import { dashboardEn } from './dictionaries/dashboard.en';
 import { agentConfigId } from './dictionaries/agent-config.id';
 import { agentConfigEn } from './dictionaries/agent-config.en';
+import { toolsId } from './dictionaries/tools.id';
+import { toolsEn } from './dictionaries/tools.en';
 import { knowledgeId } from './dictionaries/knowledge.id';
 import { knowledgeEn } from './dictionaries/knowledge.en';
 import { opsId } from './dictionaries/ops.id';
@@ -45,6 +47,7 @@ const ID = {
   onboarding: onboardingId,
   dashboard: dashboardId,
   agentConfig: agentConfigId,
+  tools: toolsId,
   knowledge: knowledgeId,
   ops: opsId,
   operations: operationsId,
@@ -65,6 +68,7 @@ const EN = {
   onboarding: onboardingEn,
   dashboard: dashboardEn,
   agentConfig: agentConfigEn,
+  tools: toolsEn,
   knowledge: knowledgeEn,
   ops: opsEn,
   operations: operationsEn,

@@ -174,6 +174,7 @@ export const AGENT_STUDIO_TABS: AgentStudioTab[] = [
   { href: '/agents/suara', label: 'Suara & antrean', match: ['/agents/suara'] },
   { href: '/agents/pengaman', label: 'Pagar pengaman', match: ['/agents/pengaman'] },
   { href: '/agents/aksi', label: 'Aksi & integrasi', match: ['/agents/aksi'] },
+  { href: '/agents/tools', label: 'Alat', match: ['/agents/tools'] },
   { href: '/agents/pengetahuan', label: 'Pengetahuan', match: ['/agents/pengetahuan', '/knowledge'] },
   { href: '/agents/evaluasi', label: 'Evaluasi & topik', match: ['/agents/evaluasi'] },
   { href: '/agents/uji', label: 'Uji otomatis', match: ['/agents/uji'] },

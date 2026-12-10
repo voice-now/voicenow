@@ -7,7 +7,7 @@ import { AGENT_STUDIO_TABS } from '@/lib/agent-features';
 /**
  * Tab Agent Studio (ELEVENAGENTS-13).
  *
- * Sembilan permukaan, satu agen. Urutan dan label hidup di
+ * Sepuluh permukaan, satu agen. Urutan dan label hidup di
  * `lib/agent-features.ts` (`AGENT_STUDIO_TABS`) supaya navigasi, pengujian copy,
  * dan halaman tidak pernah berbeda pendapat. Setiap tab tetap punya URL sendiri
  * agar bisa ditautkan dan dimuat ulang; tab aktif ditandai `aria-current`.

@@ -163,6 +163,7 @@ from src.unified_server_team_routes import router as team_router  # noqa: E402
 from src.unified_server_meta_routes import router as meta_router  # noqa: E402
 from src.unified_server_onboarding_routes import router as onboarding_router  # noqa: E402
 from src.unified_server_flow_routes import router as flow_router  # noqa: E402
+from src.routes.tools import router as tools_router  # noqa: E402
 from src.unified_server_policy_routes import router as policy_router  # noqa: E402
 from src.unified_server_mcp_routes import MCP_ROUTE as mcp_route  # noqa: E402
 from src.unified_server_mcp_routes import router as mcp_router  # noqa: E402
@@ -186,6 +187,8 @@ app.include_router(rag_router)
 # /api/calls/live (SSE) — FastAPI matches routes in registration order.
 app.include_router(agent_router)
 app.include_router(flow_router)
+# Agent tools (Run 4b): the tenant's HTTP tools, stored on the tenant row.
+app.include_router(tools_router)
 app.include_router(policy_router)
 app.include_router(admin_router)
 app.include_router(usage_router)
