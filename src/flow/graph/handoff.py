@@ -16,6 +16,7 @@ from typing import Any, Mapping
 
 from langgraph.types import Command
 
+from .timers import cancel_conversation
 from .validate import HANDOFF_DECISIONS
 
 
@@ -123,6 +124,15 @@ def resume_handoff(
         )
 
     result = graph.invoke(Command(resume=normalized), config, durability="sync")
+    if normalized["decision"] == "close":
+        # A human closed the handoff: the conversation is over, so no pending
+        # timer may resume it again.
+        conversation_id = str(
+            values.get("conversation_id")
+            or (config.get("configurable") or {}).get("thread_id")
+            or ""
+        )
+        cancel_conversation(conversation_id)
     return dict(result or {})
 
 

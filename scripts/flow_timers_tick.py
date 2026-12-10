@@ -4,27 +4,29 @@
 One pass (:func:`src.flow.graph.timers.run_tick`) does all the work:
 
 1. read the timers that are due and not exhausted,
-2. claim each one with a single ``UPDATE ... WHERE fired_at IS NULL`` so two
+2. resolve the flow document of each timer's conversation from its stored
+   conversation record (``inbox_threads`` -> the tenant's published
+   ``agent_config.flow_graph``, see :mod:`src.flow.graph.binding`); ``--flow``
+   is a debug override that forces one document for every conversation,
+3. claim each timer with a single ``UPDATE ... WHERE fired_at IS NULL`` so two
    ticks can never fire the same timer,
-3. resume the conversation through the same path the handoff resume uses - the
+4. resume the conversation through the same path the handoff resume uses - the
    stored graph from ``compile_graph`` over a ``SqliteSaver`` checkpoint and a
    ``Command(resume=...)`` with ``durability="sync"`` - or, for a
    ``say``/``prompt_agent`` timeout, ``Command(goto=target)``,
-4. mark it fired, or release the claim so a later tick retries it.
+5. mark it fired, or release the claim so a later tick retries it.
 
 The tick is safe to run twice: the atomic claim is the lock, and a timer the
-other process already took is skipped.
-
-``--flow`` is the version-2 graph document for every conversation this tick
-serves. The graph has no production conversation binding in this run, so the
-document is an argument (the tenant config will supply it once the default
-engine moves to the graph). Log lines carry the conversation and node ids only,
+other process already took is skipped. A conversation whose flow cannot be
+resolved is logged and left pending, so a temporary store failure does not
+delete scheduled work. Log lines carry the conversation and node ids only,
 never message content.
 
 Usage:
+    python scripts/flow_timers_tick.py --checkpoints flow.sqlite --once
+    python scripts/flow_timers_tick.py --checkpoints flow.sqlite --loop \\
+        --interval 30
     python scripts/flow_timers_tick.py --flow flow.json --checkpoints flow.sqlite --once
-    python scripts/flow_timers_tick.py --flow flow.json --checkpoints flow.sqlite \\
-        --loop --interval 30
 """
 from __future__ import annotations
 
@@ -42,6 +44,7 @@ if str(ROOT) not in sys.path:
 
 from langgraph.checkpoint.sqlite import SqliteSaver  # noqa: E402
 
+from src.flow.graph import binding  # noqa: E402
 from src.flow.graph import compile_graph, validate_graph  # noqa: E402
 from src.flow.graph import timers  # noqa: E402
 from src.flow.graph.session import _deterministic_llm  # noqa: E402
@@ -52,37 +55,56 @@ def _load_flow(path: str) -> dict[str, Any]:
         return json.load(handle)
 
 
-def _build_graph(
-    flow: dict[str, Any], checkpoint_path: str, timer_path: str
+def _compiler(
+    checkpoint_saver: SqliteSaver, timer_conn: Any
+) -> Any:
+    """A ``document -> graph`` compiler sharing the tick's saver and store."""
+
+    def compile_document(flow: dict[str, Any]) -> Any:
+        errors = validate_graph(flow)
+        if errors:
+            raise ValueError("; ".join(errors))
+        return compile_graph(
+            flow,
+            llm=_deterministic_llm,
+            checkpointer=checkpoint_saver,
+            # A resume may enter another timed node, which must schedule its own
+            # timer; the tick's clock is the real one.
+            timer=timers.scheduler(timer_conn, lambda: datetime.now(timezone.utc)),
+        )
+
+    return compile_document
+
+
+def _open_tick_store(
+    checkpoints: str, timer_path: str
 ) -> tuple[Any, Any, Any]:
-    """``(graph, checkpoint connection, timer connection)`` for one flow."""
-    checkpoint_conn = timers.connect(checkpoint_path)
+    """``(checkpoint connection, timer connection, saver)`` for one tick."""
+    checkpoint_conn = timers.connect(checkpoints)
     saver = SqliteSaver(checkpoint_conn)
     saver.setup()
     timer_conn = timers.connect(timer_path)
-    graph = compile_graph(
-        flow,
-        llm=_deterministic_llm,
-        checkpointer=saver,
-        # A resume may enter another timed node, which must schedule its own
-        # timer; the tick's clock is the real one.
-        timer=timers.scheduler(timer_conn, lambda: datetime.now(timezone.utc)),
-    )
-    return graph, checkpoint_conn, timer_conn
+    return checkpoint_conn, timer_conn, saver
 
 
-def tick_once(graph: Any, timer_conn: Any) -> dict[str, int]:
+def tick_once(graph: Any, timer_conn: Any, *, graph_for: Any = None) -> dict[str, int]:
     return timers.run_tick(
         timer_conn,
         graph,
         datetime.now(timezone.utc),
         log=lambda line: print(line, flush=True),
+        graph_for=graph_for,
     )
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--flow", required=True, help="version-2 graph JSON document")
+    parser.add_argument(
+        "--flow",
+        default=None,
+        help="debug override: use this version-2 graph JSON document for every "
+        "conversation instead of the stored conversation record",
+    )
     parser.add_argument(
         "--checkpoints",
         required=True,
@@ -106,24 +128,52 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    flow = _load_flow(args.flow)
-    errors = validate_graph(flow)
-    if errors:
-        for error in errors:
-            print(f"flow_timers_tick: invalid flow: {error}", file=sys.stderr)
-        return 1
+    override: dict[str, Any] | None = None
+    if args.flow:
+        override = _load_flow(args.flow)
+        errors = validate_graph(override)
+        if errors:
+            for error in errors:
+                print(f"flow_timers_tick: invalid flow: {error}", file=sys.stderr)
+            return 1
 
     timer_path = args.timers or args.checkpoints
-    graph, checkpoint_conn, timer_conn = _build_graph(
-        flow, args.checkpoints, timer_path
-    )
+    checkpoint_conn, timer_conn, saver = _open_tick_store(args.checkpoints, timer_path)
+    compile_document = _compiler(saver, timer_conn)
+    cache: dict[str, Any] = {}
+
+    def graph_for(conversation_id: str) -> Any | None:
+        """The graph of one stored conversation, or ``None`` when unknown."""
+        flow = binding.flow_for_conversation(conversation_id)
+        if not isinstance(flow, dict):
+            return None
+        key = json.dumps(flow, sort_keys=True, ensure_ascii=False)
+        graph = cache.get(key)
+        if graph is None:
+            graph = compile_document(flow)
+            cache[key] = graph
+        return graph
+
+    graph: Any | None
+    resolver: Any
+    if override is not None:
+        try:
+            graph = compile_document(override)
+        except ValueError as exc:
+            print(f"flow_timers_tick: invalid flow: {exc}", file=sys.stderr)
+            return 1
+        resolver = None
+    else:
+        graph = None
+        resolver = graph_for
+
     try:
         if not args.loop:
-            tick_once(graph, timer_conn)
+            tick_once(graph, timer_conn, graph_for=resolver)
             return 0
         interval = max(0.0, float(args.interval))
         while True:
-            tick_once(graph, timer_conn)
+            tick_once(graph, timer_conn, graph_for=resolver)
             time.sleep(interval)
     except KeyboardInterrupt:  # pragma: no cover - operator stops the loop
         return 0

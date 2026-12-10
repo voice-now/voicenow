@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run-2b parity: the receptionist conversation on the step runtime and the graph.
+"""Run-2b/2c3 parity: the receptionist conversation on the step runtime and the graph.
 
 Fixture: the ``reminder`` automation that the ``receptionist`` agent template
 installs (``shared/flow-catalog.json``). It is the conversation-shaped step
@@ -12,6 +12,12 @@ The legacy side is ``src.automation.engine.AutomationEngine`` in dry-run mode
 ``migrate_steps_document``'s output. Both dump the sequence of
 ``(step/node id, action, status)``, the message texts and the variables they
 write. Differences are printed field by field.
+
+Both sides are dry runs, so neither waits in real time: the graph's ``wait``
+node schedules its timer and pauses, the harness resumes it at once (with no
+customer message), and the reported status is ``skipped`` - exactly what the
+step runtime's dry run reports for the same step. A real wait is covered by the
+timer tests, not by this parity harness.
 
 A difference is accepted only when it appears in :data:`DOCUMENTED` with a
 reason and ``owner_signoff: "needed"``; anything else makes the exit code 1.
@@ -33,6 +39,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from langgraph.checkpoint.memory import MemorySaver  # noqa: E402
+from langgraph.types import Command  # noqa: E402
 
 from src.automation.engine import (  # noqa: E402
     AutomationEngine,
@@ -43,6 +50,7 @@ from src.automation.version import from_template  # noqa: E402
 from src.flow.graph import BASE_PROMPT, compile_graph  # noqa: E402
 from src.flow.graph.compile import _fill  # noqa: E402
 from src.flow.graph.migrate import migrate_steps_document  # noqa: E402
+from src.flow.graph.timers import WAIT_KIND  # noqa: E402
 
 NOW = datetime(2026, 1, 1, 10, 0, tzinfo=timezone.utc)
 
@@ -60,14 +68,6 @@ INITIAL_VARIABLES = {
 #: Differences that are expected and need an owner sign-off before the graph
 #: becomes the default engine. Keyed by the reported field path.
 DOCUMENTED: dict[str, dict[str, str]] = {
-    "wait.status": {
-        "reason": (
-            "the step runtime's dry run marks wait as skipped; the graph node "
-            "records wait_for_user_response and continues, because the timer "
-            "belongs to the caller in run 2b"
-        ),
-        "owner_signoff": "needed",
-    },
     "variables.answer_s2": {
         "reason": (
             "the graph records the ask answer under variables['answer_<node id>'] "
@@ -157,12 +157,18 @@ def _graph_sequence(version: dict[str, Any], migration: Any) -> dict[str, Any]:
     def team_notifier(payload: dict[str, Any]) -> None:
         notified.append(dict(payload))
 
+    scheduled: list[dict[str, Any]] = []
+
+    def record_timer(request: dict[str, Any]) -> None:
+        scheduled.append(dict(request))
+
     graph = compile_graph(
         document,
         llm=fake_llm,
         tools={"webhook": ok_tool, "run_automation": ok_tool},
         notifier=team_notifier,
         checkpointer=MemorySaver(),
+        timer=record_timer,
     )
     config = {"configurable": {"thread_id": "run2b-parity"}}
     final = graph.invoke(
@@ -177,6 +183,19 @@ def _graph_sequence(version: dict[str, Any], migration: Any) -> dict[str, Any]:
         config,
         durability="sync",
     )
+    # The dry run never waits: resume each paused wait immediately with a
+    # neutral payload (not the timer's ``timed_out``, no customer message) and
+    # remember that the step was skipped. ``Command(resume=None)`` is not
+    # accepted by this LangGraph version, so the payload is an empty marker.
+    paused_waits: list[str] = []
+    while True:
+        pending = _pending_wait(final)
+        if pending is None:
+            break
+        paused_waits.append(pending)
+        final = graph.invoke(
+            Command(resume={"continued": True}), config, durability="sync"
+        )
 
     node_order: list[str] = []
     for snapshot in graph.get_state_history(config):
@@ -194,7 +213,7 @@ def _graph_sequence(version: dict[str, Any], migration: Any) -> dict[str, Any]:
             {
                 "step": node_id,
                 "action": str(node.get("x-legacy-type") or node.get("type") or ""),
-                "status": "done",
+                "status": "skipped" if node_id in paused_waits else "done",
                 "index": node["x-legacy-step"],
             }
         )
@@ -228,7 +247,17 @@ def _graph_sequence(version: dict[str, Any], migration: Any) -> dict[str, Any]:
         "variables": dict(final.get("variables") or {}),
         "status": str(final.get("node_id") or ""),
         "messages": list(final.get("messages") or []),
+        "timers": scheduled,
     }
+
+
+def _pending_wait(result: dict[str, Any]) -> str | None:
+    """The node id of a paused ``wait`` in a graph result, or ``None``."""
+    for item in result.get("__interrupt__") or ():
+        value = getattr(item, "value", None)
+        if isinstance(value, dict) and value.get("kind") == WAIT_KIND:
+            return str(value.get("node_id") or "")
+    return None
 
 
 def compare(legacy: dict[str, Any], graph: dict[str, Any]) -> dict[str, Any]:

@@ -81,7 +81,14 @@ def set_mode(c: sqlite3.Connection, tenant: str, conversation: str, mode: str,
     if mode not in ('ai', 'human'):
         raise ValueError('invalid mode')
     with _conversation_lock(c, tenant, conversation):
-        return _set_mode_locked(c, tenant, conversation, mode, expected_generation)
+        result = _set_mode_locked(c, tenant, conversation, mode, expected_generation)
+    if mode == 'human':
+        # A human owns the thread now: the AI conversation is over, so its
+        # pending timers must never fire into the takeover.
+        from src.flow.graph.timers import cancel_conversation
+
+        cancel_conversation(conversation)
+    return result
 
 
 def _set_mode_locked(c: sqlite3.Connection, tenant: str, conversation: str, mode: str,
