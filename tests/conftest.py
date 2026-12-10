@@ -23,7 +23,15 @@ def _clean_baseline_env(monkeypatch):
     # A developer `.env` (loaded by `src/*` at import) must not change behaviour:
     # AGENT_TZ silently flips the hours evaluator and spoken-date resolution,
     # and the DB port variables leak into connection-parameter tests.
-    for _var in ("AGENT_TZ", "DATABASE_URL", "SUPABASE_DB_PORT", "POSTGRES_PORT"):
+    for _var in (
+        "AGENT_TZ",
+        "DATABASE_URL",
+        "SUPABASE_DB_PORT",
+        "POSTGRES_PORT",
+        # The timer store is process-wide; a developer's path must not let a
+        # test conversation end and delete real pending timers.
+        "FLOW_TIMERS_PATH",
+    ):
         monkeypatch.delenv(_var, raising=False)
 
 

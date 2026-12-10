@@ -1,4 +1,4 @@
-"""LangGraph flow adapter (run 2b, 2c1 capture/notify and 2c2 timers).
+"""LangGraph flow adapter (run 2b, 2c1 capture/notify, 2c2 timers, 2c3 seams).
 
 One responsibility per module:
 
@@ -9,6 +9,7 @@ One responsibility per module:
   flag      the ``FLOW_ENGINE`` selector (``langgraph`` is the default)
   handoff   the human handoff resume contract around ``interrupt()``
   timers    the durable timer table, its atomic claim, the resume and one tick
+  binding   the conversation -> stored flow document lookup the tick resolves
   expr      the closed, deterministic expression evaluator
   tools     the injected tool registry and its timeout wrapper
 
@@ -37,11 +38,13 @@ from .handoff import (
 )
 from .timers import (
     MAX_ATTEMPTS,
+    STORE_ENV_VAR,
     TIMED_OUT_VARIABLE,
     TIMEOUT_KIND,
     WAIT_KIND,
     TimerError,
     TimerStale,
+    cancel_conversation,
     fire,
     run_tick,
     scheduler,
@@ -92,6 +95,7 @@ __all__ = [
     "SAY_CHANNEL_CUSTOMER",
     "SAY_CHANNEL_TEAM",
     "START_NODE_ID",
+    "STORE_ENV_VAR",
     "TIMED_OUT_VARIABLE",
     "TIMEOUT_KIND",
     "TIMEOUT_NODE_TYPES",
@@ -102,6 +106,7 @@ __all__ = [
     "ToolRegistryError",
     "ToolSpec",
     "WAIT_KIND",
+    "cancel_conversation",
     "compile_graph",
     "evaluate",
     "fire",

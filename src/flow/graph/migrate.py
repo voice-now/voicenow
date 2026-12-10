@@ -16,16 +16,32 @@ tenant's published conversation can be either:
     cannot be mechanical - chiefly *who sets* ``detected_need`` - are returned
     as ``needs-human-decision`` entries instead of being guessed.
 
-The converter is pure and deterministic. Every node keeps a stable,
-human-readable id (the source step/need id when it is a valid node name) and
-records its source position as ``x-legacy-step``; converted nodes also carry
-``x-legacy-type`` so the audit trail survives even when a node type is a
-junction. Running the converter on its own output is a no-op.
+The converter is pure and deterministic as long as the clock is passed in. Run
+2c3 maps the legacy time fields onto the graph:
+
+``wait``
+    ``mode``/``amount``/``unit`` (or an absolute ISO ``at``) become a ``wait``
+    node whose ``on_timeout.after`` holds the delay and whose ``on_timeout.target``
+    is the next step, so the conversation pauses instead of running through.
+
+``ask``
+    ``timeout``/``timeoutUnit`` become ``on_timeout`` on the ``prompt_agent``
+    node, targeting the step's own "no answer" lane. Without that lane the
+    migration records a ``needs-human-decision`` instead of inventing one, and
+    an absolute ``at`` that is already past (or a duration in an unknown unit)
+    is reported rather than guessed.
+
+Every node keeps a stable, human-readable id (the source step/need id when it is
+a valid node name) and records its source position as ``x-legacy-step``;
+converted nodes also carry ``x-legacy-type`` so the audit trail survives even
+when a node type is a junction. Running the converter on its own output is a
+no-op.
 """
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from typing import Any, Iterable, Mapping
 
 from .validate import SAY_CHANNEL_TEAM, START_NODE_ID, validate_graph
@@ -47,6 +63,29 @@ END_NODE_ID = "end_node"
 
 #: Branch operators the expression language can evaluate.
 SUPPORTED_OPS: tuple[str, ...] = ("eq", "neq", "lte", "gte", "has")
+
+#: Legacy duration units (the Indonesian catalogue) plus the graph's own units.
+DURATION_UNITS: dict[str, str] = {
+    "detik": "second",
+    "menit": "minute",
+    "jam": "hour",
+    "hari": "day",
+    "second": "second",
+    "minute": "minute",
+    "hour": "hour",
+    "day": "day",
+}
+
+#: Seconds per ``on_timeout.after.unit``.
+_UNIT_SECONDS: dict[str, int] = {
+    "second": 1,
+    "minute": 60,
+    "hour": 3600,
+    "day": 86400,
+}
+
+#: The ask timeout unit the step runtime assumes when the step omits one.
+ASK_DEFAULT_UNIT = "jam"
 
 #: Ask step answer types mapped to the field kinds the legacy extractor reads.
 ASK_CAPTURE_KINDS: dict[str, str] = {
@@ -185,6 +224,91 @@ def _not(expression: dict[str, Any]) -> dict[str, Any]:
     return {"not": [expression]}
 
 
+def _duration(
+    amount: Any, unit: Any, *, default_unit: str | None = None
+) -> tuple[dict[str, Any] | None, str]:
+    """``on_timeout.after`` for a positive legacy duration, or ``(None, reason)``.
+
+    A whole number of the mapped unit is kept as declared (``5 menit`` becomes
+    ``{"amount": 5, "unit": "minute"}``); a fractional amount is converted to
+    whole seconds when that is exact, so no delay is silently rounded.
+    """
+    name = str(unit if unit is not None else "").strip().lower()
+    if not name and default_unit:
+        name = default_unit
+    graph_unit = DURATION_UNITS.get(name)
+    if graph_unit is None:
+        return None, (
+            f"time unit {unit!r} is not one of second, minute, hour, day "
+            "(menit/jam/hari are accepted legacy units)"
+        )
+    try:
+        value = float(amount)
+    except (TypeError, ValueError):
+        return None, f"duration {amount!r} is not a number"
+    if not value > 0:
+        return None, f"duration {amount!r} is not positive"
+    if value.is_integer():
+        return {"amount": int(value), "unit": graph_unit}, ""
+    seconds = value * _UNIT_SECONDS[graph_unit]
+    if seconds.is_integer() and seconds > 0:
+        return {"amount": int(seconds), "unit": "second"}, ""
+    return None, f"duration {amount!r} {name!r} is not a whole number of seconds"
+
+
+def _absolute_after(
+    at: Any, now: datetime | None
+) -> tuple[dict[str, Any] | None, str]:
+    """``on_timeout.after`` for an absolute ISO ``at`` timestamp.
+
+    A relative duration can only be derived from a reference clock, so a caller
+    that wants an absolute ``at`` converted must pass ``now``. A timestamp that
+    is already past is reported, never scheduled in the past.
+    """
+    try:
+        due = datetime.fromisoformat(str(at).strip().replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None, f"absolute time {at!r} is not an ISO timestamp"
+    if due.tzinfo is None:
+        due = due.replace(tzinfo=timezone.utc)
+    if now is None:
+        return None, (
+            "an absolute time needs a reference clock to become "
+            "on_timeout.after; pass now= to the migration"
+        )
+    reference = now if now.tzinfo is not None else now.replace(tzinfo=timezone.utc)
+    if due <= reference:
+        return None, f"absolute time {at!r} is in the past"
+    seconds = (due - reference).total_seconds()
+    if not float(seconds).is_integer() or seconds <= 0:
+        return None, f"absolute time {at!r} is not a whole number of seconds away"
+    return {"amount": int(seconds), "unit": "second"}, ""
+
+
+def _wait_after(
+    step: dict[str, Any], now: datetime | None
+) -> tuple[dict[str, Any] | None, str]:
+    """The ``on_timeout.after`` a legacy ``wait`` step declares, or a reason."""
+    amount = step.get("amount")
+    if amount is not None and str(amount).strip() != "":
+        return _duration(amount, step.get("unit"))
+    at = step.get("at")
+    if at is not None and str(at).strip() != "":
+        return _absolute_after(at, now)
+    return None, "the step declares neither amount/unit nor at"
+
+
+def _ask_after(step: dict[str, Any]) -> tuple[dict[str, Any] | None, str]:
+    """The ``on_timeout.after`` a legacy ``ask`` step declares, or a reason."""
+    timeout = step.get("timeout")
+    if timeout is None or str(timeout).strip() == "":
+        return None, (
+            "the step declares no timeout; the legacy runtime defaults to 6 hours "
+            "and the graph schedules no timer"
+        )
+    return _duration(timeout, step.get("timeoutUnit"), default_unit=ASK_DEFAULT_UNIT)
+
+
 def _ask_capture(step: dict[str, Any], key: str, question: str) -> dict[str, Any]:
     """One ``capture`` field for an ask step's answer.
 
@@ -235,12 +359,16 @@ def _finish(
 # --------------------------------------------------------------- step list ---
 
 
-def migrate_steps_document(document: Mapping[str, Any] | None) -> MigrationResult:
+def migrate_steps_document(
+    document: Mapping[str, Any] | None, *, now: datetime | None = None
+) -> MigrationResult:
     """Convert ``{"steps": [...]}`` (nine step types) into a graph.
 
     Raises :class:`MigrationError` when the produced graph is invalid (for
     example an impossible branch target). A document that is already a
-    version-2 graph is returned untouched.
+    version-2 graph is returned untouched. ``now`` is the reference clock for
+    an absolute ``wait.at``; without it an absolute time is reported instead of
+    converted.
     """
     doc = dict(document or {})
     if doc.get("version") == 2 and isinstance(doc.get("nodes"), dict):
@@ -315,26 +443,44 @@ def migrate_steps_document(document: Mapping[str, Any] | None) -> MigrationResul
             return node_id
 
         if kind == "wait":
-            node = {
-                "type": "say",
-                "message": {"mode": "literal", "text": ""},
-                "wait_for_user_response": True,
-                **audit,
-            }
-            builder.nodes[node_id] = node
+            after, reason = _wait_after(step, now)
+            if after is None:
+                # No timer could be derived: keep the old pause-and-continue
+                # shape and report the gap instead of scheduling a guessed time.
+                builder.nodes[node_id] = {
+                    "type": "say",
+                    "message": {"mode": "literal", "text": ""},
+                    "wait_for_user_response": True,
+                    **audit,
+                }
+                decisions.append(
+                    _decision(
+                        where,
+                        "wait delay is not mappable to on_timeout.after",
+                        f"{reason}; the node keeps wait_for_user_response and "
+                        "no timer was scheduled",
+                    )
+                )
+            else:
+                builder.nodes[node_id] = {
+                    "type": "wait",
+                    "on_timeout": {"after": after, "target": continuation},
+                    **audit,
+                }
+                if str(step.get("mode") or "") == "before":
+                    decisions.append(
+                        _decision(
+                            where,
+                            "wait 'before' anchor is not represented",
+                            "the timer starts now + amount/unit; the graph has no "
+                            f"request date or clock time anchor (at={step.get('at')!r})",
+                        )
+                    )
             builder.nodes[node_id]["edge_order"] = [
                 builder.edge(
                     node_id, continuation, {"type": "unconditional"}, "next"
                 )
             ]
-            decisions.append(
-                _decision(
-                    where,
-                    "wait delay/schedule is not represented in the graph node",
-                    "the node records wait_for_user_response and continues; the "
-                    "timer (mode/amount/unit/at) must be scheduled by the caller",
-                )
-            )
             return node_id
 
         if kind == "ask":
@@ -351,6 +497,33 @@ def migrate_steps_document(document: Mapping[str, Any] | None) -> MigrationResul
             }
             yes_target = build_chain(step.get("yes") or [], continuation)
             no_target = build_chain(step.get("no") or [], continuation)
+            no_lane = any(
+                isinstance(item, dict) for item in (step.get("no") or [])
+            )
+            after, reason = _ask_after(step)
+            if after is not None and not no_lane:
+                decisions.append(
+                    _decision(
+                        where,
+                        "ask timeout has no explicit no-answer lane",
+                        "the step declares timeout/timeoutUnit but no 'no' lane; "
+                        "the migration does not invent one, so no timer was scheduled",
+                    )
+                )
+                after = None
+            elif after is None and reason:
+                decisions.append(
+                    _decision(
+                        where,
+                        "ask timeout is not mapped to on_timeout.after",
+                        f"{reason}; no timer was scheduled",
+                    )
+                )
+            if after is not None:
+                builder.nodes[node_id]["on_timeout"] = {
+                    "after": after,
+                    "target": no_target,
+                }
             answered = {"neq": [{"$var": answer_key}, None]}
             edge_order = _branch_edges(
                 builder,
@@ -371,14 +544,6 @@ def migrate_steps_document(document: Mapping[str, Any] | None) -> MigrationResul
                         "model; the caller must set the answer variable",
                     )
                 )
-            decisions.append(
-                _decision(
-                    where,
-                    "ask timeout is not represented",
-                    "timeout/timeoutUnit have no node equivalent; the caller must "
-                    "resume with the 'no' lane when the timer expires",
-                )
-            )
             return node_id
 
         if kind in ("branch", "hours"):
@@ -645,16 +810,21 @@ def migrate_agent_flow(flow: Mapping[str, Any] | None) -> MigrationResult:
 
 
 def migrate_document(
-    document: Mapping[str, Any] | None, kind: str = ""
+    document: Mapping[str, Any] | None,
+    kind: str = "",
+    *,
+    now: datetime | None = None,
 ) -> MigrationResult:
     """Pick the converter from the document shape (or an explicit ``kind``)."""
     doc = dict(document or {})
     if kind == "agent" or doc.get("version") == 1 or "needs" in doc:
         return migrate_agent_flow(doc)
-    return migrate_steps_document(doc)
+    return migrate_steps_document(doc, now=now)
 
 
 __all__ = [
+    "ASK_DEFAULT_UNIT",
+    "DURATION_UNITS",
     "END_NODE_ID",
     "MigrationError",
     "MigrationResult",

@@ -15,9 +15,10 @@ exist:
     ``__timed_out__`` and routes to the target, so the timeout lane runs even
     though the turn that asked has already finished.
 
-Only the storage contract lives here, plus the three small pieces every caller
-needs to use it: :func:`scheduler` (the callable ``compile_graph`` injects),
-:func:`fire` (the resume) and :func:`run_tick` (one pass over due timers).
+Only the storage contract lives here, plus the small pieces every caller needs
+to use it: :func:`scheduler` (the callable ``compile_graph`` injects),
+:func:`fire` (the resume), :func:`run_tick` (one pass over due timers) and
+:func:`cancel_conversation` (the one end-of-conversation seam, run 2c3).
 
 Scheduling is idempotent per ``(conversation_id, node_id, reason)``: asking
 again for the same key moves the due time and resets the attempt budget instead
@@ -30,6 +31,7 @@ clears the claim again, which makes the row due with *the same* due time until
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -62,6 +64,12 @@ _UNIT_SECONDS: dict[str, int] = {
 assert set(_UNIT_SECONDS) == set(TIMEOUT_UNITS)
 
 _TABLE = "flow_timers"
+
+#: Environment variable that points every process at the timer store.
+STORE_ENV_VAR = "FLOW_TIMERS_PATH"
+
+#: Store used when nothing is configured (the tick defaults to its checkpoints).
+DEFAULT_STORE_PATH = "data/flow_timers.sqlite"
 
 #: The whole schema for the timer table.
 DDL = f"""
@@ -257,6 +265,41 @@ def cancel(conn: sqlite3.Connection, conversation_id: str) -> int:
     return int(cursor.rowcount)
 
 
+def store_path(path: str | Path | None = None) -> Path:
+    """The timer store a process should use: explicit, configured, or default."""
+    raw = str(path if path is not None else os.environ.get(STORE_ENV_VAR, "")).strip()
+    return Path(raw) if raw else Path(DEFAULT_STORE_PATH)
+
+
+def cancel_conversation(
+    conversation_id: str, path: str | Path | None = None
+) -> int:
+    """Drop the pending timers of a conversation that just ended.
+
+    This is the one helper every end-of-conversation seam calls: a human taking
+    the thread over, the handoff ``close`` decision and the graph's ``end``
+    node. It is a no-op - not an error - when the conversation is unknown, when
+    it has no pending timer, or when the process has no timer store yet; and a
+    store that cannot be read must never break the turn that closed the
+    conversation.
+    """
+    if not isinstance(conversation_id, str) or not conversation_id:
+        return 0
+    target = store_path(path)
+    if not target.is_file():
+        return 0
+    try:
+        conn = connect(target)
+    except (sqlite3.Error, OSError):
+        return 0
+    try:
+        return cancel(conn, conversation_id)
+    except sqlite3.Error:
+        return 0
+    finally:
+        conn.close()
+
+
 def remove(conn: sqlite3.Connection, timer_id: int) -> bool:
     """Drop exactly one row (used when a claimed timer turned out stale)."""
     cursor = conn.execute(f"DELETE FROM {_TABLE} WHERE id = ?", (int(timer_id),))
@@ -357,9 +400,10 @@ def fire(graph: Any, config: dict[str, Any], timer: Mapping[str, Any]) -> dict[s
 
 def run_tick(
     conn: sqlite3.Connection,
-    graph: Any,
+    graph: Any | None,
     now: datetime,
     log: Callable[[str], None] | None = None,
+    graph_for: Callable[[str], Any | None] | None = None,
 ) -> dict[str, int]:
     """Fire every due timer once; safe to run from two processes at once.
 
@@ -367,17 +411,44 @@ def run_tick(
     skipped. A resume that raises releases the claim and is retried on a later
     tick; a stale one is dropped. Log lines carry ids only - never message
     content.
+
+    ``graph`` is one graph for every conversation (the ``--flow`` debug
+    override). When ``graph_for`` is given instead, the tick asks it for the
+    graph of each timer's conversation and leaves the timer unclaimed when no
+    flow can be resolved, so a store hiccup retries instead of dropping work.
     """
+    if graph is None and graph_for is None:
+        raise ValueError("run_tick: pass a graph or a graph_for resolver")
     setup(conn)
-    fired = failed = skipped = cancelled = 0
+    fired = failed = skipped = cancelled = no_flow = 0
     for row in due(conn, now):
+        active = graph
+        if graph_for is not None:
+            try:
+                active = graph_for(str(row["conversation_id"]))
+            except Exception as exc:  # noqa: BLE001 - one bad flow must not stop the tick
+                active = None
+                if log is not None:
+                    log(
+                        "flow_timers_tick: flow lookup failed "
+                        f"conversation={row['conversation_id']} "
+                        f"error={type(exc).__name__}"
+                    )
+            if active is None:
+                no_flow += 1
+                if log is not None:
+                    log(
+                        "flow_timers_tick: no flow for conversation "
+                        f"{row['conversation_id']}; timer left pending"
+                    )
+                continue
         claimed = claim(conn, row["id"], now)
         if claimed is None:
             skipped += 1
             continue
         config = {"configurable": {"thread_id": claimed["conversation_id"]}}
         try:
-            fire(graph, config, claimed)
+            fire(active, config, claimed)
         except TimerStale:
             remove(conn, claimed["id"])
             cancelled += 1
@@ -406,19 +477,23 @@ def run_tick(
         "failed": failed,
         "skipped": skipped,
         "cancelled": cancelled,
+        "no_flow": no_flow,
         "stuck": len(stuck(conn)),
     }
 
 
 __all__ = [
+    "DEFAULT_STORE_PATH",
     "DDL",
     "MAX_ATTEMPTS",
+    "STORE_ENV_VAR",
     "TIMEOUT_KIND",
     "TIMED_OUT_VARIABLE",
     "TimerError",
     "TimerStale",
     "WAIT_KIND",
     "cancel",
+    "cancel_conversation",
     "claim",
     "connect",
     "delta",
@@ -432,5 +507,6 @@ __all__ = [
     "schedule",
     "scheduler",
     "setup",
+    "store_path",
     "stuck",
 ]

@@ -57,7 +57,7 @@ from langgraph.types import interrupt
 from src.flow.runtime import extract_values
 
 from .expr import ExpressionError, evaluate
-from .timers import TIMED_OUT_VARIABLE, TIMEOUT_KIND, WAIT_KIND
+from .timers import TIMED_OUT_VARIABLE, TIMEOUT_KIND, WAIT_KIND, cancel_conversation
 from .tools import ToolRegistryError, ToolSpec, call_tool, normalize_registry
 from .validate import (
     HANDOFF_DECISIONS,
@@ -349,6 +349,11 @@ def _prompt_agent_node(
 
 def _end_node(node_id: str) -> Callable[[FlowState], dict[str, Any]]:
     def run(state: FlowState) -> dict[str, Any]:
+        # The conversation reached a terminal node: pending timers must not
+        # resume it. The helper is a no-op when this process has no store.
+        conversation_id = str(state.get("conversation_id") or "")
+        if conversation_id:
+            cancel_conversation(conversation_id)
         return {"node_id": node_id}
 
     return run

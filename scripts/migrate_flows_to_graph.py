@@ -28,6 +28,7 @@ import os
 import re
 import sys
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -184,10 +185,13 @@ def _existing_graph(item: WorkItem) -> dict[str, Any] | None:
 
 def _convert(items: list[WorkItem]) -> list[Outcome]:
     outcomes: list[Outcome] = []
+    # One clock for the whole run: an absolute ``wait.at`` is converted to a
+    # relative timer against this instant, and a past one is reported.
+    now = datetime.now(timezone.utc)
     for item in items:
         existing = _existing_graph(item)
         try:
-            result = migrate_document(item.document, item.kind)
+            result = migrate_document(item.document, item.kind, now=now)
             errors = validate_graph(result.document)
             if errors:
                 outcomes.append(

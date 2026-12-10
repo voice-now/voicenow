@@ -69,8 +69,12 @@ def test_all_nine_step_types_map_to_nodes_with_the_expected_shape():
     assert document["nodes"]["a1"]["type"] == "prompt_agent"
     assert document["nodes"]["n1"]["type"] == "say"
     assert document["nodes"]["n2"]["type"] == "say"
-    assert document["nodes"]["w1"]["type"] == "say"
-    assert document["nodes"]["w1"]["wait_for_user_response"] is True
+    # Run 2c3 maps the wait delay onto a timer instead of a plain pause.
+    assert document["nodes"]["w1"]["type"] == "wait"
+    assert document["nodes"]["w1"]["on_timeout"] == {
+        "after": {"amount": 5, "unit": "minute"},
+        "target": "b1",
+    }
     assert document["nodes"]["b1"]["type"] == "update_state"
     assert document["nodes"]["b1"]["updates"] == []
     assert document["nodes"]["h1"]["type"] == "update_state"
