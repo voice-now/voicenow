@@ -8,7 +8,7 @@ import { AgentsTabs } from '@/components/flow/agents-tabs';
 /**
  * Cangkang Agent Studio (OPS-24).
  *
- * Satu kepala agen dan satu strip sembilan tab hadir di SEMUA rute agen,
+ * Satu kepala agen dan satu strip sepuluh tab hadir di SEMUA rute agen,
  * termasuk Alur & SOP dan Uji otomatis, supaya konteks "agen mana, dalam
  * keadaan apa" tidak hilang saat berpindah permukaan. Isi rute tetap memakai
  * lebar penuh: editor alur dan layar uji tidak diberi bingkai tambahan.

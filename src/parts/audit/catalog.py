@@ -107,6 +107,14 @@ ROUTES: dict[tuple[str, str], Rule] = {
         Rule("agent.procedure_deleted", "agent", "procedure:{procedure_id}"),
     ("POST", "/api/agents/me/procedures/compile"): Rule("agent.procedures_compiled", "agent"),
     ("PUT", "/api/agents/me/tools"): Rule("agent.tools_saved", "agent", None, ("*",)),
+    # Run 4b: one tool per row. Only the slug and verb are kept; URL and header
+    # values may carry credentials, so they never enter the activity log.
+    ("POST", "/api/agents/me/tools"):
+        Rule("agent.tool_created", "agent", "tool:@id", ("name", "method")),
+    ("PATCH", "/api/agents/me/tools/{tool_id}"):
+        Rule("agent.tool_updated", "agent", "tool:{tool_id}", ("*",)),
+    ("DELETE", "/api/agents/me/tools/{tool_id}"):
+        Rule("agent.tool_deleted", "agent", "tool:{tool_id}"),
     # Hanya nama konektor; alamat tujuan, header, dan nilai kunci akses tidak dicatat.
     ("PUT", "/api/agents/me/tools/webhook"):
         Rule("agent.webhook_saved", "agent", None, ("name",)),
