@@ -1,4 +1,4 @@
-"""Semantic validator for the version-2 agent graph (run 2b).
+"""Semantic validator for the version-2 agent graph (run 2b, extended in 2c1).
 
 The JSON document describes the whole conversation; this module enforces the
 rules JSON Schema cannot express: exactly one well-named start, at least one
@@ -6,6 +6,10 @@ end, edges that point at real nodes, complete ``edge_order`` lists, run-1
 condition/message modes plus the run-2a ``tool``/``update_state`` nodes and
 closed expression conditions, injected tool names, and reachability in both
 directions.
+
+Run 2c1 adds two conversation behaviours to the same document: a
+``prompt_agent``/``say`` node may ``capture`` answers with the legacy extractor,
+and a ``say`` node may address the ``team`` instead of the customer.
 
 Pure functions only: no I/O, no model calls, no LangGraph import. The compiler
 calls :func:`validate_graph` before it builds anything, so an invalid graph can
@@ -42,6 +46,26 @@ START_NODE_ID = "start_node"
 
 #: Say modes the compiler implements in run 2b.
 RUN1_SAY_MODES: tuple[str, ...] = ("literal",)
+
+#: Who a ``say`` node speaks to. ``customer`` is the default channel.
+SAY_CHANNEL_CUSTOMER = "customer"
+SAY_CHANNEL_TEAM = "team"
+SAY_CHANNELS: tuple[str, ...] = (SAY_CHANNEL_CUSTOMER, SAY_CHANNEL_TEAM)
+
+#: Node types that can read fields from the incoming user message.
+CAPTURE_NODE_TYPES: tuple[str, ...] = ("say", "prompt_agent")
+
+#: Field kinds the legacy extractor in ``src.flow.runtime`` understands.
+#: ``text`` and ``phone`` are accepted but deliberately never guessed.
+CAPTURE_KINDS: tuple[str, ...] = (
+    "text",
+    "number",
+    "date",
+    "time",
+    "choice",
+    "yesno",
+    "phone",
+)
 
 #: Maximum assignments in one ``update_state`` node.
 MAX_UPDATE_STATE_ASSIGNMENTS = 50
@@ -112,16 +136,23 @@ def _check_nodes(
                 f"run 2b implements {', '.join(NODE_TYPES)}"
             )
             continue
+        if "capture" in node and node_type not in CAPTURE_NODE_TYPES:
+            errors.append(
+                f"node {node_id!r}: capture is not supported on node type "
+                f"{node_type!r}; supported on {', '.join(CAPTURE_NODE_TYPES)}"
+            )
         if node_type == "start":
             start_ids.append(node_id)
         elif node_type == "end":
             end_ids.append(node_id)
         elif node_type == "say":
             errors.extend(_check_say(node_id, node))
+            errors.extend(_check_capture(node_id, node))
         elif node_type == "prompt_agent":
             additional = node.get("additional_prompt", "")
             if not isinstance(additional, str):
                 errors.append(f"node {node_id!r}: additional_prompt must be a string")
+            errors.extend(_check_capture(node_id, node))
         elif node_type == "tool":
             errors.extend(_check_tool(node_id, node, tools))
         elif node_type == "update_state":
@@ -217,6 +248,49 @@ def _check_say(node_id: str, node: dict[str, Any]) -> list[str]:
             f"node {node_id!r}: wait_for_user_response must be a boolean, "
             f"got {wait!r}"
         )
+    channel = node.get("channel", SAY_CHANNEL_CUSTOMER)
+    if channel not in SAY_CHANNELS:
+        errors.append(
+            f"node {node_id!r}: channel must be one of "
+            f"{', '.join(SAY_CHANNELS)}, got {channel!r}"
+        )
+    return errors
+
+
+def _check_capture(node_id: str, node: dict[str, Any]) -> list[str]:
+    """Every capture entry is a field definition the legacy extractor reads."""
+    capture = node.get("capture")
+    if capture is None:
+        return []
+    if not isinstance(capture, list):
+        return [f"node {node_id!r}: capture must be an array of field objects"]
+    errors: list[str] = []
+    keys: set[str] = set()
+    for index, item in enumerate(capture):
+        if not isinstance(item, dict):
+            errors.append(f"node {node_id!r}: capture {index} must be an object")
+            continue
+        key = item.get("key")
+        if not isinstance(key, str) or not key:
+            errors.append(
+                f"node {node_id!r}: capture {index} requires a non-empty 'key'"
+            )
+        elif key in keys:
+            errors.append(f"node {node_id!r}: capture repeats key {key!r}")
+        else:
+            keys.add(key)
+        # ``kind`` is the graph spelling; ``type`` is the legacy field spelling.
+        kind = item.get("kind") or item.get("type")
+        if not isinstance(kind, str) or kind not in CAPTURE_KINDS:
+            errors.append(
+                f"node {node_id!r}: capture {index} kind must be one of "
+                f"{', '.join(CAPTURE_KINDS)}, got {kind!r}"
+            )
+        options = item.get("options")
+        if options is not None and not isinstance(options, list):
+            errors.append(
+                f"node {node_id!r}: capture {index} options must be an array"
+            )
     return errors
 
 

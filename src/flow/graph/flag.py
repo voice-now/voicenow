@@ -1,10 +1,11 @@
 """The one ``FLOW_ENGINE`` selector.
 
-``legacy`` is the default until the graph engine closes the four parity gaps
-recorded on item 40: answer capture for ``ask``, ask timeouts, wait scheduling,
-and team notifications. The graph engine is complete enough to select explicitly
-with ``FLOW_ENGINE=langgraph``; it is not the default yet because switching the
-default while those four behaviours differ would change what customers see.
+``legacy`` is the default until the graph engine closes the remaining parity
+gaps recorded on item 40. Run 2c1 closed answer capture and team notify; ask
+timeouts and wait scheduling still need a timer. The graph engine is complete
+enough to select explicitly with ``FLOW_ENGINE=langgraph``; it is not the
+default yet because switching the default while those behaviours differ would
+change what customers see.
 
 This module is the only place in ``src`` that reads the environment variable -
 entry points call :func:`flow_engine` instead of reading ``os.environ``.

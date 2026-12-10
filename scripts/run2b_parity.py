@@ -70,9 +70,9 @@ DOCUMENTED: dict[str, dict[str, str]] = {
     },
     "variables.answer_s2": {
         "reason": (
-            "the converter's ask contract is an input variable answer_<node id>; "
-            "the caller must set it when the customer answers, and the graph does "
-            "not write it as a side effect"
+            "the graph records the ask answer under variables['answer_<node id>'] "
+            "for its answered edge, while the step runtime only writes "
+            "variables['jawaban']; run 2c1 captures both from the customer's message"
         ),
         "owner_signoff": "needed",
     },
@@ -138,12 +138,8 @@ def _legacy_sequence(version: dict[str, Any]) -> dict[str, Any]:
 
 def _graph_sequence(version: dict[str, Any], migration: Any) -> dict[str, Any]:
     document = migration.document
-    variables = {**INITIAL_VARIABLES, "jawaban": ANSWERS["s2"]}
-    # The converter's ask edges read answer_<node id>; the scripted customer
-    # answered the only ask in the fixture.
-    for node_id, node in document["nodes"].items():
-        if node.get("type") == "prompt_agent":
-            variables[f"answer_{node_id}"] = ANSWERS["s2"]
+    variables = dict(INITIAL_VARIABLES)
+    notified: list[dict[str, Any]] = []
 
     def fake_llm(messages: list[dict[str, Any]], text: str) -> bool | str:
         for node in document["nodes"].values():
@@ -158,15 +154,26 @@ def _graph_sequence(version: dict[str, Any], migration: Any) -> dict[str, Any]:
     def ok_tool(**kwargs: Any) -> dict[str, Any]:
         return {"ok": True, **kwargs}
 
+    def team_notifier(payload: dict[str, Any]) -> None:
+        notified.append(dict(payload))
+
     graph = compile_graph(
         document,
         llm=fake_llm,
         tools={"webhook": ok_tool, "run_automation": ok_tool},
+        notifier=team_notifier,
         checkpointer=MemorySaver(),
     )
     config = {"configurable": {"thread_id": "run2b-parity"}}
     final = graph.invoke(
-        {"messages": [], "node_id": "", "variables": dict(variables)},
+        {
+            # The scripted customer answer is the incoming message, so the
+            # converter's capture fields (not a pre-set variable) read it.
+            "messages": [{"role": "user", "content": ANSWERS["s2"]}],
+            "node_id": "",
+            "variables": dict(variables),
+            "conversation_id": "run2b-parity",
+        },
         config,
         durability="sync",
     )
@@ -195,11 +202,29 @@ def _graph_sequence(version: dict[str, Any], migration: Any) -> dict[str, Any]:
     messages = [
         str(message.get("content") or "")
         for message in final.get("messages") or []
-        if str(message.get("content") or "")
+        if message.get("role") == "assistant" and str(message.get("content") or "")
     ]
+    # Both lanes put their text on different streams now: customer messages in
+    # ``messages``, team notifications in the injected notifier. Rebuild the
+    # spoken order from the node order so it can be compared with the legacy
+    # engine's single ``texts`` list.
+    team_texts = {item["node_id"]: item["text"] for item in notified}
+    pending = iter(messages)
+    texts: list[str] = []
+    for node_id in node_order:
+        node = document["nodes"].get(node_id) or {}
+        node_type = node.get("type")
+        if node_type == "say":
+            if node.get("channel") == "team":
+                if node_id in team_texts:
+                    texts.append(team_texts[node_id])
+            elif str((node.get("message") or {}).get("text") or ""):
+                texts.append(next(pending))
+        elif node_type == "prompt_agent" and str(node.get("additional_prompt") or ""):
+            texts.append(next(pending))
     return {
         "steps": steps,
-        "texts": messages,
+        "texts": texts,
         "variables": dict(final.get("variables") or {}),
         "status": str(final.get("node_id") or ""),
         "messages": list(final.get("messages") or []),
