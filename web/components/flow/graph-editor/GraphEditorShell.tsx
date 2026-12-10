@@ -12,7 +12,7 @@ import { useT } from '@/lib/i18n/use-t';
 import { EditorToolbar } from './EditorToolbar';
 import { Inspector } from './Inspector';
 import { MigrationBanner } from './MigrationBanner';
-import { NodeList } from './NodeList';
+import { Canvas } from './Canvas';
 import { ProblemsPill } from './ProblemsPill';
 import { TemplatePicker } from './TemplatePicker';
 import {
@@ -180,7 +180,7 @@ export function GraphEditorShell({ initial }: { initial: GraphView }) {
             lastSave={lastSave}
             onSave={() => void onSave()}
           />
-          <NodeList
+          <Canvas
             doc={state.doc}
             order={state.order}
             selected={state.selected}
