@@ -1,11 +1,13 @@
 """The one ``FLOW_ENGINE`` selector.
 
-``legacy`` is the default until the graph engine closes the remaining parity
-gaps recorded on item 40. Run 2c1 closed answer capture and team notify; ask
-timeouts and wait scheduling still need a timer. The graph engine is complete
-enough to select explicitly with ``FLOW_ENGINE=langgraph``; it is not the
-default yet because switching the default while those behaviours differ would
-change what customers see.
+``langgraph`` is the default. The graph engine covers the seven node types, the
+migration of stored flows, durable timers, handoff with resume, tenant-scoped
+identity and checkpoints, and the cross-process turn guard; its own parity run
+against the step-list runtime reports one intentional difference, the
+``answer_<node id>`` variable name. ``FLOW_ENGINE=legacy`` keeps the step-list
+runtime for a tenant that needs it, and a tenant whose stored flow is still
+version 1 has no graph document, so :func:`src.flow.graph.session.engine_for`
+leaves that conversation on the legacy runtime until the migration runs.
 
 This module is the only place in ``src`` that reads the environment variable -
 entry points call :func:`flow_engine` instead of reading ``os.environ``.
@@ -22,7 +24,7 @@ ENGINES: tuple[str, ...] = (LEGACY, LANGGRAPH)
 
 
 def flow_engine(env: Mapping[str, str] | None = None) -> str:
-    """Return the selected engine, ``legacy`` when unset or empty.
+    """Return the selected engine, ``langgraph`` when unset or empty.
 
     Raises :class:`ValueError` for an unknown value instead of guessing: a
     typo must not silently keep the old engine while an operator expects the
@@ -32,7 +34,7 @@ def flow_engine(env: Mapping[str, str] | None = None) -> str:
     raw = source.get(ENV_VAR, "")
     value = raw.strip().lower() if isinstance(raw, str) else ""
     if not value:
-        return LEGACY
+        return LANGGRAPH
     if value not in ENGINES:
         raise ValueError(
             f"{ENV_VAR} must be one of {', '.join(ENGINES)}; got {raw!r}"
@@ -41,5 +43,5 @@ def flow_engine(env: Mapping[str, str] | None = None) -> str:
 
 
 def langgraph_enabled(env: Mapping[str, str] | None = None) -> bool:
-    """True only when ``FLOW_ENGINE=langgraph`` is selected explicitly."""
+    """True unless ``FLOW_ENGINE=legacy`` is selected."""
     return flow_engine(env) == LANGGRAPH

@@ -17,17 +17,17 @@ from src.flow.graph import (
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_legacy_is_the_default_until_the_parity_gaps_close():
-    assert flow_engine({}) == LEGACY
-    assert flow_engine({ENV_VAR: ""}) == LEGACY
-    assert flow_engine({ENV_VAR: "  "}) == LEGACY
-    assert langgraph_enabled({}) is False
+def test_langgraph_is_the_default():
+    assert flow_engine({}) == LANGGRAPH
+    assert flow_engine({ENV_VAR: ""}) == LANGGRAPH
+    assert flow_engine({ENV_VAR: "  "}) == LANGGRAPH
+    assert langgraph_enabled({}) is True
 
 
-def test_langgraph_is_selected_explicitly():
-    assert flow_engine({ENV_VAR: "langgraph"}) == LANGGRAPH
-    assert flow_engine({ENV_VAR: " LANGGRAPH "}) == LANGGRAPH
-    assert langgraph_enabled({ENV_VAR: "langgraph"}) is True
+def test_legacy_is_still_selectable():
+    assert flow_engine({ENV_VAR: "legacy"}) == LEGACY
+    assert flow_engine({ENV_VAR: " LEGACY "}) == LEGACY
+    assert langgraph_enabled({ENV_VAR: "legacy"}) is False
 
 
 def test_legacy_remains_selectable():

@@ -65,11 +65,11 @@ def handoff_graph() -> dict:
     }
 
 
-def test_the_default_is_legacy_and_langgraph_is_selected_explicitly(monkeypatch):
+def test_the_default_is_langgraph_and_legacy_is_still_selectable(monkeypatch):
     monkeypatch.delenv(ENV_VAR, raising=False)
-    assert flow_engine() == LEGACY
-    monkeypatch.setenv(ENV_VAR, LANGGRAPH)
     assert flow_engine() == LANGGRAPH
+    monkeypatch.setenv(ENV_VAR, LEGACY)
+    assert flow_engine() == LEGACY
 
 
 def test_an_unknown_value_fails_fast_with_a_clear_message():
