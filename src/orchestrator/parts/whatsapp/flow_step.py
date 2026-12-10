@@ -79,6 +79,15 @@ def _flow_step(
                     # The flow paused on purpose: no reply of its own, and no
                     # human handoff either.
                     return None
+                if reply.get("kind") == "prompt":
+                    # The graph has no model on this connection: carry the exact
+                    # prompt it wanted so the orchestrator's own compose path
+                    # can append it to this turn's instructions.
+                    return ChatTurn(
+                        action="prompt",
+                        need={"id": "graph", "name": "prompt"},
+                        node_prompt=str(reply.get("prompt") or ""),
+                    )
                 if reply.get("kind") == "handoff":
                     request = reply.get("handoff") or {}
                     reason = str(request.get("reason") or "handoff")
@@ -115,6 +124,10 @@ async def _apply_flow(
             else f"I've passed this to our team ({step.graph_reply}). They'll reply here."
         )
         return VoiceAgentReply(True, text=text, handoff_reason="workflow_handoff")
+    if getattr(step, "action", "") == "prompt":
+        # A node prompt is not an answer: the orchestrator's model writes the
+        # reply with that prompt appended to this turn's instructions.
+        return None
     if step is None or not step.need:
         return None
     name = str(step.need.get("name") or "request")

@@ -58,7 +58,11 @@ async def _complete(
 
 
 async def _model_answer(
-    registry: ProviderRegistry, profile: TenantProfile, turns: list[dict[str, str]], tool: Callable[..., Awaitable[dict]]
+    registry: ProviderRegistry,
+    profile: TenantProfile,
+    turns: list[dict[str, str]],
+    tool: Callable[..., Awaitable[dict]],
+    node_prompt: str = "",
 ) -> tuple[str, list[str]] | AgentReply:
     """Model answer plus the write tools it used; provider failures stay typed."""
     try:
@@ -66,7 +70,9 @@ async def _model_answer(
     except ProviderNotConfigured as exc:
         return AgentReply(False, reason="provider_not_configured", detail=str(exc)[:200])
     try:
-        answer, wrote = await _complete(llm, system_prompt(profile), turns, tool)
+        answer, wrote = await _complete(
+            llm, system_prompt(profile, node_prompt=node_prompt), turns, tool
+        )
     except ProviderError as exc:
         log.warning("chat completion failed (%s)", type(exc).__name__)
         return AgentReply(False, reason="provider_error", detail=type(exc).__name__)

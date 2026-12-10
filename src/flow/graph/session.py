@@ -23,6 +23,12 @@ A turn taken here is a normal user turn, so it clears the timer marker
 ``variables["__timed_out__"]`` that a fired timer leaves behind; the timer
 resume path in :mod:`src.flow.graph.timers` sets it instead.
 
+A ``prompt_agent`` node asked with no model bound (the default seam) writes the
+exact prompt it wanted into ``variables["__turn_prompt__"]`` and
+:func:`turn_reply` returns it as ``{"kind": "prompt", ...}``. Every normal
+turn, including a resumed thread, clears the key before the run so the
+previous turn's prompt can never accumulate or reach a later model turn.
+
 Run 2c6 adds the two guards an inbound turn needs. The turn takes the
 conversation's cross-process lock (:mod:`src.flow.graph.locks`) around the
 checkpoint read and write, so two messages for one thread cannot interleave and
@@ -52,7 +58,15 @@ from langgraph.types import Command
 
 from . import locks
 from . import timers
-from .compile import BASE_PROMPT, NotifierCallable, TimerCallable, compile_graph
+from .compile import (
+    BASE_PROMPT,
+    NO_MODEL_REPLY,
+    TURN_PROMPT_VARIABLE,
+    LlmCallable,
+    NotifierCallable,
+    TimerCallable,
+    compile_graph,
+)
 from .flag import LANGGRAPH, flow_engine
 from .identity import require_identity, thread_config, thread_id
 from .timers import TIMED_OUT_VARIABLE, WAIT_KIND
@@ -88,14 +102,15 @@ def engine_for(config: Mapping[str, Any] | None) -> tuple[str, dict[str, Any] | 
     return engine, stored_graph(config)
 
 
-def _deterministic_llm(messages: list[dict[str, Any]], text: str) -> bool | str:
-    """Conditions are true; prompt turns are left to the host model.
+def _deterministic_llm(messages: list[dict[str, Any]], text: str) -> Any:
+    """Conditions are true; prompt turns are reported to the host turn.
 
-    The graph path in this run is a structural seam, not a model binding: an
-    empty reply leaves the message list unchanged so the orchestrator can hand
-    the turn to its own model instead of inventing text.
+    The graph path in this run is a structural seam, not a model binding:
+    :data:`NO_MODEL_REPLY` leaves the message list unchanged and writes the
+    node's exact prompt into graph state, so the orchestrator appends it to its
+    own model turn instead of the graph inventing text.
     """
-    return "" if text.startswith(BASE_PROMPT) else True
+    return NO_MODEL_REPLY if text.startswith(BASE_PROMPT) else True
 
 
 def _pending_wait_node(snapshot: Any) -> str:
@@ -205,6 +220,7 @@ def _run_turn(
     tools: Mapping[str, Any] | None = None,
     notifier: NotifierCallable | None = None,
     timer: TimerCallable | None = None,
+    llm: LlmCallable | None = None,
     checkpointer: BaseCheckpointSaver | None = None,
     guard_wait: float | None = None,
 ) -> tuple[dict[str, Any], int]:
@@ -214,6 +230,10 @@ def _run_turn(
     message: a checkpointed result carries the whole conversation, and only the
     messages after this index were produced by this turn.
 
+    ``llm`` is the optional model seam. The default
+    :func:`_deterministic_llm` has no model: a ``prompt_agent`` turn then
+    reports its prompt through :data:`TURN_PROMPT_VARIABLE` instead of replying.
+
     ``guard_wait`` is the bounded wait for the conversation's turn lock; the
     default is :data:`src.flow.graph.locks.DEFAULT_WAIT_SECONDS` (ten seconds).
     A stateless turn has no checkpoint to protect, so it takes no lock.
@@ -222,14 +242,17 @@ def _run_turn(
         tenant_id=tenant_id, conversation_id=conversation_id
     )
     identity = {"tenant_id": tenant, "conversation_id": conversation}
-    # This is a normal user turn: the marker belongs to the previous timer.
+    # This is a normal user turn: the timer marker and the previous turn's node
+    # prompt belong to earlier turns and must not leak into this one.
     turn_variables = dict(variables or {})
     turn_variables.pop(TIMED_OUT_VARIABLE, None)
+    turn_variables.pop(TURN_PROMPT_VARIABLE, None)
+    model = llm or _deterministic_llm
 
     if checkpointer is None:
         graph = compile_graph(
             dict(document),
-            llm=_deterministic_llm,
+            llm=model,
             tools=tools,
             notifier=notifier,
             timer=timer,
@@ -252,7 +275,7 @@ def _run_turn(
             # instead of overwriting the new owner's state.
             graph = compile_graph(
                 dict(document),
-                llm=_deterministic_llm,
+                llm=model,
                 tools=tools,
                 notifier=notifier,
                 timer=timer,
@@ -277,6 +300,9 @@ def _run_turn(
 
                 prior = len(values.get("messages") or [])
                 new_turns = _new_turns(turns, list(values.get("messages") or []))
+                resumed_variables = dict(values.get("variables") or {})
+                resumed_variables.pop(TIMED_OUT_VARIABLE, None)
+                resumed_variables.pop(TURN_PROMPT_VARIABLE, None)
                 if _pending_wait_node(snapshot):
                     # A user message ends the wait: resume the paused node
                     # instead of starting a new run, so the flow continues from
@@ -285,15 +311,17 @@ def _run_turn(
                     result = graph.invoke(
                         Command(
                             resume={"text": text},
-                            update={"messages": new_turns, **identity},
+                            update={
+                                "messages": new_turns,
+                                "variables": resumed_variables,
+                                **identity,
+                            },
                         ),
                         config,
                         durability="sync",
                     )
                     return dict(result or {}), prior
 
-                resumed_variables = dict(values.get("variables") or {})
-                resumed_variables.pop(TIMED_OUT_VARIABLE, None)
                 result = graph.invoke(
                     {"messages": new_turns, "variables": resumed_variables, **identity},
                     config,
@@ -322,6 +350,7 @@ def run_graph_turn(
     tools: Mapping[str, Any] | None = None,
     notifier: NotifierCallable | None = None,
     timer: TimerCallable | None = None,
+    llm: LlmCallable | None = None,
     checkpointer: BaseCheckpointSaver | None = None,
     guard_wait: float | None = None,
 ) -> dict[str, Any]:
@@ -338,7 +367,8 @@ def run_graph_turn(
     when the thread stayed busy past ``guard_wait``.
 
     ``variables`` seeds a thread that does not exist yet; a resumed thread
-    keeps the values its checkpoint already holds (minus the timer marker).
+    keeps the values its checkpoint already holds (minus the timer marker and
+    the previous turn's reported node prompt).
     """
     result, _prior = _run_turn(
         document,
@@ -349,6 +379,7 @@ def run_graph_turn(
         tools=tools,
         notifier=notifier,
         timer=timer,
+        llm=llm,
         checkpointer=checkpointer,
         guard_wait=guard_wait,
     )
@@ -362,6 +393,7 @@ def turn_reply(document: Mapping[str, Any], turns: list[dict[str, Any]],
                tools: Mapping[str, Any] | None = None,
                notifier: NotifierCallable | None = None,
                timer: TimerCallable | None = None,
+               llm: LlmCallable | None = None,
                checkpointer: BaseCheckpointSaver | None = None,
                guard_wait: float | None = None) -> dict[str, Any] | None:
     """A small, JSON-shaped reply for an entry point: text, handoff or nothing.
@@ -370,6 +402,10 @@ def turn_reply(document: Mapping[str, Any], turns: list[dict[str, Any]],
     no reply of its own and the customer's message is left to the host model,
     exactly like a turn with no graph answer. A wait is not a human handoff,
     even though both surface as a LangGraph interrupt.
+
+    ``{"kind": "prompt"}`` means a ``prompt_agent`` node ran with no model
+    bound: ``prompt`` is the exact text the node would have sent, and the
+    caller's compose step appends it to this turn's instructions.
     """
     result, prior = _run_turn(
         document,
@@ -380,6 +416,7 @@ def turn_reply(document: Mapping[str, Any], turns: list[dict[str, Any]],
         tools=tools,
         notifier=notifier,
         timer=timer,
+        llm=llm,
         checkpointer=checkpointer,
         guard_wait=guard_wait,
     )
@@ -395,6 +432,11 @@ def turn_reply(document: Mapping[str, Any], turns: list[dict[str, Any]],
     for message in reversed(list(result.get("messages") or [])[prior:]):
         if message.get("role") == "assistant" and str(message.get("content") or ""):
             return {"kind": "reply", "text": str(message["content"])}
+    # The turn starts by clearing this key, so a value here was written by a
+    # prompt_agent node in *this* turn.
+    prompt = str((result.get("variables") or {}).get(TURN_PROMPT_VARIABLE) or "")
+    if prompt:
+        return {"kind": "prompt", "prompt": prompt}
     return None
 
 

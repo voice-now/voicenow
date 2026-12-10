@@ -128,7 +128,14 @@ async def run_tool(
     return dict(result) if isinstance(result, Mapping) else {"ok": False, "error": "tool_invalid_result"}
 
 
-def system_prompt(profile: TenantProfile) -> str:
+def system_prompt(profile: TenantProfile, node_prompt: str = "") -> str:
+    """Compose this turn's system prompt.
+
+    ``node_prompt`` is the exact text a graph ``prompt_agent`` node wanted when
+    the graph had no model bound. It is appended once, last, below the tenant's
+    own instructions and the channel rules, so it cannot replace the knowledge
+    or language sections. An empty value leaves the output byte-identical.
+    """
     try:
         from src.prompts.tenant_prompt import build_tenant_system_prompt
 
@@ -139,4 +146,7 @@ def system_prompt(profile: TenantProfile) -> str:
         log.warning("tenant prompt unavailable (%s)", type(exc).__name__)
         base = f"## PERSONA\nYou are the WhatsApp assistant for {profile.name or 'this business'}."
     rules = CHAT_RULES_ID if profile.indonesian else CHAT_RULES
-    return base + "\n\n" + rules
+    composed = base + "\n\n" + rules
+    if node_prompt:
+        composed += "\n\n" + node_prompt
+    return composed
