@@ -11,8 +11,18 @@ from typing import Any
 from src.orchestrator.whatsapp import TenantProfile, VoiceAgentReply, _CAPTURE_KEYS, log
 
 
-def _flow_step(profile: TenantProfile, turns: list[dict[str, str]]) -> Any:
-    """Published Flow step; ``None`` when the tenant has no Flow or it cannot be read."""
+def _flow_step(
+    profile: TenantProfile, turns: list[dict[str, str]], *, conversation_id: str
+) -> Any:
+    """Published Flow step; ``None`` when the tenant has no Flow or it cannot be read.
+
+    ``conversation_id`` is the stored Human Inbox conversation the inbound
+    message was just recorded on (``inbox_threads`` key), computed by
+    ``meta_runtime.conversation_for`` from the adapter's event - never a value
+    a client can set. Together with ``profile.tenant_id`` (read from
+    ``public.tenants``) it is the graph turn's identity (run 2c5); the engine
+    refuses a turn without both.
+    """
     from src.prompts.tenant_prompt import tenant_has_flow
 
     config = dict(profile.agent_config)
@@ -21,6 +31,7 @@ def _flow_step(profile: TenantProfile, turns: list[dict[str, str]]) -> Any:
     try:
         from src.flow.chat import ChatTurn, decide
         from src.flow.graph.flag import LANGGRAPH, flow_engine
+        from src.flow.graph.checkpoints import checkpointer
         from src.flow.graph.session import stored_graph, turn_reply
         from src.flow.schema import flow_from_tenant
 
@@ -36,7 +47,15 @@ def _flow_step(profile: TenantProfile, turns: list[dict[str, str]]) -> Any:
                     "using the legacy runtime until the flow is migrated"
                 )
             else:
-                reply = turn_reply(graph, turns)
+                reply = turn_reply(
+                    graph,
+                    turns,
+                    tenant_id=profile.tenant_id,
+                    conversation_id=conversation_id,
+                    # The conversation's thread: a second message resumes the
+                    # checkpoint instead of starting a fresh one.
+                    checkpointer=checkpointer(),
+                )
                 if reply is None:
                     return None  # let the orchestrator's model answer
                 if reply.get("kind") == "handoff":

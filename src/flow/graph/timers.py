@@ -44,6 +44,7 @@ from typing import Any, Callable, Mapping
 
 from langgraph.types import Command
 
+from .identity import thread_config, thread_id
 from .validate import TIMEOUT_UNITS
 
 #: How many failed resumes a timer survives before ``stuck()`` reports it.
@@ -410,19 +411,6 @@ def store_path(path: str | Path | None = None) -> Path:
     return Path(raw) if raw else Path(DEFAULT_STORE_PATH)
 
 
-def thread_id(tenant_id: str, conversation_id: str) -> str:
-    """The checkpoint thread of one tenant's conversation.
-
-    A checkpoint store is shared, and two businesses may use the same
-    customer-facing conversation id, so the tenant is part of the thread key
-    exactly as it is part of the timer key. The empty legacy scope keeps the
-    bare conversation id, so checkpoints written before run 2c4 still resume.
-    """
-    conversation = str(conversation_id)
-    tenant = str(tenant_id or "")
-    return f"{tenant}:{conversation}" if tenant else conversation
-
-
 def cancel_conversation(
     conversation_id: str,
     path: str | Path | None = None,
@@ -521,11 +509,19 @@ def fire(graph: Any, config: dict[str, Any], timer: Mapping[str, Any]) -> dict[s
 
     ``wait`` timers resume the paused interrupt; ``timeout`` timers jump to
     ``payload["entry"]``, the marker node that sets ``variables["__timed_out__"]``
-    and routes to ``payload["target"]``. Neither path passes an input update, so
-    a failing target node leaves a checkpoint that can be resumed again. When a
-    wait's timeout lane raised on an earlier attempt the interrupt is already
-    consumed, so the retry continues the run with ``invoke(None)`` instead of
-    dropping the timer.
+    and routes to ``payload["target"]``. The only input update is the timer
+    row's identity; neither path passes customer input, so a failing target node
+    leaves a checkpoint that can be resumed again. When a wait's timeout lane
+    raised on an earlier attempt the interrupt is already consumed, so the retry
+    continues the run with ``invoke(None)`` instead of dropping the timer.
+    The timer row is the resume's identity source (run 2c5): its
+    ``(tenant_id, conversation_id)`` is written into the resumed state when the
+    checkpoint does not already carry it, so a timer that fires into a
+    checkpoint written before run 2c5 still gives the next scheduling node a
+    scoped tenant instead of the empty legacy value. The update is skipped when
+    the state is already scoped: a retry after a failed lane resumes a thread
+    with pending writes, and re-sending a channel already written in that step
+    would fail the retry instead of re-running it.
     Raises :class:`TimerStale` when the conversation is no longer where the
     timer expects it (the caller cancels instead of retrying), and any other
     exception from the graph means the resume failed and has to be retried.
@@ -534,15 +530,27 @@ def fire(graph: Any, config: dict[str, Any], timer: Mapping[str, Any]) -> dict[s
     kind = payload.get("kind")
     conversation_id = str(timer.get("conversation_id") or "")
     node_id = str(timer.get("node_id") or "")
+    identity = {
+        "tenant_id": str(timer.get("tenant_id") or ""),
+        "conversation_id": conversation_id,
+    }
     snapshot = graph.get_state(config)
+    values = dict(snapshot.values or {})
+    identity_update = (
+        {}
+        if str(values.get("tenant_id") or "") == identity["tenant_id"]
+        and str(values.get("conversation_id") or "") == identity["conversation_id"]
+        else identity
+    )
 
     if kind == WAIT_KIND:
         if _pending_wait_node(snapshot) == node_id:
             result = graph.invoke(
-                Command(resume={"timed_out": True}), config, durability="sync"
+                Command(resume={"timed_out": True}, update=identity_update or None),
+                config,
+                durability="sync",
             )
             return dict(result or {})
-        values = dict(snapshot.values or {})
         variables = dict(values.get("variables") or {})
         if getattr(snapshot, "next", ()) and variables.get(TIMED_OUT_VARIABLE) is True:
             # A previous attempt already resumed the interrupt and the timeout
@@ -556,10 +564,11 @@ def fire(graph: Any, config: dict[str, Any], timer: Mapping[str, Any]) -> dict[s
     entry = payload.get("entry")
     if not isinstance(entry, str) or not entry:
         raise TimerError(f"timer {timer.get('id')!r} has no entry node")
-    values = dict(snapshot.values or {})
     if not values:
         raise TimerStale(f"conversation {conversation_id!r} has no checkpoint")
-    result = graph.invoke(Command(goto=entry), config, durability="sync")
+    result = graph.invoke(
+        Command(goto=entry, update=identity_update or None), config, durability="sync"
+    )
     return dict(result or {})
 
 
@@ -614,13 +623,7 @@ def run_tick(
         if claimed is None:
             skipped += 1
             continue
-        config = {
-            "configurable": {
-                "thread_id": thread_id(
-                    claimed["tenant_id"], claimed["conversation_id"]
-                )
-            }
-        }
+        config = thread_config(claimed["tenant_id"], claimed["conversation_id"])
         try:
             fire(active, config, claimed)
         except TimerStale:

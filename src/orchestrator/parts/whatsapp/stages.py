@@ -147,7 +147,9 @@ async def reply(
             return await _finish(registry, booked, profile, voice_in)
     turns, epoch, call_id = await _conversation_turns(tenant_id, event, text, conversation, history_reader)
     tool = _turn_tool(tenant_id, call_id, profile, tool_executor, text)
-    flow_reply = await _apply_flow(_flow_step(profile, epoch), profile, tool)
+    flow_reply = await _apply_flow(
+        _flow_step(profile, epoch, conversation_id=conversation), profile, tool
+    )
     if flow_reply is not None:
         return await _finish(registry, flow_reply, profile, voice_in)
     answered = await _model_answer(registry, profile, turns, tool)

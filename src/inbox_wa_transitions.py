@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 import src.inbox_wa as _pkg  # late-bound: callers patch these names on the package
@@ -10,6 +11,8 @@ from src import inbox_lifecycle as lifecycle
 from src.inbox_wa_errors import InboxError
 from src.inbox_wa_schema import CHANNEL
 from src.inbox_wa_store import _actor_uuid, literal, tenant_uuid
+
+_log = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
@@ -157,6 +160,21 @@ def set_state(
         from src.flow.graph.timers import cancel_conversation
 
         cancel_conversation(conversation, tenant_id=tid)
+    if next_state == lifecycle.STATE_CLOSED:
+        # Run 2c5: a closed conversation is a terminal handoff decision, so a
+        # graph pausing at a handoff must not carry an interrupted checkpoint
+        # forever. The helper resolves the tenant, the conversation id and the
+        # flow from the stored record, resumes only a real pending handoff and
+        # is a no-op for a conversation with none. A broken store or graph must
+        # never undo a state change that is already committed.
+        try:
+            from src.flow.graph.close import close_pending_handoff
+
+            close_pending_handoff(conversation, tenant_id=tid)
+        except Exception as exc:  # noqa: BLE001 - the state change is already committed
+            _log.warning(
+                "flow graph close finalization failed (%s)", type(exc).__name__
+            )
     try:
         _pkg.record_outbound(
             tid,
