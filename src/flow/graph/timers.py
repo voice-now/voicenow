@@ -32,12 +32,23 @@ ticks cannot fire the same timer twice; a resume that raises clears the claim
 again, which makes the row due with *the same* due time until ``attempts``
 reaches :data:`MAX_ATTEMPTS`. An exhausted row keeps ``fired_at IS NULL`` and
 is reported by :func:`stuck` instead of disappearing.
+
+Run 2c6 binds the same scheduler to the inbound turn
+(:func:`process_scheduler`, one process connection) and gives the tick the
+conversation's turn lock (:mod:`src.flow.graph.locks`) before it resumes
+anything, so a timer and a live customer message never write one checkpoint
+under each other. A normal user turn also answers the thread's existing timers:
+:func:`answered_timer_ids` captures them before the run and
+:func:`cancel_ids` drops the still-pending rows afterwards, which is how a
+``prompt_agent`` timeout is cancelled when the customer replies first and why a
+timeout that already fired is not re-armed by that answer.
 """
 from __future__ import annotations
 
 import json
 import os
 import sqlite3
+import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping
@@ -85,6 +96,10 @@ UNIQUE_KEY = "(tenant_id, conversation_id, node_id, reason)"
 
 #: The pre-2c4 key, kept so the migration can recognise a legacy table.
 LEGACY_UNIQUE_KEY = "(conversation_id, node_id, reason)"
+
+#: How long one tick waits for a busy conversation thread before leaving the
+#: timer pending (seconds). The tick runs again; a turn must not be starved.
+DEFAULT_LOCK_WAIT = 1.0
 
 _COLUMNS = (
     "id, tenant_id, conversation_id, node_id, due_at, reason, payload, fired_at, attempts"
@@ -137,11 +152,53 @@ class TimerStale(TimerError):
     """The conversation moved on; the timer is cancelled instead of fired."""
 
 
+def utcnow() -> datetime:
+    """The wall clock the inbound scheduler reads; tests replace it with a fake."""
+    return datetime.now(timezone.utc)
+
+
 def connect(path: str | Path) -> sqlite3.Connection:
     """Open (and create) a timer database; the caller owns the connection."""
     conn = sqlite3.connect(str(path), timeout=30.0, check_same_thread=False)
     setup(conn)
     return conn
+
+
+_CONNECTIONS: dict[str, sqlite3.Connection] = {}
+_CONNECTIONS_LOCK = threading.Lock()
+
+
+def connection(path: str | Path | None = None) -> sqlite3.Connection:
+    """The process-wide timer connection for ``path`` (created on first use).
+
+    An inbound turn schedules a timer on every graph turn that needs one, so
+    opening a connection per node would be wasteful; the scheduler and the
+    turn's answered-timer bookkeeping share this handle. SQLite serializes the
+    tiny writes itself, and the turn guard is what keeps two turns of one
+    conversation apart. Call :func:`reset` in tests and on shutdown.
+    """
+    target = store_path(path)
+    key = str(target)
+    with _CONNECTIONS_LOCK:
+        conn = _CONNECTIONS.get(key)
+        if conn is None:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            conn = connect(target)
+            _CONNECTIONS[key] = conn
+        return conn
+
+
+def reset(path: str | Path | None = None) -> None:
+    """Close and forget the cached timer connection(s); tests and shutdown only."""
+    with _CONNECTIONS_LOCK:
+        keys = [str(store_path(path))] if path is not None else list(_CONNECTIONS)
+        for key in keys:
+            conn = _CONNECTIONS.pop(key, None)
+            if conn is not None:
+                try:
+                    conn.close()
+                except sqlite3.Error:  # pragma: no cover - close on a dead handle
+                    pass
 
 
 def setup(conn: sqlite3.Connection) -> None:
@@ -494,6 +551,96 @@ def scheduler(
     return schedule_from_node
 
 
+def process_scheduler(
+    path: str | Path | None = None,
+    now: Callable[[], datetime] | None = None,
+) -> Callable[[dict[str, Any]], dict[str, Any]]:
+    """The scheduler an inbound turn injects: the process timer store + clock.
+
+    This is the same callable the timer tick binds
+    (``scheduler(timer_conn, ...)``); the turn only differs in that it keeps one
+    connection for the process and reads :func:`utcnow` unless a clock is
+    passed, so a test can move time without touching the wall clock.
+    """
+    return scheduler(connection(path), now or utcnow)
+
+
+def _payload_kind(payload: Any) -> str:
+    try:
+        value = json.loads(payload or "{}")
+    except (TypeError, ValueError):
+        return ""
+    return str(value.get("kind") or "") if isinstance(value, Mapping) else ""
+
+
+def answered_timer_ids(
+    conversation_id: str,
+    *,
+    tenant_id: str,
+    path: str | Path | None = None,
+) -> set[int]:
+    """Timers a normal user turn supersedes, captured *before* the turn runs.
+
+    A customer message answers the question or the pause a timer was armed for,
+    so every pending row of the thread is stale, and a timeout row that already
+    fired must not be re-armed by the same answer. The order is deliberate: the
+    ids are read before the graph runs because re-entering the prompt node
+    re-schedules its own key (an ``ON CONFLICT`` update keeps the row id), and
+    :func:`cancel_ids` afterwards must still see that row as superseded.
+
+    A row that is still pending is included whatever its ``kind`` (a user
+    message ends a ``wait`` too); a row that already fired is included only for
+    a ``timeout`` lane (a re-entered ``wait`` is a fresh pause, not an old
+    timer). A missing store, an unreadable one or a bad argument is an empty
+    set: end-of-conversation bookkeeping must never break a turn.
+    """
+    if not isinstance(conversation_id, str) or not conversation_id:
+        return set()
+    if not isinstance(tenant_id, str):
+        return set()
+    target = store_path(path)
+    if not target.is_file():
+        return set()
+    try:
+        conn = connection(path)
+        rows = conn.execute(
+            f"SELECT id, fired_at, payload FROM {_TABLE}"
+            " WHERE tenant_id = ? AND conversation_id = ?",
+            (tenant_id, conversation_id),
+        ).fetchall()
+    except (sqlite3.Error, OSError):
+        return set()
+    superseded: set[int] = set()
+    for timer_id, fired_at, payload in rows:
+        if fired_at is None or _payload_kind(payload) == TIMEOUT_KIND:
+            superseded.add(int(timer_id))
+    return superseded
+
+
+def cancel_ids(
+    timer_ids: Any,
+    path: str | Path | None = None,
+) -> int:
+    """Delete the still-pending rows of a captured :func:`answered_timer_ids`."""
+    ids = sorted({int(value) for value in timer_ids or () if isinstance(value, int)})
+    if not ids:
+        return 0
+    target = store_path(path)
+    if not target.is_file():
+        return 0
+    placeholders = ",".join("?" for _ in ids)
+    try:
+        conn = connection(path)
+        cursor = conn.execute(
+            f"DELETE FROM {_TABLE} WHERE fired_at IS NULL AND id IN ({placeholders})",
+            tuple(ids),
+        )
+        conn.commit()
+    except (sqlite3.Error, OSError):
+        return 0
+    return int(cursor.rowcount)
+
+
 def _pending_wait_node(snapshot: Any) -> str:
     """The document node id of a pending ``wait`` interrupt, or ``""``."""
     for task in getattr(snapshot, "tasks", ()) or ():
@@ -578,6 +725,7 @@ def run_tick(
     now: datetime,
     log: Callable[[str], None] | None = None,
     graph_for: Callable[[str], Any | None] | None = None,
+    lock_wait: float = DEFAULT_LOCK_WAIT,
 ) -> dict[str, int]:
     """Fire every due timer once; safe to run from two processes at once.
 
@@ -591,11 +739,19 @@ def run_tick(
     graph of each timer's ``(tenant_id, conversation_id)`` and leaves the timer
     unclaimed when no flow can be resolved, so a store hiccup retries instead
     of dropping work.
+
+    A resume writes the same checkpoint an inbound turn writes, so the tick
+    takes the conversation's turn lock (:mod:`src.flow.graph.locks`) before it
+    claims anything. A thread a live turn still owns is left pending - counted
+    under ``locked`` - and the next tick fires it; the timer is not consumed by
+    a turn that is about to change the very state the timer would resume.
     """
+    from . import locks
+
     if graph is None and graph_for is None:
         raise ValueError("run_tick: pass a graph or a graph_for resolver")
     setup(conn)
-    fired = failed = skipped = cancelled = no_flow = 0
+    fired = failed = skipped = cancelled = no_flow = locked = 0
     for row in due(conn, now):
         active = graph
         if graph_for is not None:
@@ -619,42 +775,61 @@ def run_tick(
                         f"{row['conversation_id']}; timer left pending"
                     )
                 continue
-        claimed = claim(conn, row["id"], now)
-        if claimed is None:
-            skipped += 1
-            continue
-        config = thread_config(claimed["tenant_id"], claimed["conversation_id"])
         try:
-            fire(active, config, claimed)
-        except TimerStale:
-            remove(conn, claimed["id"])
-            cancelled += 1
-            continue
-        except Exception as exc:  # noqa: BLE001 - one bad timer must not stop the tick
-            fail(conn, claimed["id"])
-            failed += 1
+            lease = locks.acquire(
+                conn,
+                thread_id(row["tenant_id"], row["conversation_id"]),
+                now=lambda: now,
+                wait=lock_wait,
+            )
+        except locks.TurnBusy:
+            locked += 1
             if log is not None:
                 log(
-                    "flow_timers_tick: resume failed "
-                    f"conversation={claimed['conversation_id']} "
-                    f"node={claimed['node_id']} attempts={claimed['attempts']} "
-                    f"error={type(exc).__name__}"
+                    "flow_timers_tick: conversation busy with a live turn "
+                    f"conversation={row['conversation_id']}; timer left pending"
                 )
             continue
-        mark_fired(conn, claimed["id"], now)
-        fired += 1
-        if log is not None:
-            log(
-                "flow_timers_tick: fired "
-                f"conversation={claimed['conversation_id']} "
-                f"node={claimed['node_id']} timer={claimed['id']}"
-            )
+        try:
+            claimed = claim(conn, row["id"], now)
+            if claimed is None:
+                skipped += 1
+                continue
+            config = thread_config(claimed["tenant_id"], claimed["conversation_id"])
+            try:
+                fire(active, config, claimed)
+            except TimerStale:
+                remove(conn, claimed["id"])
+                cancelled += 1
+                continue
+            except Exception as exc:  # noqa: BLE001 - one bad timer must not stop the tick
+                fail(conn, claimed["id"])
+                failed += 1
+                if log is not None:
+                    log(
+                        "flow_timers_tick: resume failed "
+                        f"conversation={claimed['conversation_id']} "
+                        f"node={claimed['node_id']} attempts={claimed['attempts']} "
+                        f"error={type(exc).__name__}"
+                    )
+                continue
+            mark_fired(conn, claimed["id"], now)
+            fired += 1
+            if log is not None:
+                log(
+                    "flow_timers_tick: fired "
+                    f"conversation={claimed['conversation_id']} "
+                    f"node={claimed['node_id']} timer={claimed['id']}"
+                )
+        finally:
+            locks.release(conn, lease)
     return {
         "fired": fired,
         "failed": failed,
         "skipped": skipped,
         "cancelled": cancelled,
         "no_flow": no_flow,
+        "locked": locked,
         "stuck": len(stuck(conn)),
     }
 
@@ -744,6 +919,7 @@ def migrate_tenant_scope(
 
 
 __all__ = [
+    "DEFAULT_LOCK_WAIT",
     "DEFAULT_STORE_PATH",
     "DDL",
     "LEGACY_UNIQUE_KEY",
@@ -756,10 +932,13 @@ __all__ = [
     "TimerStale",
     "UNIQUE_KEY",
     "WAIT_KIND",
+    "answered_timer_ids",
     "cancel",
+    "cancel_ids",
     "cancel_conversation",
     "claim",
     "connect",
+    "connection",
     "delta",
     "due",
     "due_at_for",
@@ -767,7 +946,9 @@ __all__ = [
     "fire",
     "mark_fired",
     "migrate_tenant_scope",
+    "process_scheduler",
     "remove",
+    "reset",
     "run_tick",
     "schedule",
     "scheduler",
@@ -775,4 +956,5 @@ __all__ = [
     "store_path",
     "stuck",
     "thread_id",
+    "utcnow",
 ]

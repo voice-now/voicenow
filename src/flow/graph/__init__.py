@@ -11,6 +11,7 @@ One responsibility per module:
   timers    the durable timer table, its atomic claim, the resume and one tick
   binding   the conversation -> stored flow document lookup the tick resolves
   identity  the required (tenant, conversation) pair and the one thread_id
+  locks     the cross-process turn guard keyed on that thread id (run 2c6)
   checkpoints  the process-wide checkpoint store the entry points share
   close     finalize a paused handoff when the Human Inbox closes a thread
   expr      the closed, deterministic expression evaluator
@@ -40,6 +41,7 @@ from .handoff import (
     resume_handoff,
 )
 from .identity import require_identity, thread_config, thread_id
+from .locks import BUSY_MESSAGE, DEFAULT_TTL_SECONDS, DEFAULT_WAIT_SECONDS, TurnBusy
 from .timers import (
     MAX_ATTEMPTS,
     STORE_ENV_VAR,
@@ -48,8 +50,11 @@ from .timers import (
     WAIT_KIND,
     TimerError,
     TimerStale,
+    answered_timer_ids,
+    cancel_ids,
     cancel_conversation,
     fire,
+    process_scheduler,
     run_tick,
     scheduler,
 )
@@ -75,9 +80,12 @@ from .validate import (
 
 __all__ = [
     "BASE_PROMPT",
+    "BUSY_MESSAGE",
     "CAPTURE_KINDS",
     "CAPTURE_NODE_TYPES",
     "CONDITIONS",
+    "DEFAULT_TTL_SECONDS",
+    "DEFAULT_WAIT_SECONDS",
     "DEFERRED_CONDITIONS",
     "ENGINES",
     "ENV_VAR",
@@ -107,9 +115,12 @@ __all__ = [
     "TimerCallable",
     "TimerError",
     "TimerStale",
+    "TurnBusy",
     "ToolRegistryError",
     "ToolSpec",
     "WAIT_KIND",
+    "answered_timer_ids",
+    "cancel_ids",
     "cancel_conversation",
     "compile_graph",
     "evaluate",
@@ -118,6 +129,7 @@ __all__ = [
     "langgraph_enabled",
     "normalize_resume",
     "pending_handoff",
+    "process_scheduler",
     "require_identity",
     "resume_handoff",
     "run_tick",

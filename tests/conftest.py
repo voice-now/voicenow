@@ -31,8 +31,23 @@ def _clean_baseline_env(monkeypatch):
         # The timer store is process-wide; a developer's path must not let a
         # test conversation end and delete real pending timers.
         "FLOW_TIMERS_PATH",
+        # The cross-process turn guard is a real SQLite claim row too; the
+        # fixture below points every test at its own temporary file.
+        "FLOW_TURN_LOCK_PATH",
     ):
         monkeypatch.delenv(_var, raising=False)
+
+
+@pytest.fixture(autouse=True)
+def _flow_turn_lock_store(_clean_baseline_env, tmp_path, monkeypatch):
+    """Keep the turn guard's claim row out of the repo and out of other tests."""
+    monkeypatch.setenv(
+        "FLOW_TURN_LOCK_PATH", str(tmp_path / "flow_turn_locks.sqlite")
+    )
+    yield
+    from src.flow.graph import locks
+
+    locks.reset()
 
 
 @pytest.fixture(autouse=True)

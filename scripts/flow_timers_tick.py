@@ -10,8 +10,10 @@ One pass (:func:`src.flow.graph.timers.run_tick`) does all the work:
    a legacy row without a tenant falls back to the conversation-id lookup and
    ``--flow`` is a debug override that forces one document for every
    conversation,
-3. claim each timer with a single ``UPDATE ... WHERE fired_at IS NULL`` so two
-   ticks can never fire the same timer,
+3. take the conversation's turn lock (the same one an inbound turn takes), then
+   claim the timer with a single ``UPDATE ... WHERE fired_at IS NULL`` so two
+   ticks can never fire the same timer and a live turn is never resumed under;
+   a busy thread leaves its timer pending for the next pass,
 4. resume the conversation through the same path the handoff resume uses - the
    stored graph from ``compile_graph`` over a ``SqliteSaver`` checkpoint and a
    ``Command(resume=...)`` with ``durability="sync"`` - or, for a
@@ -29,6 +31,12 @@ Usage:
     python scripts/flow_timers_tick.py --checkpoints flow.sqlite --loop \\
         --interval 30
     python scripts/flow_timers_tick.py --flow flow.json --checkpoints flow.sqlite --once
+
+An inbound turn schedules its timers into the process timer store
+(``FLOW_TIMERS_PATH``, default ``data/flow_timers.sqlite``) and checkpoints into
+``FLOW_CHECKPOINTS_PATH``. Point ``--checkpoints`` at the checkpoint file and
+``--timers`` at the timer store - the tick cannot fire a timer it cannot see,
+and a ``wait`` armed by a live message is exactly that.
 """
 from __future__ import annotations
 
@@ -72,7 +80,7 @@ def _compiler(
             checkpointer=checkpoint_saver,
             # A resume may enter another timed node, which must schedule its own
             # timer; the tick's clock is the real one.
-            timer=timers.scheduler(timer_conn, lambda: datetime.now(timezone.utc)),
+            timer=timers.scheduler(timer_conn, timers.utcnow),
         )
 
     return compile_document
@@ -115,7 +123,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--timers",
         default=None,
-        help="SQLite timer file (default: the --checkpoints file)",
+        help="SQLite timer file (default: the --checkpoints file); pass the "
+        "process timer store (FLOW_TIMERS_PATH) so timers armed by inbound "
+        "messages are fired too",
     )
     parser.add_argument(
         "--once",
