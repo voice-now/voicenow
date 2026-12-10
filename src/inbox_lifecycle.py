@@ -34,6 +34,19 @@ STATES: Final[tuple[str, ...]] = (
     STATE_CLOSED,
 )
 
+#: States where the AI turn is over: nobody expects the graph engine to resume
+#: this conversation on its own. ``needs_human`` is a handoff (the agent gave
+#: the thread to the team), ``human`` is a staff takeover, and ``closed`` is a
+#: finished thread. Pending ``wait``/timeout timers must be cancelled when a
+#: conversation enters one of these, or a graph could talk over a human; the
+#: official close path (``inbox_wa_transitions.set_state``) is where that
+#: cancellation happens. ``ai_handling`` is the only non-terminal state.
+TERMINAL_STATES: Final[tuple[str, ...]] = (
+    STATE_NEEDS_HUMAN,
+    STATE_HUMAN,
+    STATE_CLOSED,
+)
+
 # UI / API actions; the target state is derived, never supplied by the action.
 ACTION_HANDOFF: Final = "handoff"
 ACTION_TAKE_OVER: Final = "take_over"
@@ -122,6 +135,11 @@ class InvalidTransition(ValueError):
 
 def is_state(value: object) -> bool:
     return isinstance(value, str) and value in STATES
+
+
+def is_terminal_state(value: object) -> bool:
+    """True when the AI must not resume this conversation by itself."""
+    return isinstance(value, str) and value in TERMINAL_STATES
 
 
 def state_for_mode(mode: str | None, handoff_reason: str | None = None) -> str:
@@ -238,10 +256,12 @@ __all__ = [
     "STATE_CLOSED",
     "STATE_HUMAN",
     "STATE_NEEDS_HUMAN",
+    "TERMINAL_STATES",
     "action_for_state",
     "derive_state",
     "handoff_category",
     "is_state",
+    "is_terminal_state",
     "merge_channels",
     "next_assignee",
     "normalize_state",

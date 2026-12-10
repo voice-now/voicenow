@@ -30,9 +30,14 @@ def store(tmp_path, monkeypatch) -> sqlite3.Connection:
     return timers.connect(path)
 
 
-def schedule(conn: sqlite3.Connection, conversation_id: str = CONVERSATION) -> None:
+def schedule(
+    conn: sqlite3.Connection,
+    conversation_id: str = CONVERSATION,
+    tenant_id: str = "",
+) -> None:
     timers.schedule(
         conn,
+        tenant_id=tenant_id,
         conversation_id=conversation_id,
         node_id="pause",
         reason="wait",
@@ -50,7 +55,8 @@ def pending(conn: sqlite3.Connection) -> list[dict[str, Any]]:
 
 def test_the_human_inbox_takeover_clears_the_pending_timers(tmp_path, monkeypatch):
     conn = store(tmp_path, monkeypatch)
-    schedule(conn)
+    # Run 2c4 made the timer key tenant-scoped; the fixture tenant owns it.
+    schedule(conn, tenant_id="tenant-1")
     assert len(pending(conn)) == 1
 
     inbox = sqlite3.connect(tmp_path / "inbox.sqlite")

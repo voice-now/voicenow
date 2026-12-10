@@ -32,6 +32,7 @@ def test_the_table_has_the_documented_columns(tmp_path):
     columns = [row[1] for row in conn.execute("PRAGMA table_info(flow_timers)")]
     assert columns == [
         "id",
+        "tenant_id",
         "conversation_id",
         "node_id",
         "due_at",

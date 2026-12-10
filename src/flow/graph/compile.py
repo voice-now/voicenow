@@ -110,8 +110,13 @@ class FlowState(TypedDict, total=False):
     outcome: str
     #: True when the latest ``say`` node asked the customer to answer.
     wait_for_user_response: bool
-    #: Caller-owned conversation identity, handed to a team notifier.
+    #: Caller-owned conversation identity, handed to a team notifier and used
+    #: as the timer key together with ``tenant_id``.
     conversation_id: str
+    #: Caller-owned tenant identity. Together with ``conversation_id`` it is
+    #: the timer and checkpoint thread key, so two businesses that reuse a
+    #: conversation id never share a timer or a cancel (run 2c4).
+    tenant_id: str
 
 
 #: The handoff node types that route to a human instead of a model.
@@ -231,6 +236,7 @@ def _schedule_timer(
         # target: the marker writes ``__timed_out__`` before routing.
         payload["entry"] = entry
     request = {
+        "tenant_id": str(state.get("tenant_id") or ""),
         "conversation_id": str(state.get("conversation_id") or ""),
         "node_id": node_id,
         "reason": reason,
@@ -353,7 +359,11 @@ def _end_node(node_id: str) -> Callable[[FlowState], dict[str, Any]]:
         # resume it. The helper is a no-op when this process has no store.
         conversation_id = str(state.get("conversation_id") or "")
         if conversation_id:
-            cancel_conversation(conversation_id)
+            tenant_id = str(state.get("tenant_id") or "")
+            if tenant_id:
+                cancel_conversation(conversation_id, tenant_id=tenant_id)
+            else:
+                cancel_conversation(conversation_id)
         return {"node_id": node_id}
 
     return run

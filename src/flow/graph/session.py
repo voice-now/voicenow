@@ -65,6 +65,7 @@ def run_graph_turn(
     tools: Mapping[str, Any] | None = None,
     notifier: NotifierCallable | None = None,
     conversation_id: str = "",
+    tenant_id: str = "",
 ) -> dict[str, Any]:
     """Run one turn; returns the final state plus a ``handoff`` request if any.
 
@@ -86,6 +87,7 @@ def run_graph_turn(
         "node_id": "",
         "variables": turn_variables,
         "conversation_id": conversation_id,
+        "tenant_id": tenant_id,
     }
     result = dict(graph.invoke(initial) or {})
     return result
@@ -95,7 +97,8 @@ def turn_reply(document: Mapping[str, Any], turns: list[dict[str, Any]],
                *, variables: Mapping[str, Any] | None = None,
                tools: Mapping[str, Any] | None = None,
                notifier: NotifierCallable | None = None,
-               conversation_id: str = "") -> dict[str, Any] | None:
+               conversation_id: str = "",
+               tenant_id: str = "") -> dict[str, Any] | None:
     """A small, JSON-shaped reply for an entry point: text, handoff or nothing."""
     result = run_graph_turn(
         document,
@@ -104,6 +107,7 @@ def turn_reply(document: Mapping[str, Any], turns: list[dict[str, Any]],
         tools=tools,
         notifier=notifier,
         conversation_id=conversation_id,
+        tenant_id=tenant_id,
     )
     interrupts = result.get("__interrupt__") or ()
     if interrupts:
