@@ -32,6 +32,8 @@ import { helpId } from './dictionaries/help.id';
 import { helpEn } from './dictionaries/help.en';
 import { invoiceId } from './dictionaries/invoice.id';
 import { invoiceEn } from './dictionaries/invoice.en';
+import { graphEditorId } from './dictionaries/graph-editor.id';
+import { graphEditorEn } from './dictionaries/graph-editor.en';
 import { d24Id, d24En } from './dictionaries/d24';
 
 // Namespace, bukan flat merge — key marketing (pricing, security, footer…) tidak boleh tertimpa.
@@ -52,6 +54,7 @@ const ID = {
   activity: activityId,
   help: helpId,
   invoice: invoiceId,
+  graphEditor: graphEditorId,
   d24: d24Id,
 };
 
@@ -71,6 +74,7 @@ const EN = {
   activity: activityEn,
   help: helpEn,
   invoice: invoiceEn,
+  graphEditor: graphEditorEn,
   d24: d24En,
 };
 

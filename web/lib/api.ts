@@ -24,7 +24,14 @@ export class ApiError extends Error {
   }
 }
 
-type ApiFetchOpts = RequestInit & { params?: Record<string, string | undefined> };
+type ApiFetchOpts = RequestInit & {
+  params?: Record<string, string | undefined>;
+  /**
+   * Keep the whole error body instead of the 300-character log excerpt.
+   * Form editors that map `errors[].path` onto fields need the complete JSON.
+   */
+  fullErrorBody?: boolean;
+};
 
 /**
  * Central typed fetch — all dashboard pages should use this instead of raw fetch.
@@ -64,7 +71,7 @@ export async function apiFetch<T>(path: string, opts: ApiFetchOpts = {}): Promis
   if (!res.ok) {
     let detail = '';
     try {
-      detail = (await res.text()).slice(0, 300);
+      detail = (await res.text()).slice(0, opts.fullErrorBody ? 20000 : 300);
     } catch {}
     // message tetap verbose (perilaku lama) untuk halaman yang belum di-i18n dan menampilkan
     // e.message apa adanya; halaman yang sudah di-i18n memakai apiErrorMessage(e) + detail.

@@ -15,7 +15,17 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class FlowPatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    flow: dict[str, Any] = Field(...)
+    # The step-list body (``flow``) is unchanged. A version-2 graph is saved
+    # with ``flow_graph``; exactly one of the two must be present.
+    flow: dict[str, Any] | None = None
+    flow_graph: dict[str, Any] | None = None
+
+
+class FlowMigrate(BaseModel):
+    """Preview (``apply: False``) or write (``apply: True``) the converted graph."""
+
+    model_config = ConfigDict(extra="forbid")
+    apply: bool = False
 
 
 class ApplyTemplateRequest(BaseModel):
