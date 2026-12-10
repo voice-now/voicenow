@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://voicenow.id/schemas/agent-flow.graph.schema.json",
   "title": "Alur agen (graf) versi 2",
-  "description": "Declarative conversation graph executed by the LangGraph adapter (run 1). Structural shape only: the semantic rules (one start_node, edge_order completeness, reachability, run-1 condition and message modes) are enforced by src/flow/graph/validate.py. Version 1 of shared/agent-flow.schema.json remains the legacy rules document and is untouched.",
+  "description": "Declarative conversation graph executed by the LangGraph adapter (run 2a). Structural shape only: the semantic rules (one start_node, edge_order completeness, reachability, condition and message modes, expression depth, injected tool names, update limits) are enforced by src/flow/graph/validate.py and src/flow/graph/expr.py. Version 1 of shared/agent-flow.schema.json remains the legacy rules document and is untouched.",
   "type": "object",
   "required": [
     "version",
@@ -46,6 +46,12 @@
         },
         {
           "$ref": "#/$defs/promptAgentNode"
+        },
+        {
+          "$ref": "#/$defs/toolNode"
+        },
+        {
+          "$ref": "#/$defs/updateStateNode"
         },
         {
           "$ref": "#/$defs/endNode"
@@ -111,6 +117,82 @@
         "additional_prompt": {
           "type": "string",
           "description": "Added to the base prompt for this node's turn only; never persisted in messages."
+        }
+      }
+    },
+    "toolNode": {
+      "type": "object",
+      "required": [
+        "type",
+        "tool"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "tool"
+        },
+        "edge_order": {
+          "$ref": "#/$defs/edgeOrder"
+        },
+        "tool": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Name looked up in the registry injected into compile_graph."
+        },
+        "arguments": {
+          "type": "object",
+          "description": "Literal values or {$var: name} references resolved from variables."
+        },
+        "result_key": {
+          "type": "string",
+          "minLength": 1,
+          "description": "variables key that receives the result or error; defaults to tool_result."
+        },
+        "on_error": {
+          "type": "string",
+          "enum": [
+            "continue",
+            "stop"
+          ],
+          "description": "continue writes the error and follows edge_order; stop ends the run at this node."
+        }
+      }
+    },
+    "updateStateNode": {
+      "type": "object",
+      "required": [
+        "type",
+        "updates"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "update_state"
+        },
+        "edge_order": {
+          "$ref": "#/$defs/edgeOrder"
+        },
+        "updates": {
+          "type": "array",
+          "maxItems": 50,
+          "description": "Assignments applied in order; later assignments see earlier ones.",
+          "items": {
+            "type": "object",
+            "required": [
+              "key",
+              "expr"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "key": {
+                "type": "string",
+                "minLength": 1
+              },
+              "expr": {
+                "$ref": "#/$defs/expression"
+              }
+            }
+          }
         }
       }
     },
@@ -222,19 +304,35 @@
       "type": "object",
       "required": [
         "type",
-        "expression"
+        "expr"
       ],
       "additionalProperties": false,
       "properties": {
         "type": {
           "const": "expression"
         },
-        "expression": {
-          "type": "string",
-          "minLength": 1,
-          "description": "Parses in run 1 but the validator rejects it until run 2."
+        "expr": {
+          "$ref": "#/$defs/expression"
         }
       }
+    },
+    "expression": {
+      "description": "Closed expression tree evaluated by src/flow/graph/expr.py. Literals, {$var} lookups, comparisons, logic and arithmetic only; depth and operator shape are enforced there.",
+      "oneOf": [
+        {
+          "type": [
+            "string",
+            "number",
+            "boolean",
+            "null"
+          ]
+        },
+        {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 1
+        }
+      ]
     }
   }
 }
