@@ -48,6 +48,12 @@ export const graphEditorEn: GraphEditorDict = {
     duplicate: 'Duplicate',
     remove: 'Delete',
   },
+  canvas: {
+    label: 'Workflow canvas',
+    zoomIn: 'Zoom in',
+    zoomOut: 'Zoom out',
+    fit: 'Fit the graph',
+  },
   palette: {
     label: 'Add a node after {id}',
     menu: 'Node types',

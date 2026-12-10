@@ -38,6 +38,7 @@ export type GraphEditorDict = {
     remove: string;
   };
   palette: { label: string; menu: string };
+  canvas: { label: string; zoomIn: string; zoomOut: string; fit: string };
   inspector: {
     label: string;
     separator: string;
@@ -251,6 +252,12 @@ export const graphEditorId: GraphEditorDict = {
   palette: {
     label: 'Tambah node setelah {id}',
     menu: 'Jenis node',
+  },
+  canvas: {
+    label: 'Kanvas alur',
+    zoomIn: 'Perbesar',
+    zoomOut: 'Perkecil',
+    fit: 'Muatkan seluruh graf',
   },
   inspector: {
     label: 'Inspektur node',
