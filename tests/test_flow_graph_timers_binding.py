@@ -168,6 +168,7 @@ def test_the_tick_fires_without_flow_from_the_stored_conversation(
     tmp_path, monkeypatch
 ):
     db, flow, config = prepare_tick(tmp_path)
+    monkeypatch.setenv(timers.STORE_ENV_VAR, str(db))
     record = {
         "tenant_id": "0b4bc0f0-0000-4000-8000-000000000001",
         "channel": "whatsapp",
@@ -202,6 +203,7 @@ def test_the_tick_fires_without_flow_from_the_stored_conversation(
 
 def test_a_due_timer_without_a_resolvable_flow_stays_pending(tmp_path, monkeypatch):
     db, _flow, _config = prepare_tick(tmp_path)
+    monkeypatch.setenv(timers.STORE_ENV_VAR, str(db))
 
     from src.control_plane import db as control_db
 
@@ -217,6 +219,7 @@ def test_a_due_timer_without_a_resolvable_flow_stays_pending(tmp_path, monkeypat
 
 def test_the_flow_override_still_skips_the_stored_record(tmp_path, monkeypatch, capsys):
     db, flow, config = prepare_tick(tmp_path)
+    monkeypatch.setenv(timers.STORE_ENV_VAR, str(db))
     flow_path = tmp_path / "flow.json"
     flow_path.write_text(json.dumps(flow), encoding="utf-8")
 

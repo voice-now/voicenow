@@ -33,6 +33,14 @@ timers the thread already had: their ids are captured before the run and the
 still-pending rows are dropped afterwards, so a ``prompt_agent`` timeout is
 cancelled when the customer replies first and a timeout that already fired is
 not re-armed by the same answer.
+
+Run 2d keeps that lease alive for a turn that legitimately runs longer than one
+lease: the heartbeat in :mod:`src.flow.graph.locks` renews it while the turn
+runs, so only a silent process can be taken over. If the heartbeat does lose the
+lease (a takeover cannot be renewed back, or two renewals failed), the guarded
+saver below turns the next checkpoint write into the same customer-facing
+:class:`TurnBusy` message, so the losing turn stops instead of writing over the
+new owner's state.
 """
 from __future__ import annotations
 
@@ -127,6 +135,66 @@ def _new_turns(
     return fresh[-1:] if fresh else []
 
 
+class _LeaseGuardedSaver(BaseCheckpointSaver):
+    """Refuse a checkpoint write once this turn no longer owns the thread.
+
+    The heartbeat (:class:`src.flow.graph.locks.Heartbeat`) renews the turn's
+    lease while it runs. If the lease is lost anyway - a takeover cannot be
+    renewed back, and two failed renewals mean the store is gone - writing the
+    checkpoint would overwrite the new owner's state. The next ``put`` or
+    ``put_writes`` raises the same :class:`locks.TurnBusy` a busy thread gets
+    instead; reads keep delegating so the turn can unwind and release.
+    """
+
+    def __init__(self, inner: BaseCheckpointSaver, lease: locks.Lease) -> None:
+        super().__init__(serde=getattr(inner, "serde", None))
+        self._inner = inner
+        self._lease = lease
+
+    def _writable(self) -> None:
+        if self._lease.lost:
+            raise locks.TurnBusy()
+
+    def get_tuple(self, config: Any) -> Any:
+        return self._inner.get_tuple(config)
+
+    def list(
+        self,
+        config: Any,
+        *,
+        filter: Any = None,
+        before: Any = None,
+        limit: Any = None,
+    ) -> Any:
+        return self._inner.list(config, filter=filter, before=before, limit=limit)
+
+    def put(
+        self,
+        config: Any,
+        checkpoint: Any,
+        metadata: Any,
+        new_versions: Any,
+    ) -> Any:
+        self._writable()
+        return self._inner.put(config, checkpoint, metadata, new_versions)
+
+    def put_writes(
+        self,
+        config: Any,
+        writes: Any,
+        task_id: str,
+        task_path: str = "",
+    ) -> None:
+        self._writable()
+        self._inner.put_writes(config, writes, task_id, task_path)
+
+    def get_next_version(self, current: Any, channel: Any = None) -> Any:
+        return self._inner.get_next_version(current, channel)
+
+    def delete_thread(self, thread_id: str) -> None:
+        self._inner.delete_thread(thread_id)
+
+
 def _run_turn(
     document: Mapping[str, Any],
     turns: list[dict[str, Any]],
@@ -153,20 +221,20 @@ def _run_turn(
     tenant, conversation = require_identity(
         tenant_id=tenant_id, conversation_id=conversation_id
     )
-    graph = compile_graph(
-        dict(document),
-        llm=_deterministic_llm,
-        tools=tools,
-        notifier=notifier,
-        timer=timer,
-        checkpointer=checkpointer,
-    )
     identity = {"tenant_id": tenant, "conversation_id": conversation}
     # This is a normal user turn: the marker belongs to the previous timer.
     turn_variables = dict(variables or {})
     turn_variables.pop(TIMED_OUT_VARIABLE, None)
 
     if checkpointer is None:
+        graph = compile_graph(
+            dict(document),
+            llm=_deterministic_llm,
+            tools=tools,
+            notifier=notifier,
+            timer=timer,
+            checkpointer=None,
+        )
         initial = {
             "messages": [dict(turn) for turn in turns],
             "node_id": "",
@@ -178,7 +246,18 @@ def _run_turn(
     config = thread_config(tenant, conversation)
     wait = locks.DEFAULT_WAIT_SECONDS if guard_wait is None else float(guard_wait)
     try:
-        with locks.turn_lock(thread_id(tenant, conversation), wait=wait):
+        with locks.turn_lock(thread_id(tenant, conversation), wait=wait) as lease:
+            # Compiled under the lease so every checkpoint write goes through
+            # the guard: a turn whose heartbeat lost the thread must stop
+            # instead of overwriting the new owner's state.
+            graph = compile_graph(
+                dict(document),
+                llm=_deterministic_llm,
+                tools=tools,
+                notifier=notifier,
+                timer=timer,
+                checkpointer=_LeaseGuardedSaver(checkpointer, lease),
+            )
             # Captured before the run: re-entering a prompt node re-schedules
             # the same row, and this turn is the answer to it.
             answered = timers.answered_timer_ids(conversation, tenant_id=tenant)
@@ -225,7 +304,8 @@ def _run_turn(
                 timers.cancel_ids(answered)
     except locks.TurnBusy as busy:
         log.warning(
-            "flow turn for a conversation was still busy after %.2fs; "
+            "flow turn for a conversation was busy or lost its lease "
+            "after %.2fs; "
             "the customer was asked to send the message again",
             busy.waited,
         )
