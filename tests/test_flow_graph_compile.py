@@ -104,11 +104,11 @@ def test_compiles_and_runs_a_four_node_flow():
 
 def test_unknown_node_type_fails_with_the_type_name():
     flow = four_node_flow()
-    flow["nodes"]["agent"]["type"] = "handoff"
+    flow["nodes"]["agent"]["type"] = "teleport"
     with pytest.raises(GraphError) as excinfo:
         compile_graph(flow, llm=lambda messages, text: True)
-    assert "unknown node type 'handoff'" in str(excinfo.value)
-    assert "handoff" in excinfo.value.errors[0]
+    assert "unknown node type 'teleport'" in str(excinfo.value)
+    assert "teleport" in excinfo.value.errors[0]
 
 
 def test_edge_order_is_respected_when_both_llm_conditions_are_true():
