@@ -5,6 +5,7 @@
 import type { CaptureKind, ComparisonOp, TimeoutUnit } from '@/lib/flow/graph-types';
 
 export type GraphEditorDict = {
+  back: string;
   tab: string;
   title: string;
   subtitle: string;
@@ -204,6 +205,7 @@ export type GraphEditorDict = {
 };
 
 export const graphEditorId: GraphEditorDict = {
+  back: 'Alur',
   tab: 'Editor graf',
   title: 'Editor graf',
   subtitle:
@@ -307,7 +309,7 @@ export const graphEditorId: GraphEditorDict = {
     say: {
       message: 'Pesan literal',
       messagePrompt: 'Prompt',
-      hint: 'Agen mengirim teks ini apa adanya; {name} diisi dari variabel saat node berjalan.',
+      hint: '',
       promptHint:
         'Mesin belum menjalankan pesan say mode prompt; menyimpan dokumen ini akan ditolak sampai mode itu tersedia.',
       placeholder: 'Masukkan pesan persis yang akan diucapkan agen',
@@ -317,7 +319,7 @@ export const graphEditorId: GraphEditorDict = {
         literal: 'Literal',
         prompt: 'Prompt',
         promptUnavailable:
-          'Mode prompt belum tersedia: mesin ini hanya mengirim pesan say literal.',
+          'Belum tersedia.',
       },
       channel: 'Penerima',
       customer: 'Pelanggan',

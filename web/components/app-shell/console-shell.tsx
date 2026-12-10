@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { getSupabase } from '@/lib/supabase';
 import { fetchTeamSelf } from '@/lib/team';
@@ -51,6 +52,8 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
     return () => mq.removeEventListener('change', closeOnDesktop);
   }, []);
 
+  const workspaceRoute = (usePathname() || '') === '/agents/alur/graf';
+
   if (team.isPending) return <p role="status" className="p-5">{'Checking workspace access…'}</p>;
   if (team.isError) return <div className="mx-auto max-w-md space-y-4 p-6">
     <p role="alert">{'Workspace access could not be verified.'}</p>
@@ -95,7 +98,7 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
       <div className="vn-shell-main">
         <AppHeader onOpenDrawer={() => setDrawerOpen(true)} menuButtonRef={menuButtonRef} />
         <main className="vn-main print:!bg-white">
-          <div className="vn-main-inner">{children}</div>
+          <div className={workspaceRoute ? 'vn-main-inner vn-main-inner--flush' : 'vn-main-inner'}>{children}</div>
         </main>
       </div>
 

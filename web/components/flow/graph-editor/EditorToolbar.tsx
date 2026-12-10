@@ -1,16 +1,14 @@
 'use client';
 
-import { CircleAlert, CircleCheck, Loader2, Save } from 'lucide-react';
+import { CircleAlert, Loader2, Save } from 'lucide-react';
 
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/lib/i18n/use-t';
 
 /**
- * The slim bar above the node list: the one Save, the count that comes from
- * the same mapped server state as the bottom pill, and one honest sentence
- * about what the server last said. It never claims a validation ran client
- * side.
+ * The workspace bar's actions: one Save, and the count that comes from the same
+ * mapped server state as the bottom pill. No sentence: the count says the same
+ * thing in two characters, and the sentence was noise above a canvas.
  */
 export function EditorToolbar({
   saving,
@@ -25,15 +23,23 @@ export function EditorToolbar({
 }) {
   const { t } = useT();
   const g = t.graphEditor;
-  const line =
-    lastSave === 'failed'
-      ? g.toolbar.validationFailed
-      : lastSave === 'clean'
-        ? g.toolbar.validationClean
-        : g.toolbar.validationIdle;
 
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-[var(--radius-card)] border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3 py-2">
+    <div className="flex items-center gap-2">
+      {problems ? (
+      <span
+        data-testid="graph-problem-count"
+        title={lastSave === 'failed' ? g.toolbar.validationFailed : g.toolbar.validationIdle}
+        className={
+          problems
+            ? 'inline-flex items-center gap-1 text-xs font-medium text-destructive'
+            : 'inline-flex items-center gap-1 text-xs text-muted-foreground'
+        }
+      >
+        <CircleAlert className="h-3.5 w-3.5" aria-hidden />
+        {g.problems.count.replace('{n}', String(problems))}
+      </span>
+      ) : null}
       <Button type="button" size="sm" onClick={onSave} disabled={saving}>
         {saving ? (
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
@@ -42,21 +48,6 @@ export function EditorToolbar({
         )}
         {saving ? g.saving : g.save}
       </Button>
-      <Badge
-        variant={problems ? 'destructive' : 'outline'}
-        className="gap-1"
-        data-testid="graph-problem-count"
-      >
-        {problems ? (
-          <CircleAlert className="h-3 w-3" aria-hidden />
-        ) : (
-          <CircleCheck className="h-3 w-3" aria-hidden />
-        )}
-        {problems ? g.problems.count.replace('{n}', String(problems)) : g.problems.none}
-      </Badge>
-      <p className="ml-auto text-xs leading-snug text-muted-foreground" data-testid="graph-validation-line">
-        {line}
-      </p>
     </div>
   );
 }

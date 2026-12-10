@@ -107,7 +107,7 @@ export function Canvas({
       ref={surface}
       data-testid="graph-canvas"
       aria-label={g.label}
-      className="relative min-h-[560px] flex-1 overflow-hidden rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] [background-image:radial-gradient(hsl(var(--border))_1px,transparent_1px)] [background-size:20px_20px]"
+      className="relative h-full min-h-0 flex-1 overflow-hidden rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] [background-image:radial-gradient(hsl(var(--border))_1px,transparent_1px)] [background-size:20px_20px]"
       onPointerDown={(event) => {
         panning.current = { startX: event.clientX, startY: event.clientY, originX: view.x, originY: view.y };
         event.currentTarget.setPointerCapture(event.pointerId);

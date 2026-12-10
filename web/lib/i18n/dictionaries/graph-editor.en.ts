@@ -3,6 +3,7 @@ import type { GraphEditorDict } from './graph-editor.id';
 // English copy for the graph editor. Written first; `graph-editor.id.ts` holds
 // the type both dictionaries must satisfy.
 export const graphEditorEn: GraphEditorDict = {
+  back: 'Flow',
   tab: 'Graph editor',
   title: 'Graph editor',
   subtitle:
@@ -101,12 +102,12 @@ export const graphEditorEn: GraphEditorDict = {
     noSelection: 'Select a node',
     noSelectionHint: 'Pick a node on the left to edit what it does.',
     idHint:
-      'The engine uses the node id to remember where the conversation is. To rename it, add a new node and delete this one; edges that pointed here are rewired.',
+      '',
     start: { hint: 'The start node has nothing to fill in. The conversation always begins here.' },
     say: {
       message: 'Literal message',
       messagePrompt: 'Prompt',
-      hint: 'The agent sends this text as written; {name} is filled from variables when the node runs.',
+      hint: '',
       promptHint:
         'The engine does not run prompt-mode say messages yet; saving this document will be refused until it does.',
       placeholder: 'Enter the exact message that the agent will say',
@@ -116,7 +117,7 @@ export const graphEditorEn: GraphEditorDict = {
         literal: 'Literal',
         prompt: 'Prompt',
         promptUnavailable:
-          'Prompt mode is not available yet: this engine sends literal say messages only.',
+          'Not available yet.',
       },
       channel: 'Audience',
       customer: 'Customer',
@@ -140,8 +141,8 @@ export const graphEditorEn: GraphEditorDict = {
     capture: {
       title: 'Fields to capture',
       add: 'Add field',
-      hint: 'Fields the extractor reads from the customer message when this node is entered.',
-      empty: 'Nothing is captured here.',
+      hint: 'Read from the customer message.',
+      empty: 'None.',
       row: 'Field {n}',
       key: 'Key',
       kind: 'Kind',
