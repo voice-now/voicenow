@@ -1,7 +1,11 @@
-"""The one ``FLOW_ENGINE`` selector (run 2b).
+"""The one ``FLOW_ENGINE`` selector.
 
-``langgraph`` is the default. ``legacy`` stays accepted and keeps the step-list
-runtime in place; the legacy code and its tests are not removed in this run.
+``legacy`` is the default until the graph engine closes the four parity gaps
+recorded on item 40: answer capture for ``ask``, ask timeouts, wait scheduling,
+and team notifications. The graph engine is complete enough to select explicitly
+with ``FLOW_ENGINE=langgraph``; it is not the default yet because switching the
+default while those four behaviours differ would change what customers see.
+
 This module is the only place in ``src`` that reads the environment variable -
 entry points call :func:`flow_engine` instead of reading ``os.environ``.
 """
@@ -17,7 +21,7 @@ ENGINES: tuple[str, ...] = (LEGACY, LANGGRAPH)
 
 
 def flow_engine(env: Mapping[str, str] | None = None) -> str:
-    """Return the selected engine, ``langgraph`` when unset or empty.
+    """Return the selected engine, ``legacy`` when unset or empty.
 
     Raises :class:`ValueError` for an unknown value instead of guessing: a
     typo must not silently keep the old engine while an operator expects the
@@ -27,7 +31,7 @@ def flow_engine(env: Mapping[str, str] | None = None) -> str:
     raw = source.get(ENV_VAR, "")
     value = raw.strip().lower() if isinstance(raw, str) else ""
     if not value:
-        return LANGGRAPH
+        return LEGACY
     if value not in ENGINES:
         raise ValueError(
             f"{ENV_VAR} must be one of {', '.join(ENGINES)}; got {raw!r}"
@@ -36,5 +40,5 @@ def flow_engine(env: Mapping[str, str] | None = None) -> str:
 
 
 def langgraph_enabled(env: Mapping[str, str] | None = None) -> bool:
-    """True unless ``FLOW_ENGINE=legacy`` is selected."""
+    """True only when ``FLOW_ENGINE=langgraph`` is selected explicitly."""
     return flow_engine(env) == LANGGRAPH
