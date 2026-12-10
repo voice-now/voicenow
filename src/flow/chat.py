@@ -60,6 +60,10 @@ class ChatTurn:
     #: Text produced by a stored version-2 graph (graph engine selected).
     #: Empty for the legacy runtime, so its behaviour is unchanged.
     graph_reply: str = ""
+    #: Exact prompt a graph ``prompt_agent`` node wanted for this turn when no
+    #: model was bound in the graph. The orchestrator appends it to this turn's
+    #: instructions and never stores it for a later turn.
+    node_prompt: str = ""
 
     def ticket_slots(self):
         labels = {f["key"]: f for f in self.need.get("fields", [])}

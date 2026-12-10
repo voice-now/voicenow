@@ -147,12 +147,16 @@ async def reply(
             return await _finish(registry, booked, profile, voice_in)
     turns, epoch, call_id = await _conversation_turns(tenant_id, event, text, conversation, history_reader)
     tool = _turn_tool(tenant_id, call_id, profile, tool_executor, text)
-    flow_reply = await _apply_flow(
-        _flow_step(profile, epoch, conversation_id=conversation), profile, tool
-    )
+    step = _flow_step(profile, epoch, conversation_id=conversation)
+    flow_reply = await _apply_flow(step, profile, tool)
     if flow_reply is not None:
         return await _finish(registry, flow_reply, profile, voice_in)
-    answered = await _model_answer(registry, profile, turns, tool)
+    # A graph ``prompt_agent`` node with no model reports the prompt it wanted;
+    # it belongs to this turn's instructions only.
+    node_prompt = str(getattr(step, "node_prompt", "") or "")
+    answered = await _model_answer(
+        registry, profile, turns, tool, node_prompt=node_prompt
+    )
     if isinstance(answered, AgentReply):
         return answered
     return await _finish(registry, _model_answer_reply(*answered), profile, voice_in)

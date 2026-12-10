@@ -32,9 +32,11 @@ plain ``{"role", "content"}`` dicts so the checkpoint stays JSON-shaped.
 
 The injected ``llm`` callable is the only model seam. Asked a condition
 sentence it returns a bool; asked a ``prompt_agent`` turn it may return the
-assistant text (there is still no production model binding, so a non-text
-result simply leaves the message list unchanged). It always receives the
-conversation messages and the sentence/prompt as arguments.
+assistant text. When it returns :data:`NO_MODEL_REPLY` instead - the default
+seam, because there is still no production model binding - the node writes the
+exact composed prompt into ``variables[TURN_PROMPT_VARIABLE]`` and leaves the
+message list unchanged, so the caller's own model turn can use it. It always
+receives the conversation messages and the sentence/prompt as arguments.
 
 The injected ``tools`` registry is the only side-effect seam. A ``tool`` node
 calls its entry with resolved keyword arguments and writes the result (or a
@@ -69,12 +71,36 @@ from .validate import (
 )
 
 #: Base prompt for a ``prompt_agent`` turn. The node's ``additional_prompt`` is
-#: appended to this string for that turn only; neither string is persisted.
+#: appended to this string for that turn only. The composed prompt is carried
+#: to the host turn through :data:`TURN_PROMPT_VARIABLE`; it is never written
+#: into the message list as a model reply.
 BASE_PROMPT = "You are the agent handling this conversation."
 
-#: ``llm(messages, sentence_or_prompt) -> bool | str``. Bool for conditions,
-#: optional assistant text for a ``prompt_agent`` turn.
-LlmCallable = Callable[[list[dict[str, Any]], str], bool | str]
+#: Graph-state key that carries the exact prompt a ``prompt_agent`` node wanted
+#: when the ``llm`` seam has no model bound for that turn. A normal user turn
+#: clears it before the run, so it never leaks into a later turn.
+TURN_PROMPT_VARIABLE = "__turn_prompt__"
+
+
+class _NoModelReply:
+    """``llm`` result for a prompt turn when the seam has no model attached."""
+
+    __slots__ = ()
+
+    def __repr__(self) -> str:  # pragma: no cover - debugging aid
+        return "NO_MODEL_REPLY"
+
+
+#: Returned by the default ``llm`` seam for a ``prompt_agent`` turn. The node
+#: records the prompt it would have sent instead of inventing a reply.
+NO_MODEL_REPLY = _NoModelReply()
+
+#: ``llm(messages, sentence_or_prompt) -> bool | str | NO_MODEL_REPLY``. Bool
+#: for conditions, optional assistant text for a ``prompt_agent`` turn, or
+#: :data:`NO_MODEL_REPLY` when there is no model for the turn.
+LlmCallable = Callable[
+    [list[dict[str, Any]], str], bool | str | _NoModelReply
+]
 
 #: ``notifier({"text", "node_id", "conversation_id"}) -> None``. The team
 #: channel seam; an exception is recorded as a warning and never breaks a turn.
@@ -336,11 +362,16 @@ def _prompt_agent_node(
         captured = _capture_values(messages, capture)
         if captured:
             variables.update(captured)
-        # The system prompt lives on this turn's copy only, never in state.
+        # The system prompt lives on this turn's copy only. When no model is
+        # bound, the exact same text is reported through state so the caller's
+        # compose path can append it to the turn's instructions.
         turn = [{"role": "system", "content": turn_prompt}, *messages]
         reply = llm(turn, turn_prompt)
         update: dict[str, Any] = {"node_id": node_id}
-        if captured:
+        if reply is NO_MODEL_REPLY:
+            variables[TURN_PROMPT_VARIABLE] = turn_prompt
+            update["variables"] = variables
+        elif captured:
             # Edges are evaluated after this node returns, so the answer is
             # already visible to the "answered" expression in the same turn.
             update["variables"] = variables
