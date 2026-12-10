@@ -745,6 +745,8 @@ def run_tick(
     claims anything. A thread a live turn still owns is left pending - counted
     under ``locked`` - and the next tick fires it; the timer is not consumed by
     a turn that is about to change the very state the timer would resume.
+    The same holds when the tick's own lease was lost to a takeover (run 2d):
+    the resume does not start, so it cannot write over the new owner.
     """
     from . import locks
 
@@ -791,6 +793,17 @@ def run_tick(
                 )
             continue
         try:
+            if lease.lost:
+                # The heartbeat saw a takeover (or lost the store) between the
+                # acquire and this pass. Do not begin a resume that would write
+                # over the new owner's checkpoint; the next tick retries it.
+                locked += 1
+                if log is not None:
+                    log(
+                        "flow_timers_tick: conversation lost its turn lease "
+                        f"conversation={row['conversation_id']}; timer left pending"
+                    )
+                continue
             claimed = claim(conn, row["id"], now)
             if claimed is None:
                 skipped += 1

@@ -11,8 +11,9 @@ The file holds checkpoints for every tenant; isolation is the thread key
 the file. An operator who runs ``scripts/flow_timers_tick.py`` must point its
 ``--checkpoints`` at the same file so a timer resumes the thread the entry point
 started; inbound timers are stored in the separate timer store
-(``FLOW_TIMERS_PATH``, see :func:`src.flow.graph.timers.process_scheduler`), so
-the tick's ``--timers`` must point there too.
+(``FLOW_TIMERS_PATH``, see :func:`src.flow.graph.timers.process_scheduler`), and
+the tick resolves that store through :func:`src.flow.graph.timers.store_path` -
+the same function the inbound scheduler uses, with no separate flag.
 
 A store that cannot be opened is not swallowed here: the caller decides. The
 orchestrator already treats a broken Flow as "answer with the model", while a

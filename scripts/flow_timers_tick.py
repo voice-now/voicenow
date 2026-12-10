@@ -32,11 +32,12 @@ Usage:
         --interval 30
     python scripts/flow_timers_tick.py --flow flow.json --checkpoints flow.sqlite --once
 
-An inbound turn schedules its timers into the process timer store
-(``FLOW_TIMERS_PATH``, default ``data/flow_timers.sqlite``) and checkpoints into
-``FLOW_CHECKPOINTS_PATH``. Point ``--checkpoints`` at the checkpoint file and
-``--timers`` at the timer store - the tick cannot fire a timer it cannot see,
-and a ``wait`` armed by a live message is exactly that.
+An inbound turn schedules its timers into the process timer store and
+checkpoints into ``FLOW_CHECKPOINTS_PATH``. The tick reads that *same* store
+through :func:`src.flow.graph.timers.store_path` - the one function that reads
+``FLOW_TIMERS_PATH`` (default ``data/flow_timers.sqlite``) - so the inbound
+write and the tick's read can never drift apart. Point ``--checkpoints`` at the
+same checkpoint file the inbound turn uses.
 """
 from __future__ import annotations
 
@@ -86,14 +87,13 @@ def _compiler(
     return compile_document
 
 
-def _open_tick_store(
-    checkpoints: str, timer_path: str
-) -> tuple[Any, Any, Any]:
+def _open_tick_store(checkpoints: str) -> tuple[Any, Any, Any]:
     """``(checkpoint connection, timer connection, saver)`` for one tick."""
     checkpoint_conn = timers.connect(checkpoints)
     saver = SqliteSaver(checkpoint_conn)
     saver.setup()
-    timer_conn = timers.connect(timer_path)
+    # The one timer-store resolver: the same file process_scheduler() writes.
+    timer_conn = timers.connect(timers.store_path())
     return checkpoint_conn, timer_conn, saver
 
 
@@ -121,13 +121,6 @@ def main(argv: list[str] | None = None) -> int:
         help="SQLite checkpoint file holding the conversations to resume",
     )
     parser.add_argument(
-        "--timers",
-        default=None,
-        help="SQLite timer file (default: the --checkpoints file); pass the "
-        "process timer store (FLOW_TIMERS_PATH) so timers armed by inbound "
-        "messages are fired too",
-    )
-    parser.add_argument(
         "--once",
         action="store_true",
         help="fire due timers once and exit (the default)",
@@ -149,8 +142,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"flow_timers_tick: invalid flow: {error}", file=sys.stderr)
             return 1
 
-    timer_path = args.timers or args.checkpoints
-    checkpoint_conn, timer_conn, saver = _open_tick_store(args.checkpoints, timer_path)
+    checkpoint_conn, timer_conn, saver = _open_tick_store(args.checkpoints)
     compile_document = _compiler(saver, timer_conn)
     cache: dict[str, Any] = {}
 

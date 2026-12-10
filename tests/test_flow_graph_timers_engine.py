@@ -491,6 +491,9 @@ def test_tick_script_fires_a_due_timer_and_logs_ids_only(tmp_path):
     env["PYTHONPATH"] = str(ROOT) + (
         os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else ""
     )
+    # The tick resolves the timer store from FLOW_TIMERS_PATH (the same file the
+    # inbound scheduler writes); this test keeps both stores in one file.
+    env[timers.STORE_ENV_VAR] = str(db)
     command = [
         sys.executable,
         str(ROOT / "scripts" / "flow_timers_tick.py"),
