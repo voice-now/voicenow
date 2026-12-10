@@ -73,6 +73,23 @@
       },
       "uniqueItems": true
     },
+    "position": {
+      "type": "object",
+      "description": "Where the editor draws this node. Optional: absent means the editor lays it out. Both coordinates are finite numbers, written as integers after rounding, so the same graph opens the same way for everyone.",
+      "required": [
+        "x",
+        "y"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      }
+    },
     "startNode": {
       "type": "object",
       "required": [
@@ -82,6 +99,9 @@
       "properties": {
         "type": {
           "const": "start"
+        },
+        "position": {
+          "$ref": "#/$defs/position"
         },
         "edge_order": {
           "$ref": "#/$defs/edgeOrder"
@@ -101,6 +121,9 @@
       "properties": {
         "type": {
           "const": "say"
+        },
+        "position": {
+          "$ref": "#/$defs/position"
         },
         "edge_order": {
           "$ref": "#/$defs/edgeOrder"
@@ -147,6 +170,9 @@
       "properties": {
         "type": {
           "const": "wait"
+        },
+        "position": {
+          "$ref": "#/$defs/position"
         },
         "edge_order": {
           "$ref": "#/$defs/edgeOrder"
@@ -210,6 +236,9 @@
       "properties": {
         "type": {
           "const": "prompt_agent"
+        },
+        "position": {
+          "$ref": "#/$defs/position"
         },
         "edge_order": {
           "$ref": "#/$defs/edgeOrder"
@@ -298,6 +327,9 @@
         "type": {
           "const": "tool"
         },
+        "position": {
+          "$ref": "#/$defs/position"
+        },
         "edge_order": {
           "$ref": "#/$defs/edgeOrder"
         },
@@ -339,6 +371,9 @@
         "type": {
           "const": "update_state"
         },
+        "position": {
+          "$ref": "#/$defs/position"
+        },
         "edge_order": {
           "$ref": "#/$defs/edgeOrder"
         },
@@ -378,6 +413,9 @@
       "properties": {
         "type": {
           "const": "end"
+        },
+        "position": {
+          "$ref": "#/$defs/position"
         },
         "edge_order": {
           "$ref": "#/$defs/edgeOrder"
@@ -523,6 +561,9 @@
       "properties": {
         "type": {
           "const": "handoff"
+        },
+        "position": {
+          "$ref": "#/$defs/position"
         },
         "edge_order": {
           "$ref": "#/$defs/edgeOrder"

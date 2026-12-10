@@ -4,6 +4,7 @@
  */
 import type { AddableNodeType, Condition, GraphDoc, GraphNode } from '@/lib/flow/graph-types';
 
+import { GRID, ROW_STEP, clampPoint, layoutGraph, snapPoint } from './canvas-layout';
 import {
   clone,
   defaultNode,
@@ -46,7 +47,17 @@ export function insertNode(
     anchor = predecessor ?? 'start_node';
   }
   const id = uniqueNodeId(next, type === 'prompt_agent' ? 'prompt' : type);
+  const layout = layoutGraph(next);
   next.nodes[id] = defaultNode(type);
+  // A new card is dropped under its anchor, snapped to the grid and kept in
+  // the world, so the graph opens the same way for everyone.
+  const anchorPosition = layout.positions[anchor];
+  if (anchorPosition) {
+    next.nodes[id].position = clampPoint(
+      snapPoint({ x: anchorPosition.x, y: anchorPosition.y + ROW_STEP }),
+      layout.bounds,
+    );
+  }
   const oldTarget = linkAfter(next, anchor, id);
   if (oldTarget) {
     const edgeId = uniqueEdgeId(next, id, oldTarget);
@@ -70,6 +81,9 @@ export function duplicateNode(doc: GraphDoc, nodeId: string): { doc: GraphDoc; i
   const id = uniqueNodeId(next, `${nodeId}_copy`);
   const copy: GraphNode = { ...clone(source), edge_order: [] };
   copy.edge_order = [];
+  if (copy.position) {
+    copy.position = { x: copy.position.x + GRID * 3, y: copy.position.y + GRID * 3 };
+  }
   next.nodes[id] = copy;
   for (const edgeId of outgoing(next, nodeId)) {
     const edge = next.edges[edgeId];

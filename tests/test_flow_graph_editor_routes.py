@@ -7,6 +7,7 @@ message to name the field that caused it. These tests pin all three.
 from __future__ import annotations
 
 import copy
+import json
 from typing import Any
 
 import pytest
@@ -195,6 +196,22 @@ def test_a_saved_graph_is_what_the_editor_reads_back(client, routes):
     assert r.json()["graph"] == GRAPH
 
 
+def test_a_saved_graph_with_positions_round_trips_byte_identically(client, routes):
+    graph = copy.deepcopy(GRAPH)
+    graph["nodes"]["start_node"]["position"] = {"x": 0, "y": 56}
+    graph["nodes"]["greet"]["position"] = {"x": 0, "y": 264}
+
+    assert client.patch(
+        "/api/agents/me/flow", json={"flow_graph": graph}, headers=_auth()
+    ).status_code == 200
+    read = client.get(
+        "/api/agents/me/flow", params={"format": "graph"}, headers=_auth()
+    ).json()["graph"]
+
+    assert json.dumps(read, separators=(",", ":")) == json.dumps(graph, separators=(",", ":"))
+    assert validate_graph(read) == []
+
+
 def test_patch_rejects_both_bodies_at_once(client, routes):
     r = client.patch(
         "/api/agents/me/flow",
@@ -294,6 +311,19 @@ def test_error_paths_name_a_capture_row_and_an_edge_condition():
 
     assert mapped[0]["path"] == "nodes[1].capture[0].key"
     assert mapped[1]["path"] == "nodes[1].edges[0].forward_condition.expr"
+
+
+def test_error_paths_place_a_malformed_position_on_the_node():
+    broken = copy.deepcopy(GRAPH)
+    broken["nodes"]["greet"]["position"] = {"x": "left", "y": 0, "z": 1}
+
+    mapped = graph_error_paths(broken, validate_graph(broken))
+
+    assert [item["path"] for item in mapped] == [
+        "nodes[1].position",
+        "nodes[1].position.x",
+    ]
+    assert all("'greet'" in item["message"] for item in mapped)
 
 
 def test_error_paths_fall_back_to_the_document_for_unplaceable_messages():

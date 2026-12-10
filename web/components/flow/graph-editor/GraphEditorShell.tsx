@@ -18,6 +18,11 @@ import { Canvas } from './Canvas';
 import { ProblemsPill } from './ProblemsPill';
 import { TemplatePicker } from './TemplatePicker';
 import {
+  canRedo,
+  canUndo,
+  changedFieldPath,
+  commitDoc,
+  createHistory,
   deleteNode,
   duplicateNode,
   emptyGraph,
@@ -27,13 +32,22 @@ import {
   mapServerErrors,
   messagesAt,
   patchNode,
+  redoDoc,
+  replacePresent,
+  setNodePosition,
   toGraph,
+  undoDoc,
 } from './model';
 import type { EditorReason } from './model';
+import type { Point } from './canvas-layout';
 import { templateGraph, type TemplateId } from './templates';
 
 function firstEditable(doc: GraphDoc): string {
   return flowOrder(doc).find((id) => doc.nodes[id]?.type !== 'start') ?? 'start_node';
+}
+
+function clone(view: GraphView | null): GraphDoc {
+  return fromGraph(view?.graph ?? emptyGraph()).doc;
 }
 
 /**
@@ -41,13 +55,19 @@ function firstEditable(doc: GraphDoc): string {
  * is the server's answer: this component never decides that a document is
  * valid, it only lets the tenant attempt the save and puts the refusal next to
  * the field, on the node row, in the toolbar count and in the bottom pill.
+ *
+ * History is a small stack of documents. Text edits coalesce on the field path
+ * they changed, every structural action is one entry, and saving replaces the
+ * present without touching the stack (a save is not an edit).
  */
 export function GraphEditorShell({ initial }: { initial: GraphView }) {
   const { t } = useT();
   const g = t.graphEditor;
-  const [state, setState] = useState(() =>
-    fromGraph(initial.graph ?? emptyGraph(), initial.graph ? firstEditable(initial.graph) : ''),
+  const [history, setHistory] = useState(() => createHistory(clone(initial)));
+  const [selectedId, setSelectedId] = useState(() =>
+    initial.graph ? firstEditable(initial.graph) : '',
   );
+  const [tab, setTab] = useState('general');
   const [source, setSource] = useState(initial.source);
   const [decisions, setDecisions] = useState(initial.needs_human_decision ?? []);
   const [warnings, setWarnings] = useState(initial.warnings ?? []);
@@ -58,53 +78,68 @@ export function GraphEditorShell({ initial }: { initial: GraphView }) {
   const [lastSave, setLastSave] = useState<'idle' | 'failed' | 'clean'>('idle');
   const [saving, setSaving] = useState(false);
   const [migrating, setMigrating] = useState(false);
-  const mapped = useMemo(() => mapServerErrors(errorDoc ?? state.doc, errors), [errorDoc, state.doc, errors]);
+
+  const doc = history.present;
+  const order = useMemo(() => flowOrder(doc), [doc]);
+  const selected = selectedId && doc.nodes[selectedId] ? selectedId : '';
+  const mapped = useMemo(() => mapServerErrors(errorDoc ?? doc, errors), [errorDoc, doc, errors]);
   const problems = mapped.total;
 
-  const select = (id: string) => setState((current) => ({ ...current, selected: id }));
+  const select = (id: string) => {
+    setSelectedId(id);
+    setTab('general');
+  };
 
-  const changeDoc = (doc: GraphDoc) =>
-    setState((current) => ({
-      doc,
-      order: flowOrder(doc),
-      selected: current.selected && doc.nodes[current.selected] ? current.selected : '',
-    }));
+  const selectEdgeSource = (id: string) => {
+    setSelectedId(id);
+    setTab('edges');
+  };
+
+  const changeDoc = (next: GraphDoc) => setHistory((current) => commitDoc(current, next));
+
+  const moveNode = (id: string, position: Point) =>
+    setHistory((current) => commitDoc(current, setNodePosition(current.present, id, position)));
 
   const update = (mutate: (node: GraphNode) => void) => {
     // `patchNode` clones the document, so a field edit is one immutable change;
     // the functional update keeps two edits in one tick from overwriting.
-    setState((current) => {
-      if (!current.selected) return current;
-      const doc = patchNode(current.doc, current.selected, mutate);
-      return { doc, order: flowOrder(doc), selected: current.selected };
+    setHistory((current) => {
+      if (!selected) return current;
+      const next = patchNode(current.present, selected, mutate);
+      const key = changedFieldPath(current.present, next);
+      if (!key) return current;
+      return commitDoc(current, next, { key });
     });
   };
+
+  const undo = () => setHistory((current) => undoDoc(current));
+  const redo = () => setHistory((current) => redoDoc(current));
 
   const refuse = (reason: EditorReason) => toast.error(g.reasons[reason] ?? g.reasons.missing);
 
   const duplicate = (id: string) => {
-    const result = duplicateNode(state.doc, id);
+    const result = duplicateNode(doc, id);
     if (!result.id) return;
     changeDoc(result.doc);
     select(result.id);
   };
 
   const remove = (id: string) => {
-    const result = deleteNode(state.doc, id);
+    const result = deleteNode(doc, id);
     if (!result.ok) {
       refuse(result.reason);
       return;
     }
     changeDoc(result.doc);
-    if (state.selected === id) select('');
+    if (selected === id) select('');
   };
 
   const onSave = async () => {
     setSaving(true);
     try {
-      const sent = toGraph(state);
+      const sent = toGraph({ doc, order, selected });
       const saved = await saveFlowGraph(sent);
-      setState(fromGraph(saved, state.selected));
+      setHistory((current) => replacePresent(current, fromGraph(saved).doc));
       setErrors([]);
       setErrorDoc(null);
       setLastSave('clean');
@@ -112,7 +147,7 @@ export function GraphEditorShell({ initial }: { initial: GraphView }) {
     } catch (error) {
       const parsed = parseGraphErrors(error);
       setErrors(parsed);
-      setErrorDoc(toGraph(state));
+      setErrorDoc(toGraph({ doc, order, selected }));
       setLastSave('failed');
       toast.error(
         parsed.length ? g.validation.failedSave : graphErrorFallback(error, t.common.httpError.generic),
@@ -126,7 +161,10 @@ export function GraphEditorShell({ initial }: { initial: GraphView }) {
     setMigrating(true);
     try {
       const result = await migrateFlowGraph(true);
-      setState(fromGraph(result.graph, firstEditable(result.graph)));
+      const migrated = fromGraph(result.graph).doc;
+      setHistory((current) => commitDoc(current, migrated));
+      setSelectedId(firstEditable(result.graph));
+      setTab('general');
       setSource(result.source);
       setDecisions(result.needs_human_decision ?? []);
       setWarnings(result.warnings ?? []);
@@ -144,20 +182,29 @@ export function GraphEditorShell({ initial }: { initial: GraphView }) {
 
   const onTemplate = (id: TemplateId) => {
     const next = templateGraph(id);
-    setState(fromGraph(next, firstEditable(next)));
+    setHistory((current) => commitDoc(current, next));
+    setSelectedId(firstEditable(next));
+    setTab('general');
     setErrors([]);
     setErrorDoc(null);
     setLastSave('idle');
     toast.success(g.templates.picked);
   };
 
-  const messages = (path: string) => messagesAt(mapped, state.selected, path);
+  const messages = (path: string) => messagesAt(mapped, selected, path);
 
   return (
     <div
       className="flex min-h-0 flex-col bg-[hsl(var(--card))]"
       style={{ height: 'calc(100dvh - var(--vn-top-h))' }}
       data-testid="graph-editor"
+      onKeyDown={(event) => {
+        if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
+        if (event.key.toLowerCase() !== 'z') return;
+        event.preventDefault();
+        if (event.shiftKey) redo();
+        else undo();
+      }}
     >
       <div className="flex items-center gap-3 border-b border-[hsl(var(--border))] px-3 py-2">
         <Link
@@ -186,29 +233,37 @@ export function GraphEditorShell({ initial }: { initial: GraphView }) {
         />
       ) : null}
 
-      {isEmptyGraph(state.doc) ? <TemplatePicker onPick={onTemplate} /> : null}
+      {isEmptyGraph(doc) ? <TemplatePicker onPick={onTemplate} /> : null}
 
       <div className="grid min-h-0 flex-1 grid-cols-1 items-stretch xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="relative flex min-h-0 flex-col">
           <Canvas
-            doc={state.doc}
-            order={state.order}
-            selected={state.selected}
+            doc={doc}
+            order={order}
+            selected={selected}
             mapped={mapped}
+            canUndo={canUndo(history)}
+            canRedo={canRedo(history)}
             onSelect={select}
             onChangeDoc={changeDoc}
+            onMoveNode={moveNode}
+            onSelectEdgeSource={selectEdgeSource}
+            onUndo={undo}
+            onRedo={redo}
             onRefuse={refuse}
           />
           <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-start p-3">
-            <ProblemsPill mapped={mapped} order={state.order} onSelect={select} />
+            <ProblemsPill mapped={mapped} order={order} onSelect={select} />
           </div>
         </div>
         <Inspector
-          doc={state.doc}
-          nodeId={state.selected}
+          doc={doc}
+          nodeId={selected}
+          tab={tab}
           mapped={mapped}
           update={update}
           messages={messages}
+          onTabChange={setTab}
           onChangeDoc={changeDoc}
           onRefuse={refuse}
           onDuplicate={duplicate}

@@ -83,12 +83,16 @@ export type Timeout = {
   target: string;
 };
 
+/** Where the editor draws a node. Absent means "let the editor lay it out". */
+export type NodePosition = { x: number; y: number };
+
 /**
  * One node. Named fields cover the eight types; the index signature keeps
  * `x-` audit keys and anything a later run adds.
  */
 export type GraphNode = {
   type: NodeType;
+  position?: NodePosition;
   edge_order?: string[];
   message?: { mode: 'literal' | 'prompt'; text?: string };
   channel?: 'customer' | 'team';

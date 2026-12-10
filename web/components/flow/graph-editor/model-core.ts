@@ -10,6 +10,7 @@ import type {
 } from '@/lib/flow/graph-types';
 
 import { expressionText } from './model-expressions';
+import type { Point } from './canvas-layout';
 
 export type EditorState = { doc: GraphDoc; order: string[]; selected: string };
 
@@ -97,6 +98,13 @@ export function patchNode(
   return next;
 }
 
+/** Write the node's canvas position; the document, not the browser, keeps it. */
+export function setNodePosition(doc: GraphDoc, nodeId: string, position: Point): GraphDoc {
+  return patchNode(doc, nodeId, (node) => {
+    node.position = { x: position.x, y: position.y };
+  });
+}
+
 export function nodeSummary(node: GraphNode): string {
   switch (node.type) {
     case 'say':
@@ -157,4 +165,3 @@ export function defaultNode(type: AddableNodeType): GraphNode {
       return { type, outcome: 'success' };
   }
 }
-

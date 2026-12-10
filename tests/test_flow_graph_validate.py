@@ -68,6 +68,15 @@ def test_shared_graph_schema_is_version_2_and_matches_the_validator():
         for variant in doc["$defs"]["condition"]["oneOf"]
     }
     assert conditions == {"unconditional", "llm", "expression"}
+    # Every node type may carry the editor's optional position, defined once.
+    for variant in doc["$defs"]["node"]["oneOf"]:
+        definition = doc["$defs"][variant["$ref"].rsplit("/", 1)[-1]]
+        assert definition["properties"]["position"] == {"$ref": "#/$defs/position"}
+    position = doc["$defs"]["position"]
+    assert position["required"] == ["x", "y"]
+    assert position["additionalProperties"] is False
+    assert position["properties"]["x"]["type"] == "number"
+    assert position["properties"]["y"]["type"] == "number"
     # The legacy version-1 document stays untouched.
     legacy = json.loads(
         (ROOT / "shared" / "agent-flow.schema.json").read_text(encoding="utf-8")
@@ -77,6 +86,47 @@ def test_shared_graph_schema_is_version_2_and_matches_the_validator():
 
 def test_valid_flow_has_no_errors():
     assert errors_for(base_flow()) == []
+
+
+def test_position_is_accepted_and_absent_means_automatic_layout():
+    flow = base_flow()
+    assert errors_for(flow) == [], "existing documents without positions keep working"
+
+    flow["nodes"]["start_node"]["position"] = {"x": 0, "y": 0}
+    flow["nodes"]["greet"]["position"] = {"x": 240, "y": 208}
+    flow["nodes"]["end_node"]["position"] = {"x": 480, "y": 416}
+    assert errors_for(flow) == []
+
+
+def test_position_rejects_wrong_shapes_with_the_node_id():
+    cases = [
+        ("not-an-object", "position must be an object with x and y"),
+        ({"x": 12}, "position.y must be a finite number"),
+        ({"y": 12}, "position.x must be a finite number"),
+        ({"x": "12", "y": 0}, "position.x must be a finite number"),
+        ({"x": True, "y": 0}, "position.x must be a finite number"),
+        ({"x": 1, "y": 2, "z": 3}, "position has unknown key(s) 'z'"),
+        ({"x": float("nan"), "y": 0}, "position.x must be a finite number"),
+        ({"x": float("inf"), "y": 0}, "position.x must be a finite number"),
+    ]
+    for position, expected in cases:
+        flow = base_flow()
+        flow["nodes"]["greet"]["position"] = position
+        messages = errors_for(flow)
+        assert any(
+            "'greet'" in message and expected in message for message in messages
+        ), (position, messages)
+
+
+def test_position_round_trips_byte_identically():
+    flow = base_flow()
+    for index, node_id in enumerate(["start_node", "greet", "agent", "end_node"]):
+        flow["nodes"][node_id]["position"] = {"x": index * 240, "y": index * 208}
+    raw = json.dumps(flow, indent=2, ensure_ascii=False)
+
+    loaded = json.loads(raw)
+    assert validate_graph(loaded) == []
+    assert json.dumps(loaded, indent=2, ensure_ascii=False) == raw
 
 
 def test_version_must_be_2():
