@@ -22,18 +22,34 @@ checkpointer the turn is stateless, exactly as before.
 A turn taken here is a normal user turn, so it clears the timer marker
 ``variables["__timed_out__"]`` that a fired timer leaves behind; the timer
 resume path in :mod:`src.flow.graph.timers` sets it instead.
+
+Run 2c6 adds the two guards an inbound turn needs. The turn takes the
+conversation's cross-process lock (:mod:`src.flow.graph.locks`) around the
+checkpoint read and write, so two messages for one thread cannot interleave and
+corrupt it; when the lock does not free up within the bound, :class:`TurnBusy`
+carries a short, non-technical message the entry point sends instead of
+answering from a half-written state. A normal user turn also *answers* the
+timers the thread already had: their ids are captured before the run and the
+still-pending rows are dropped afterwards, so a ``prompt_agent`` timeout is
+cancelled when the customer replies first and a timeout that already fired is
+not re-armed by the same answer.
 """
 from __future__ import annotations
 
+import logging
 from typing import Any, Mapping
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.types import Command
 
+from . import locks
+from . import timers
 from .compile import BASE_PROMPT, NotifierCallable, TimerCallable, compile_graph
 from .flag import LANGGRAPH, flow_engine
-from .identity import require_identity, thread_config
+from .identity import require_identity, thread_config, thread_id
 from .timers import TIMED_OUT_VARIABLE, WAIT_KIND
+
+log = logging.getLogger(__name__)
 
 #: Config keys a migrated graph may live under. ``flow_graph`` is what
 #: ``scripts/migrate_flows_to_graph.py --apply`` writes for a tenant; ``graph``
@@ -122,12 +138,17 @@ def _run_turn(
     notifier: NotifierCallable | None = None,
     timer: TimerCallable | None = None,
     checkpointer: BaseCheckpointSaver | None = None,
+    guard_wait: float | None = None,
 ) -> tuple[dict[str, Any], int]:
     """Run one turn; the final state plus how many messages it already held.
 
     The count is what lets :func:`turn_reply` ignore a previous turn's assistant
     message: a checkpointed result carries the whole conversation, and only the
     messages after this index were produced by this turn.
+
+    ``guard_wait`` is the bounded wait for the conversation's turn lock; the
+    default is :data:`src.flow.graph.locks.DEFAULT_WAIT_SECONDS` (ten seconds).
+    A stateless turn has no checkpoint to protect, so it takes no lock.
     """
     tenant, conversation = require_identity(
         tenant_id=tenant_id, conversation_id=conversation_id
@@ -155,41 +176,60 @@ def _run_turn(
         return dict(graph.invoke(initial) or {}), 0
 
     config = thread_config(tenant, conversation)
-    snapshot = graph.get_state(config)
-    values = dict(snapshot.values or {})
-    if not values:
-        initial = {
-            "messages": [dict(turn) for turn in turns],
-            "node_id": "",
-            "variables": turn_variables,
-            **identity,
-        }
-        return dict(graph.invoke(initial, config, durability="sync") or {}), 0
+    wait = locks.DEFAULT_WAIT_SECONDS if guard_wait is None else float(guard_wait)
+    try:
+        with locks.turn_lock(thread_id(tenant, conversation), wait=wait):
+            # Captured before the run: re-entering a prompt node re-schedules
+            # the same row, and this turn is the answer to it.
+            answered = timers.answered_timer_ids(conversation, tenant_id=tenant)
+            try:
+                snapshot = graph.get_state(config)
+                values = dict(snapshot.values or {})
+                if not values:
+                    initial = {
+                        "messages": [dict(turn) for turn in turns],
+                        "node_id": "",
+                        "variables": turn_variables,
+                        **identity,
+                    }
+                    return dict(
+                        graph.invoke(initial, config, durability="sync") or {}
+                    ), 0
 
-    prior = len(values.get("messages") or [])
-    new_turns = _new_turns(turns, list(values.get("messages") or []))
-    if _pending_wait_node(snapshot):
-        # A user message ends the wait: resume the paused node instead of
-        # starting a new run, so the flow continues from where it paused.
-        text = _last_user_text(new_turns) or _last_user_text(turns)
-        result = graph.invoke(
-            Command(
-                resume={"text": text},
-                update={"messages": new_turns, **identity},
-            ),
-            config,
-            durability="sync",
+                prior = len(values.get("messages") or [])
+                new_turns = _new_turns(turns, list(values.get("messages") or []))
+                if _pending_wait_node(snapshot):
+                    # A user message ends the wait: resume the paused node
+                    # instead of starting a new run, so the flow continues from
+                    # where it paused.
+                    text = _last_user_text(new_turns) or _last_user_text(turns)
+                    result = graph.invoke(
+                        Command(
+                            resume={"text": text},
+                            update={"messages": new_turns, **identity},
+                        ),
+                        config,
+                        durability="sync",
+                    )
+                    return dict(result or {}), prior
+
+                resumed_variables = dict(values.get("variables") or {})
+                resumed_variables.pop(TIMED_OUT_VARIABLE, None)
+                result = graph.invoke(
+                    {"messages": new_turns, "variables": resumed_variables, **identity},
+                    config,
+                    durability="sync",
+                )
+                return dict(result or {}), prior
+            finally:
+                timers.cancel_ids(answered)
+    except locks.TurnBusy as busy:
+        log.warning(
+            "flow turn for a conversation was still busy after %.2fs; "
+            "the customer was asked to send the message again",
+            busy.waited,
         )
-        return dict(result or {}), prior
-
-    resumed_variables = dict(values.get("variables") or {})
-    resumed_variables.pop(TIMED_OUT_VARIABLE, None)
-    result = graph.invoke(
-        {"messages": new_turns, "variables": resumed_variables, **identity},
-        config,
-        durability="sync",
-    )
-    return dict(result or {}), prior
+        raise
 
 
 def run_graph_turn(
@@ -203,15 +243,19 @@ def run_graph_turn(
     notifier: NotifierCallable | None = None,
     timer: TimerCallable | None = None,
     checkpointer: BaseCheckpointSaver | None = None,
+    guard_wait: float | None = None,
 ) -> dict[str, Any]:
     """Run one turn; returns the final state plus a ``handoff`` request if any.
 
     ``tenant_id`` and ``conversation_id`` are required (``ValueError`` naming
-    the missing field). ``timer`` is only needed for a document that declares a
-    timer; a call site that injects none keeps the pre-2c5 fallback (the
-    compile error is the caller's to handle). Raises :class:`GraphError` when
-    the stored document is not valid, so the caller can log and fall back
-    instead of half-running a broken graph.
+    the missing field). ``timer`` is the durable scheduler the inbound paths
+    inject (:func:`src.flow.graph.timers.process_scheduler`), so a ``wait`` or
+    ``on_timeout`` node compiles and schedules; a call site that injects none
+    (the Uji agen rehearsal) keeps the pre-2c5 behaviour and must not run a
+    document that declares a timer. Raises :class:`GraphError` when the stored
+    document is not valid, so the caller can log and fall back instead of
+    half-running a broken graph, and :class:`src.flow.graph.locks.TurnBusy`
+    when the thread stayed busy past ``guard_wait``.
 
     ``variables`` seeds a thread that does not exist yet; a resumed thread
     keeps the values its checkpoint already holds (minus the timer marker).
@@ -226,6 +270,7 @@ def run_graph_turn(
         notifier=notifier,
         timer=timer,
         checkpointer=checkpointer,
+        guard_wait=guard_wait,
     )
     return result
 
@@ -237,8 +282,15 @@ def turn_reply(document: Mapping[str, Any], turns: list[dict[str, Any]],
                tools: Mapping[str, Any] | None = None,
                notifier: NotifierCallable | None = None,
                timer: TimerCallable | None = None,
-               checkpointer: BaseCheckpointSaver | None = None) -> dict[str, Any] | None:
-    """A small, JSON-shaped reply for an entry point: text, handoff or nothing."""
+               checkpointer: BaseCheckpointSaver | None = None,
+               guard_wait: float | None = None) -> dict[str, Any] | None:
+    """A small, JSON-shaped reply for an entry point: text, handoff or nothing.
+
+    ``{"kind": "wait"}`` means the flow paused in a ``wait`` node: the turn has
+    no reply of its own and the customer's message is left to the host model,
+    exactly like a turn with no graph answer. A wait is not a human handoff,
+    even though both surface as a LangGraph interrupt.
+    """
     result, prior = _run_turn(
         document,
         turns,
@@ -249,13 +301,13 @@ def turn_reply(document: Mapping[str, Any], turns: list[dict[str, Any]],
         notifier=notifier,
         timer=timer,
         checkpointer=checkpointer,
+        guard_wait=guard_wait,
     )
     interrupts = result.get("__interrupt__") or ()
-    if interrupts:
-        # A production call site injects no timer, so ``compile_graph`` rejects
-        # a document that declares one before it can pause at a ``wait``; the
-        # only interrupt a live turn reaches is the handoff request.
-        value = getattr(interrupts[0], "value", None)
+    for interrupt in interrupts:
+        value = getattr(interrupt, "value", None)
+        if isinstance(value, Mapping) and value.get("kind") == WAIT_KIND:
+            return {"kind": "wait", "node_id": str(value.get("node_id") or "")}
         request = dict(value) if isinstance(value, Mapping) else {"reason": str(value)}
         return {"kind": "handoff", "handoff": request}
     # Only this turn's messages count: a checkpointed result repeats the whole

@@ -32,7 +32,9 @@ def _flow_step(
         from src.flow.chat import ChatTurn, decide
         from src.flow.graph.flag import LANGGRAPH, flow_engine
         from src.flow.graph.checkpoints import checkpointer
+        from src.flow.graph.locks import TurnBusy
         from src.flow.graph.session import stored_graph, turn_reply
+        from src.flow.graph.timers import process_scheduler
         from src.flow.schema import flow_from_tenant
 
         # One selector for every conversation entry point. A tenant whose flow
@@ -47,17 +49,36 @@ def _flow_step(
                     "using the legacy runtime until the flow is migrated"
                 )
             else:
-                reply = turn_reply(
-                    graph,
-                    turns,
-                    tenant_id=profile.tenant_id,
-                    conversation_id=conversation_id,
-                    # The conversation's thread: a second message resumes the
-                    # checkpoint instead of starting a fresh one.
-                    checkpointer=checkpointer(),
-                )
+                try:
+                    reply = turn_reply(
+                        graph,
+                        turns,
+                        tenant_id=profile.tenant_id,
+                        conversation_id=conversation_id,
+                        # The conversation's thread: a second message resumes
+                        # the checkpoint instead of starting a fresh one.
+                        checkpointer=checkpointer(),
+                        # The real durable scheduler, the same callable the
+                        # timer tick binds: a wait or on_timeout node compiles
+                        # and its timer survives this request.
+                        timer=process_scheduler(),
+                    )
+                except TurnBusy as busy:
+                    # The thread is still owned by another turn. Tell the
+                    # customer instead of writing a second copy of the
+                    # checkpoint; the warning was logged by the session.
+                    return ChatTurn(
+                        action="reply",
+                        need={"id": "graph", "name": "busy"},
+                        request=str(busy),
+                        graph_reply=str(busy),
+                    )
                 if reply is None:
                     return None  # let the orchestrator's model answer
+                if reply.get("kind") == "wait":
+                    # The flow paused on purpose: no reply of its own, and no
+                    # human handoff either.
+                    return None
                 if reply.get("kind") == "handoff":
                     request = reply.get("handoff") or {}
                     reason = str(request.get("reason") or "handoff")
