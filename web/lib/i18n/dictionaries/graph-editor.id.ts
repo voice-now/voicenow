@@ -39,7 +39,23 @@ export type GraphEditorDict = {
     remove: string;
   };
   palette: { label: string; menu: string };
-  canvas: { label: string; zoomIn: string; zoomOut: string; fit: string };
+  canvas: {
+    label: string;
+    zoomIn: string;
+    zoomOut: string;
+    fit: string;
+    undo: string;
+    redo: string;
+    edgeLabels: {
+      always: string;
+      ifSentence: string;
+      ifExpression: string;
+      and: string;
+      or: string;
+      not: string;
+      ops: Record<ComparisonOp, string>;
+    };
+  };
   inspector: {
     label: string;
     separator: string;
@@ -260,6 +276,17 @@ export const graphEditorId: GraphEditorDict = {
     zoomIn: 'Perbesar',
     zoomOut: 'Perkecil',
     fit: 'Muatkan seluruh graf',
+    undo: 'Batalkan',
+    redo: 'Ulangi',
+    edgeLabels: {
+      always: 'Selalu',
+      ifSentence: 'Jika {text}',
+      ifExpression: 'jika {text}',
+      and: 'dan',
+      or: 'atau',
+      not: 'bukan',
+      ops: { eq: '=', neq: '≠', gte: '≥', lte: '≤', has: 'mengandung' },
+    },
   },
   inspector: {
     label: 'Inspektur node',

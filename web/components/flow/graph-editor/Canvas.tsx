@@ -1,12 +1,13 @@
 'use client';
 
-import { Minus, Plus, Scan } from 'lucide-react';
+import { Minus, Plus, Redo2, Scan, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { AddableNodeType, GraphDoc } from '@/lib/flow/graph-types';
 import { useT } from '@/lib/i18n/use-t';
 
-import { clamp, layoutGraph } from './canvas-layout';
+import { clamp, layoutGraph, type Point } from './canvas-layout';
+import { CanvasEdgeLabels } from './CanvasEdgeLabels';
 import { CanvasEdges } from './CanvasEdges';
 import { CanvasNodeCard } from './CanvasNodeCard';
 import type { ChangeDoc, Refuse } from './editor-props';
@@ -15,6 +16,7 @@ import type { MappedErrors } from './model';
 
 const MIN_ZOOM = 0.35;
 const MAX_ZOOM = 1.8;
+const LABEL_MIN_ZOOM = 0.5;
 
 /**
  * The canvas: a dotted surface that pans and zooms, with one card per node and
@@ -26,16 +28,28 @@ export function Canvas({
   order,
   selected,
   mapped,
+  canUndo,
+  canRedo,
   onSelect,
   onChangeDoc,
+  onMoveNode,
+  onSelectEdgeSource,
+  onUndo,
+  onRedo,
   onRefuse,
 }: {
   doc: GraphDoc;
   order: string[];
   selected: string;
   mapped: MappedErrors | null;
+  canUndo: boolean;
+  canRedo: boolean;
   onSelect: (id: string) => void;
   onChangeDoc: ChangeDoc;
+  onMoveNode: (id: string, position: Point) => void;
+  onSelectEdgeSource: (id: string) => void;
+  onUndo: () => void;
+  onRedo: () => void;
   onRefuse: Refuse;
 }) {
   const { t } = useT();
@@ -44,6 +58,7 @@ export function Canvas({
   const [view, setView] = useState({ x: 0, y: 0, k: 1 });
   const surface = useRef<HTMLDivElement>(null);
   const panning = useRef<{ startX: number; startY: number; originX: number; originY: number } | null>(null);
+  const initialWidth = useRef(layout.width);
 
   const fit = useCallback(() => {
     const element = surface.current;
@@ -57,12 +72,13 @@ export function Canvas({
   useEffect(() => {
     // Open at 100% with the chain centred and its top visible: shrinking a long
     // chain to fit makes every card unreadable, which is the one thing a graph
-    // editor cannot afford.
+    // editor cannot afford. This runs on mount only, so dragging a card (which
+    // grows the layout) never resets the tenant's pan and zoom.
     const element = surface.current;
     if (!element) return;
     const box = element.getBoundingClientRect();
-    setView({ k: 1, x: Math.max(24, (box.width - layout.width) / 2), y: 24 });
-  }, [layout.width]);
+    setView({ k: 1, x: Math.max(24, (box.width - initialWidth.current) / 2), y: 24 });
+  }, []);
 
   // Wheel zooms around the cursor; the listener is native so it can cancel the
   // page scroll, which React's passive listener cannot do.
@@ -102,6 +118,9 @@ export function Canvas({
     onSelect(result.id);
   };
 
+  const toolButton =
+    'grid h-7 w-7 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-[hsl(var(--accent))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] disabled:pointer-events-none disabled:opacity-35';
+
   return (
     <div
       ref={surface}
@@ -137,6 +156,13 @@ export function Canvas({
         }}
       >
         <CanvasEdges doc={doc} positions={layout.positions} />
+        <CanvasEdgeLabels
+          doc={doc}
+          positions={layout.positions}
+          scale={view.k}
+          show={view.k >= LABEL_MIN_ZOOM}
+          onSelectSource={onSelectEdgeSource}
+        />
         {order.map((id) => {
           const node = doc.nodes[id];
           const position = layout.positions[id];
@@ -148,10 +174,13 @@ export function Canvas({
               node={node}
               summary={nodeSummary(node)}
               position={position}
+              scale={view.k}
+              bounds={layout.bounds}
               selected={id === selected}
               reasons={nodeProblemReasons(mapped, id)}
               onSelect={onSelect}
               onAdd={(type) => add(id, type)}
+              onMove={onMoveNode}
             />
           );
         })}
@@ -160,25 +189,45 @@ export function Canvas({
       <div className="absolute left-3 top-3 flex items-center gap-1 rounded-full border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-1 shadow-sm">
         <button
           type="button"
-          onClick={() => zoom(0.9)}
-          aria-label={g.zoomOut}
-          className="grid h-7 w-7 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-[hsl(var(--accent))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
+          onClick={onUndo}
+          disabled={!canUndo}
+          aria-label={g.undo}
+          title={g.undo}
+          data-testid="graph-undo"
+          className={toolButton}
         >
-          <Minus className="h-3.5 w-3.5" aria-hidden />
+          <Undo2 className="h-3.5 w-3.5" aria-hidden />
         </button>
         <button
           type="button"
-          onClick={fit}
-          aria-label={g.fit}
-          className="grid h-7 w-7 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-[hsl(var(--accent))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
+          onClick={onRedo}
+          disabled={!canRedo}
+          aria-label={g.redo}
+          title={g.redo}
+          data-testid="graph-redo"
+          className={toolButton}
         >
+          <Redo2 className="h-3.5 w-3.5" aria-hidden />
+        </button>
+        <span aria-hidden className="mx-0.5 h-4 w-px bg-[hsl(var(--border))]" />
+        <button
+          type="button"
+          onClick={() => zoom(0.9)}
+          aria-label={g.zoomOut}
+          title={g.zoomOut}
+          className={toolButton}
+        >
+          <Minus className="h-3.5 w-3.5" aria-hidden />
+        </button>
+        <button type="button" onClick={fit} aria-label={g.fit} title={g.fit} className={toolButton}>
           <Scan className="h-3.5 w-3.5" aria-hidden />
         </button>
         <button
           type="button"
           onClick={() => zoom(1.1)}
           aria-label={g.zoomIn}
-          className="grid h-7 w-7 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-[hsl(var(--accent))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
+          title={g.zoomIn}
+          className={toolButton}
         >
           <Plus className="h-3.5 w-3.5" aria-hidden />
         </button>

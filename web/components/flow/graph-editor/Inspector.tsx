@@ -26,9 +26,11 @@ const TAB_CLASS =
 export function Inspector({
   doc,
   nodeId,
+  tab,
   mapped,
   update,
   messages,
+  onTabChange,
   onChangeDoc,
   onRefuse,
   onDuplicate,
@@ -36,9 +38,11 @@ export function Inspector({
 }: {
   doc: GraphDoc;
   nodeId: string;
+  tab: string;
   mapped: MappedErrors | null;
   update: NodeUpdate;
   messages: FieldMessages;
+  onTabChange: (tab: string) => void;
   onChangeDoc: ChangeDoc;
   onRefuse: Refuse;
   onDuplicate: (id: string) => void;
@@ -96,7 +100,12 @@ export function Inspector({
           </>
         }
       />
-      <Tabs key={nodeId} defaultValue="general" className="flex min-h-0 flex-1 flex-col">
+      <Tabs
+        key={nodeId}
+        value={tab}
+        onValueChange={onTabChange}
+        className="flex min-h-0 flex-1 flex-col"
+      >
         <TabsList
           aria-label={g.tabs.label}
           className="h-auto w-full shrink-0 justify-start gap-5 rounded-none border-b border-[hsl(var(--border))] bg-transparent px-4 pb-0 pt-1"

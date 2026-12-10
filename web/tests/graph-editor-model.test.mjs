@@ -76,6 +76,16 @@ test('round-trip keeps audit keys and unknown fields a later run adds', () => {
   assert.deepEqual(model.toGraph(state), doc);
 });
 
+test('a document with positions round-trips byte for byte', () => {
+  const doc = clone(TEMPLATES.receptionist);
+  doc.nodes.start_node.position = { x: 0, y: 56 };
+  doc.nodes.greet.position = { x: 0, y: 264 };
+  doc.nodes.ask.position = { x: 0, y: 472 };
+  const round = model.toGraph(model.fromGraph(doc));
+  assert.deepEqual(round, doc);
+  assert.equal(JSON.stringify(round), JSON.stringify(doc), 'key order survives');
+});
+
 test('editing one node does not touch the rest of the document', () => {
   const doc = clone(TEMPLATES.blank);
   const next = model.patchNode(doc, 'greet', (node) => {
@@ -440,4 +450,228 @@ test('starter templates are independent copies', () => {
   const first = templateGraph('sales');
   first.nodes.greet.message.text = 'changed';
   assert.notEqual(TEMPLATES.sales.nodes.greet.message.text, 'changed');
+});
+
+// -------------------------------------------------------------- history ---
+
+test('history undoes and redoes documents, and a new edit clears redo', () => {
+  const original = clone(TEMPLATES.blank);
+  const first = model.patchNode(original, 'greet', (node) => {
+    node.message.text = 'Satu';
+  });
+  const second = model.patchNode(first, 'greet', (node) => {
+    node.message.text = 'Dua';
+  });
+
+  let history = model.createHistory(original);
+  assert.equal(model.canUndo(history), false);
+  history = model.commitDoc(history, first, { at: 1000 });
+  history = model.commitDoc(history, second, { at: 2000 });
+  assert.equal(history.past.length, 2);
+  assert.equal(model.canRedo(history), false);
+
+  history = model.undoDoc(history);
+  assert.equal(history.present.nodes.greet.message.text, 'Satu');
+  assert.equal(model.canRedo(history), true);
+  history = model.undoDoc(history);
+  assert.equal(
+    history.present.nodes.greet.message.text,
+    'Halo! Ada yang bisa saya bantu?',
+    'undo reaches the document the editor opened with',
+  );
+  history = model.redoDoc(history);
+  assert.equal(history.present.nodes.greet.message.text, 'Satu');
+
+  const afterUndo = model.patchNode(history.present, 'greet', (node) => {
+    node.message.text = 'Baru';
+  });
+  history = model.commitDoc(history, afterUndo, { at: 3000 });
+  assert.equal(model.canRedo(history), false, 'a new edit clears the redo branch');
+  assert.equal(history.present.nodes.greet.message.text, 'Baru');
+});
+
+test('consecutive edits to the same field within 600 ms are one entry', () => {
+  const original = clone(TEMPLATES.blank);
+  const key = 'nodes.greet.message.text';
+  let history = model.createHistory(original);
+
+  history = model.commitDoc(
+    history,
+    model.patchNode(original, 'greet', (node) => {
+      node.message.text = 'H';
+    }),
+    { key, at: 1000 },
+  );
+  assert.equal(history.past.length, 1);
+  history = model.commitDoc(
+    history,
+    model.patchNode(history.present, 'greet', (node) => {
+      node.message.text = 'Ha';
+    }),
+    { key, at: 1500 },
+  );
+  assert.equal(history.past.length, 1, 'letters inside the window are one undo step');
+  history = model.commitDoc(
+    history,
+    model.patchNode(history.present, 'greet', (node) => {
+      node.message.text = 'Hai';
+    }),
+    { key, at: 1700 },
+  );
+  assert.equal(history.past.length, 1);
+  assert.equal(
+    model.undoDoc(history).present.nodes.greet.message.text,
+    'Halo! Ada yang bisa saya bantu?',
+  );
+
+  history = model.commitDoc(
+    history,
+    model.patchNode(history.present, 'greet', (node) => {
+      node.message.text = 'Hai!';
+    }),
+    { key, at: 2400 },
+  );
+  assert.equal(history.past.length, 2, 'a gap longer than 600 ms starts a new entry');
+
+  history = model.commitDoc(
+    history,
+    model.patchNode(history.present, 'greet', (node) => {
+      node.channel = 'team';
+    }),
+    { key: 'nodes.greet.channel', at: 2450 },
+  );
+  assert.equal(history.past.length, 3, 'a different field is never coalesced');
+});
+
+test('the changed field path is the coalescing key for text edits', () => {
+  const original = clone(TEMPLATES.blank);
+  const next = model.patchNode(original, 'greet', (node) => {
+    node.message.text = 'Halo';
+  });
+  assert.equal(model.changedFieldPath(original, next), 'nodes.greet.message.text');
+  assert.equal(model.changedFieldPath(original, original), null);
+  const twoFields = model.patchNode(original, 'greet', (node) => {
+    node.message.text = 'Halo';
+    node.channel = 'team';
+  });
+  assert.equal(model.changedFieldPath(original, twoFields), 'nodes.greet');
+});
+
+test('history keeps at most 50 documents and a save is not an edit', () => {
+  let doc = clone(TEMPLATES.blank);
+  let history = model.createHistory(doc);
+  for (let index = 0; index < 60; index += 1) {
+    doc = model.patchNode(doc, 'greet', (node) => {
+      node.message.text = `m${index}`;
+    });
+    history = model.commitDoc(history, doc, { at: 1000 + index });
+  }
+  assert.equal(history.past.length, model.HISTORY_LIMIT);
+
+  const saved = clone(history.present);
+  saved.nodes.greet.message.text = 'what the server stored';
+  const replaced = model.replacePresent(history, saved);
+  assert.equal(replaced.past.length, history.past.length, 'saving neither adds nor clears history');
+  assert.equal(replaced.present.nodes.greet.message.text, 'what the server stored');
+});
+
+// ------------------------------------------------------------- position ---
+
+test('a dropped card snaps to 8 px, follows the zoom and stays in bounds', () => {
+  const bounds = { width: 1200, height: 800 };
+  assert.deepEqual(model.dropPosition({ x: 40, y: 40 }, { x: 37, y: 19 }, 1, bounds), {
+    x: 80,
+    y: 56,
+  });
+  // 40 screen pixels at 50% zoom are 80 graph pixels.
+  assert.deepEqual(model.dropPosition({ x: 0, y: 0 }, { x: 40, y: 40 }, 0.5, bounds), {
+    x: 80,
+    y: 80,
+  });
+  // Dragged past the edge, the full card stays inside the world.
+  assert.deepEqual(model.dropPosition({ x: 0, y: 0 }, { x: 5000, y: 5000 }, 1, bounds), {
+    x: 960,
+    y: 696,
+  });
+  // Arrow keys move one grid step, three with Shift.
+  assert.deepEqual(model.nudgePosition({ x: 16, y: 16 }, -8, 0, bounds), { x: 8, y: 16 });
+  assert.deepEqual(model.nudgePosition({ x: 16, y: 16 }, 0, 24, bounds), { x: 16, y: 40 });
+});
+
+test('a drop writes the position into the document and layout honours it', () => {
+  const moved = model.setNodePosition(TEMPLATES.blank, 'greet', { x: 80, y: 56 });
+  assert.deepEqual(moved.nodes.greet.position, { x: 80, y: 56 });
+  assert.equal(TEMPLATES.blank.nodes.greet.position, undefined, 'the input is not mutated');
+
+  const layout = model.layoutGraph(moved);
+  assert.deepEqual(layout.positions.greet, { x: 80, y: 56 });
+  assert.ok(layout.width >= 80 + model.NODE_W);
+  assert.ok(layout.bounds.width >= model.MIN_WORLD_W);
+  // A node without a stored position still gets the deterministic row layout.
+  assert.deepEqual(layout.positions.greet, { x: 80, y: 56 });
+  assert.equal(layout.positions.start_node.y, 56);
+});
+
+test('inserting a node drops it under its anchor with a stored position', () => {
+  const result = model.insertNode(TEMPLATES.blank, 'say', 'greet');
+  const position = result.doc.nodes[result.id].position;
+  assert.ok(position, 'the new node is placed, not left to reflow');
+  assert.equal(position.x % model.GRID, 0);
+  assert.equal(position.y % model.GRID, 0);
+  assert.ok(position.y > 0);
+});
+
+// ---------------------------------------------------------- edge labels ---
+
+const labelWords = {
+  always: 'Always',
+  ifSentence: 'If {text}',
+  ifExpression: 'if {text}',
+  and: 'and',
+  or: 'or',
+  not: 'not',
+  ops: { eq: '=', neq: '!=', gte: '>=', lte: '<=', has: 'contains' },
+};
+
+test('every edge draws a short label for its condition type', () => {
+  assert.equal(model.edgeLabelText({ type: 'unconditional' }, labelWords), 'Always');
+  assert.equal(
+    model.edgeLabelText({ type: 'llm', sentence: 'The customer wants a table.' }, labelWords),
+    'If The customer wants a table',
+  );
+  assert.equal(
+    model.edgeLabelText(
+      { type: 'expression', expr: { eq: [{ $var: 'city' }, 'Bandung'] } },
+      labelWords,
+    ),
+    'if city = "Bandung"',
+  );
+  assert.equal(
+    model.edgeLabelText(
+      {
+        type: 'expression',
+        expr: {
+          all_of: [
+            { eq: [{ $var: 'city' }, 'Bandung'] },
+            { gte: [{ $var: 'party_size' }, 5] },
+          ],
+        },
+      },
+      labelWords,
+    ),
+    'if city = "Bandung" and party_size >= 5',
+  );
+  assert.equal(
+    model.edgeLabelText(
+      { type: 'expression', expr: { has: [{ $var: 'status' }, 'baru'] } },
+      labelWords,
+    ),
+    'if status contains "baru"',
+  );
+  // The default branch is never invented: an unconditional edge says Always.
+  assert.ok(
+    !model
+      .edgeLabelText({ type: 'expression', expr: { eq: [{ $var: 'x' }, 1] } }, labelWords)
+      .includes('otherwise'),
+  );
 });

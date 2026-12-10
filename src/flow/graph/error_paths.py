@@ -25,6 +25,10 @@ _EDGE_PREFIX = re.compile(r"^edge ('(?:[^']*)'|\"(?:[^\"]*)\"): (.*)$")
 #: more specific bodies come first.
 _NODE_FIELDS: tuple[tuple[str, str], ...] = (
     (r"unknown node type", "type"),
+    (r"position\.x", "position.x"),
+    (r"position\.y", "position.y"),
+    (r"position has unknown key", "position"),
+    (r"position must be an object", "position"),
     (r"capture is not supported", "capture"),
     (r"on_timeout is not supported", "on_timeout"),
     (r"wait requires on_timeout", "on_timeout"),

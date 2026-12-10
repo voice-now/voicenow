@@ -19,12 +19,17 @@ the duration is a positive integer with a known unit and that the target is a
 node, and it lets a timeout target satisfy reachability the same way an edge
 does.
 
+Run 4a adds the editor's optional ``position: {x, y}`` to every node. It is
+layout metadata only: absent means "lay it out", present means two finite
+numbers and no other keys, and it never affects execution.
+
 Pure functions only: no I/O, no model calls, no LangGraph import. The compiler
 calls :func:`validate_graph` before it builds anything, so an invalid graph can
 never reach the adapter.
 """
 from __future__ import annotations
 
+import math
 from typing import Any, Mapping
 
 from .expr import ExpressionError, validate_expression
@@ -91,6 +96,9 @@ TIMEOUT_UNITS: tuple[str, ...] = ("second", "minute", "hour", "day")
 #: Node types that may declare ``on_timeout``.
 TIMEOUT_NODE_TYPES: tuple[str, ...] = ("wait", "say", "prompt_agent")
 
+#: The only keys a ``position`` may carry: the editor's world coordinates.
+POSITION_KEYS: tuple[str, ...] = ("x", "y")
+
 
 class GraphError(ValueError):
     """The graph document is invalid; ``errors`` holds every message."""
@@ -151,6 +159,8 @@ def _check_nodes(
                 f"run 2b implements {', '.join(NODE_TYPES)}"
             )
             continue
+        if "position" in node:
+            errors.extend(_check_position(node_id, node.get("position")))
         if "capture" in node and node_type not in CAPTURE_NODE_TYPES:
             errors.append(
                 f"node {node_id!r}: capture is not supported on node type "
@@ -182,6 +192,38 @@ def _check_nodes(
         elif node_type == "handoff":
             errors.extend(_check_handoff(node_id, node))
     return errors, start_ids, end_ids
+
+
+def _check_position(node_id: str, position: Any) -> list[str]:
+    """``position`` is optional, but when present it is exactly two finite numbers.
+
+    The editor writes integers after snapping to its grid; the validator accepts
+    any finite number because the document belongs to the tenant, and rounding
+    is the editor's job. A boolean is not a number here even though Python's
+    ``bool`` is an ``int``.
+    """
+    if not isinstance(position, dict):
+        return [f"node {node_id!r}: position must be an object with x and y"]
+    errors: list[str] = []
+    unknown = sorted(set(position) - set(POSITION_KEYS))
+    if unknown:
+        errors.append(
+            f"node {node_id!r}: position has unknown key(s) "
+            f"{', '.join(repr(key) for key in unknown)}; only x and y are allowed"
+        )
+    for key in POSITION_KEYS:
+        value = position.get(key)
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            errors.append(
+                f"node {node_id!r}: position.{key} must be a finite number, "
+                f"got {value!r}"
+            )
+        elif isinstance(value, float) and not math.isfinite(value):
+            errors.append(
+                f"node {node_id!r}: position.{key} must be a finite number, "
+                f"got {value!r}"
+            )
+    return errors
 
 
 def _check_timeout(

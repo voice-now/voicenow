@@ -54,6 +54,17 @@ export const graphEditorEn: GraphEditorDict = {
     zoomIn: 'Zoom in',
     zoomOut: 'Zoom out',
     fit: 'Fit the graph',
+    undo: 'Undo',
+    redo: 'Redo',
+    edgeLabels: {
+      always: 'Always',
+      ifSentence: 'If {text}',
+      ifExpression: 'if {text}',
+      and: 'and',
+      or: 'or',
+      not: 'not',
+      ops: { eq: '=', neq: '≠', gte: '≥', lte: '≤', has: 'contains' },
+    },
   },
   palette: {
     label: 'Add a node after {id}',
