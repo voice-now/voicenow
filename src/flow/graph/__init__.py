@@ -10,6 +10,9 @@ One responsibility per module:
   handoff   the human handoff resume contract around ``interrupt()``
   timers    the durable timer table, its atomic claim, the resume and one tick
   binding   the conversation -> stored flow document lookup the tick resolves
+  identity  the required (tenant, conversation) pair and the one thread_id
+  checkpoints  the process-wide checkpoint store the entry points share
+  close     finalize a paused handoff when the Human Inbox closes a thread
   expr      the closed, deterministic expression evaluator
   tools     the injected tool registry and its timeout wrapper
 
@@ -36,6 +39,7 @@ from .handoff import (
     pending_handoff,
     resume_handoff,
 )
+from .identity import require_identity, thread_config, thread_id
 from .timers import (
     MAX_ATTEMPTS,
     STORE_ENV_VAR,
@@ -114,9 +118,12 @@ __all__ = [
     "langgraph_enabled",
     "normalize_resume",
     "pending_handoff",
+    "require_identity",
     "resume_handoff",
     "run_tick",
     "scheduler",
+    "thread_config",
+    "thread_id",
     "validate_graph",
     "validate_expression",
 ]

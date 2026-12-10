@@ -274,9 +274,15 @@ def test_flow(request: Request, body: FlowTest) -> dict[str, Any]:
     payload["engine"] = engine
     if graph_doc is not None:
         try:
+            # Uji agen is a draft rehearsal, not a live conversation: the
+            # tenant comes from the verified session and the conversation id is
+            # that tenant's draft thread. No checkpointer is passed, so the
+            # rehearsal writes no checkpoint and cannot resume a real thread.
             payload["graph"] = turn_reply(
                 graph_doc,
                 [{"role": "user", "content": utterance} for utterance in utterances],
+                tenant_id=tenant_id,
+                conversation_id=f"flow-draft:{tenant_id}",
             )
         except Exception as exc:  # a broken stored graph must not break Uji agen
             payload["graph"] = {"error": type(exc).__name__}

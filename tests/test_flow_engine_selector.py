@@ -104,12 +104,17 @@ def test_turn_reply_returns_the_graph_text_or_a_handoff_request():
     reply = turn_reply(
         simple_graph(),
         [{"role": "user", "content": "Halo"}],
+        tenant_id="tenant-1",
+        conversation_id="conv-1",
         variables={"nama": "Budi"},
     )
     assert reply == {"kind": "reply", "text": "Halo Budi"}
 
     stopped = turn_reply(
-        handoff_graph(), [{"role": "user", "content": "Saya mau bicara dengan orang"}]
+        handoff_graph(),
+        [{"role": "user", "content": "Saya mau bicara dengan orang"}],
+        tenant_id="tenant-1",
+        conversation_id="conv-1",
     )
     assert stopped["kind"] == "handoff"
     assert stopped["handoff"]["reason"] == "caller asks for a human"

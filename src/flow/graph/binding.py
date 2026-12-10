@@ -66,7 +66,7 @@ def conversation_record(
         tenant_filter = f" AND i.tenant_id = {_literal(tenant_id)}::uuid"
     sql = (
         "SELECT coalesce(to_jsonb(q)::text,'null') FROM ("
-        " SELECT i.tenant_id, i.channel, t.agent_config"
+        " SELECT i.tenant_id, i.conversation_id, i.channel, t.agent_config"
         f" FROM public.{CONVERSATION_TABLE} i"
         " JOIN public.tenants t ON t.id = i.tenant_id"
         f" WHERE i.conversation_id = {_literal(conversation_id)}"
