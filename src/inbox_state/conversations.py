@@ -84,10 +84,12 @@ def set_mode(c: sqlite3.Connection, tenant: str, conversation: str, mode: str,
         result = _set_mode_locked(c, tenant, conversation, mode, expected_generation)
     if mode == 'human':
         # A human owns the thread now: the AI conversation is over, so its
-        # pending timers must never fire into the takeover.
+        # pending timers must never fire into the takeover. The tenant is part
+        # of the timer key, so a same-id conversation in another business is
+        # not touched (run 2c4).
         from src.flow.graph.timers import cancel_conversation
 
-        cancel_conversation(conversation)
+        cancel_conversation(conversation, tenant_id=tenant)
     return result
 
 

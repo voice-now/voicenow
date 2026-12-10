@@ -20,13 +20,18 @@ to use it: :func:`scheduler` (the callable ``compile_graph`` injects),
 :func:`fire` (the resume), :func:`run_tick` (one pass over due timers) and
 :func:`cancel_conversation` (the one end-of-conversation seam, run 2c3).
 
-Scheduling is idempotent per ``(conversation_id, node_id, reason)``: asking
-again for the same key moves the due time and resets the attempt budget instead
-of adding a second row. ``claim`` is a single ``UPDATE ... WHERE fired_at IS
-NULL`` so two ticks cannot fire the same timer twice; a resume that raises
-clears the claim again, which makes the row due with *the same* due time until
-``attempts`` reaches :data:`MAX_ATTEMPTS`. An exhausted row keeps
-``fired_at IS NULL`` and is reported by :func:`stuck` instead of disappearing.
+Scheduling is idempotent per ``(tenant_id, conversation_id, node_id, reason)``:
+asking again for the same key moves the due time and resets the attempt budget
+instead of adding a second row. The tenant is part of the key (run 2c4): two
+businesses may legitimately use the same customer-facing conversation id, so a
+timer scheduled for one of them must never move, fire or cancel the other's.
+An empty ``tenant_id`` is the legacy, unscoped scope written before the column
+existed; :func:`migrate_tenant_scope` backfills it from the conversation
+record. ``claim`` is a single ``UPDATE ... WHERE fired_at IS NULL`` so two
+ticks cannot fire the same timer twice; a resume that raises clears the claim
+again, which makes the row due with *the same* due time until ``attempts``
+reaches :data:`MAX_ATTEMPTS`. An exhausted row keeps ``fired_at IS NULL`` and
+is reported by :func:`stuck` instead of disappearing.
 """
 from __future__ import annotations
 
@@ -71,10 +76,30 @@ STORE_ENV_VAR = "FLOW_TIMERS_PATH"
 #: Store used when nothing is configured (the tick defaults to its checkpoints).
 DEFAULT_STORE_PATH = "data/flow_timers.sqlite"
 
-#: The whole schema for the timer table.
-DDL = f"""
-CREATE TABLE IF NOT EXISTS {_TABLE} (
+#: The tenant column added by the run-2c4 migration.
+TENANT_COLUMN = "tenant_id"
+
+#: The key every schedule, fire and cancel is scoped to.
+UNIQUE_KEY = "(tenant_id, conversation_id, node_id, reason)"
+
+#: The pre-2c4 key, kept so the migration can recognise a legacy table.
+LEGACY_UNIQUE_KEY = "(conversation_id, node_id, reason)"
+
+_COLUMNS = (
+    "id, tenant_id, conversation_id, node_id, due_at, reason, payload, fired_at, attempts"
+)
+
+#: Column list used when the legacy table is rebuilt for the tenant-scoped key.
+_ROW_COLUMNS = (
+    "id, tenant_id, conversation_id, node_id, due_at, reason, payload, fired_at, attempts"
+)
+
+
+def _create_table_sql(table: str = _TABLE) -> str:
+    return f"""
+CREATE TABLE IF NOT EXISTS {table} (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tenant_id TEXT NOT NULL DEFAULT '',
     conversation_id TEXT NOT NULL,
     node_id TEXT NOT NULL,
     due_at TEXT NOT NULL,
@@ -82,13 +107,25 @@ CREATE TABLE IF NOT EXISTS {_TABLE} (
     payload TEXT NOT NULL DEFAULT '{{}}',
     fired_at TEXT,
     attempts INTEGER NOT NULL DEFAULT 0,
-    UNIQUE (conversation_id, node_id, reason)
-);
-CREATE INDEX IF NOT EXISTS {_TABLE}_due
-    ON {_TABLE} (fired_at, attempts, due_at);
-"""
+    UNIQUE (tenant_id, conversation_id, node_id, reason)
+);"""
 
-_COLUMNS = "id, conversation_id, node_id, due_at, reason, payload, fired_at, attempts"
+
+def _index_statements(table: str = _TABLE) -> tuple[str, ...]:
+    return (
+        f"CREATE INDEX IF NOT EXISTS {table}_due"
+        f" ON {table} (fired_at, attempts, due_at)",
+        f"CREATE INDEX IF NOT EXISTS {table}_conversation"
+        f" ON {table} (tenant_id, conversation_id)",
+    )
+
+
+def _create_index_sql(table: str = _TABLE) -> str:
+    return ";".join(_index_statements(table)) + ";"
+
+
+#: The whole schema for the timer table.
+DDL = _create_table_sql() + "\n" + _create_index_sql()
 
 
 class TimerError(RuntimeError):
@@ -107,9 +144,77 @@ def connect(path: str | Path) -> sqlite3.Connection:
 
 
 def setup(conn: sqlite3.Connection) -> None:
-    """Create the table and its index when they are missing."""
-    conn.executescript(DDL)
+    """Create the table when it is missing and bring a legacy one up to date.
+
+    A store written before run 2c4 has no ``tenant_id`` column and its unique
+    key is the conversation-only one. The column is added with a single
+    ``ALTER TABLE``; the unique key cannot be altered in SQLite, so a legacy
+    table is rebuilt and every row is copied across unchanged. Backfilling the
+    tenant values needs the conversation record, so that is a separate,
+    reported step (:func:`migrate_tenant_scope`); here the column stays at its
+    empty legacy default.
+    """
+    # Create the table before its indexes: a legacy table has no tenant column
+    # yet, and the tenant-scoped index cannot be created without it.
+    conn.executescript(_create_table_sql())
     conn.commit()
+    _ensure_tenant_column(conn)
+    _ensure_tenant_key(conn)
+    for statement in _index_statements():
+        conn.execute(statement)
+    conn.commit()
+
+
+def _table_sql(conn: sqlite3.Connection) -> str:
+    row = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE type='table' AND name=?", (_TABLE,)
+    ).fetchone()
+    return " ".join(str(row[0] or "").split()) if row else ""
+
+
+def _ensure_tenant_column(conn: sqlite3.Connection) -> None:
+    """Add the tenant column to a pre-2c4 store with exactly one ALTER."""
+    columns = {str(row[1]) for row in conn.execute(f"PRAGMA table_info({_TABLE})")}
+    if TENANT_COLUMN in columns:
+        return
+    conn.execute(
+        f"ALTER TABLE {_TABLE} ADD COLUMN {TENANT_COLUMN} TEXT NOT NULL DEFAULT ''"
+    )
+    conn.commit()
+
+
+def _ensure_tenant_key(conn: sqlite3.Connection) -> None:
+    """Rebuild a legacy table whose unique key is conversation-only.
+
+    SQLite has no ``ALTER ... DROP CONSTRAINT``: keeping the old unique key
+    would make two tenants with the same conversation id collide, so the rows
+    are copied into a table with the tenant-scoped key and the old table is
+    replaced. Ids, payloads, due times and fired/attempt state are preserved.
+    """
+    sql = _table_sql(conn)
+    if not sql or f"UNIQUE {UNIQUE_KEY}" in sql:
+        return
+    if f"UNIQUE {LEGACY_UNIQUE_KEY}" not in sql:
+        # An unknown layout: leave it alone rather than guessing at its columns.
+        return
+    replacement = f"{_TABLE}_tenant_key"
+    conn.commit()
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        conn.execute(f"DROP TABLE IF EXISTS {replacement}")
+        conn.execute(_create_table_sql(replacement))
+        conn.execute(
+            f"INSERT INTO {replacement} ({_ROW_COLUMNS})"
+            f" SELECT {_ROW_COLUMNS} FROM {_TABLE}"
+        )
+        conn.execute(f"DROP TABLE {_TABLE}")
+        conn.execute(f"ALTER TABLE {replacement} RENAME TO {_TABLE}")
+        for statement in _index_statements():
+            conn.execute(statement)
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
 
 
 def _as_utc(value: datetime) -> datetime:
@@ -131,13 +236,14 @@ def _parse(text: Any) -> datetime | None:
 def _row(row: Any) -> dict[str, Any]:
     return {
         "id": int(row[0]),
-        "conversation_id": str(row[1]),
-        "node_id": str(row[2]),
-        "due_at": _parse(row[3]),
-        "reason": str(row[4]),
-        "payload": json.loads(row[5] or "{}"),
-        "fired_at": _parse(row[6]),
-        "attempts": int(row[7]),
+        "tenant_id": str(row[1]),
+        "conversation_id": str(row[2]),
+        "node_id": str(row[3]),
+        "due_at": _parse(row[4]),
+        "reason": str(row[5]),
+        "payload": json.loads(row[6] or "{}"),
+        "fired_at": _parse(row[7]),
+        "attempts": int(row[8]),
     }
 
 
@@ -167,13 +273,17 @@ def schedule(
     reason: str,
     due_at: datetime,
     payload: Mapping[str, Any] | None = None,
+    tenant_id: str = "",
 ) -> dict[str, Any]:
     """Create the timer for a key, or move it if the key already has one.
 
-    The key is ``(conversation_id, node_id, reason)``. A second schedule is an
-    update: new due time and payload, a cleared claim and a fresh attempt
-    budget, so a node that asks the same question on a later turn gets a live
-    timer again without a duplicate row.
+    The key is ``(tenant_id, conversation_id, node_id, reason)``. A second
+    schedule for the same key is an update: new due time and payload, a cleared
+    claim and a fresh attempt budget, so a node that asks the same question on
+    a later turn gets a live timer again without a duplicate row. Another
+    tenant with the same ``conversation_id`` is a different key, so its timer
+    is untouched. ``tenant_id`` defaults to the empty legacy scope for callers
+    that predate run 2c4.
     """
     for name, value in (
         ("conversation_id", conversation_id),
@@ -182,21 +292,31 @@ def schedule(
     ):
         if not isinstance(value, str) or not value:
             raise ValueError(f"schedule: {name} must be a non-empty string")
+    if not isinstance(tenant_id, str):
+        raise ValueError("schedule: tenant_id must be a string")
     conn.execute(
-        f"INSERT INTO {_TABLE} (conversation_id, node_id, reason, due_at, payload)"
-        " VALUES (?, ?, ?, ?, ?)"
-        " ON CONFLICT (conversation_id, node_id, reason) DO UPDATE SET"
+        f"INSERT INTO {_TABLE}"
+        " (tenant_id, conversation_id, node_id, reason, due_at, payload)"
+        " VALUES (?, ?, ?, ?, ?, ?)"
+        f" ON CONFLICT {UNIQUE_KEY} DO UPDATE SET"
         " due_at = excluded.due_at,"
         " payload = excluded.payload,"
         " fired_at = NULL,"
         " attempts = 0",
-        (conversation_id, node_id, reason, _iso(due_at), json.dumps(dict(payload or {}), sort_keys=True)),
+        (
+            tenant_id,
+            conversation_id,
+            node_id,
+            reason,
+            _iso(due_at),
+            json.dumps(dict(payload or {}), sort_keys=True),
+        ),
     )
     conn.commit()
     row = conn.execute(
         f"SELECT {_COLUMNS} FROM {_TABLE}"
-        " WHERE conversation_id = ? AND node_id = ? AND reason = ?",
-        (conversation_id, node_id, reason),
+        " WHERE tenant_id = ? AND conversation_id = ? AND node_id = ? AND reason = ?",
+        (tenant_id, conversation_id, node_id, reason),
     ).fetchone()
     return _row(row)
 
@@ -255,12 +375,31 @@ def fail(conn: sqlite3.Connection, timer_id: int) -> bool:
     return cursor.rowcount == 1
 
 
-def cancel(conn: sqlite3.Connection, conversation_id: str) -> int:
-    """Drop every timer of a conversation that has not fired yet."""
-    cursor = conn.execute(
-        f"DELETE FROM {_TABLE} WHERE conversation_id = ? AND fired_at IS NULL",
-        (conversation_id,),
-    )
+def cancel(
+    conn: sqlite3.Connection,
+    conversation_id: str,
+    *,
+    tenant_id: str | None = None,
+) -> int:
+    """Drop the unfired timers of a conversation.
+
+    With a ``tenant_id`` only that tenant's timers go, so a closed conversation
+    in one business never cancels another business's timer that happens to use
+    the same conversation id. ``None`` keeps the legacy behaviour of every
+    tenant (the loose seam used by graph callers that have no tenant in state),
+    and ``""`` is the legacy unscoped scope.
+    """
+    if tenant_id is None:
+        cursor = conn.execute(
+            f"DELETE FROM {_TABLE} WHERE conversation_id = ? AND fired_at IS NULL",
+            (conversation_id,),
+        )
+    else:
+        cursor = conn.execute(
+            f"DELETE FROM {_TABLE}"
+            " WHERE tenant_id = ? AND conversation_id = ? AND fired_at IS NULL",
+            (str(tenant_id), conversation_id),
+        )
     conn.commit()
     return int(cursor.rowcount)
 
@@ -271,8 +410,24 @@ def store_path(path: str | Path | None = None) -> Path:
     return Path(raw) if raw else Path(DEFAULT_STORE_PATH)
 
 
+def thread_id(tenant_id: str, conversation_id: str) -> str:
+    """The checkpoint thread of one tenant's conversation.
+
+    A checkpoint store is shared, and two businesses may use the same
+    customer-facing conversation id, so the tenant is part of the thread key
+    exactly as it is part of the timer key. The empty legacy scope keeps the
+    bare conversation id, so checkpoints written before run 2c4 still resume.
+    """
+    conversation = str(conversation_id)
+    tenant = str(tenant_id or "")
+    return f"{tenant}:{conversation}" if tenant else conversation
+
+
 def cancel_conversation(
-    conversation_id: str, path: str | Path | None = None
+    conversation_id: str,
+    path: str | Path | None = None,
+    *,
+    tenant_id: str | None = None,
 ) -> int:
     """Drop the pending timers of a conversation that just ended.
 
@@ -282,8 +437,15 @@ def cancel_conversation(
     it has no pending timer, or when the process has no timer store yet; and a
     store that cannot be read must never break the turn that closed the
     conversation.
+
+    ``tenant_id`` scopes a real production close (run 2c4): the official
+    ``set_state`` seam passes the tenant the row belongs to, so a same-id
+    conversation in another business keeps its timers. Callers that only know
+    the conversation id keep the legacy all-tenant cancel.
     """
     if not isinstance(conversation_id, str) or not conversation_id:
+        return 0
+    if tenant_id is not None and not isinstance(tenant_id, str):
         return 0
     target = store_path(path)
     if not target.is_file():
@@ -293,7 +455,7 @@ def cancel_conversation(
     except (sqlite3.Error, OSError):
         return 0
     try:
-        return cancel(conn, conversation_id)
+        return cancel(conn, conversation_id, tenant_id=tenant_id)
     except sqlite3.Error:
         return 0
     finally:
@@ -323,14 +485,17 @@ def scheduler(
 ) -> Callable[[dict[str, Any]], dict[str, Any]]:
     """The callable ``compile_graph(timer=...)`` expects.
 
-    It receives ``{"conversation_id", "node_id", "reason", "after", "payload"}``
+    It receives
+    ``{"tenant_id", "conversation_id", "node_id", "reason", "after", "payload"}``
     from a node and stores the row with a due time derived from the injected
-    clock, so tests never touch the wall clock.
+    clock, so tests never touch the wall clock. A node compiled before run 2c4
+    sends no tenant, which keeps the row in the empty legacy scope.
     """
 
     def schedule_from_node(request: Mapping[str, Any]) -> dict[str, Any]:
         return schedule(
             conn,
+            tenant_id=str(request.get("tenant_id") or ""),
             conversation_id=str(request.get("conversation_id") or ""),
             node_id=str(request.get("node_id") or ""),
             reason=str(request.get("reason") or ""),
@@ -414,8 +579,9 @@ def run_tick(
 
     ``graph`` is one graph for every conversation (the ``--flow`` debug
     override). When ``graph_for`` is given instead, the tick asks it for the
-    graph of each timer's conversation and leaves the timer unclaimed when no
-    flow can be resolved, so a store hiccup retries instead of dropping work.
+    graph of each timer's ``(tenant_id, conversation_id)`` and leaves the timer
+    unclaimed when no flow can be resolved, so a store hiccup retries instead
+    of dropping work.
     """
     if graph is None and graph_for is None:
         raise ValueError("run_tick: pass a graph or a graph_for resolver")
@@ -425,7 +591,9 @@ def run_tick(
         active = graph
         if graph_for is not None:
             try:
-                active = graph_for(str(row["conversation_id"]))
+                active = graph_for(
+                    str(row["tenant_id"]), str(row["conversation_id"])
+                )
             except Exception as exc:  # noqa: BLE001 - one bad flow must not stop the tick
                 active = None
                 if log is not None:
@@ -446,7 +614,13 @@ def run_tick(
         if claimed is None:
             skipped += 1
             continue
-        config = {"configurable": {"thread_id": claimed["conversation_id"]}}
+        config = {
+            "configurable": {
+                "thread_id": thread_id(
+                    claimed["tenant_id"], claimed["conversation_id"]
+                )
+            }
+        }
         try:
             fire(active, config, claimed)
         except TimerStale:
@@ -482,15 +656,102 @@ def run_tick(
     }
 
 
+def migrate_tenant_scope(
+    conn: sqlite3.Connection,
+    resolve_tenant: Callable[[str], str | None],
+    *,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Backfill ``tenant_id`` on a store written before run 2c4.
+
+    :func:`setup` has already added the column with a single ``ALTER TABLE``
+    (and rebuilt the legacy unique key). This function finishes the migration
+    by asking ``resolve_tenant(conversation_id)`` for the owning tenant and
+    writing it onto every still-unscoped row of that conversation.
+
+    A conversation whose tenant cannot be resolved is **reported, never
+    guessed**: the row keeps its empty legacy scope and appears under
+    ``unresolved`` with the number of timers affected and the reason (the
+    resolver returned ``None`` or raised). Re-running the migration is safe:
+    rows that are already scoped are not touched, so a second run reports
+    ``migrated: 0``.
+
+    Returns a JSON-shaped report; nothing here is logged, so the caller decides
+    where identifiers are allowed to appear.
+    """
+    if not callable(resolve_tenant):
+        raise TypeError("migrate_tenant_scope: resolve_tenant must be callable")
+    setup(conn)
+    already_scoped = int(
+        conn.execute(
+            f"SELECT count(*) FROM {_TABLE} WHERE {TENANT_COLUMN} <> ''"
+        ).fetchone()[0]
+    )
+    pending = conn.execute(
+        f"SELECT conversation_id, count(*) FROM {_TABLE}"
+        f" WHERE {TENANT_COLUMN} = ''"
+        " GROUP BY conversation_id ORDER BY conversation_id"
+    ).fetchall()
+    migrated = 0
+    unresolved: list[dict[str, Any]] = []
+    for conversation_id, count in pending:
+        conversation = str(conversation_id)
+        try:
+            tenant = resolve_tenant(conversation)
+        except Exception as exc:  # noqa: BLE001 - one bad row must not stop the backfill
+            unresolved.append(
+                {
+                    "conversation_id": conversation,
+                    "timers": int(count),
+                    "reason": f"{type(exc).__name__}: {exc}"[:300],
+                }
+            )
+            continue
+        if not isinstance(tenant, str) or not tenant:
+            unresolved.append(
+                {
+                    "conversation_id": conversation,
+                    "timers": int(count),
+                    "reason": "no tenant in the conversation record",
+                }
+            )
+            continue
+        if not dry_run:
+            conn.execute(
+                f"UPDATE {_TABLE} SET {TENANT_COLUMN} = ?"
+                f" WHERE conversation_id = ? AND {TENANT_COLUMN} = ''",
+                (tenant, conversation),
+            )
+        migrated += int(count)
+    if not dry_run:
+        conn.commit()
+    remaining = int(
+        conn.execute(
+            f"SELECT count(*) FROM {_TABLE} WHERE {TENANT_COLUMN} = ''"
+        ).fetchone()[0]
+    )
+    return {
+        "table": _TABLE,
+        "dry_run": bool(dry_run),
+        "already_scoped": already_scoped,
+        "migrated": migrated,
+        "unresolved": unresolved,
+        "remaining_unscoped": remaining,
+    }
+
+
 __all__ = [
     "DEFAULT_STORE_PATH",
     "DDL",
+    "LEGACY_UNIQUE_KEY",
     "MAX_ATTEMPTS",
     "STORE_ENV_VAR",
+    "TENANT_COLUMN",
     "TIMEOUT_KIND",
     "TIMED_OUT_VARIABLE",
     "TimerError",
     "TimerStale",
+    "UNIQUE_KEY",
     "WAIT_KIND",
     "cancel",
     "cancel_conversation",
@@ -502,6 +763,7 @@ __all__ = [
     "fail",
     "fire",
     "mark_fired",
+    "migrate_tenant_scope",
     "remove",
     "run_tick",
     "schedule",
@@ -509,4 +771,5 @@ __all__ = [
     "setup",
     "store_path",
     "stuck",
+    "thread_id",
 ]

@@ -147,6 +147,16 @@ def set_state(
     )
     if not isinstance(row, dict):
         raise InboxError("thread not found, stale generation, or the customer opted out")
+    if lifecycle.is_terminal_state(next_state):
+        # Production close path (run 2c4): the AI is no longer driving this
+        # conversation, so a durable wait/timeout timer must not resume it
+        # later and talk over a human. The caller knows the tenant, so the
+        # cancel is tenant-scoped: another business reusing the same
+        # conversation id keeps its own timer. The helper is a no-op when
+        # nothing is pending and never raises into the state change.
+        from src.flow.graph.timers import cancel_conversation
+
+        cancel_conversation(conversation, tenant_id=tid)
     try:
         _pkg.record_outbound(
             tid,

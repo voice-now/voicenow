@@ -4,10 +4,12 @@
 One pass (:func:`src.flow.graph.timers.run_tick`) does all the work:
 
 1. read the timers that are due and not exhausted,
-2. resolve the flow document of each timer's conversation from its stored
-   conversation record (``inbox_threads`` -> the tenant's published
-   ``agent_config.flow_graph``, see :mod:`src.flow.graph.binding`); ``--flow``
-   is a debug override that forces one document for every conversation,
+2. resolve the flow document of each timer's ``(tenant_id, conversation_id)``
+   from its stored conversation record (``inbox_threads`` -> that tenant's
+   published ``agent_config.flow_graph``, see :mod:`src.flow.graph.binding`);
+   a legacy row without a tenant falls back to the conversation-id lookup and
+   ``--flow`` is a debug override that forces one document for every
+   conversation,
 3. claim each timer with a single ``UPDATE ... WHERE fired_at IS NULL`` so two
    ticks can never fire the same timer,
 4. resume the conversation through the same path the handoff resume uses - the
@@ -142,9 +144,15 @@ def main(argv: list[str] | None = None) -> int:
     compile_document = _compiler(saver, timer_conn)
     cache: dict[str, Any] = {}
 
-    def graph_for(conversation_id: str) -> Any | None:
-        """The graph of one stored conversation, or ``None`` when unknown."""
-        flow = binding.flow_for_conversation(conversation_id)
+    def graph_for(tenant_id: str, conversation_id: str) -> Any | None:
+        """The graph of one stored conversation, or ``None`` when unknown.
+
+        The tenant comes from the timer row, so two businesses that reuse the
+        same conversation id each resume their own stored flow.
+        """
+        flow = binding.flow_for_conversation(
+            conversation_id, tenant_id=tenant_id or None
+        )
         if not isinstance(flow, dict):
             return None
         key = json.dumps(flow, sort_keys=True, ensure_ascii=False)

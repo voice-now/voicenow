@@ -132,7 +132,11 @@ def resume_handoff(
             or (config.get("configurable") or {}).get("thread_id")
             or ""
         )
-        cancel_conversation(conversation_id)
+        tenant_id = str(values.get("tenant_id") or "")
+        if tenant_id:
+            cancel_conversation(conversation_id, tenant_id=tenant_id)
+        else:
+            cancel_conversation(conversation_id)
     return dict(result or {})
 
 
