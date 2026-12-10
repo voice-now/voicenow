@@ -476,6 +476,7 @@ export default function AlurAgenPage() {
         >
           SOP
         </button>
+        <Link href="/agents/alur/graf" className="inline-flex min-h-9 items-center gap-1.5 rounded-[10px] border border-[hsl(var(--border))] px-2.5 text-xs text-muted-foreground hover:bg-[hsl(var(--secondary))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2">{t.graphEditor.tab}</Link>
       </div>
       {view === 'langkah' ? (
         <div className="min-h-0 flex-1 overflow-y-auto pr-0.5" data-testid="alur-langkah-view">
@@ -686,7 +687,6 @@ export default function AlurAgenPage() {
             </p>
 
             <AgentFlowDiagram steps={diagramSteps} active={activeStep} branch={branch} onSelect={setActiveStep} />
-
             <div className="rounded-xl border border-[hsl(var(--border))] p-4" data-testid="alur-outcome">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold">Sample outcome</h3>

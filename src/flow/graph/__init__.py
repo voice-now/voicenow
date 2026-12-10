@@ -33,6 +33,7 @@ from .compile import (
     TimerCallable,
     compile_graph,
 )
+from .error_paths import graph_error_paths
 from .expr import ExpressionError, evaluate, validate_expression
 from .flag import ENV_VAR, ENGINES, LANGGRAPH, LEGACY, flow_engine, langgraph_enabled
 from .handoff import (
@@ -130,6 +131,7 @@ __all__ = [
     "evaluate",
     "fire",
     "flow_engine",
+    "graph_error_paths",
     "langgraph_enabled",
     "normalize_resume",
     "pending_handoff",

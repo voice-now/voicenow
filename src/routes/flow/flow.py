@@ -6,19 +6,24 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import datetime, timezone
 from typing import Any
 from uuid import uuid4
 
 import httpx
 from fastapi import HTTPException, Request
+from fastapi.responses import JSONResponse
 
 from src.flow import render as flow_render
 from src.flow import schema as flow_schema
 from src.flow import trace as flow_trace
+from src.flow.graph.error_paths import graph_error_paths
+from src.flow.graph.migrate import MigrationError, MigrationResult, migrate_document
+from src.flow.graph.validate import validate_graph
 from src.inbox_text import number_digits
 
 from src.unified_server_flow_routes import (  # shared namespace: bound before this part
-    ApplyTemplateRequest, FlowPatch, FlowPreview, FlowTest, OnboardingTemplateRequest,
+    ApplyTemplateRequest, FlowMigrate, FlowPatch, FlowPreview, FlowTest, OnboardingTemplateRequest,
     _automations, _draft_flow, _flow_checks, _headers, _patch_tenant, _published_flow, _rest,
     _tenant_context, _tenant_row, _tid, router,
 )
@@ -28,11 +33,15 @@ from src.unified_server_flow_routes import (  # shared namespace: bound before t
 
 
 @router.get("/agents/me/flow")
-def get_flow(request: Request) -> dict[str, Any]:
+def get_flow(request: Request, format: str | None = None) -> dict[str, Any]:
     tenant_id = _tid(request)
     row = _tenant_row(tenant_id)
     if row is None:
         raise HTTPException(status_code=503, detail="tenant could not be read — reload the page")
+    if format not in (None, "", "graph"):
+        raise HTTPException(status_code=422, detail="format must be 'graph' when given")
+    if format == "graph":
+        return _graph_view(row)
     ctx = _tenant_context(row)
     draft, draft_migrated = _draft_flow(row)
     published, published_migrated = _published_flow(row)
@@ -66,11 +75,17 @@ def get_flow(request: Request) -> dict[str, Any]:
 
 
 @router.patch("/agents/me/flow")
-def patch_flow(request: Request, body: FlowPatch) -> dict[str, Any]:
+def patch_flow(request: Request, body: FlowPatch) -> Any:
     tenant_id = _tid(request)
     row = _tenant_row(tenant_id)
     if row is None:
         raise HTTPException(status_code=503, detail="tenant could not be read — reload the page")
+    if body.flow_graph is not None:
+        if body.flow is not None:
+            raise HTTPException(status_code=422, detail="send flow or flow_graph, not both")
+        return _save_flow_graph(tenant_id, row, body.flow_graph)
+    if body.flow is None:
+        raise HTTPException(status_code=422, detail="send flow or flow_graph")
     flow, coerce_errors = flow_schema.coerce_flow(body.flow)
     errors = coerce_errors + flow_schema.validate_flow(flow)
     if errors:
@@ -87,6 +102,132 @@ def patch_flow(request: Request, body: FlowPatch) -> dict[str, Any]:
         "dirty": flow != published,
         "checks": _flow_checks(flow, ctx, _automations(tenant_id)),
     }
+
+
+# ----------------------------------------------------------------- graf v2 ---
+#
+# The graph form editor saves the version-2 document where the engine reads it
+# (``agent_config.flow_graph``), validates with the same server validator the
+# compiler calls, and previews a step-list tenant's migration before writing.
+# The step-list body above is untouched: the engine still serves it while a
+# tenant has no graph, so an old client cannot break a migrated tenant.
+
+
+_GRAPH_KEYS = ("flow_graph", "graph")
+
+
+def _config(row: dict[str, Any], key: str) -> dict[str, Any]:
+    value = row.get(key)
+    return value if isinstance(value, dict) else {}
+
+
+def _stored_graph(row: dict[str, Any]) -> dict[str, Any] | None:
+    """The version-2 document the engine would read, published first."""
+    for config_key in ("agent_config", "agent_config_draft"):
+        config = _config(row, config_key)
+        for graph_key in _GRAPH_KEYS:
+            candidate = config.get(graph_key)
+            if isinstance(candidate, dict) and candidate.get("version") == 2:
+                return candidate
+    return None
+
+
+def _convert_flow(flow: dict[str, Any]) -> tuple[MigrationResult | None, list[str]]:
+    """Run the migration module in memory; ``None`` means the source cannot convert."""
+    try:
+        return migrate_document(flow, "agent"), []
+    except MigrationError as exc:
+        return None, list(exc.errors)
+
+
+def _migration_preview(flow: dict[str, Any]) -> dict[str, Any]:
+    result, warnings = _convert_flow(flow)
+    if result is None:
+        return {"source": "steps", "graph": None, "warnings": warnings,
+                "needs_human_decision": []}
+    return {
+        "source": "steps",
+        "graph": result.document,
+        "warnings": warnings + validate_graph(result.document),
+        "needs_human_decision": result.decisions,
+    }
+
+
+def _edit_flow(row: dict[str, Any]) -> dict[str, Any]:
+    """The flow the editor works on: the draft when it stores one.
+
+    ``flow_from_tenant`` synthesizes a blank flow when the config has no
+    ``flow`` key. A tenant whose draft only carries a greeting still has its
+    real (published) flow, and previewing the migration of that blank stand-in
+    would describe a different conversation than the engine runs.
+    """
+    draft = _config(row, "agent_config_draft")
+    if isinstance(draft.get("flow"), dict):
+        return _draft_flow(row)[0]
+    return _published_flow(row)[0]
+
+
+def _graph_view(row: dict[str, Any]) -> dict[str, Any]:
+    """``?format=graph``: the stored graph, or a dry-run of the old flow."""
+    graph = _stored_graph(row)
+    if graph is not None:
+        return {"source": "graph", "graph": graph, "warnings": [],
+                "needs_human_decision": []}
+    return _migration_preview(_edit_flow(row))
+
+
+def _save_flow_graph(tenant_id: str, row: dict[str, Any], graph: dict[str, Any]) -> Any:
+    """Validate, then store the graph in the column the engine reads."""
+    errors = graph_error_paths(graph, validate_graph(graph))
+    if errors:
+        return JSONResponse(status_code=400, content={"errors": errors})
+    config = _config(row, "agent_config")
+    if not _patch_tenant(tenant_id, {"agent_config": {**config, "flow_graph": graph}}):
+        raise HTTPException(status_code=502, detail="could not save the graph")
+    return graph
+
+
+@router.post("/agents/me/flow/migrate")
+def migrate_flow(request: Request, body: FlowMigrate) -> Any:
+    """Dry-run (default) or apply the step-list -> graph conversion.
+
+    Apply never overwrites an existing version-2 document: a second click, or a
+    race with another tab, returns the document that is already stored. The
+    replaced configuration is kept under ``flow_graph_backup`` with the instant
+    of the migration, so a tenant can see exactly what changed.
+    """
+    tenant_id = _tid(request)
+    row = _tenant_row(tenant_id)
+    if row is None:
+        raise HTTPException(status_code=503, detail="tenant could not be read — reload the page")
+    existing = _stored_graph(row)
+    if existing is not None:
+        return {"applied": False, "source": "graph", "graph": existing,
+                "warnings": [], "needs_human_decision": []}
+    result, warnings = _convert_flow(_edit_flow(row))
+    if result is None:
+        raise HTTPException(status_code=422, detail={
+            "errors": [{"path": "flow", "message": message} for message in warnings],
+        })
+    warnings = warnings + validate_graph(result.document)
+    if not body.apply:
+        return {"applied": False, "source": "steps", "graph": result.document,
+                "warnings": warnings, "needs_human_decision": result.decisions}
+    if warnings:
+        return JSONResponse(status_code=422, content={
+            "errors": graph_error_paths(result.document, warnings),
+        })
+    config = _config(row, "agent_config")
+    backup = {
+        "at": datetime.now(timezone.utc).isoformat(),
+        "flow": config.get("flow"),
+        "flow_graph": config.get("flow_graph"),
+    }
+    saved = {**config, "flow_graph": result.document, "flow_graph_backup": backup}
+    if not _patch_tenant(tenant_id, {"agent_config": saved}):
+        raise HTTPException(status_code=502, detail="could not save the migrated graph")
+    return {"applied": True, "source": "graph", "graph": result.document,
+            "warnings": [], "needs_human_decision": result.decisions}
 
 
 def _install_agent_template(params: dict[str, Any]) -> dict[str, Any] | None:
