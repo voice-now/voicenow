@@ -45,6 +45,9 @@
           "$ref": "#/$defs/sayNode"
         },
         {
+          "$ref": "#/$defs/waitNode"
+        },
+        {
           "$ref": "#/$defs/promptAgentNode"
         },
         {
@@ -125,10 +128,77 @@
         "wait_for_user_response": {
           "type": "boolean",
           "description": "True when the message is a question the customer must answer before the graph continues."
+        },
+        "on_timeout": {
+          "$ref": "#/$defs/onTimeout"
         }
       },
       "patternProperties": {
         "^x-": {}
+      }
+    },
+    "waitNode": {
+      "type": "object",
+      "required": [
+        "type",
+        "on_timeout"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "wait"
+        },
+        "edge_order": {
+          "$ref": "#/$defs/edgeOrder"
+        },
+        "on_timeout": {
+          "$ref": "#/$defs/onTimeout"
+        }
+      },
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "onTimeout": {
+      "type": "object",
+      "required": [
+        "after",
+        "target"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "after": {
+          "$ref": "#/$defs/relativeDuration",
+          "description": "Relative duration only; there is no cron parser."
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Existing node id the engine jumps to when the timer expires."
+        }
+      }
+    },
+    "relativeDuration": {
+      "type": "object",
+      "required": [
+        "amount",
+        "unit"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "unit": {
+          "type": "string",
+          "enum": [
+            "second",
+            "minute",
+            "hour",
+            "day"
+          ]
+        }
       }
     },
     "promptAgentNode": {
@@ -155,6 +225,9 @@
           "items": {
             "$ref": "#/$defs/captureField"
           }
+        },
+        "on_timeout": {
+          "$ref": "#/$defs/onTimeout"
         }
       },
       "patternProperties": {

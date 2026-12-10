@@ -13,6 +13,15 @@ the latest user message and writes only the values it actually read into
 may also address ``channel: "team"``, which calls the injected notifier and
 adds no assistant message.
 
+Run 2c2 adds timers. A ``wait`` node schedules its resume through the injected
+timer callable and then pauses with ``interrupt``; the resume input
+``{"timed_out": true}`` sets ``variables["__timed_out__"]`` and its conditional
+edge jumps to ``on_timeout.target``. A ``say``/``prompt_agent`` with
+``on_timeout`` schedules the same timer without pausing, and the timer fires
+with ``Command(goto=...)`` into a marker node that sets the flag and routes to
+the target (see :mod:`src.flow.graph.timers`). A graph that declares a timer
+cannot be compiled without the timer callable.
+
 State shape: ``{messages, node_id, variables, stop_reason?, warnings?}`` plus
 the handoff keys (``handoff``, ``handoffs``, ``handoff_decision``, ``outcome``)
 and ``wait_for_user_response`` and ``conversation_id``.
@@ -48,6 +57,7 @@ from langgraph.types import interrupt
 from src.flow.runtime import extract_values
 
 from .expr import ExpressionError, evaluate
+from .timers import TIMED_OUT_VARIABLE, TIMEOUT_KIND, WAIT_KIND
 from .tools import ToolRegistryError, ToolSpec, call_tool, normalize_registry
 from .validate import (
     HANDOFF_DECISIONS,
@@ -70,6 +80,10 @@ LlmCallable = Callable[[list[dict[str, Any]], str], bool | str]
 #: channel seam; an exception is recorded as a warning and never breaks a turn.
 NotifierCallable = Callable[[dict[str, Any]], None]
 
+#: ``timer({"conversation_id", "node_id", "reason", "after", "payload"})``.
+#: The scheduling seam; ``src.flow.graph.timers.scheduler`` binds it to SQLite.
+TimerCallable = Callable[[dict[str, Any]], Any]
+
 
 def _append_messages(left: list[dict[str, Any]],
                      right: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -81,6 +95,8 @@ class FlowState(TypedDict, total=False):
 
     messages: Annotated[list[dict[str, Any]], _append_messages]
     node_id: str
+    #: ``{"__timed_out__": True}`` marks a timer-driven resume until the next
+    #: normal user turn clears it.
     variables: dict[str, Any]
     stop_reason: str
     warnings: list[str]
@@ -100,6 +116,9 @@ class FlowState(TypedDict, total=False):
 
 #: The handoff node types that route to a human instead of a model.
 HANDOFF_NODE = "handoff"
+
+#: The node type that pauses until its timer (or a user message) resumes it.
+WAIT_NODE = "wait"
 
 
 def _start_node(node_id: str) -> Callable[[FlowState], dict[str, Any]]:
@@ -183,6 +202,48 @@ def _capture_values(messages: list[dict[str, Any]], capture: Any) -> dict[str, s
     return extract_values({"fields": fields}, text, [field["key"] for field in fields])
 
 
+def _schedule_timer(
+    state: FlowState,
+    node_id: str,
+    reason: str,
+    kind: str,
+    on_timeout: Any,
+    timer: TimerCallable | None,
+    entry: str | None = None,
+) -> str | None:
+    """Ask the injected scheduler for this node's timer; return a warning.
+
+    The request is the whole contract between the adapter and the timer store:
+    who, which node, why, the relative duration as declared, and how to resume
+    (``kind`` plus the target node for a jump). A scheduler failure is recorded
+    as a warning, like a failed team notify, and never breaks the turn.
+    """
+    if timer is None or not isinstance(on_timeout, Mapping):
+        return None
+    after = on_timeout.get("after")
+    after = after if isinstance(after, Mapping) else {}
+    payload: dict[str, Any] = {
+        "kind": kind,
+        "target": str(on_timeout.get("target") or ""),
+    }
+    if entry is not None:
+        # The jump lands on an internal marker node, never straight on the
+        # target: the marker writes ``__timed_out__`` before routing.
+        payload["entry"] = entry
+    request = {
+        "conversation_id": str(state.get("conversation_id") or ""),
+        "node_id": node_id,
+        "reason": reason,
+        "after": {"amount": after.get("amount"), "unit": after.get("unit")},
+        "payload": payload,
+    }
+    try:
+        timer(request)
+    except Exception as exc:  # noqa: BLE001 - a timer must never break a turn
+        return f"{reason} {node_id!r}: timer schedule failed: {exc}"
+    return None
+
+
 def _say_node(
     node_id: str,
     text: str,
@@ -191,10 +252,19 @@ def _say_node(
     channel: str = SAY_CHANNEL_CUSTOMER,
     notifier: NotifierCallable | None = None,
     capture: Any = None,
+    on_timeout: Any = None,
+    timer: TimerCallable | None = None,
+    timer_entry: str | None = None,
 ) -> Callable[[FlowState], dict[str, Any]]:
     def run(state: FlowState) -> dict[str, Any]:
         messages = list(state.get("messages") or [])
         variables = dict(state.get("variables") or {})
+        warnings = list(state.get("warnings") or [])
+        timer_error = _schedule_timer(
+            state, node_id, "say", TIMEOUT_KIND, on_timeout, timer, timer_entry
+        )
+        if timer_error:
+            warnings.append(timer_error)
         captured = _capture_values(messages, capture)
         update: dict[str, Any] = {
             "node_id": node_id,
@@ -217,20 +287,26 @@ def _say_node(
                         raise RuntimeError("no notifier was injected")
                     notifier(payload)
                 except Exception as exc:  # noqa: BLE001 - a notify must never break a turn
-                    warnings = list(state.get("warnings") or [])
                     warnings.append(f"say {node_id!r}: team notify failed: {exc}")
-                    update["warnings"] = warnings
         elif rendered:
             # A wait step has no text of its own; it must not add an empty
             # assistant message to the conversation.
             update["messages"] = [{"role": "assistant", "content": rendered}]
+        if warnings:
+            update["warnings"] = warnings
         return update
 
     return run
 
 
 def _prompt_agent_node(
-    node_id: str, additional_prompt: str, llm: LlmCallable, capture: Any = None
+    node_id: str,
+    additional_prompt: str,
+    llm: LlmCallable,
+    capture: Any = None,
+    on_timeout: Any = None,
+    timer: TimerCallable | None = None,
+    timer_entry: str | None = None,
 ) -> Callable[[FlowState], dict[str, Any]]:
     turn_prompt = BASE_PROMPT
     if additional_prompt:
@@ -239,6 +315,18 @@ def _prompt_agent_node(
     def run(state: FlowState) -> dict[str, Any]:
         messages = list(state.get("messages") or [])
         variables = dict(state.get("variables") or {})
+        warnings = list(state.get("warnings") or [])
+        timer_error = _schedule_timer(
+            state,
+            node_id,
+            "prompt_agent",
+            TIMEOUT_KIND,
+            on_timeout,
+            timer,
+            timer_entry,
+        )
+        if timer_error:
+            warnings.append(timer_error)
         captured = _capture_values(messages, capture)
         if captured:
             variables.update(captured)
@@ -252,6 +340,8 @@ def _prompt_agent_node(
             update["variables"] = variables
         if isinstance(reply, str) and reply:
             update["messages"] = [{"role": "assistant", "content": reply}]
+        if warnings:
+            update["warnings"] = warnings
         return update
 
     return run
@@ -262,6 +352,88 @@ def _end_node(node_id: str) -> Callable[[FlowState], dict[str, Any]]:
         return {"node_id": node_id}
 
     return run
+
+
+def _wait_schedule_node(
+    node_id: str, on_timeout: Any, timer: TimerCallable | None
+) -> Callable[[FlowState], dict[str, Any]]:
+    """Commit the timer before the pause, exactly like the handoff request.
+
+    A LangGraph node's update only lands when the node returns, so scheduling
+    and interrupting are two nodes: if they were one, the timer would be
+    scheduled again every time the interrupt re-executes on resume.
+    """
+
+    def run(state: FlowState) -> dict[str, Any]:
+        update: dict[str, Any] = {"node_id": node_id}
+        warnings = list(state.get("warnings") or [])
+        timer_error = _schedule_timer(
+            state, node_id, WAIT_NODE, WAIT_KIND, on_timeout, timer
+        )
+        if timer_error:
+            warnings.append(timer_error)
+            update["warnings"] = warnings
+        return update
+
+    return run
+
+
+def _timed_out_entry_node() -> Callable[[FlowState], dict[str, Any]]:
+    """Landing node for a fired timer: mark the state, then route to target.
+
+    A ``Command(goto=target)`` from outside the graph cannot carry the marker
+    as an input update without risking two writes to ``variables`` in one step
+    when a node fails, so the jump lands here and a plain edge goes to target.
+    """
+
+    def run(state: FlowState) -> dict[str, Any]:
+        variables = dict(state.get("variables") or {})
+        variables[TIMED_OUT_VARIABLE] = True
+        return {"variables": variables}
+
+    return run
+
+
+def _wait_interrupt_node(node_id: str) -> Callable[[FlowState], dict[str, Any]]:
+    """Pause until the timer or a user message resumes this node."""
+
+    def run(state: FlowState) -> dict[str, Any]:
+        payload = interrupt(
+            {
+                "kind": WAIT_KIND,
+                "node_id": node_id,
+                "conversation_id": str(state.get("conversation_id") or ""),
+            }
+        )
+        variables = dict(state.get("variables") or {})
+        timed_out = isinstance(payload, Mapping) and payload.get("timed_out") is True
+        if timed_out:
+            variables[TIMED_OUT_VARIABLE] = True
+        else:
+            # A real user message ends the wait: the flag belongs to the timer
+            # path only, and a stale true must not skip the normal lane.
+            variables.pop(TIMED_OUT_VARIABLE, None)
+        return {"node_id": node_id, "variables": variables}
+
+    return run
+
+
+def _wait_route(
+    target: str,
+    ordered_edges: list[dict[str, Any]],
+    llm: LlmCallable,
+    stop_target: str,
+) -> Callable[[FlowState], str]:
+    """Jump to the timeout target, otherwise follow the node's edges."""
+
+    def route(state: FlowState) -> str:
+        if state.get("stop_reason"):
+            return END
+        if (state.get("variables") or {}).get(TIMED_OUT_VARIABLE) is True:
+            return target
+        return _route_edges(state, ordered_edges, llm, stop_target)
+
+    return route
 
 
 def _stop_node(reason: str) -> Callable[[FlowState], dict[str, Any]]:
@@ -531,6 +703,7 @@ def compile_graph(
     llm: LlmCallable,
     tools: Mapping[str, Any] | None = None,
     notifier: NotifierCallable | None = None,
+    timer: TimerCallable | None = None,
     checkpointer: BaseCheckpointSaver | None = None,
 ) -> Any:
     """Validate ``flow`` and compile it into a runnable LangGraph.
@@ -554,6 +727,22 @@ def compile_graph(
     nodes: dict[str, Any] = flow["nodes"]
     edges: dict[str, Any] = flow["edges"]
 
+    timer_nodes = [
+        node_id
+        for node_id, node in nodes.items()
+        if isinstance(node, dict)
+        and (node.get("type") == WAIT_NODE or "on_timeout" in node)
+    ]
+    if timer_nodes and timer is None:
+        raise GraphError(
+            [
+                f"compile: node {timer_nodes[0]!r} declares a timer; "
+                "inject one with compile_graph(timer=...)"
+            ]
+        )
+    if timer is not None and not callable(timer):
+        raise GraphError(["compile: timer must be a callable"])
+
     builder = StateGraph(FlowState)
     stop_target = _stop_target(nodes)
     # A handoff may close before any success end is downstream; give it one so
@@ -571,12 +760,20 @@ def compile_graph(
         builder.add_node(close_target, _end_node(close_target))
         builder.add_edge(close_target, END)
 
-    wait_nodes: dict[str, str] = {}
+    #: Internal node ids: the extra "wait" node behind a handoff/wait node and
+    #: the marker a fired timer lands on. Keyed by the document node id.
+    internal_ids: dict[str, str] = {}
     for node_id, node in nodes.items():
         node_type = node["type"]
         if node_type == "start":
             builder.add_node(node_id, _start_node(node_id))
         elif node_type == "say":
+            entry = None
+            if node.get("on_timeout") is not None:
+                entry = _internal_id(f"__{node_id}_timeout__", nodes, internal_ids)
+                internal_ids[node_id] = entry
+                builder.add_node(entry, _timed_out_entry_node())
+                builder.add_edge(entry, str(node["on_timeout"]["target"]))
             builder.add_node(
                 node_id,
                 _say_node(
@@ -586,9 +783,28 @@ def compile_graph(
                     channel=str(node.get("channel") or SAY_CHANNEL_CUSTOMER),
                     notifier=notifier,
                     capture=node.get("capture"),
+                    on_timeout=node.get("on_timeout"),
+                    timer=timer,
+                    timer_entry=entry,
                 ),
             )
+        elif node_type == WAIT_NODE:
+            wait_id = _internal_id(f"__{node_id}_wait__", nodes, internal_ids)
+            internal_ids[node_id] = wait_id
+            builder.add_node(
+                node_id,
+                _wait_schedule_node(node_id, node.get("on_timeout"), timer),
+            )
+            builder.add_node(wait_id, _wait_interrupt_node(node_id))
+            # The schedule node commits the timer, then the wait node pauses.
+            builder.add_edge(node_id, wait_id)
         elif node_type == "prompt_agent":
+            entry = None
+            if node.get("on_timeout") is not None:
+                entry = _internal_id(f"__{node_id}_timeout__", nodes, internal_ids)
+                internal_ids[node_id] = entry
+                builder.add_node(entry, _timed_out_entry_node())
+                builder.add_edge(entry, str(node["on_timeout"]["target"]))
             builder.add_node(
                 node_id,
                 _prompt_agent_node(
@@ -596,6 +812,9 @@ def compile_graph(
                     node.get("additional_prompt", ""),
                     llm,
                     capture=node.get("capture"),
+                    on_timeout=node.get("on_timeout"),
+                    timer=timer,
+                    timer_entry=entry,
                 ),
             )
         elif node_type == "tool":
@@ -616,8 +835,8 @@ def compile_graph(
                 node_id, _update_state_node(node_id, node["updates"])
             )
         elif node_type == HANDOFF_NODE:
-            wait_id = _internal_id(f"__{node_id}_wait__", nodes, wait_nodes)
-            wait_nodes[node_id] = wait_id
+            wait_id = _internal_id(f"__{node_id}_wait__", nodes, internal_ids)
+            internal_ids[node_id] = wait_id
             builder.add_node(
                 node_id,
                 _handoff_request_node(
@@ -639,7 +858,7 @@ def compile_graph(
     for node_id, node in nodes.items():
         ordered_edges = [edges[edge_id] for edge_id in node.get("edge_order", [])]
         if node["type"] == HANDOFF_NODE:
-            wait_id = wait_nodes[node_id]
+            wait_id = internal_ids[node_id]
             if ordered_edges:
                 builder.add_conditional_edges(
                     wait_id,
@@ -657,6 +876,17 @@ def compile_graph(
                 # this shape (it cannot reach an end), but the compiler stays
                 # total.
                 builder.add_edge(wait_id, close_targets[node_id])
+            continue
+        if node["type"] == WAIT_NODE:
+            builder.add_conditional_edges(
+                internal_ids[node_id],
+                _wait_route(
+                    str(node["on_timeout"]["target"]),
+                    ordered_edges,
+                    llm,
+                    stop_target,
+                ),
+            )
             continue
         if ordered_edges:
             builder.add_conditional_edges(

@@ -5,6 +5,10 @@ The selector lives in :mod:`src.flow.graph.flag`; call sites read it through
 the tenant config carries a ``flow_graph`` document. A tenant whose stored
 document is still version 1 has no graph yet, so the caller keeps the legacy
 runtime - the migration script is what fills that gap.
+
+A turn taken here is a normal user turn, so it clears the timer marker
+``variables["__timed_out__"]`` that a fired timer leaves behind; the timer
+resume path in :mod:`src.flow.graph.timers` sets it instead.
 """
 from __future__ import annotations
 
@@ -12,6 +16,7 @@ from typing import Any, Mapping
 
 from .compile import BASE_PROMPT, NotifierCallable, compile_graph
 from .flag import LANGGRAPH, flow_engine
+from .timers import TIMED_OUT_VARIABLE
 
 #: Config keys a migrated graph may live under. ``flow_graph`` is what
 #: ``scripts/migrate_flows_to_graph.py --apply`` writes for a tenant; ``graph``
@@ -73,10 +78,13 @@ def run_graph_turn(
         notifier=notifier,
         checkpointer=None,
     )
+    turn_variables = dict(variables or {})
+    # This is a normal user turn: the marker belongs to the previous timer.
+    turn_variables.pop(TIMED_OUT_VARIABLE, None)
     initial = {
         "messages": [dict(turn) for turn in turns],
         "node_id": "",
-        "variables": dict(variables or {}),
+        "variables": turn_variables,
         "conversation_id": conversation_id,
     }
     result = dict(graph.invoke(initial) or {})

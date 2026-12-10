@@ -11,6 +11,14 @@ Run 2c1 adds two conversation behaviours to the same document: a
 ``prompt_agent``/``say`` node may ``capture`` answers with the legacy extractor,
 and a ``say`` node may address the ``team`` instead of the customer.
 
+Run 2c2 adds ``wait`` and the ``on_timeout`` timer field. A ``wait`` node is a
+pause with a mandatory timer, and any of ``wait``/``say``/``prompt_agent`` may
+declare ``on_timeout: {after: {amount, unit}, target}``. The timer itself is
+scheduled by the adapter's injected scheduler; this module only enforces that
+the duration is a positive integer with a known unit and that the target is a
+node, and it lets a timeout target satisfy reachability the same way an edge
+does.
+
 Pure functions only: no I/O, no model calls, no LangGraph import. The compiler
 calls :func:`validate_graph` before it builds anything, so an invalid graph can
 never reach the adapter.
@@ -21,10 +29,11 @@ from typing import Any, Mapping
 
 from .expr import ExpressionError, validate_expression
 
-#: Node types implemented in run 2b. Anything else is rejected by name.
+#: Node types implemented so far. Anything else is rejected by name.
 NODE_TYPES: tuple[str, ...] = (
     "start",
     "say",
+    "wait",
     "prompt_agent",
     "tool",
     "update_state",
@@ -75,6 +84,12 @@ TOOL_ON_ERROR: tuple[str, ...] = ("continue", "stop")
 
 #: The two decisions a human can make at a ``handoff`` interrupt.
 HANDOFF_DECISIONS: tuple[str, ...] = ("accept", "close")
+
+#: Units a relative ``on_timeout.after`` duration accepts (no cron parser).
+TIMEOUT_UNITS: tuple[str, ...] = ("second", "minute", "hour", "day")
+
+#: Node types that may declare ``on_timeout``.
+TIMEOUT_NODE_TYPES: tuple[str, ...] = ("wait", "say", "prompt_agent")
 
 
 class GraphError(ValueError):
@@ -141,6 +156,13 @@ def _check_nodes(
                 f"node {node_id!r}: capture is not supported on node type "
                 f"{node_type!r}; supported on {', '.join(CAPTURE_NODE_TYPES)}"
             )
+        if "on_timeout" in node:
+            errors.extend(_check_timeout(node_id, node, nodes, node_type))
+        elif node_type == "wait":
+            errors.append(
+                f"node {node_id!r}: wait requires on_timeout.after "
+                "(a wait without a timer is not allowed)"
+            )
         if node_type == "start":
             start_ids.append(node_id)
         elif node_type == "end":
@@ -160,6 +182,45 @@ def _check_nodes(
         elif node_type == "handoff":
             errors.extend(_check_handoff(node_id, node))
     return errors, start_ids, end_ids
+
+
+def _check_timeout(
+    node_id: str, node: dict[str, Any], nodes: dict[str, Any], node_type: Any
+) -> list[str]:
+    """``on_timeout`` is a relative duration plus an existing target node."""
+    if node_type not in TIMEOUT_NODE_TYPES:
+        return [
+            f"node {node_id!r}: on_timeout is not supported on node type "
+            f"{node_type!r}; supported on {', '.join(TIMEOUT_NODE_TYPES)}"
+        ]
+    on_timeout = node.get("on_timeout")
+    if not isinstance(on_timeout, dict):
+        return [f"node {node_id!r}: on_timeout must be an object"]
+    errors: list[str] = []
+    after = on_timeout.get("after")
+    if not isinstance(after, dict):
+        errors.append(
+            f"node {node_id!r}: on_timeout.after must be an object with amount and unit"
+        )
+    else:
+        amount = after.get("amount")
+        if isinstance(amount, bool) or not isinstance(amount, int) or amount <= 0:
+            errors.append(
+                f"node {node_id!r}: on_timeout.after.amount must be a positive "
+                f"integer, got {amount!r}"
+            )
+        unit = after.get("unit")
+        if unit not in TIMEOUT_UNITS:
+            errors.append(
+                f"node {node_id!r}: on_timeout.after.unit must be one of "
+                f"{', '.join(TIMEOUT_UNITS)}, got {unit!r}"
+            )
+    target = on_timeout.get("target")
+    if not isinstance(target, str) or not target:
+        errors.append(f"node {node_id!r}: on_timeout.target must be an existing node id")
+    elif target not in nodes:
+        errors.append(f"node {node_id!r}: on_timeout.target {target!r} is not a node")
+    return errors
 
 
 def _check_tool(
@@ -429,6 +490,16 @@ def _check_reachability(nodes: dict[str, Any], edges: dict[str, Any],
         if source in adjacency and target in adjacency:
             adjacency[source].append(target)
             reverse[target].append(source)
+    # A timer is a route too: a timeout target may be reachable only through
+    # ``on_timeout``, and the node that owns the timer can finish through it.
+    for node_id, node in nodes.items():
+        if not isinstance(node, dict):
+            continue
+        on_timeout = node.get("on_timeout")
+        target = on_timeout.get("target") if isinstance(on_timeout, dict) else None
+        if isinstance(target, str) and target in adjacency:
+            adjacency[node_id].append(target)
+            reverse[target].append(node_id)
 
     reachable = _reachable(START_NODE_ID, adjacency)
     can_finish: set[str] = set()
