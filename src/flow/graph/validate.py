@@ -1,0 +1,290 @@
+"""Semantic validator for the version-2 agent graph (run 1).
+
+The JSON document describes the whole conversation; this module enforces the
+rules JSON Schema cannot express: exactly one well-named start, at least one
+end, edges that point at real nodes, complete ``edge_order`` lists, run-1
+condition/message modes, and reachability in both directions.
+
+Pure functions only: no I/O, no model calls, no LangGraph import. The compiler
+calls :func:`validate_graph` before it builds anything, so an invalid graph can
+never reach the adapter.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+#: Node types implemented in run 1. Anything else is rejected by name.
+NODE_TYPES: tuple[str, ...] = ("start", "say", "prompt_agent", "end")
+
+#: Conditions the compiler can evaluate in run 1.
+RUN1_CONDITIONS: tuple[str, ...] = ("unconditional", "llm")
+
+#: Conditions that parse but are reserved for run 2.
+DEFERRED_CONDITIONS: tuple[str, ...] = ("expression",)
+
+#: The one start node id required by the graph model.
+START_NODE_ID = "start_node"
+
+#: Say modes the compiler implements in run 1.
+RUN1_SAY_MODES: tuple[str, ...] = ("literal",)
+
+
+class GraphError(ValueError):
+    """The graph document is invalid; ``errors`` holds every message."""
+
+    def __init__(self, errors: list[str]):
+        super().__init__("; ".join(errors))
+        self.errors = list(errors)
+
+
+def _outgoing(edges: dict[str, Any], node_id: str) -> list[str]:
+    """Edge ids whose source is ``node_id``, in document order."""
+    return [
+        edge_id
+        for edge_id, edge in edges.items()
+        if isinstance(edge, dict) and edge.get("source") == node_id
+    ]
+
+
+def _check_structure(flow: Any) -> tuple[list[str], dict[str, Any], dict[str, Any]]:
+    errors: list[str] = []
+    if not isinstance(flow, dict):
+        return ["graph: expected a JSON object"], {}, {}
+    version = flow.get("version")
+    if version != 2:
+        errors.append(f"graph.version: must be 2, got {version!r}")
+    nodes = flow.get("nodes")
+    edges = flow.get("edges")
+    if not isinstance(nodes, dict) or not nodes:
+        errors.append("graph.nodes: expected a non-empty object of nodes")
+        nodes = {}
+    if not isinstance(edges, dict):
+        errors.append("graph.edges: expected an object of edges")
+        edges = {}
+    if "nodes" not in flow:
+        errors.append("graph: missing required key 'nodes'")
+    if "edges" not in flow:
+        errors.append("graph: missing required key 'edges'")
+    return errors, nodes, edges
+
+
+def _check_nodes(nodes: dict[str, Any]) -> tuple[list[str], list[str], list[str]]:
+    errors: list[str] = []
+    start_ids: list[str] = []
+    end_ids: list[str] = []
+    for node_id, node in nodes.items():
+        if not isinstance(node_id, str) or not node_id:
+            errors.append(f"graph.nodes: node id {node_id!r} must be a non-empty string")
+            continue
+        if not isinstance(node, dict):
+            errors.append(f"node {node_id!r}: expected an object")
+            continue
+        node_type = node.get("type")
+        if node_type not in NODE_TYPES:
+            errors.append(
+                f"node {node_id!r}: unknown node type {node_type!r}; "
+                f"run 1 implements {', '.join(NODE_TYPES)}"
+            )
+            continue
+        if node_type == "start":
+            start_ids.append(node_id)
+        elif node_type == "end":
+            end_ids.append(node_id)
+        elif node_type == "say":
+            errors.extend(_check_say(node_id, node))
+        elif node_type == "prompt_agent":
+            additional = node.get("additional_prompt", "")
+            if not isinstance(additional, str):
+                errors.append(f"node {node_id!r}: additional_prompt must be a string")
+    return errors, start_ids, end_ids
+
+
+def _check_say(node_id: str, node: dict[str, Any]) -> list[str]:
+    errors: list[str] = []
+    message = node.get("message")
+    if not isinstance(message, dict):
+        return [f"node {node_id!r}: say requires a message object"]
+    mode = message.get("mode")
+    if mode not in RUN1_SAY_MODES:
+        if mode == "prompt":
+            errors.append(
+                f"node {node_id!r}: say message mode 'prompt' is not supported "
+                "until run 2; run 1 allows 'literal' only"
+            )
+        else:
+            errors.append(
+                f"node {node_id!r}: unknown say message mode {mode!r}; "
+                "run 1 allows 'literal' only"
+            )
+    if mode == "literal" and not isinstance(message.get("text"), str):
+        errors.append(f"node {node_id!r}: say message with mode 'literal' requires text")
+    return errors
+
+
+def _check_edges(edges: dict[str, Any], nodes: dict[str, Any]) -> list[str]:
+    errors: list[str] = []
+    pairs: dict[tuple[str, str], str] = {}
+    for edge_id, edge in edges.items():
+        if not isinstance(edge_id, str) or not edge_id:
+            errors.append(f"graph.edges: edge id {edge_id!r} must be a non-empty string")
+            continue
+        if not isinstance(edge, dict):
+            errors.append(f"edge {edge_id!r}: expected an object")
+            continue
+        source = edge.get("source")
+        target = edge.get("target")
+        if not isinstance(source, str) or not source:
+            errors.append(f"edge {edge_id!r}: source must be a non-empty string")
+            source = None
+        elif source not in nodes:
+            errors.append(f"edge {edge_id!r}: source {source!r} is not a node")
+        if not isinstance(target, str) or not target:
+            errors.append(f"edge {edge_id!r}: target must be a non-empty string")
+            target = None
+        elif target not in nodes:
+            errors.append(f"edge {edge_id!r}: target {target!r} is not a node")
+        if source is not None and source == target:
+            errors.append(f"edge {edge_id!r}: self edges are not allowed ({source!r} -> {target!r})")
+        if source is None or target is None:
+            continue
+        pair = (source, target)
+        if pair in pairs:
+            errors.append(
+                f"edge {edge_id!r}: duplicate edge {pairs[pair]!r} already connects "
+                f"{source!r} -> {target!r}"
+            )
+        else:
+            pairs[pair] = edge_id
+        errors.extend(_check_condition(edge_id, edge))
+    return errors
+
+
+def _check_condition(edge_id: str, edge: dict[str, Any]) -> list[str]:
+    condition = edge.get("forward_condition")
+    if not isinstance(condition, dict):
+        return [f"edge {edge_id!r}: forward_condition must be an object"]
+    kind = condition.get("type")
+    if kind in DEFERRED_CONDITIONS:
+        return [
+            f"edge {edge_id!r}: condition type {kind!r} is not supported until run 2; "
+            f"run 1 allows {', '.join(RUN1_CONDITIONS)}"
+        ]
+    if kind not in RUN1_CONDITIONS:
+        return [
+            f"edge {edge_id!r}: unknown condition type {kind!r}; "
+            f"run 1 allows {', '.join(RUN1_CONDITIONS)}"
+        ]
+    if kind == "llm" and not isinstance(condition.get("sentence"), str):
+        return [f"edge {edge_id!r}: llm condition requires a sentence string"]
+    if kind == "llm" and not condition["sentence"].strip():
+        return [f"edge {edge_id!r}: llm condition sentence must not be empty"]
+    return []
+
+
+def _check_edge_order(nodes: dict[str, Any], edges: dict[str, Any]) -> list[str]:
+    errors: list[str] = []
+    for node_id, node in nodes.items():
+        if not isinstance(node, dict) or node.get("type") not in NODE_TYPES:
+            continue
+        declared = node.get("edge_order", [])
+        if not isinstance(declared, list):
+            errors.append(f"node {node_id!r}: edge_order must be an array of edge ids")
+            continue
+        if any(not isinstance(edge_id, str) for edge_id in declared):
+            errors.append(f"node {node_id!r}: edge_order must contain edge id strings only")
+            continue
+        duplicates = sorted({edge_id for edge_id in declared if declared.count(edge_id) > 1})
+        if duplicates:
+            errors.append(
+                f"node {node_id!r}: edge_order repeats {', '.join(repr(e) for e in duplicates)}"
+            )
+        expected = _outgoing(edges, node_id)
+        missing = [edge_id for edge_id in expected if edge_id not in declared]
+        unknown = [
+            edge_id
+            for edge_id in declared
+            if edge_id not in expected
+        ]
+        if missing:
+            errors.append(
+                f"node {node_id!r}: edge_order is missing outgoing edge(s) "
+                + ", ".join(repr(e) for e in missing)
+            )
+        if unknown:
+            errors.append(
+                f"node {node_id!r}: edge_order lists edge(s) that are not outgoing "
+                "from this node: " + ", ".join(repr(e) for e in unknown)
+            )
+    return errors
+
+
+def _reachable(start: str, adjacency: dict[str, list[str]]) -> set[str]:
+    seen = {start}
+    stack = [start]
+    while stack:
+        current = stack.pop()
+        for neighbour in adjacency.get(current, []):
+            if neighbour not in seen:
+                seen.add(neighbour)
+                stack.append(neighbour)
+    return seen
+
+
+def _check_reachability(nodes: dict[str, Any], edges: dict[str, Any],
+                        end_ids: list[str]) -> list[str]:
+    adjacency: dict[str, list[str]] = {node_id: [] for node_id in nodes}
+    reverse: dict[str, list[str]] = {node_id: [] for node_id in nodes}
+    for edge in edges.values():
+        if not isinstance(edge, dict):
+            continue
+        source, target = edge.get("source"), edge.get("target")
+        if source in adjacency and target in adjacency:
+            adjacency[source].append(target)
+            reverse[target].append(source)
+
+    reachable = _reachable(START_NODE_ID, adjacency)
+    can_finish: set[str] = set()
+    stack = list(end_ids)
+    can_finish.update(end_ids)
+    while stack:
+        current = stack.pop()
+        for previous in reverse.get(current, []):
+            if previous not in can_finish:
+                can_finish.add(previous)
+                stack.append(previous)
+
+    errors: list[str] = []
+    for node_id in nodes:
+        if node_id not in reachable:
+            errors.append(f"node {node_id!r}: unreachable from {START_NODE_ID!r}")
+        if node_id not in can_finish:
+            errors.append(f"node {node_id!r}: cannot reach an end node")
+    return errors
+
+
+def validate_graph(flow: Any) -> list[str]:
+    """Return every validation message; ``[]`` means the graph is valid."""
+    errors, nodes, edges = _check_structure(flow)
+
+    node_errors, start_ids, end_ids = _check_nodes(nodes)
+    errors.extend(node_errors)
+
+    if len(start_ids) != 1:
+        errors.append(
+            f"graph: exactly one start node is required, found {len(start_ids)}"
+        )
+    if START_NODE_ID not in nodes:
+        errors.append(f"graph: the start node must be named {START_NODE_ID!r}")
+    elif not isinstance(nodes[START_NODE_ID], dict) or nodes[START_NODE_ID].get("type") != "start":
+        errors.append(f"graph: node {START_NODE_ID!r} must have type 'start'")
+    if not end_ids:
+        errors.append("graph: at least one end node is required")
+
+    errors.extend(_check_edges(edges, nodes))
+    errors.extend(_check_edge_order(nodes, edges))
+
+    # Reachability only makes sense once the structure itself is sound; the
+    # structural messages above are the actionable ones for a malformed graph.
+    if not errors:
+        errors.extend(_check_reachability(nodes, edges, end_ids))
+    return errors
