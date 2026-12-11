@@ -1,6 +1,6 @@
 # Voice Now
 
-Self-hosted AI receptionist for WhatsApp: voice calls, chats and a shared human
+Self-hosted AI receptionist for WhatsApp: chats, voice notes and a shared human
 inbox, running on your own infrastructure.
 
 - **Apache-2.0** — no vendor lock-in, no paid tier inside the code, no account to
@@ -20,6 +20,11 @@ legal links in the UI point at the project site.
 - Project site / managed cloud: <https://voicenow.id>
 - Privacy policy: <https://voicenow.id/privacy>
 - Terms: <https://voicenow.id/terms>
+
+> **Channels and calls today:** WhatsApp is the only active third-party channel
+> (alongside the built-in web chat). The Messenger, Instagram and TikTok
+> adapters are present but disabled, and live voice calls are not implemented
+> yet. Both are on the roadmap.
 
 ---
 
@@ -104,7 +109,7 @@ replayed.
 
 | Capability | What ships |
 | --- | --- |
-| **Omnichannel inbox** | First-party web chat plus WhatsApp / Messenger / Instagram / TikTok channel bindings, shared Human Inbox, ticket promises and handoff, consent evidence |
+| **Shared inbox** | First-party web chat plus WhatsApp channel binding, shared Human Inbox, ticket promises and handoff, consent evidence |
 | **Voice notes** | STT → agent turn → TTS pipeline for WhatsApp audio messages, with a typed degraded path that routes audio to the inbox instead of guessing |
 | **Meta onboarding** | Self-hosted *bring your own* Meta app wizard (App ID, WABA ID, Phone Number ID, System User token). No Meta Tech Provider approval needed |
 | **Agent configuration** | Versioned prompts, knowledge base (RAG with pgvector), flows/automations, tools, and usage metering |
