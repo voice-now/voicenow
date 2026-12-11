@@ -568,7 +568,7 @@ export const onboardingEn = {
     },
     banner: {
       title: 'Create the owner account',
-      action: 'Create the owner account',
+      action: 'Start the setup',
       checksLabel: 'Install checks, read from this machine',
       next: 'Next, a short setup collects your business details and connects WhatsApp.',
       checks: {
@@ -581,6 +581,11 @@ export const onboardingEn = {
       unknown: 'Unreachable',
       providerLabels: {
         openaiCompat: 'OpenAI-compatible endpoint',
+      },
+      technical: {
+        summary: 'Technical details',
+        provider: 'Provider',
+        readFrom: 'Read from',
       },
       loading: 'Checking this install…',
       failed: 'The install check could not be read. Reload the page, or sign in below if you already have an account.',
