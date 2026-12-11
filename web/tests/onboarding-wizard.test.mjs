@@ -290,6 +290,19 @@ test('the first-run banner renders only for an unclaimed install', () => {
   assert.equal(claimed, '');
 });
 
+test('the first-run CTA starts the setup and the copy repeats the owner account twice at most', () => {
+  const auth = load('lib/i18n/dictionaries/auth.en.ts').authEn;
+  assert.equal(wizard.banner.action, 'Start the setup');
+  const firstRunCopy = [
+    auth.login.firstRun.lead,
+    auth.step.label,
+    auth.step.trail,
+    wizard.banner.title,
+    wizard.banner.action,
+  ].join(' ');
+  assert.ok((firstRunCopy.match(/owner account/g) || []).length <= 2, firstRunCopy);
+});
+
 test('the login page mounts the banner above the existing form', () => {
   const source = readFileSync(path.join(ROOT, 'app/(auth)/login/page.tsx'), 'utf8');
   assert.match(source, /FirstRunBannerSlot/);

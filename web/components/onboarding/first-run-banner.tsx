@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { Check } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/lib/i18n/use-t';
 import { apiFetch } from '@/lib/api';
@@ -98,15 +98,15 @@ function useContainers(known?: ContainerState): ContainerState {
 }
 
 type ProviderLabels = { openaiCompat: string };
-type CheckDetail = { label: string; raw: string };
+type CheckDetail = { label: string };
 type CheckRow = { key: string; label: string; value: string; ok: boolean; detail: CheckDetail | null };
 
-/** A provider is a machine fact; the row shows a human label first, the raw id as a suffix. */
+/** A provider is a machine fact; the strip shows only its human label. */
 function providerDetail(provider: string, labels: ProviderLabels): CheckDetail {
-  if (provider === 'openai_compat') return { label: labels.openaiCompat, raw: provider };
+  if (provider === 'openai_compat') return { label: labels.openaiCompat };
   const known: Record<string, string> = { ollama: 'Ollama' };
   const label = known[provider] ?? provider.replace(/[_-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-  return { label, raw: provider };
+  return { label };
 }
 
 function checkRows(state: InstallState, containers: ContainerState, b: {
@@ -141,8 +141,9 @@ function checkRows(state: InstallState, containers: ContainerState, b: {
 /**
  * The three checks, as one readiness strip: label on the left, a quiet status
  * on the right with a 16 px check when ready, and one human detail line under
- * the label. The raw provider id stays beside that detail as a mono suffix only
- * where the row has room for it (it is hidden at 390 px).
+ * the label. Machine facts (the provider slug and the endpoints the strip read)
+ * sit behind a collapsed "Technical details" disclosure instead of in the
+ * first-run copy.
  *
  * From md up a single hairline spine runs beside the rows and shows one node
  * dot per check; below md the strip stacks and the spine is gone.
@@ -160,6 +161,7 @@ export function InstallChecks({
   const b = t.onboarding.wizard.banner;
   if (!shouldShowFirstRun(state) || !state) return null;
   const rows = checkRows(state, containers, b);
+  const provider = state.checks?.model?.configured ? state.checks.model?.provider : null;
 
   return (
     <div className={className}>
@@ -182,12 +184,7 @@ export function InstallChecks({
               <dt className="min-w-0">
                 <span className="block text-sm text-foreground">{row.label}</span>
                 {row.detail ? (
-                  <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">
-                    {row.detail.label}{' '}
-                    <span className="hidden font-mono text-[11px] text-muted-foreground/70 min-[440px]:max-md:inline lg:inline">
-                      {row.detail.raw}
-                    </span>
-                  </span>
+                  <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">{row.detail.label}</span>
                 ) : null}
               </dt>
               <dd className="justify-self-end text-right">
@@ -205,6 +202,34 @@ export function InstallChecks({
             </div>
           ))}
         </dl>
+      </div>
+
+      <div className="mt-4 border-t border-border md:pl-6">
+        <details className="group" data-testid="technical-details">
+          <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-3 rounded-md text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+            <span>{b.technical.summary}</span>
+            <ChevronDown
+              className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none"
+              aria-hidden
+            />
+          </summary>
+          <dl className="space-y-1 pb-1 text-xs leading-relaxed text-muted-foreground">
+            <div className="flex items-baseline justify-between gap-4">
+              <dt>{b.technical.provider}</dt>
+              <dd className="text-right font-mono text-[11px] text-foreground/80">
+                {provider ? String(provider) : b.missing}
+              </dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-4">
+              <dt>{b.technical.readFrom}</dt>
+              <dd className="text-right font-mono text-[11px] text-foreground/80">
+                {'/api/install/state'}
+                <br />
+                {'/healthz'}
+              </dd>
+            </div>
+          </dl>
+        </details>
       </div>
     </div>
   );

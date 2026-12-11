@@ -9,6 +9,10 @@ export const authEn = {
     googleDisabled: 'Google sign-in is not enabled yet. Try again later or use your email.',
     divider: 'or continue with email',
   },
+  step: {
+    label: 'Step 1 of 3',
+    trail: 'Account → Business → WhatsApp',
+  },
   callback: {
     finishing: 'Finishing sign-in…',
     timeout: 'That took too long. Please try signing in again.',
@@ -36,7 +40,6 @@ export const authEn = {
     noAccount: 'No account yet? Sign up',
     firstRun: {
       lead: 'This install has no owner account yet.',
-      step: 'Step 1 of 3 · owner account → business details → WhatsApp',
       signInHeading: 'Sign in instead',
       signInLead: 'Use an account already created on this install.',
       footnote: 'Apache-2.0, self-hosted',

@@ -9,6 +9,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { AuthAside, AuthBrand, AuthSocialButtons, GOOGLE_OAUTH_ENABLED } from '@/components/auth/auth-brand';
+import { AuthStepLine } from '@/components/auth/step-line';
+import { shouldShowFirstRun } from '@/components/onboarding/first-run-banner';
 import { focusFirstField, FieldError } from '@/components/ui/field-error';
 import { getSupabase } from '@/lib/supabase';
 import { useReverseAuthGate } from '@/components/auth/auth-gate';
@@ -142,6 +144,7 @@ function SignupInner() {
     install && !install.signup_open
       ? (install.signup_mode === 'disabled' ? ts.closedDisabledBody : ts.closedBody)
       : '';
+  const firstRun = shouldShowFirstRun(install);
 
   if (checking || !installChecked) {
     return (
@@ -206,6 +209,9 @@ function SignupInner() {
           <div className="mb-8 lg:hidden">
             <AuthBrand />
           </div>
+          {firstRun ? (
+            <AuthStepLine label={t.auth.step.label} trail={t.auth.step.trail} className="mb-4" />
+          ) : null}
           <Card className="vn-auth-card shadow-sm">
             <CardHeader className="p-6 pb-0 sm:p-8 sm:pb-0">
               <CardTitle role="heading" aria-level={1} className="break-words text-pretty text-2xl font-medium leading-tight tracking-tight">

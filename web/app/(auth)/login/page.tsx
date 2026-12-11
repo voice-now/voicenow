@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { AuthAside, AuthBrand, AuthSocialButtons, GOOGLE_OAUTH_ENABLED } from '@/components/auth/auth-brand';
+import { AuthStepLine } from '@/components/auth/step-line';
 import {
   FirstRunBanner,
   FirstRunBannerSlot,
@@ -30,7 +31,7 @@ import { cn } from '@/lib/utils';
 // Dua keadaan, satu sistem:
 // - instalasi belum punya pemilik → kolom kiri menjelaskan instalasi ini
 //   (tiga pemeriksaan nyata dari mesin), kartu kanan memimpin dengan
-//   "Create the owner account"; masuk email jadi jalur kedua di kartu yang sama.
+//   "Start the setup"; masuk email jadi jalur kedua di kartu yang sama.
 // - instalasi sudah punya pemilik → split panel --brand-strong + kartu masuk.
 // Di bawah lg keduanya menjadi satu kolom: baris brand, ringkasan, lalu kartu.
 
@@ -138,7 +139,7 @@ function LoginScreen({ install }: { install: InstallFacts }) {
                   <h1 className="max-w-[38rem] text-pretty break-words text-[1.625rem] font-medium leading-[1.15] tracking-tight text-foreground sm:text-[1.75rem]">
                     {firstRunCopy.lead}
                   </h1>
-                  <p className="mt-3 text-balance text-sm leading-relaxed text-muted-foreground">{firstRunCopy.step}</p>
+                  <AuthStepLine label={t.auth.step.label} trail={t.auth.step.trail} className="mt-3" />
                 </div>
 
                 <div className="min-w-0">

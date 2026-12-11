@@ -10,6 +10,12 @@ export type AuthDict = {
     googleDisabled: string;
     divider: string;
   };
+  /**
+   * Baris langkah untuk alur pertama kali (akun → bisnis → WhatsApp). Dipakai
+   * /login dan /signup supaya posisi layar terbaca sebagai navigasi, bukan
+   * keterangan kecil.
+   */
+  step: { label: string; trail: string };
   callback: { finishing: string; timeout: string; backToLogin: string };
   login: {
     skipToForm: string;
@@ -30,7 +36,6 @@ export type AuthDict = {
     /** Layar pertama kali: instalasi belum punya pemilik. */
     firstRun: {
       lead: string;
-      step: string;
       signInHeading: string;
       signInLead: string;
       footnote: string;
@@ -120,6 +125,10 @@ export const authId: AuthDict = {
     googleDisabled: 'Masuk dengan Google belum diaktifkan. Coba lagi nanti atau gunakan email.',
     divider: 'atau lanjut dengan email',
   },
+  step: {
+    label: 'Langkah 1 dari 3',
+    trail: 'Akun → Bisnis → WhatsApp',
+  },
   callback: {
     finishing: 'Menyelesaikan masuk…',
     timeout: 'Waktu tunggu habis. Silakan coba masuk lagi.',
@@ -147,7 +156,6 @@ export const authId: AuthDict = {
     noAccount: 'Belum punya akun? Daftar',
     firstRun: {
       lead: 'Instalasi ini belum punya akun pemilik.',
-      step: 'Langkah 1 dari 3 · akun pemilik → detail bisnis → WhatsApp',
       signInHeading: 'Masuk saja',
       signInLead: 'Gunakan akun yang sudah dibuat di instalasi ini.',
       footnote: 'Apache-2.0, dihosting sendiri',
