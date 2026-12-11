@@ -35,7 +35,8 @@ export const authEn = {
     forgot: 'Forgot your password?',
     noAccount: 'No account yet? Sign up',
     firstRun: {
-      lead: 'This install has no owner account yet. The three checks below are read from this machine.',
+      lead: 'This install has no owner account yet.',
+      step: 'Step 1 of 3 · owner account → business details → WhatsApp',
       signInHeading: 'Sign in instead',
       signInLead: 'Use an account already created on this install.',
       footnote: 'Apache-2.0, self-hosted',

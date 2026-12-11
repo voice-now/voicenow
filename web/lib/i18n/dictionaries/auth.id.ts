@@ -30,6 +30,7 @@ export type AuthDict = {
     /** Layar pertama kali: instalasi belum punya pemilik. */
     firstRun: {
       lead: string;
+      step: string;
       signInHeading: string;
       signInLead: string;
       footnote: string;
@@ -145,7 +146,8 @@ export const authId: AuthDict = {
     forgot: 'Lupa password?',
     noAccount: 'Belum punya akun? Daftar',
     firstRun: {
-      lead: 'Instalasi ini belum punya akun pemilik. Tiga pemeriksaan di bawah dibaca dari mesin ini.',
+      lead: 'Instalasi ini belum punya akun pemilik.',
+      step: 'Langkah 1 dari 3 · akun pemilik → detail bisnis → WhatsApp',
       signInHeading: 'Masuk saja',
       signInLead: 'Gunakan akun yang sudah dibuat di instalasi ini.',
       footnote: 'Apache-2.0, dihosting sendiri',

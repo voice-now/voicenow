@@ -2,9 +2,8 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { CircleAlert } from 'lucide-react';
+import { ChevronDown, CircleAlert } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Separator } from '@/components/ui/separator';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -23,6 +22,7 @@ import { useReverseAuthGate } from '@/components/auth/auth-gate';
 import { useT } from '@/lib/i18n/use-t';
 import { authErrorMessage } from '@/lib/i18n/errors';
 import { resolvePostAuthPath } from '@/lib/post-auth-routing';
+import { cn } from '@/lib/utils';
 
 // Layar masuk. Alur auth identik dengan sebelumnya (signInWithPassword →
 // resolvePostAuthPath); yang berubah hanya komposisinya.
@@ -50,6 +50,9 @@ function LoginScreen({ install }: { install: InstallFacts }) {
   const [password, setPassword] = useState('');
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(false);
+  // First-run only: the email path is the second route in this card, so it
+  // stays collapsed until asked for. The claimed screen keeps it expanded.
+  const [signInOpen, setSignInOpen] = useState(false);
   // FORM-UX: error per-field saat submit kosong/salah.
   const [fieldErrs, setFieldErrs] = useState<{ email?: string; password?: string }>({});
 
@@ -118,47 +121,70 @@ function LoginScreen({ install }: { install: InstallFacts }) {
 
   return (
     <>
-      <a href="#email" className={SKIP_LINK}>
+      <a href={firstRun ? '#sign-in-toggle' : '#email'} className={SKIP_LINK}>
         {tl.skipToForm}
       </a>
 
       {firstRun ? (
         <div className="min-h-dvh bg-background">
-          <div className="mx-auto grid min-h-dvh w-full max-w-[1440px] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-            <section
-              aria-label={t.onboarding.wizard.banner.title}
-              className="flex flex-col justify-between gap-10 px-4 py-8 sm:px-8 sm:py-10 lg:px-12 lg:py-12 xl:px-16"
-            >
+          <div className="mx-auto flex min-h-dvh w-full max-w-[1120px] flex-col px-5 py-6 sm:px-8 sm:py-8 lg:px-12 lg:py-10">
+            <header className="shrink-0">
               <AuthBrand />
-              <div className="min-w-0">
-                <p className="max-w-none text-lg leading-relaxed text-foreground lg:max-w-[22rem]">{firstRunCopy.lead}</p>
-                <InstallChecks
-                  state={install.state}
-                  containers={install.containers}
-                  className="mt-7 lg:max-w-[24rem]"
-                />
-              </div>
-              <p className="text-xs text-muted-foreground">{firstRunCopy.footnote}</p>
-            </section>
+            </header>
 
-            <main className="flex items-start justify-center px-4 pb-10 pt-2 sm:px-8 lg:items-center lg:px-12 lg:py-12">
-              <div className="w-full max-w-none lg:max-w-[460px]">
-                <Card className="vn-auth-card shadow-sm">
-                  <CardContent className="p-6 sm:p-8">
-                    <FirstRunBanner state={install.state} containers={install.containers} showChecks={false} />
-                    <Separator className="my-6" />
-                    <h2 className="text-base font-medium leading-tight text-foreground">{firstRunCopy.signInHeading}</h2>
-                    <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{firstRunCopy.signInLead}</p>
-                    {GOOGLE_OAUTH_ENABLED && (
-                      <div className="mt-5">
-                        <AuthSocialButtons mode="login" />
-                      </div>
-                    )}
-                    <div className="mt-6">{signIn}</div>
-                  </CardContent>
-                </Card>
+            <div className="my-auto py-8 sm:py-10">
+              <div className="grid grid-cols-1 gap-x-12 gap-y-8 md:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] md:items-start lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] lg:gap-x-16">
+                <div className="min-w-0 md:col-span-2">
+                  <h1 className="max-w-[38rem] text-pretty break-words text-[1.625rem] font-medium leading-[1.15] tracking-tight text-foreground sm:text-[1.75rem]">
+                    {firstRunCopy.lead}
+                  </h1>
+                  <p className="mt-3 text-balance text-sm leading-relaxed text-muted-foreground">{firstRunCopy.step}</p>
+                </div>
+
+                <div className="min-w-0">
+                  <InstallChecks state={install.state} containers={install.containers} />
+                </div>
+
+                <main className="min-w-0">
+                  <Card className="vn-auth-card shadow-sm">
+                    <CardContent className="p-6 sm:p-7">
+                      <FirstRunBanner state={install.state} containers={install.containers} showChecks={false}>
+                        <div className="mt-6 border-t border-border">
+                          <button
+                            type="button"
+                            id="sign-in-toggle"
+                            aria-expanded={signInOpen}
+                            aria-controls="sign-in-panel"
+                            onClick={() => setSignInOpen((open) => !open)}
+                            className="flex min-h-[44px] w-full items-center justify-between gap-3 text-left text-sm font-medium text-foreground"
+                          >
+                            <span>{firstRunCopy.signInHeading}</span>
+                            <ChevronDown
+                              className={cn(
+                                'h-4 w-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none',
+                                signInOpen && 'rotate-180',
+                              )}
+                              aria-hidden
+                            />
+                          </button>
+                          <div id="sign-in-panel" hidden={!signInOpen} className="pb-1">
+                            <p className="mb-4 text-sm leading-relaxed text-muted-foreground">{firstRunCopy.signInLead}</p>
+                            {GOOGLE_OAUTH_ENABLED && (
+                              <div className="mb-5">
+                                <AuthSocialButtons mode="login" />
+                              </div>
+                            )}
+                            {signIn}
+                          </div>
+                        </div>
+                      </FirstRunBanner>
+                    </CardContent>
+                  </Card>
+                </main>
               </div>
-            </main>
+            </div>
+
+            <p className="shrink-0 text-xs text-muted-foreground">{firstRunCopy.footnote}</p>
           </div>
         </div>
       ) : (

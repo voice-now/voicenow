@@ -567,10 +567,9 @@ export const onboardingEn = {
       retry: 'Try again',
     },
     banner: {
-      title: 'This install is ready for its owner',
-      body: 'Create the owner account to finish setup. Every check is read from this machine.',
+      title: 'Create the owner account',
       action: 'Create the owner account',
-      checksLabel: 'Install checks',
+      checksLabel: 'Install checks, read from this machine',
       next: 'Next, a short setup collects your business details and connects WhatsApp.',
       checks: {
         database: 'Database',
@@ -580,7 +579,9 @@ export const onboardingEn = {
       ok: 'Ready',
       missing: 'Not configured',
       unknown: 'Unreachable',
-      modelProvider: 'via {provider}',
+      providerLabels: {
+        openaiCompat: 'OpenAI-compatible endpoint',
+      },
       loading: 'Checking this install…',
       failed: 'The install check could not be read. Reload the page, or sign in below if you already have an account.',
     },

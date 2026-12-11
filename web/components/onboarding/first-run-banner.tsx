@@ -2,8 +2,8 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
+import { Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { useT } from '@/lib/i18n/use-t';
 import { apiFetch } from '@/lib/api';
 import { fetchInstallState, type InstallState } from '@/lib/install';
@@ -97,41 +97,55 @@ function useContainers(known?: ContainerState): ContainerState {
   return known ?? containers;
 }
 
-type CheckRow = { key: string; label: string; value: string; ok: boolean; detail: string };
+type ProviderLabels = { openaiCompat: string };
+type CheckDetail = { label: string; raw: string };
+type CheckRow = { key: string; label: string; value: string; ok: boolean; detail: CheckDetail | null };
+
+/** A provider is a machine fact; the row shows a human label first, the raw id as a suffix. */
+function providerDetail(provider: string, labels: ProviderLabels): CheckDetail {
+  if (provider === 'openai_compat') return { label: labels.openaiCompat, raw: provider };
+  const known: Record<string, string> = { ollama: 'Ollama' };
+  const label = known[provider] ?? provider.replace(/[_-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  return { label, raw: provider };
+}
 
 function checkRows(state: InstallState, containers: ContainerState, b: {
   checks: { database: string; model: string; containers: string };
   ok: string;
   missing: string;
   unknown: string;
-  modelProvider: string;
+  providerLabels: ProviderLabels;
 }): CheckRow[] {
   const database = state.checks?.database ? b.ok : b.missing;
   const model = state.checks?.model?.configured ? b.ok : b.missing;
   const provider = state.checks?.model?.configured ? state.checks.model.provider : null;
   return [
-    { key: 'database', label: b.checks.database, value: database, ok: database === b.ok, detail: '' },
+    { key: 'database', label: b.checks.database, value: database, ok: database === b.ok, detail: null },
     {
       key: 'model',
       label: b.checks.model,
       value: model,
       ok: model === b.ok,
-      detail: provider ? b.modelProvider.replace('{provider}', String(provider)) : '',
+      detail: provider ? providerDetail(String(provider), b.providerLabels) : null,
     },
     {
       key: 'containers',
       label: b.checks.containers,
       value: containers === 'ok' ? b.ok : b.unknown,
       ok: containers === 'ok',
-      detail: '',
+      detail: null,
     },
   ];
 }
 
 /**
- * The three checks, as one dense row list at every width: label on the left,
- * a quiet badge on the right, and a mono detail line under the label only when
- * the install actually reports one. Mono is reserved for that machine fact.
+ * The three checks, as one readiness strip: label on the left, a quiet status
+ * on the right with a 16 px check when ready, and one human detail line under
+ * the label. The raw provider id stays beside that detail as a mono suffix only
+ * where the row has room for it (it is hidden at 390 px).
+ *
+ * From md up a single hairline spine runs beside the rows and shows one node
+ * dot per check; below md the strip stacks and the spine is gone.
  */
 export function InstallChecks({
   state,
@@ -149,31 +163,49 @@ export function InstallChecks({
 
   return (
     <div className={className}>
-      <p className="text-xs font-medium text-muted-foreground">{b.checksLabel}</p>
-      <dl className="mt-2 divide-y divide-border border-y border-border">
-        {rows.map((row) => (
-          <div key={row.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 py-2.5">
-            <dt className="min-w-0">
-              <span className="block text-sm text-foreground">{row.label}</span>
-              {row.detail ? (
-                <span className="mt-0.5 block truncate font-mono text-xs text-muted-foreground">{row.detail}</span>
-              ) : null}
-            </dt>
-            <dd className="justify-self-end">
-              <Badge
-                variant="outline"
-                className={
-                  row.ok
-                    ? 'border-transparent bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary'
-                    : 'border-border bg-transparent px-2 py-0.5 text-xs font-normal text-muted-foreground'
-                }
-              >
-                {row.value}
-              </Badge>
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <div className="relative">
+        <span
+          aria-hidden
+          className="pointer-events-none absolute bottom-0 left-[3px] top-0 hidden w-px bg-border md:block"
+        />
+        <p className="text-xs leading-relaxed text-muted-foreground md:pl-6">{b.checksLabel}</p>
+        <dl className="mt-3 divide-y divide-border">
+          {rows.map((row) => (
+            <div
+              key={row.key}
+              className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 py-3 md:pl-6"
+            >
+              <span
+                aria-hidden
+                className="absolute left-0 top-1/2 hidden h-[7px] w-[7px] -translate-y-1/2 rounded-full border border-border bg-background md:block"
+              />
+              <dt className="min-w-0">
+                <span className="block text-sm text-foreground">{row.label}</span>
+                {row.detail ? (
+                  <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">
+                    {row.detail.label}{' '}
+                    <span className="hidden font-mono text-[11px] text-muted-foreground/70 min-[440px]:max-md:inline lg:inline">
+                      {row.detail.raw}
+                    </span>
+                  </span>
+                ) : null}
+              </dt>
+              <dd className="justify-self-end text-right">
+                <span
+                  className={
+                    row.ok
+                      ? 'inline-flex items-center gap-1.5 text-sm font-medium text-primary'
+                      : 'inline-flex items-center gap-1.5 text-sm text-muted-foreground'
+                  }
+                >
+                  {row.ok ? <Check className="h-4 w-4 shrink-0" strokeWidth={1} aria-hidden /> : null}
+                  {row.value}
+                </span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
     </div>
   );
 }
@@ -188,12 +220,15 @@ export function FirstRunBanner({
   state,
   containers: knownContainers,
   showChecks = true,
+  children,
 }: {
   state: InstallState | null;
   /** Test and preview seam: a known `/healthz` result before the fetch lands. */
   containers?: ContainerState;
   /** False when the screen already renders the strip elsewhere. */
   showChecks?: boolean;
+  /** The collapsed secondary route (sign-in disclosure) sits under the claim CTA. */
+  children?: ReactNode;
 }) {
   const { t } = useT();
   const b = t.onboarding.wizard.banner;
@@ -203,12 +238,12 @@ export function FirstRunBanner({
 
   return (
     <section data-testid="first-run-banner">
-      <h1 className="break-words text-pretty text-2xl font-medium leading-tight tracking-tight">{b.title}</h1>
-      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{b.body}</p>
+      <h2 className="break-words text-pretty text-xl font-medium leading-tight tracking-tight text-foreground">{b.title}</h2>
+      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{b.next}</p>
       <Button asChild className="mt-5 h-11 w-full">
         <Link href="/signup">{b.action}</Link>
       </Button>
-      <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{b.next}</p>
+      {children}
       {showChecks ? <InstallChecks state={state} containers={containers} className="mt-6" /> : null}
     </section>
   );
