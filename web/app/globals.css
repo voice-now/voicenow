@@ -3432,3 +3432,24 @@
   width: 100%;
   max-width: none;
 }
+
+/* ==========================================================================
+   Auth screens (login + signup), 21 November 2026
+   Satu entrance saja: kartu naik 4px sambil muncul. Hanya transform dan
+   opacity; tanpa JavaScript konten tetap terlihat, dan semuanya berhenti di
+   prefers-reduced-motion. Hover tidak memakai animasi apa pun.
+   ========================================================================== */
+@keyframes vn-auth-rise {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.vn-auth-card {
+  animation: vn-auth-rise var(--dur-short, 220ms) var(--ease-out, ease-out) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vn-auth-card { animation: none; }
+}
+
+/* Hallmark · dismissed 26a and 26b on the auth screens: focus-visible,
+   active and disabled come from the vendored components/ui controls and the
+   tokens.css :where(...) focus rule; nothing here is a hand-rolled control. */

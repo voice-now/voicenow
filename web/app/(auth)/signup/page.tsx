@@ -3,6 +3,8 @@ import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { Check, CircleAlert } from 'lucide-react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
@@ -23,6 +25,10 @@ import {
 } from '@/lib/install';
 
 // UI-P02: register 3 field (docs16 v3) — profil bisnis pindah ke onboarding langkah 1.
+//
+// Shell yang sama dengan /login: panel brand kuat di kiri (lg), satu kartu aksi
+// di kanan. State instalasi (tertutup / undangan / staf) memakai Card dan Alert
+// yang sama, bukan div berbingkai buatan sendiri.
 function SignupInner() {
   const router = useRouter();
   const params = useSearchParams();
@@ -141,84 +147,125 @@ function SignupInner() {
     return (
       <div className="flex min-h-dvh items-center justify-center px-4">
         <div className="flex flex-col items-center gap-3">
-          <div className="h-6 w-6 animate-spin motion-reduce:animate-none rounded-full border-2 border-muted-foreground/30 border-t-primary" aria-label={ts.loadingAria} />
-          <p className="text-sm text-muted-foreground">{t.common.state.loading}</p>
+          <div className="h-6 w-6 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-primary motion-reduce:animate-none" aria-hidden />
+          <p className="text-sm text-muted-foreground" role="status">{t.common.state.loading}</p>
         </div>
       </div>
     );
   }
 
+  const aside = (
+    <AuthAside
+      ariaLabel={ts.asideLabel}
+      tagline={t.auth.brand.tagline}
+      headline={ts.headline}
+      features={ts.features}
+    />
+  );
+
   if (blockedMessage) {
     return (
-      <div className="grid min-h-dvh place-items-center bg-background px-4 py-10">
-        <div className="w-full max-w-md rounded-xl border bg-card p-6 shadow-sm sm:p-8">
-          <h1 className="text-2xl font-semibold leading-tight tracking-tight">{ts.closedTitle}</h1>
-          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{blockedMessage}</p>
-          {install?.business_name && (
-            <p className="mt-3 text-sm font-medium">{install.business_name}</p>
-          )}
-          <div className="mt-6 space-y-3">
-            <Link href="/login" className="block text-sm font-medium text-primary hover:underline">{ts.haveAccount}</Link>
+      <div className="grid min-h-dvh lg:grid-cols-2">
+        {aside}
+        <main className="flex min-h-dvh bg-background px-4 py-8 sm:px-8 sm:py-12">
+          <div className="m-auto w-full max-w-none lg:max-w-[460px]">
+            <div className="mb-8 lg:hidden">
+              <AuthBrand />
+            </div>
+            <Card className="vn-auth-card shadow-sm">
+              <CardHeader className="p-6 pb-0 sm:p-8 sm:pb-0">
+                <CardTitle role="heading" aria-level={1} className="break-words text-pretty text-2xl font-medium leading-tight tracking-tight">
+                  {ts.closedTitle}
+                </CardTitle>
+                <CardDescription className="pt-2 leading-relaxed">{blockedMessage}</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6 p-6 pt-6 sm:p-8 sm:pt-6">
+                {install?.business_name ? (
+                  <p className="text-sm font-medium text-foreground">{install.business_name}</p>
+                ) : null}
+                <Button asChild className="h-11 w-full">
+                  <Link href="/login">{ts.haveAccount}</Link>
+                </Button>
+              </CardContent>
+            </Card>
           </div>
-        </div>
+        </main>
       </div>
     );
   }
 
   return (
     <div className="grid min-h-dvh lg:grid-cols-2">
-      <a href="#username" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary">
+      <a href="#username" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:border focus:border-border focus:bg-card focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground">
         {ts.skipToForm}
       </a>
-      <AuthAside
-        ariaLabel={ts.asideLabel}
-        tagline={t.auth.brand.tagline}
-        headline={ts.headline}
-        features={ts.features}
-      />
+      {aside}
 
       <main className="flex min-h-dvh bg-background px-4 py-8 sm:px-8 sm:py-12">
-        {/* OPS-05: kartu putih radius 16 + padding 24/32; field dan CTA 44px. */}
-        <div className="m-auto w-full max-w-md">
-          <div className="lg:hidden">
+        <div className="m-auto w-full max-w-none lg:max-w-[460px]">
+          <div className="mb-8 lg:hidden">
             <AuthBrand />
           </div>
-          <div className="rounded-xl border bg-card p-6 shadow-sm sm:p-8">
-            <h1 className="text-2xl font-semibold leading-tight tracking-tight">{ts.title}</h1>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{ts.subtitle}</p>
-            {inviteToken ? (
-              <p className="mt-3 rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-sm text-foreground">{ts.inviteNote}</p>
-            ) : install?.claimed && install.signup_mode === 'staff' ? (
-              <p className="mt-3 rounded-md border bg-muted/40 px-3 py-2 text-sm text-foreground">{ts.staffNote}</p>
-            ) : null}
-            {GOOGLE_OAUTH_ENABLED && (
-              <div className="mt-6 space-y-5">
-                <AuthSocialButtons mode="signup" />
-              </div>
-            )}
-            <form onSubmit={onSubmit} noValidate className="space-y-5">
-              <div className="space-y-2.5">
-                <Label htmlFor="username">{ts.nameLabel} <span className="text-destructive" aria-hidden>*</span></Label>
-                <Input id="username" className="h-11" type="text" value={username} onChange={e=>{ setUsername(e.target.value); setFieldErrs(p => ({ ...p, username: undefined })); }} aria-invalid={!!fieldErrs.username} aria-describedby={fieldErrs.username ? 'username-err' : undefined} placeholder={ts.namePlaceholder} autoComplete="name" />
-                {fieldErrs.username ? <FieldError id="username-err">{fieldErrs.username}</FieldError> : null}
-              </div>
-              <div className="space-y-2.5">
-                <Label htmlFor="email">{ts.emailLabel} <span className="text-destructive" aria-hidden>*</span></Label>
-                <Input id="email" className="h-11" type="email" value={email} onChange={e=>{ setEmail(e.target.value); setFieldErrs(p => ({ ...p, email: undefined })); }} aria-invalid={!!fieldErrs.email} aria-describedby={fieldErrs.email ? 'email-err' : undefined} placeholder={ts.emailPlaceholder} autoComplete="email" />
-                {fieldErrs.email ? <FieldError id="email-err">{fieldErrs.email}</FieldError> : null}
-                <p className="text-xs leading-relaxed text-muted-foreground">{ts.emailHint}</p>
-              </div>
-              <div className="space-y-2.5">
-                <Label htmlFor="password">{ts.passwordLabel} <span className="text-destructive" aria-hidden>*</span></Label>
-                <Input id="password" className="h-11" type="password" value={password} onChange={e=>{ setPassword(e.target.value); setFieldErrs(p => ({ ...p, password: undefined })); }} aria-invalid={!!fieldErrs.password} aria-describedby={fieldErrs.password ? 'password-err' : undefined} minLength={8} placeholder={ts.passwordPlaceholder} autoComplete="new-password" />
-                {fieldErrs.password ? <FieldError id="password-err">{fieldErrs.password}</FieldError> : null}
-              </div>
-              {err && <p role="alert" className="flex items-start gap-2 text-sm text-destructive"><CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /><span>{err}</span></p>}
-              {msg && <p role="status" className="flex items-start gap-2 text-sm text-primary"><Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /><span>{msg}</span></p>}
-              <Button type="submit" className="h-11 w-full text-sm font-semibold" disabled={loading || submitting}>{loading ? ts.processing : ts.submit}</Button>
-              <p className="flex min-h-[44px] items-center justify-center text-sm"><Link href="/login" className="font-medium text-primary hover:underline">{ts.haveAccount}</Link></p>
-            </form>
-          </div>
+          <Card className="vn-auth-card shadow-sm">
+            <CardHeader className="p-6 pb-0 sm:p-8 sm:pb-0">
+              <CardTitle role="heading" aria-level={1} className="break-words text-pretty text-2xl font-medium leading-tight tracking-tight">
+                {ts.title}
+              </CardTitle>
+              <CardDescription className="pt-2 leading-relaxed">{ts.subtitle}</CardDescription>
+            </CardHeader>
+            <CardContent className="p-6 pt-5 sm:p-8 sm:pt-5">
+              {inviteToken ? (
+                <Alert className="mb-5 border-border bg-muted/40">
+                  <AlertDescription className="text-sm leading-relaxed text-foreground">{ts.inviteNote}</AlertDescription>
+                </Alert>
+              ) : install?.claimed && install.signup_mode === 'staff' ? (
+                <Alert className="mb-5 border-border bg-muted/40">
+                  <AlertDescription className="text-sm leading-relaxed text-foreground">{ts.staffNote}</AlertDescription>
+                </Alert>
+              ) : null}
+              {GOOGLE_OAUTH_ENABLED && (
+                <div className="mb-5">
+                  <AuthSocialButtons mode="signup" />
+                </div>
+              )}
+              <form onSubmit={onSubmit} noValidate className="space-y-5">
+                <div className="space-y-2">
+                  <Label htmlFor="username">{ts.nameLabel} <span className="text-destructive" aria-hidden>*</span></Label>
+                  <Input id="username" className="h-11" type="text" value={username} onChange={e=>{ setUsername(e.target.value); setFieldErrs(p => ({ ...p, username: undefined })); }} aria-invalid={!!fieldErrs.username} aria-describedby={fieldErrs.username ? 'username-err' : undefined} placeholder={ts.namePlaceholder} autoComplete="name" />
+                  {fieldErrs.username ? <FieldError id="username-err">{fieldErrs.username}</FieldError> : null}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="email">{ts.emailLabel} <span className="text-destructive" aria-hidden>*</span></Label>
+                  <Input id="email" className="h-11" type="email" value={email} onChange={e=>{ setEmail(e.target.value); setFieldErrs(p => ({ ...p, email: undefined })); }} aria-invalid={!!fieldErrs.email} aria-describedby={fieldErrs.email ? 'email-err' : undefined} placeholder={ts.emailPlaceholder} autoComplete="email" />
+                  {fieldErrs.email ? <FieldError id="email-err">{fieldErrs.email}</FieldError> : null}
+                  <p className="text-xs leading-relaxed text-muted-foreground">{ts.emailHint}</p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="password">{ts.passwordLabel} <span className="text-destructive" aria-hidden>*</span></Label>
+                  <Input id="password" className="h-11" type="password" value={password} onChange={e=>{ setPassword(e.target.value); setFieldErrs(p => ({ ...p, password: undefined })); }} aria-invalid={!!fieldErrs.password} aria-describedby={fieldErrs.password ? 'password-err' : undefined} minLength={8} placeholder={ts.passwordPlaceholder} autoComplete="new-password" />
+                  {fieldErrs.password ? <FieldError id="password-err">{fieldErrs.password}</FieldError> : null}
+                </div>
+                {err && (
+                  <Alert variant="destructive">
+                    <CircleAlert className="h-4 w-4" aria-hidden />
+                    <AlertDescription>{err}</AlertDescription>
+                  </Alert>
+                )}
+                {msg && (
+                  <p role="status" className="flex items-start gap-2 text-sm text-success">
+                    <Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                    <span>{msg}</span>
+                  </p>
+                )}
+                <Button type="submit" className="h-11 w-full" disabled={loading || submitting} loading={loading}>
+                  {loading ? ts.processing : ts.submit}
+                </Button>
+                <p className="flex min-h-[44px] items-center justify-center text-sm">
+                  <Link href="/login" className="font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">{ts.haveAccount}</Link>
+                </p>
+              </form>
+            </CardContent>
+          </Card>
         </div>
       </main>
     </div>
@@ -229,7 +276,12 @@ export default function SignupPage() {
   const { t } = useT();
   return (
     <Suspense fallback={
-      <div className="flex min-h-dvh items-center justify-center px-4"><div className="flex flex-col items-center gap-3"><div className="h-6 w-6 animate-spin motion-reduce:animate-none rounded-full border-2 border-muted-foreground/30 border-t-primary" aria-label={t.auth.signup.loadingAria} /><p className="text-sm text-muted-foreground">{t.common.state.loading}</p></div></div>
+      <div className="flex min-h-dvh items-center justify-center px-4">
+        <div className="flex flex-col items-center gap-3">
+          <div className="h-6 w-6 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-primary motion-reduce:animate-none" aria-hidden />
+          <p className="text-sm text-muted-foreground" role="status">{t.common.state.loading}</p>
+        </div>
+      </div>
     }>
       <SignupInner />
     </Suspense>

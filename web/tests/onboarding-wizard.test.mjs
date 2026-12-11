@@ -47,6 +47,9 @@ const ui = {
     Button: ({ children, asChild, loading, ...props }) =>
       React.createElement(asChild ? 'span' : 'button', props, children),
   },
+  '@/components/ui/badge': {
+    Badge: ({ children, ...props }) => React.createElement('span', props, children),
+  },
   '@/components/ui/input': { Input: (props) => React.createElement('input', props) },
   '@/components/ui/label': { Label: ({ children, ...props }) => React.createElement('label', props, children) },
   'lucide-react': icons,

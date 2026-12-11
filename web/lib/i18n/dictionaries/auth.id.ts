@@ -14,7 +14,7 @@ export type AuthDict = {
   login: {
     skipToForm: string;
     asideLabel: string;
-    quote: string;
+    asideHeadline: string;
     features: string[];
     trust: string;
     title: string;
@@ -27,6 +27,13 @@ export type AuthDict = {
     submit: string;
     forgot: string;
     noAccount: string;
+    /** Layar pertama kali: instalasi belum punya pemilik. */
+    firstRun: {
+      lead: string;
+      signInHeading: string;
+      signInLead: string;
+      footnote: string;
+    };
   };
   signup: {
     skipToForm: string;
@@ -120,15 +127,15 @@ export const authId: AuthDict = {
   login: {
     skipToForm: 'Langsung ke form masuk',
     asideLabel: 'Tentang Voice Now',
-    quote: '“Agen saya siap menerima panggilan 24/6, bahkan saat saya sedang sibuk melayani tamu.”',
+    asideHeadline: 'Resepsionis WhatsApp Anda, berjalan di infrastruktur sendiri.',
     features: [
-      'Agen AI menjawab panggilan WhatsApp bisnis Anda dalam hitungan detik.',
-      'Otomatis mendeteksi Bahasa Indonesia, English, dan bahasa tamu lainnya.',
-      'Reservasi tertangkap rapi — siapa pun yang menelepon, kapan pun.',
+      'Agen AI menjawab panggilan WhatsApp bisnis Anda.',
+      'Membalas dalam Bahasa Indonesia, English, atau bahasa tamu Anda.',
+      'Reservasi tercatat dan diteruskan ke tim Anda, siapa pun yang menelepon.',
     ],
-    trust: 'Dipercaya oleh restoran, villa, klinik, dan spa di Indonesia.',
+    trust: 'Apache-2.0, dihosting sendiri',
     title: 'Masuk ke Voice Now',
-    subtitle: 'Kelola agen AI dan pantau panggilan bisnis Anda dari satu tempat.',
+    subtitle: 'Kelola resepsionis instalasi ini dan percakapan yang sudah ditanganinya.',
     emailLabel: 'Email',
     emailPlaceholder: 'nama@bisnis.com',
     passwordLabel: 'Kata sandi',
@@ -137,6 +144,12 @@ export const authId: AuthDict = {
     submit: 'Masuk',
     forgot: 'Lupa password?',
     noAccount: 'Belum punya akun? Daftar',
+    firstRun: {
+      lead: 'Instalasi ini belum punya akun pemilik. Tiga pemeriksaan di bawah dibaca dari mesin ini.',
+      signInHeading: 'Masuk saja',
+      signInLead: 'Gunakan akun yang sudah dibuat di instalasi ini.',
+      footnote: 'Apache-2.0, dihosting sendiri',
+    },
   },
   signup: {
     skipToForm: 'Langsung ke form pendaftaran',

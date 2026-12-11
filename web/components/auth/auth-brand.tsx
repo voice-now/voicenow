@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { Check, CircleAlert } from 'lucide-react';
 import { Logo } from '@/components/brand/logo';
 import { Button } from '@/components/ui/button';
+import { Separator } from '@/components/ui/separator';
+import { cn } from '@/lib/utils';
 import { getSupabase } from '@/lib/supabase';
 import { useT } from '@/lib/i18n/use-t';
 
@@ -24,10 +26,11 @@ function GoogleMark() {
   );
 }
 
-export function AuthBrand() {
+/** Brand row shared by both auth screens; left-aligned so it lines up with the content below it. */
+export function AuthBrand({ className }: { className?: string }) {
   return (
-    <div className="mb-6 flex justify-center">
-      <Logo tone="navy" className="h-9 w-auto object-contain" />
+    <div className={cn('flex items-center', className)}>
+      <Logo tone="navy" className="h-7 w-auto object-contain" />
     </div>
   );
 }
@@ -53,38 +56,30 @@ export function AuthAside({
   return (
     <aside
       aria-label={ariaLabel}
-      className="relative hidden overflow-hidden bg-[hsl(var(--brand-strong))] text-white lg:flex lg:flex-col lg:justify-between lg:gap-10 lg:p-10 xl:p-12"
+      className="hidden bg-brand-strong text-primary-foreground lg:flex lg:flex-col lg:gap-10 lg:p-10 xl:p-12"
     >
-      {/* Aksen garis + cincin tipis: memberi struktur tanpa gradient dekoratif. */}
-      <span aria-hidden className="absolute inset-x-0 top-0 h-px bg-white/20" />
-      <span
-        aria-hidden
-        className="pointer-events-none absolute -right-28 top-1/4 h-80 w-80 rounded-full border border-white/10"
-      />
-      <span
-        aria-hidden
-        className="pointer-events-none absolute -bottom-24 -left-20 h-64 w-64 rounded-full border border-white/10"
-      />
-
-      <div className="relative flex items-center gap-3">
-        <Logo tone="white" className="h-8 w-auto object-contain" />
-        <span aria-hidden className="h-5 w-px bg-white/25" />
-        <span className="text-xs font-medium tracking-wide text-white/70">{tagline}</span>
+      <div className="flex min-w-0 items-center gap-3 border-b border-primary-foreground/15 pb-6">
+        <Logo tone="white" className="h-7 w-auto shrink-0 object-contain" />
+        <span className="truncate text-sm text-primary-foreground/70">{tagline}</span>
       </div>
 
-      <div className="relative min-w-0">
-        <p className="max-w-[27rem] text-[1.75rem] font-semibold leading-[1.25] tracking-[-0.011em]">{headline}</p>
-        {features.length > 0 && <ul className="mt-8 space-y-4">
-          {features.map((f) => (
-            <li key={f} className="flex items-start gap-3 text-sm leading-relaxed text-white/85">
-              <Check className="mt-0.5 h-4 w-4 shrink-0 text-white/60" aria-hidden />
-              <span>{f}</span>
-            </li>
-          ))}
-        </ul>}
+      <div className="my-auto min-w-0">
+        <p className="max-w-[26rem] break-words text-2xl font-medium leading-snug tracking-[-0.011em]">
+          {headline}
+        </p>
+        {features.length > 0 && (
+          <ul className="mt-8 space-y-3.5">
+            {features.map((f) => (
+              <li key={f} className="flex items-start gap-3 text-sm leading-relaxed text-primary-foreground/80">
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary-foreground/50" aria-hidden />
+                <span>{f}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
-      {footnote ? <p className="relative text-xs leading-relaxed text-white/70">{footnote}</p> : null}
+      {footnote ? <p className="max-w-[26rem] text-xs leading-relaxed text-primary-foreground/60">{footnote}</p> : null}
     </aside>
   );
 }
@@ -129,13 +124,13 @@ export function AuthSocialButtons({ mode, disabled = false }: { mode: 'login' | 
       <Button
         type="button"
         variant="outline"
-        className="w-full bg-card min-h-[44px]"
+        className="h-11 w-full bg-card"
         onClick={onGoogle}
         disabled={loading || disabled}
       >
         {loading ? (
           <>
-            <span className="h-4 w-4 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-primary" aria-hidden />
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-primary motion-reduce:animate-none" aria-hidden />
             {b.googleRedirecting}
           </>
         ) : (
@@ -145,9 +140,9 @@ export function AuthSocialButtons({ mode, disabled = false }: { mode: 'login' | 
         )}
       </Button>
       <div className="my-4 flex items-center gap-3" aria-hidden>
-        <span className="h-px flex-1 bg-border" />
+        <Separator className="flex-1" />
         <span className="text-xs text-muted-foreground">{b.divider}</span>
-        <span className="h-px flex-1 bg-border" />
+        <Separator className="flex-1" />
       </div>
     </div>
   );

@@ -568,8 +568,10 @@ export const onboardingEn = {
     },
     banner: {
       title: 'This install is ready for its owner',
-      body: 'Create the owner account to finish setup. The three checks below come from this install.',
+      body: 'Create the owner account to finish setup. Every check is read from this machine.',
       action: 'Create the owner account',
+      checksLabel: 'Install checks',
+      next: 'Next, a short setup collects your business details and connects WhatsApp.',
       checks: {
         database: 'Database',
         model: 'Local model',
