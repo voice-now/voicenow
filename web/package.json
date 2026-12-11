@@ -11,7 +11,8 @@
     "build": "node --version && next build",
     "start": "next start",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "ui-gate": "node scripts/ui-gate.mjs"
   },
   "dependencies": {
     "@radix-ui/react-accordion": "^1.2.20",
