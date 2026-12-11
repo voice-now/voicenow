@@ -12,13 +12,23 @@ from src.channels.base import ChannelAdapter, ChannelNotEnabled
 from src.channels.instagram import InstagramAdapter
 from src.channels.messenger import MessengerAdapter
 from src.channels.tiktok import TikTokAdapter
+from src.channels.webchat import WebchatAdapter
 from src.channels.whatsapp_meta import WhatsAppMetaAdapter, calls_enabled
 from src.contracts.d24 import CHANNEL_CAPABILITIES, ChannelCapability, ChannelKind
 
 # Urutan kartu UI: kanal aktif lebih dulu, sisanya "Segera Hadir" sesuai katalog.
-CATALOG_ORDER: tuple[ChannelKind, ...] = ("whatsapp", "messenger", "instagram", "tiktok")
+# Web chat leads because it is the channel a fresh install can use with no
+# third-party account.
+CATALOG_ORDER: tuple[ChannelKind, ...] = (
+    "webchat",
+    "whatsapp",
+    "messenger",
+    "instagram",
+    "tiktok",
+)
 
 _ADAPTERS: dict[ChannelKind, ChannelAdapter] = {
+    "webchat": WebchatAdapter(),
     "whatsapp": WhatsAppMetaAdapter(),
     "messenger": MessengerAdapter(),
     "instagram": InstagramAdapter(),
@@ -34,7 +44,7 @@ def get_adapter(kind: str) -> ChannelAdapter:
     """
     adapter = _ADAPTERS.get(str(kind))  # type: ignore[arg-type]
     if adapter is None:
-        raise ChannelNotEnabled(str(kind), detail="kanal tidak dikenal")
+        raise ChannelNotEnabled(str(kind), detail="unknown channel")
     return adapter
 
 
@@ -43,7 +53,7 @@ def adapter_or_none(kind: str) -> ChannelAdapter | None:
 
 
 def active_channels() -> tuple[ChannelAdapter, ...]:
-    """Adapter yang katalognya ``active=True`` (D-24 v1 hanya WhatsApp)."""
+    """Adapter yang katalognya ``active=True`` (web chat + WhatsApp)."""
     return tuple(a for a in _ADAPTERS.values() if a.active)
 
 

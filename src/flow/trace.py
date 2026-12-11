@@ -97,7 +97,8 @@ def _field_by_key(need: dict[str, Any] | None, key: str) -> dict[str, Any] | Non
     return None
 
 
-def replay(flow: dict[str, Any], utterances: list[str]) -> ReplayResult:
+def replay(flow: dict[str, Any], utterances: list[str],
+           locale: str = "en") -> ReplayResult:
     """Putar ulang percakapan dari daftar ucapan pelanggan.
 
     Deterministik dan murni: keadaan dibangun dari nol setiap kali, jadi hasilnya
@@ -129,7 +130,7 @@ def replay(flow: dict[str, Any], utterances: list[str]) -> ReplayResult:
             trace.asked_key = str(summary["asked"])
             if field_def is not None:
                 trace.asked_label = str(field_def.get("label") or "")
-                trace.question = ask_text(field_def)
+                trace.question = ask_text(field_def, locale)
         for key in summary.get("read") or []:
             field_def = _field_by_key(need, str(key))
             if field_def is None:
@@ -156,11 +157,11 @@ def replay(flow: dict[str, Any], utterances: list[str]) -> ReplayResult:
         # 3. Keadaan sesudah giliran ini menentukan petunjuk untuk giliran berikutnya.
         trace.stopped = state.stopped
         trace.stopped_reason = _STOP_REASON.get(state.stopped, "")
-        trace.hint = rt.turn_hint(state, flow)
+        trace.hint = rt.turn_hint(state, flow, locale)
         pending = rt.next_ask_key(state, flow) if state.can_ask() else ""
         next_field = _field_by_key(need, pending)
         if next_field is not None:
-            trace.next_question = ask_text(next_field)
+            trace.next_question = ask_text(next_field, locale)
         result.turns.append(trace)
 
     need = rt.current_need(flow, state)
@@ -172,13 +173,14 @@ def replay(flow: dict[str, Any], utterances: list[str]) -> ReplayResult:
     result.escalates_reason = state.escalated_reason()
     result.escalates_label = _ESCALATE_LABEL.get(result.escalates_reason, "")
     next_field = _field_by_key(need, pending)
-    result.next_question = ask_text(next_field) if next_field is not None else ""
+    result.next_question = ask_text(next_field, locale) if next_field is not None else ""
     return result
 
 
-def prompt_for_turn(flow: dict[str, Any], utterances: list[str]) -> str:
+def prompt_for_turn(flow: dict[str, Any], utterances: list[str],
+                    locale: str = "en") -> str:
     """Section D-A yang akan disuntikkan ke prompt giliran berikutnya."""
-    outcome = replay(flow, utterances)
+    outcome = replay(flow, utterances, locale)
     lines = outcome.turns[-1].hint if outcome.turns else []
     return "\n".join(lines)
 

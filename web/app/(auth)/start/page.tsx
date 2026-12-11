@@ -12,6 +12,7 @@ import { StartShell } from '@/components/start/start-shell';
 import { useT } from '@/lib/i18n/use-t';
 import { cn } from '@/lib/utils';
 import { VERTICALS, saveBusinessBasics, type Vertical } from '@/lib/start/tenant';
+import { InstallBlockedError } from '@/lib/install';
 
 const icons = {
   villa: Building2, restaurant: UtensilsCrossed, clinic: Stethoscope,
@@ -53,7 +54,11 @@ export default function StartPage() {
     try {
       await saveBusinessBasics({ name: businessName, vertical: picked, existing: draft.tenant });
       router.push('/start/template');
-    } catch {
+    } catch (e) {
+      if (e instanceof InstallBlockedError) {
+        router.replace(`/signup?error=${e.code}`);
+        return;
+      }
       setError(copy.error);
     } finally {
       setSaving(false);

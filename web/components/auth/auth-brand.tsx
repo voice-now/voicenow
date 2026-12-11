@@ -5,7 +5,13 @@ import { Logo } from '@/components/brand/logo';
 import { Button } from '@/components/ui/button';
 import { getSupabase } from '@/lib/supabase';
 import { useT } from '@/lib/i18n/use-t';
-import { invoiceReturnPath } from '@/lib/checkout';
+
+/**
+ * The Google provider lives in the deployment's own Supabase (GoTrue) config.
+ * A self-hoster without those credentials would only get a button that fails
+ * after the redirect, so it stays hidden unless this flag is set at build time.
+ */
+export const GOOGLE_OAUTH_ENABLED = process.env.NEXT_PUBLIC_GOOGLE_OAUTH_ENABLED === '1';
 
 function GoogleMark() {
   return (
@@ -41,7 +47,8 @@ export function AuthAside({
   tagline: string;
   headline: string;
   features: string[];
-  footnote: string;
+  /** Optional: a self-hosted signup promises no trial, so no footnote is required. */
+  footnote?: string;
 }) {
   return (
     <aside
@@ -77,7 +84,7 @@ export function AuthAside({
         </ul>}
       </div>
 
-      <p className="relative text-xs leading-relaxed text-white/70">{footnote}</p>
+      {footnote ? <p className="relative text-xs leading-relaxed text-white/70">{footnote}</p> : null}
     </aside>
   );
 }
@@ -95,7 +102,7 @@ export function AuthSocialButtons({ mode, disabled = false }: { mode: 'login' | 
     setErr('');
     setLoading(true);
     try {
-      const redirectTo = `${window.location.origin}${invoiceReturnPath('/auth/callback')}`;
+      const redirectTo = `${window.location.origin}/auth/callback`;
       const { error } = await getSupabase().auth.signInWithOAuth({
         provider: 'google',
         options: { redirectTo },
@@ -108,6 +115,8 @@ export function AuthSocialButtons({ mode, disabled = false }: { mode: 'login' | 
       setLoading(false);
     }
   }
+
+  if (!GOOGLE_OAUTH_ENABLED) return null;
 
   return (
     <div>

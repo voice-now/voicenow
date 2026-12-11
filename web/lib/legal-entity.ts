@@ -1,10 +1,6 @@
 /** Identitas badan hukum Voice Now untuk halaman publik dan dokumen tagihan. */
 export const LEGAL_ENTITY = {
-  name: 'PT Contoh Teknologi Digital',
-  address: 'Jl. Tunjung Tutur III Gg. Mawar No. 2, Peguyangan Kaja, Kec. Denpasar Utara, Kota Denpasar, Bali 80115',
-  phone: '+62 896-7694-9700',
-  email: 'support@voicenow.id',
-  privacyEmail: 'privacy@voicenow.id',
+  name: 'Voice Now',
   website: 'https://voicenow.id',
 } as const;
 

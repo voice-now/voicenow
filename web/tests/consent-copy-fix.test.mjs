@@ -19,27 +19,34 @@ function loadDictionary(locale) {
 const en = loadDictionary('en');
 const id = loadDictionary('id');
 
-test('EN consent distinguishes active-account records from stopped server copies', () => {
-  const copy = en.consent.s8b;
-  assert.match(copy, /tickets and call metadata.*while your account is active/i);
-  assert.match(copy, /within 30 days.*verified deletion request/i);
-  assert.match(copy, /service-server copies.*30 days/i);
-  assert.match(copy, /snapshots 30 days from creation/i);
-  assert.match(copy, /at least 37 days.*longer.*backup.*replay/i);
-  assert.match(copy, /technical logs 14 days/i);
-  assert.match(copy, /billing records and consent proofs.*excluded/i);
-  assert.doesNotMatch(copy, /we keep your service data for 30 days/i);
+// The consent step describes a self-hosted install: rows on the operator's own
+// server, nothing leaving it by default, and no promise the software cannot keep.
+test('EN consent names the storage, the default-on-nothing-egress and the deletion page', () => {
+  const copy = JSON.stringify(en.consent);
+  assert.match(copy, /public\.inbox_threads/);
+  assert.match(copy, /public\.inbox_messages/);
+  assert.match(copy, /public\.rag_documents/);
+  assert.match(copy, /public\.meta_channels/);
+  assert.match(copy, /META_TOKEN_ENCRYPTION_KEY/);
+  assert.match(copy, /Nothing by default/);
+  assert.match(copy, /No telemetry, no usage reporting, no phone-home/);
+  assert.match(copy, /does not delete business data on a schedule/);
+  assert.match(copy, /docs\/setup\/privacy-and-data\.md/);
+  assert.match(copy, /your responsibility/i);
+  assert.match(copy, /github\.com\/voice-now\/voicenow\/issues/);
 });
-test('ID consent carries the same retention categories and verified-request trigger', () => {
-  const copy = id.consent.s8b;
-  assert.match(copy, /tiket dan metadata panggilan.*selama akun Anda aktif/i);
-  assert.match(copy, /paling lambat 30 hari.*permintaan penghapusan terverifikasi/i);
-  assert.match(copy, /salinan di server layanan.*30 hari/i);
-  assert.match(copy, /snapshot 30 hari sejak dibuat/i);
-  assert.match(copy, /minimal 37 hari.*lebih lama.*cadangan.*pemutaran ulang/i);
-  assert.match(copy, /log teknis 14 hari/i);
-  assert.match(copy, /catatan tagihan dan bukti persetujuan.*dikecualikan/i);
-  assert.doesNotMatch(copy, /data layanan Anda kami simpan 30 hari/i);
+test('consent copy carries no managed-service vocabulary in either locale', () => {
+  for (const dictionary of [en, id]) {
+    const copy = JSON.stringify(dictionary.consent);
+    assert.doesNotMatch(copy, /\b(trial|pricing|credits?|subscription|plan)\b/i);
+    assert.doesNotMatch(copy, /GDPR compliant|we never share/i);
+  }
+});
+test('ID consent renders the same self-hosted copy and keeps its canonical notice', () => {
+  assert.equal(id.consent.s1a, en.consent.s1a);
+  assert.equal(id.consent.s3a, en.consent.s3a);
+  assert.notEqual(id.consent.inboxDisclosure, en.consent.inboxDisclosure);
+  assert.match(id.consent.inboxDisclosure, /AI Inbox adalah bagian Voice Now/);
 });
 
 const source = ts.createSourceFile('step-publish.tsx', read('components/onboarding/step-publish.tsx'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);

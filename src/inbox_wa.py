@@ -8,7 +8,7 @@ Supabase dan semua pengiriman keluar lewat
 Perilaku kunci:
 
 * Idempotensi pesan masuk: ``unique (tenant_id, channel, idempotency_key)`` —
-  retry webhook tidak menggandakan baris (dan tidak menggandakan kredit chat).
+  retry webhook tidak menggandakan baris (dan tidak menggandakan baris usage).
 * Isolasi tenant: **setiap** query menyertakan ``tenant_id`` eksplisit.
 * Jendela 24 jam: staf yang membalas di luar jendela mendapat status
   ``template_required`` (bukan kegagalan senyap); pesan tidak dikirim.
@@ -17,7 +17,7 @@ Perilaku kunci:
 
 DDL tabel inbox ada di :data:`INBOX_SCHEMA_SQL`. Migrasi D-24 dimiliki sub-agen
 lain, jadi konstanta ini diekspor untuk ditempel ke
-``supabase/migrations/20261128090000_d24_pooled_credits.sql`` (lihat laporan).
+``migrations/0001_init.sql`` (lihat laporan).
 
 Bagian "kompatibilitas legacy" di bawah mempertahankan simbol yang masih
 di-import modul lain (tiket/promise/automation) tetapi **fail-closed**: jalur QR
@@ -34,6 +34,7 @@ from datetime import datetime, timezone
 from typing import Any, Iterable, Mapping
 from uuid import UUID
 
+from src import inbox_lifecycle as lifecycle
 from src.inbox_text import is_stop, norm_text, number_digits
 
 CHANNEL = "whatsapp"
@@ -47,7 +48,7 @@ INBOX_SCHEMA_SQL = """
 create table if not exists public.inbox_threads (
   tenant_id       uuid not null references public.tenants(id) on delete cascade,
   channel         text not null default 'whatsapp'
-                  check (channel in ('whatsapp','messenger','instagram','tiktok')),
+  check (channel in ('whatsapp','webchat','messenger','instagram','tiktok')),
   conversation_id text not null,
   display_name    text,
   mode            text not null default 'ai' check (mode in ('ai','human')),
@@ -55,6 +56,12 @@ create table if not exists public.inbox_threads (
   ai_disabled     boolean not null default false,
   opted_out       boolean not null default false,
   handoff_reason  text,
+  state           text not null default 'ai_handling'
+                  check (state in ('ai_handling','needs_human','human','closed')),
+  assignee_id     uuid,
+  waiting_since   timestamptz,
+  closed_at       timestamptz,
+  last_handoff_at timestamptz,
   last_inbound_at timestamptz,
   last_message_at timestamptz,
   created_at      timestamptz not null default now(),
@@ -142,7 +149,7 @@ class InboundRecord:
 def tenant_uuid(tenant_id: str) -> str:
     value = str(tenant_id or "").strip()
     if not _UUID_RE.match(value):
-        raise InboxError("tenant_id harus UUID")
+        raise InboxError("tenant_id must be a UUID")
     return str(UUID(value))
 
 
@@ -151,6 +158,12 @@ def literal(value: str | None) -> str:
     if value is None:
         return "NULL"
     return f"convert_from(decode('{str(value).encode().hex()}','hex'),'UTF8')"
+
+
+def _actor_uuid(value: str | None) -> str | None:
+    """Only a real UUID can be stored in ``assignee_id``; anything else is absent."""
+    candidate = str(value or "").strip()
+    return candidate if _UUID_RE.fullmatch(candidate) else None
 
 
 def jsonb(value: Any) -> str:
@@ -222,27 +235,39 @@ def record_inbound(
     tid = tenant_uuid(tenant_id)
     conversation = conversation_id_of(sender)
     if not conversation:
-        raise InboxError("pengirim tidak valid")
+        raise InboxError("invalid sender")
     key = str(event_id or "").strip()
     if not key:
-        raise InboxError("event_id wajib (idempotensi)")
+        raise InboxError("event_id is required (idempotency)")
     body = (text or "").strip()[:MAX_BODY] or None
     opt_out = bool(body and is_stop(body))
     media_rows = [dict(row) for row in media]
     at = timestamp(occurred_at)
     sql = f"""WITH thread AS (
       INSERT INTO public.inbox_threads AS t
-        (tenant_id,channel,conversation_id,mode,opted_out,last_inbound_at,last_message_at)
+        (tenant_id,channel,conversation_id,mode,state,opted_out,waiting_since,
+         last_inbound_at,last_message_at)
       VALUES ('{tid}',{literal(channel)},{literal(conversation)},
               CASE WHEN {str(opt_out).lower()} THEN 'human' ELSE 'ai' END,
-              {str(opt_out).lower()}, coalesce({at},now()), coalesce({at},now()))
+              CASE WHEN {str(opt_out).lower()} THEN 'human' ELSE 'ai_handling' END,
+              {str(opt_out).lower()}, coalesce({at},now()), coalesce({at},now()), coalesce({at},now()))
       ON CONFLICT (tenant_id,channel,conversation_id) DO UPDATE SET
         last_inbound_at = greatest(coalesce(t.last_inbound_at, excluded.last_inbound_at),
                                    excluded.last_inbound_at),
         last_message_at = greatest(coalesce(t.last_message_at, excluded.last_message_at),
                                    excluded.last_message_at),
         opted_out = t.opted_out OR excluded.opted_out,
-        mode = CASE WHEN excluded.opted_out THEN 'human' ELSE t.mode END,
+        mode = CASE
+                 WHEN excluded.opted_out THEN 'human'
+                 WHEN t.state = 'closed' AND t.assignee_id IS NULL THEN 'ai'
+                 ELSE t.mode END,
+        state = CASE
+                  WHEN excluded.opted_out THEN 'human'
+                  WHEN t.state = 'closed' THEN
+                    CASE WHEN t.assignee_id IS NULL THEN 'ai_handling' ELSE 'human' END
+                  ELSE t.state END,
+        closed_at = NULL,
+        waiting_since = coalesce(excluded.waiting_since, now()),
         updated_at = now()
       RETURNING mode,generation,opted_out), stored AS (
       INSERT INTO public.inbox_messages
@@ -283,9 +308,9 @@ def record_outbound(
     tid = tenant_uuid(tenant_id)
     conversation = str(conversation or "").strip()
     if not conversation:
-        raise InboxError("percakapan tidak valid")
+        raise InboxError("invalid conversation")
     if status not in OUTBOUND_STATUSES:
-        raise InboxError("status pesan keluar tidak dikenal")
+        raise InboxError("unknown outbound message status")
     offer_column = ",booking_offer" if booking_offer else ""
     offer_value = "," + literal(booking_offer) if booking_offer else ""
     row = _json(
@@ -357,12 +382,13 @@ def last_inbound_at(tenant_id: str, conversation: str, *, channel: str = CHANNEL
 
 
 def thread(tenant_id: str, conversation: str, *, channel: str = CHANNEL) -> dict[str, Any] | None:
-    """Satu thread (mode, generation, opt-out, handoff) atau ``None``."""
+    """Satu thread (mode, state, owner, opt-out, handoff) atau ``None``."""
     tid = tenant_uuid(tenant_id)
     row = _json(
         f"""SELECT coalesce(to_jsonb(t)::text,'null') FROM (
-        SELECT conversation_id,mode,generation,ai_disabled,opted_out,handoff_reason,
-               last_inbound_at,last_message_at,updated_at
+        SELECT conversation_id,channel,display_name,mode,state,generation,ai_disabled,
+               opted_out,handoff_reason,assignee_id,waiting_since,closed_at,
+               last_handoff_at,last_inbound_at,last_message_at,updated_at
         FROM public.inbox_threads WHERE tenant_id='{tid}' AND channel={literal(channel)}
         AND conversation_id={literal(conversation)}) t""",
         None,
@@ -370,10 +396,73 @@ def thread(tenant_id: str, conversation: str, *, channel: str = CHANNEL) -> dict
     return row if isinstance(row, dict) else None
 
 
+def thread_any(tenant_id: str, conversation: str) -> dict[str, Any] | None:
+    """Resolve one thread without knowing its channel (channel-agnostic reads)."""
+    tid = tenant_uuid(tenant_id)
+    row = _json(
+        f"""SELECT coalesce(to_jsonb(t)::text,'null') FROM (
+        SELECT conversation_id,channel,display_name,mode,state,generation,ai_disabled,
+               opted_out,handoff_reason,assignee_id,waiting_since,closed_at,
+               last_handoff_at,last_inbound_at,last_message_at,updated_at
+        FROM public.inbox_threads WHERE tenant_id='{tid}'
+        AND conversation_id={literal(conversation)}
+        ORDER BY last_message_at DESC NULLS LAST LIMIT 1) t""",
+        None,
+    )
+    return row if isinstance(row, dict) else None
+
+
+def staff_directory(tenant_id: str) -> dict[str, dict[str, Any]]:
+    """Assignable staff for a tenant: ``user_id`` → ``{id,name,initials,role}``.
+
+    The owner always has a profile row; an active staff member is joined through
+    ``tenant_staff``. Email is the fallback display label, never the primary one.
+    """
+    tid = tenant_uuid(tenant_id)
+    rows = _json(
+        f"""SELECT coalesce(jsonb_agg(row_to_json(q)),'[]'::jsonb) FROM (
+        SELECT t.owner_id::text AS user_id,
+               coalesce(nullif(p.full_name,''), p.email, 'Owner') AS name,
+               p.email AS email, 'owner' AS role
+          FROM public.tenants t
+          LEFT JOIN public.profiles p ON p.id = t.owner_id
+         WHERE t.id = '{tid}'
+        UNION ALL
+        SELECT m.user_id::text,
+               coalesce(nullif(p.full_name,''), m.email, 'Staff') AS name,
+               m.email, 'staff' AS role
+          FROM public.tenant_staff m
+          LEFT JOIN public.profiles p ON p.id = m.user_id
+         WHERE m.tenant_id = '{tid}' AND m.state = 'active' AND m.user_id IS NOT NULL
+        ) q""",
+        [],
+    )
+    directory: dict[str, dict[str, Any]] = {}
+    for row in rows if isinstance(rows, list) else []:
+        user_id = str(row.get("user_id") or "").strip()
+        if not user_id:
+            continue
+        name = str(row.get("name") or row.get("email") or "Team").strip()
+        directory[user_id] = {
+            "id": user_id,
+            "name": name,
+            "initials": _initials(name),
+            "role": str(row.get("role") or "staff"),
+        }
+    return directory
+
+
+def _initials(name: str) -> str:
+    words = [word for word in str(name or "").replace("@", " ").split() if word]
+    if not words:
+        return "?"
+    return "".join(word[0] for word in words[:2]).upper()
+
+
 def has_ai_reply(tenant_id: str, inbound_event_id: str, *, channel: str = CHANNEL) -> bool:
     """True bila balasan AI untuk pesan masuk ini sudah pernah dikirim.
 
-    Mencegah retry webhook mengirim balasan (dan menagih kredit) dua kali.
+    Mencegah retry webhook mengirim balasan (dan mencatat usage) dua kali.
     """
     tid = tenant_uuid(tenant_id)
     raw = _query(
@@ -384,25 +473,35 @@ def has_ai_reply(tenant_id: str, inbound_event_id: str, *, channel: str = CHANNE
     return bool((raw or "").strip())
 
 
-def list_threads(tenant_id: str, *, limit: int = 100, channel: str = CHANNEL) -> dict[str, Any]:
-    """Daftar thread terbaru untuk Human Inbox (dengan cuplikan pesan terakhir)."""
+def list_threads(
+    tenant_id: str,
+    *,
+    limit: int = 100,
+    channel: str | None = CHANNEL,
+) -> dict[str, Any]:
+    """Newest threads for the Human Inbox, across every channel by default."""
     tid = tenant_uuid(tenant_id)
     size = max(1, min(int(limit), 200))
+    channel_filter = f"AND t.channel={literal(channel)}" if channel else ""
     rows = _json(
         f"""SELECT coalesce(jsonb_agg(row_to_json(q) ORDER BY q.last_message_at DESC NULLS LAST),'[]'::jsonb)
         FROM (
-          SELECT t.conversation_id, t.mode, t.generation, t.ai_disabled, t.opted_out,
-                 t.handoff_reason, t.last_message_at, t.last_inbound_at,
+          SELECT t.conversation_id, t.channel, t.display_name, t.mode, t.state, t.generation,
+                 t.ai_disabled, t.opted_out, t.handoff_reason, t.assignee_id,
+                 t.waiting_since, t.closed_at, t.last_handoff_at,
+                 t.last_message_at, t.last_inbound_at,
                  (SELECT m.body FROM public.inbox_messages m
                    WHERE m.tenant_id=t.tenant_id AND m.channel=t.channel
                      AND m.conversation_id=t.conversation_id
+                     AND coalesce(m.body,'') <> ''
                    ORDER BY m.created_at DESC LIMIT 1) AS last_message,
                  (SELECT m.sender FROM public.inbox_messages m
                    WHERE m.tenant_id=t.tenant_id AND m.channel=t.channel
                      AND m.conversation_id=t.conversation_id
+                     AND coalesce(m.body,'') <> ''
                    ORDER BY m.created_at DESC LIMIT 1) AS last_sender
           FROM public.inbox_threads t
-          WHERE t.tenant_id='{tid}' AND t.channel={literal(channel)}
+          WHERE t.tenant_id='{tid}' {channel_filter}
           ORDER BY t.last_message_at DESC NULLS LAST LIMIT {size}) q""",
         [],
     )
@@ -446,39 +545,20 @@ def set_mode(
     reason: str | None = None,
     channel: str = CHANNEL,
 ) -> dict[str, Any]:
-    """Ubah mode thread (``ai``/``human``) dan naikkan generation (fencing kirim)."""
+    """Legacy handler switch: ``human`` takes over, ``ai`` hands back."""
     if mode not in ("ai", "human"):
-        raise InboxError("mode tidak dikenal")
-    tid = tenant_uuid(tenant_id)
-    opt_out_guard = "AND NOT opted_out" if mode == "ai" else ""
-    row = _json(
-        f"""WITH updated AS (
-        UPDATE public.inbox_threads AS t
-        SET mode={literal(mode)}, generation=t.generation+1,
-            handoff_reason=CASE WHEN {literal(mode)}='human'
-                           THEN coalesce({literal(reason)}, t.handoff_reason) ELSE NULL END,
-            updated_at=now()
-        WHERE tenant_id='{tid}' AND channel={literal(channel)}
-          AND conversation_id={literal(conversation)} {opt_out_guard}
-        RETURNING mode,generation,handoff_reason)
-        SELECT coalesce(to_jsonb(updated)::text,'null') FROM updated""",
-        None,
-    )
-    if not isinstance(row, dict):
-        raise InboxError("thread tidak ditemukan atau pelanggan opt-out")
-    if actor_id:
-        record_outbound(
-            tid,
-            conversation=conversation,
-            text="",
-            sender="system",
-            idempotency_key=f"mode:{mode}:{row.get('generation')}",
-            status="blocked",
-            provider_error=None,
+        raise InboxError("unknown mode")
+    try:
+        return set_state(
+            tenant_id,
+            conversation,
+            lifecycle.STATE_HUMAN if mode == "human" else lifecycle.STATE_AI_HANDLING,
             actor_id=actor_id,
+            reason=reason,
             channel=channel,
         )
-    return row
+    except lifecycle.InvalidTransition as exc:
+        raise InboxError(str(exc)) from exc
 
 
 def handoff(
@@ -489,15 +569,159 @@ def handoff(
     actor_id: str | None = None,
     channel: str = CHANNEL,
 ) -> dict[str, Any]:
-    """Alihkan percakapan ke staf (mode human + alasan handoff)."""
-    return set_mode(
-        tenant_id, conversation, "human", actor_id=actor_id, reason=reason, channel=channel
+    """Move a conversation to ``needs_human`` with the reason the agent gave."""
+    return set_state(
+        tenant_id,
+        conversation,
+        lifecycle.STATE_NEEDS_HUMAN,
+        actor_id=actor_id,
+        reason=reason,
+        channel=channel,
     )
 
 
-def hand_back(tenant_id: str, conversation: str, *, actor_id: str | None = None) -> dict[str, Any]:
-    """Kembalikan percakapan ke AI (ditolak bila pelanggan sudah opt-out)."""
-    return set_mode(tenant_id, conversation, "ai", actor_id=actor_id, channel=CHANNEL)
+def set_state(
+    tenant_id: str,
+    conversation: str,
+    target_state: str,
+    *,
+    actor_id: str | None = None,
+    reason: str | None = None,
+    channel: str | None = None,
+    assignee_id: str | None = None,
+    expected_generation: int | None = None,
+) -> dict[str, Any]:
+    """Run one validated ownership transition and persist it.
+
+    ``channel`` may be omitted: the thread is resolved across channels first so
+    the Inbox does not need to know which one a row came from.
+    """
+    if not lifecycle.is_state(target_state):
+        raise InboxError("unknown state")
+    tid = tenant_uuid(tenant_id)
+    current = thread(tid, conversation, channel=channel) if channel else thread_any(tid, conversation)
+    if not current:
+        raise InboxError("thread not found")
+    resolved_channel = str(current.get("channel") or channel or CHANNEL)
+    current_state = lifecycle.derive_state(
+        mode=current.get("mode"),
+        handoff_reason=current.get("handoff_reason"),
+        assignee_id=current.get("assignee_id"),
+        closed_at=current.get("closed_at"),
+        stored=current.get("state"),
+    )
+    action = lifecycle.action_for_state(target_state)
+    if current_state == lifecycle.STATE_CLOSED and target_state == lifecycle.STATE_AI_HANDLING:
+        action = lifecycle.ACTION_REOPEN
+    next_state = lifecycle.transition(
+        current_state, action, opted_out=bool(current.get("opted_out"))
+    )
+    owner = assignee_id if assignee_id else lifecycle.next_assignee(
+        action, current=str(current.get("assignee_id") or "") or None, actor=actor_id
+    )
+    owner = _actor_uuid(owner)
+    if next_state == lifecycle.STATE_AI_HANDLING:
+        owner = None
+
+    if next_state == lifecycle.STATE_CLOSED:
+        waiting_expr = "NULL"
+    elif action in (lifecycle.ACTION_RETURN_TO_AI, lifecycle.ACTION_REOPEN):
+        waiting_expr = "coalesce(t.last_inbound_at, now())"
+    else:
+        waiting_expr = "now()"
+    if next_state == lifecycle.STATE_NEEDS_HUMAN:
+        handoff_expr = f"coalesce({literal(reason)}, t.handoff_reason, 'handoff')"
+        last_handoff_expr = "now()"
+    elif lifecycle.should_clear_handoff(action):
+        handoff_expr = "NULL"
+        last_handoff_expr = "t.last_handoff_at"
+    else:
+        handoff_expr = "t.handoff_reason"
+        last_handoff_expr = "t.last_handoff_at"
+    closed_expr = "now()" if next_state == lifecycle.STATE_CLOSED else "NULL"
+    generation_guard = (
+        f"AND t.generation={int(expected_generation)}"
+        if expected_generation is not None
+        else ""
+    )
+    mode = "ai" if next_state == lifecycle.STATE_AI_HANDLING else "human"
+    row = _json(
+        f"""WITH updated AS (
+        UPDATE public.inbox_threads AS t
+        SET mode={literal(mode)}, state={literal(next_state)},
+            assignee_id={("'" + owner + "'::uuid") if owner else 'NULL'},
+            waiting_since={waiting_expr},
+            handoff_reason={handoff_expr},
+            last_handoff_at={last_handoff_expr},
+            closed_at={closed_expr},
+            generation=t.generation+1,
+            updated_at=now()
+        WHERE t.tenant_id='{tid}' AND t.channel={literal(resolved_channel)}
+          AND t.conversation_id={literal(conversation)} {generation_guard}
+        RETURNING conversation_id,channel,mode,state,generation,ai_disabled,opted_out,
+                  handoff_reason,assignee_id,waiting_since,closed_at,last_handoff_at,
+                  last_message_at,last_inbound_at,updated_at)
+        SELECT coalesce(to_jsonb(updated)::text,'null') FROM updated""",
+        None,
+    )
+    if not isinstance(row, dict):
+        raise InboxError("thread not found, stale generation, or the customer opted out")
+    try:
+        record_outbound(
+            tid,
+            conversation=conversation,
+            text="",
+            sender="system",
+            idempotency_key=f"state:{next_state}:{row.get('generation')}",
+            status="blocked",
+            provider_error=reason,
+            actor_id=actor_id,
+            channel=resolved_channel,
+        )
+    except Exception:  # noqa: BLE001 — the state change is already committed
+        pass
+    return row
+
+
+def assign(
+    tenant_id: str,
+    conversation: str,
+    staff_id: str,
+    *,
+    actor_id: str | None = None,
+    channel: str | None = None,
+    expected_generation: int | None = None,
+) -> dict[str, Any]:
+    """Assign a conversation to a staff member (state becomes ``human``)."""
+    owner = _actor_uuid(staff_id)
+    if not owner:
+        raise InboxError("assignee must be a staff id")
+    return set_state(
+        tenant_id,
+        conversation,
+        lifecycle.STATE_HUMAN,
+        actor_id=actor_id or owner,
+        assignee_id=owner,
+        channel=channel,
+        expected_generation=expected_generation,
+    )
+
+
+def hand_back(
+    tenant_id: str,
+    conversation: str,
+    *,
+    actor_id: str | None = None,
+    channel: str = CHANNEL,
+) -> dict[str, Any]:
+    """Hand a conversation back to the AI (rejected when the customer opted out)."""
+    return set_state(
+        tenant_id,
+        conversation,
+        lifecycle.STATE_AI_HANDLING,
+        actor_id=actor_id,
+        channel=channel,
+    )
 
 
 def set_ai_disabled(
@@ -519,7 +743,7 @@ def set_ai_disabled(
         None,
     )
     if not isinstance(row, dict):
-        raise InboxError("thread tidak ditemukan")
+        raise InboxError("thread not found")
     return row
 
 
@@ -555,7 +779,9 @@ def ai_allowed(
     if not data:
         return {"allowed": False, "reason": "thread_unknown", "window_open": False}
     inbound = _parse_ts(data.get("last_inbound_at"))
-    window_open = service_window_open(inbound)
+    # A web chat thread has no provider session window: the visitor is on the
+    # page right now. WhatsApp keeps its 24-hour service window.
+    window_open = True if channel == "webchat" else service_window_open(inbound)
     if data.get("opted_out"):
         return {"allowed": False, "reason": "opted_out", "window_open": window_open}
     if data.get("ai_disabled"):
@@ -605,10 +831,10 @@ async def send_staff_reply(
     if not body:
         raise InboxError("pesan kosong")
     if len(body) > MAX_BODY:
-        raise InboxError("pesan terlalu panjang")
+        raise InboxError("message too long")
     key = str(idempotency_key or "").strip()
     if not key:
-        raise InboxError("idempotency_key wajib untuk balasan staf")
+        raise InboxError("idempotency_key is required for staff replies")
     prior = _existing_outbound(tid, "out:" + key, channel=channel)
     if prior:
         return {
@@ -620,7 +846,7 @@ async def send_staff_reply(
         }
     data = thread(tid, conversation, channel=channel)
     if not data:
-        raise InboxError("thread tidak ditemukan")
+        raise InboxError("thread not found")
     if data.get("opted_out"):
         record = record_outbound(
             tid,
@@ -644,9 +870,16 @@ async def send_staff_reply(
     inbound = _parse_ts(data.get("last_inbound_at"))
     binding: Mapping[str, Any] | None = None
     try:
-        from src.meta_channel import binding_for_tenant
+        if channel == "webchat":
+            from src import webchat
 
-        binding = binding_for_tenant(tid)
+            binding = webchat.binding_for_tenant(tid)
+            if binding is not None:
+                binding = {**binding, "sender": "human"}
+        else:
+            from src.meta_channel import binding_for_tenant
+
+            binding = binding_for_tenant(tid)
     except Exception:  # noqa: BLE001 — binding tak terbaca = status bertipe, bukan 500
         binding = None
     if binding is None:
@@ -669,11 +902,18 @@ async def send_staff_reply(
             "duplicate": False,
         }
 
-    from src.channels.whatsapp_meta import send_text
+    if channel == "webchat":
+        from src.channels.webchat import send_text as webchat_send_text
 
-    result = await send_text(
-        binding, conversation, body, last_inbound_at=inbound, idempotency_key=key
-    )
+        result = await webchat_send_text(
+            binding, conversation, body, last_inbound_at=inbound, idempotency_key=key
+        )
+    else:
+        from src.channels.whatsapp_meta import send_text
+
+        result = await send_text(
+            binding, conversation, body, last_inbound_at=inbound, idempotency_key=key
+        )
     status = "sent" if result.ok else result.status
     record = record_outbound(
         tid,
@@ -710,7 +950,7 @@ def record_ai_reply(
     channel: str = CHANNEL,
     booking_offer: str | None = None,
 ) -> dict[str, Any]:
-    """Catat balasan AI (idempotensi mengikuti id pesan masuk → 1 kredit/balasan)."""
+    """Catat balasan AI (idempotensi mengikuti id pesan masuk → 1 unit usage/balasan)."""
     return record_outbound(
         tenant_id,
         conversation=conversation,
@@ -725,8 +965,19 @@ def record_ai_reply(
     )
 
 
-def readiness(tenant_id: str) -> tuple[bool, str]:
+def readiness(tenant_id: str, *, channel: str = CHANNEL) -> tuple[bool, str]:
     """Siap tidaknya Human Inbox tenant: binding resmi + kredensial terenkripsi."""
+    if channel == "webchat":
+        try:
+            from src import webchat
+
+            return webchat.channel_ready(tenant_id)
+        except Exception:  # noqa: BLE001 — status dibaca UI, jangan 500
+            return False, "store_unavailable"
+    if channel != CHANNEL:
+        # The remaining catalogue entries are advertised as coming soon and
+        # cannot store or deliver messages yet.
+        return False, "channel_inactive"
     try:
         from src.meta_channel import binding_for_tenant, credential_storage_ready
 
@@ -737,6 +988,73 @@ def readiness(tenant_id: str) -> tuple[bool, str]:
         return True, "ready"
     except Exception:  # noqa: BLE001 — status dibaca UI, jangan 500
         return False, "store_unavailable"
+
+
+FIRST_CLASS_CHANNELS: tuple[str, ...] = ("webchat", "whatsapp")
+"""Channels an install can use without a third-party gate. Web chat leads."""
+
+
+def readiness_any(tenant_id: str) -> tuple[bool, str, tuple[str, ...]]:
+    """Readiness for a channel-agnostic Inbox.
+
+    The first-class channel that is bound makes the Inbox usable. A store
+    failure still surfaces as a failure (never a false "ready").
+    """
+    ready_channels: list[str] = []
+    failures: list[tuple[str, str]] = []
+    for channel in FIRST_CLASS_CHANNELS:
+        ready, reason = readiness(tenant_id, channel=channel)
+        if ready:
+            ready_channels.append(channel)
+        else:
+            failures.append((channel, reason))
+    if ready_channels:
+        return True, "ready", tuple(ready_channels)
+    for _channel, reason in failures:
+        if reason in ("store_unavailable", "credential_storage_unavailable"):
+            return False, reason, ()
+    return False, "channel_unbound", ()
+
+
+def channel_statuses(tenant_id: str) -> list[dict[str, Any]]:
+    """Per-channel readiness for the Inbox filter bar (active channels only)."""
+    rows: list[dict[str, Any]] = []
+    for channel in FIRST_CLASS_CHANNELS:
+        ready, reason = readiness(tenant_id, channel=channel)
+        rows.append(
+            {
+                "channel": channel,
+                "label": "Web chat" if channel == "webchat" else "WhatsApp",
+                "ready": ready,
+                "reason": reason,
+            }
+        )
+    return rows
+
+
+def linked_ticket(tenant_id: str, conversation: str) -> int | None:
+    """Ticket id linked to this conversation, or ``None`` when there is no link.
+
+    Chat-captured requests live in the install's local ticket store (the same
+    store ``/api/tickets`` reads). The lookup is best-effort: a deployment
+    without that store simply reports no linked request.
+    """
+    value = str(conversation or "").strip()
+    if not value:
+        return None
+    try:
+        from src.storage import _conn
+
+        with _conn() as conn:
+            row = conn.execute(
+                """SELECT l.ticket_id FROM inbox_ticket_links l
+                   WHERE l.tenant_id=? AND l.conversation_id=?
+                   ORDER BY l.ticket_id DESC LIMIT 1""",
+                (str(tenant_id), value),
+            ).fetchone()
+        return int(row[0]) if row else None
+    except Exception:  # noqa: BLE001 — the context column degrades to "no link"
+        return None
 
 
 # ---------------------------------------------------------------------------
@@ -775,7 +1093,7 @@ def admitted(title: Any, activation: dict | None) -> bool:
 
 
 def activation(tenant_id: str, *, max_age: float = 45.0, wait: bool = False) -> dict | None:
-    """Legacy compat: aktivasi sekarang diputuskan Credit Gate, bukan adapter DOM."""
+    """Legacy compat: aktivasi sekarang diputuskan usage gate, bukan adapter DOM."""
     return None
 
 
@@ -831,6 +1149,7 @@ def tick(client: Any, events: list) -> None:
 
 __all__ = [
     "CHANNEL",
+    "FIRST_CLASS_CHANNELS",
     "INBOX_SCHEMA_SQL",
     "InboundRecord",
     "InboxError",
@@ -841,25 +1160,32 @@ __all__ = [
     "activation",
     "admitted",
     "ai_allowed",
+    "assign",
+    "channel_statuses",
     "conversation_id_of",
     "conversation_key",
     "hand_back",
     "handoff",
     "jsonb",
     "last_inbound_at",
+    "linked_ticket",
     "list_messages",
     "list_threads",
     "literal",
     "mark_receipt",
     "mode",
     "readiness",
+    "readiness_any",
     "record_ai_reply",
     "record_inbound",
     "record_outbound",
     "send_staff_reply",
     "sends_enabled",
     "set_mode",
+    "set_state",
+    "staff_directory",
     "thread",
+    "thread_any",
     "tenant_uuid",
     "timestamp",
 ]

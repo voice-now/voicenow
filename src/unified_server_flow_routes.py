@@ -56,7 +56,7 @@ def _tid(request: Request) -> str:
         return resolve_tenant_strict(request)
     except TenantResolutionError as exc:
         if exc.kind == "infra":
-            raise HTTPException(status_code=503, detail="tenant store tidak terjangkau — coba muat ulang halaman")
+            raise HTTPException(status_code=503, detail="tenant store unreachable — reload the page")
         raise HTTPException(status_code=403, detail="no tenant")
 
 
@@ -320,7 +320,9 @@ class ApplyTemplateRequest(BaseModel):
 
 class OnboardingTemplateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    tenant_id: UUID
+    # Deprecated client field, accepted for old dashboard bundles but ignored:
+    # the business always comes from the verified session.
+    tenant_id: UUID | None = None
     template: str
     admin_phone: str = Field(max_length=32)
     request_id: UUID
@@ -364,7 +366,7 @@ def get_flow(request: Request) -> dict[str, Any]:
     tenant_id = _tid(request)
     row = _tenant_row(tenant_id)
     if row is None:
-        raise HTTPException(status_code=503, detail="tenant tidak terbaca — coba muat ulang halaman")
+        raise HTTPException(status_code=503, detail="tenant could not be read — reload the page")
     ctx = _tenant_context(row)
     draft, draft_migrated = _draft_flow(row)
     published, published_migrated = _published_flow(row)
@@ -402,7 +404,7 @@ def patch_flow(request: Request, body: FlowPatch) -> dict[str, Any]:
     tenant_id = _tid(request)
     row = _tenant_row(tenant_id)
     if row is None:
-        raise HTTPException(status_code=503, detail="tenant tidak terbaca — coba muat ulang halaman")
+        raise HTTPException(status_code=503, detail="tenant could not be read — reload the page")
     flow, coerce_errors = flow_schema.coerce_flow(body.flow)
     errors = coerce_errors + flow_schema.validate_flow(flow)
     if errors:
@@ -410,7 +412,7 @@ def patch_flow(request: Request, body: FlowPatch) -> dict[str, Any]:
     draft = row.get("agent_config_draft") if isinstance(row.get("agent_config_draft"), dict) else {}
     updated = {**draft, "flow": flow}
     if not _patch_tenant(tenant_id, {"agent_config_draft": updated}):
-        raise HTTPException(status_code=502, detail="gagal menyimpan draf alur")
+        raise HTTPException(status_code=502, detail="could not save the flow draft")
     ctx = _tenant_context(row)
     published, _ = _published_flow(row)
     return {
@@ -427,13 +429,13 @@ def _install_agent_template(params: dict[str, Any]) -> dict[str, Any] | None:
         response = httpx.post(_rest("rpc/apply_agent_template_draft"), headers=_headers(),
                               json=params, timeout=12)
     except httpx.RequestError as exc:
-        raise HTTPException(503, "Hasil pemasangan belum diketahui. Coba lagi untuk memeriksanya.") from exc
+        raise HTTPException(503, "The install result is not known yet. Try again to check it.") from exc
     if response.status_code == 404 and response.json().get("code") == "PGRST202":
         return None
     if response.status_code == 400 and response.json().get("code") == "22023":
-        raise HTTPException(409, "Pilihan template berubah. Buka ulang pilihan Anda.")
+        raise HTTPException(409, "The template selection changed. Reopen your selection.")
     if not response.is_success:
-        raise HTTPException(503, "Template belum dapat diperiksa. Coba lagi.")
+        raise HTTPException(503, "The template could not be checked yet. Try again.")
     return response.json()
 
 
@@ -450,7 +452,7 @@ def _save_flow_without_presets(tenant_id: str, row: dict, flow: dict, phone: str
     }, headers={**_headers(), "Prefer": "return=representation"}, json={"agent_config_draft": merged},
         timeout=10)
     if not response.is_success or not response.json():
-        raise HTTPException(409, "Draf berubah atau belum tersimpan. Muat ulang sebelum mencoba kembali.")
+        raise HTTPException(409, "The draft changed or is not saved. Reload before trying again.")
 
 
 @router.post("/agents/me/flow/apply-template")
@@ -462,8 +464,6 @@ def apply_template(request: Request, body: ApplyTemplateRequest) -> dict[str, An
 def apply_onboarding_template(request: Request, body: OnboardingTemplateRequest) -> dict[str, Any]:
     """Save the template and its team contact together for the business shown in setup."""
     tenant_id = _tid(request)
-    if tenant_id != str(body.tenant_id):
-        raise HTTPException(409, "onboarding_business_changed")
     # Accept a local Indonesian number, 62…, or an explicit international prefix.
     # The shared number parser handles common visual separators and length limits.
     raw = body.admin_phone.strip(" ")
@@ -483,7 +483,7 @@ def _apply_template(tenant_id: str, body: ApplyTemplateRequest, *, require_atomi
 
     row = _tenant_row(tenant_id)
     if row is None:
-        raise HTTPException(503, "Tenant tidak terbaca. Coba muat ulang halaman.")
+        raise HTTPException(503, "The tenant could not be read. Reload the page.")
     if body.template not in flow_schema.TEMPLATES:
         raise HTTPException(422, detail={"errors": [f"template {body.template!r} tidak dikenal"]})
     if body.replace_existing and body.request_id is None:
@@ -519,7 +519,7 @@ def _apply_template(tenant_id: str, body: ApplyTemplateRequest, *, require_atomi
         # Preserve existing choices when the migration is temporarily unavailable.
         existing = (row.get("agent_config_draft") or {}).get("flow") or {}
         if body.replace_existing and existing:
-            raise HTTPException(503, "Pemasangan ulang belum tersedia. Draf Anda masih tersimpan.")
+            raise HTTPException(503, "Reinstall is not available yet. Your draft is still saved.")
         flow = existing if existing.get("template") == body.template else base
         _save_flow_without_presets(tenant_id, row, flow, phone)
         result = {"draft": flow, "automations_installed": [], "notes": [
@@ -534,7 +534,7 @@ def preview_flow(request: Request, body: FlowPreview) -> dict[str, Any]:
     tenant_id = _tid(request)
     row = _tenant_row(tenant_id)
     if row is None:
-        raise HTTPException(status_code=503, detail="tenant tidak terbaca — coba muat ulang halaman")
+        raise HTTPException(status_code=503, detail="tenant could not be read — reload the page")
     if body.flow is None:
         flow, _ = _draft_flow(row)
     else:
@@ -560,8 +560,9 @@ def preview_flow(request: Request, body: FlowPreview) -> dict[str, Any]:
                 "hours": _hours_from_kb(kb), "services": _services_from_kb(kb),
                 "zone": str(kb.get("timezone") or ""), "docs": agent.get("docs") or []},
         persona_name=str(agent.get("persona_name") or "agen"),
-        vertical_label=_vertical_label(ctx.get("vertical")),
+        vertical_label=_vertical_label(ctx.get("vertical"), str(agent.get("language") or "en")),
         automations=automations,
+        locale=str(agent.get("language") or "en"),
     )
     return {"instructions": text, "flow": flow}
 
@@ -577,7 +578,7 @@ def test_flow(request: Request, body: FlowTest) -> dict[str, Any]:
     tenant_id = _tid(request)
     row = _tenant_row(tenant_id)
     if row is None:
-        raise HTTPException(status_code=503, detail="tenant tidak terbaca — coba muat ulang halaman")
+        raise HTTPException(status_code=503, detail="tenant could not be read — reload the page")
     if body.flow is None:
         flow, _ = _draft_flow(row)
     else:
@@ -586,21 +587,28 @@ def test_flow(request: Request, body: FlowTest) -> dict[str, Any]:
         if errors:
             raise HTTPException(status_code=422, detail={"errors": errors})
     if not isinstance(flow, dict) or not (flow.get("needs") or []):
-        raise HTTPException(status_code=409, detail="alur ini belum punya kebutuhan untuk diuji")
+        raise HTTPException(status_code=409, detail="this flow has no requirement to test yet")
     utterances = [t for t in (body.utterances or []) if str(t).strip()][:40]
 
     ctx = _tenant_context(row)
     draft_cfg = row.get("agent_config_draft") if isinstance(row.get("agent_config_draft"), dict) else {}
     published_cfg = row.get("agent_config") if isinstance(row.get("agent_config"), dict) else {}
     agent = {**published_cfg, **draft_cfg}
-    outcome = flow_trace.replay(flow, utterances)
+    outcome = flow_trace.replay(
+        flow, utterances, locale=str(agent.get("language") or "en")
+    )
     persona = str(agent.get("persona_name") or "agen")
     payload = outcome.as_dict()
     payload.update({
         "greeting": flow_trace.greeting_for(
-            flow, {"name": row.get("name"), "greeting": agent.get("greeting")}, persona
+            flow,
+            {"name": row.get("name"), "greeting": agent.get("greeting"),
+             "language": agent.get("language")},
+            persona,
         ),
-        "vertical_label": _vertical_label(ctx.get("vertical")),
+        "vertical_label": _vertical_label(
+            ctx.get("vertical"), str(agent.get("language") or "en")
+        ),
         "evidence": flow_trace.check_supported(),
         "draft": True,
     })
@@ -636,11 +644,14 @@ def _services_from_kb(kb: dict[str, Any]) -> list[str]:
     return []
 
 
-def _vertical_label(vertical: str | None) -> str:
+def _vertical_label(vertical: str | None, locale: str = "en") -> str:
+    from src.prompts.locales import normalize_locale
+
+    key = "label_en" if normalize_locale(locale) == "en" else "label"
     for entry in flow_schema.CATALOG["verticals"]:
         if entry["id"] == vertical:
-            return str(entry["label"]).lower()
-    return "bisnis"
+            return str(entry.get(key) or entry["label"]).lower()
+    return "business" if normalize_locale(locale) == "en" else "bisnis"
 
 
 # --------------------------------------------------------------- otomasi ---
@@ -652,7 +663,7 @@ def list_automations(request: Request) -> dict[str, Any]:
     rows = _automations(tenant_id)
     if not rows and _select("automations", {"select": "id", "tenant_id": f"eq.{tenant_id}",
                                             "limit": "1"}) is None:
-        raise HTTPException(status_code=503, detail="otomasi tidak terbaca — coba muat ulang halaman")
+        raise HTTPException(status_code=503, detail="automation could not be read — reload the page")
     counts = _run_counts(tenant_id)
     return {
         "items": [_automation_view(row, counts) for row in rows],
@@ -697,7 +708,7 @@ def create_automation(request: Request, body: AutomationCreate) -> dict[str, Any
     tenant_id = _tid(request)
     row = _tenant_row(tenant_id)
     if row is None:
-        raise HTTPException(status_code=503, detail="tenant tidak terbaca — coba muat ulang halaman")
+        raise HTTPException(status_code=503, detail="tenant could not be read — reload the page")
     version = (automation_version.from_template(body.template_id)
                if body.template_id else automation_version.blank())
     audience = automation_version.audience_of(version["steps"])
@@ -713,7 +724,7 @@ def create_automation(request: Request, body: AutomationCreate) -> dict[str, Any
         "audience": audience,
     })
     if created is None:
-        raise HTTPException(status_code=502, detail="gagal membuat otomasi")
+        raise HTTPException(status_code=502, detail="could not create the automation")
     return _automation_view(created, {})
 
 
@@ -723,7 +734,7 @@ def get_automation(request: Request, automation_id: str) -> dict[str, Any]:
     rows = _select("automations", {"select": _AUTOMATION_COLS, "id": f"eq.{automation_id}",
                                    "tenant_id": f"eq.{tenant_id}", "limit": "1"})
     if not rows:
-        raise HTTPException(status_code=404, detail="otomasi tidak ditemukan")
+        raise HTTPException(status_code=404, detail="automation not found")
     row = rows[0]
     ctx = _tenant_context(_tenant_row(tenant_id) or {})
     from src.automation import version as automation_version
@@ -761,7 +772,7 @@ def patch_automation(request: Request, automation_id: str, body: AutomationPatch
     rows = _select("automations", {"select": _AUTOMATION_COLS, "id": f"eq.{automation_id}",
                                    "tenant_id": f"eq.{tenant_id}", "limit": "1"})
     if not rows:
-        raise HTTPException(status_code=404, detail="otomasi tidak ditemukan")
+        raise HTTPException(status_code=404, detail="automation not found")
     payload: dict[str, Any] = {}
     if body.version is not None:
         version = automation_version.normalize_version(body.version)
@@ -772,15 +783,15 @@ def patch_automation(request: Request, automation_id: str, body: AutomationPatch
         payload["audience"] = automation_version.audience_of(version["steps"])
     if body.status is not None:
         if body.status not in ("draft", "active", "off"):
-            raise HTTPException(status_code=422, detail="status tidak dikenal")
+            raise HTTPException(status_code=422, detail="unknown status")
         if body.status == "active":
             raise HTTPException(status_code=409, detail="gunakan Aktifkan supaya pemeriksaan server berjalan")
         payload["status"] = body.status
     if not payload:
-        raise HTTPException(status_code=422, detail="tidak ada perubahan")
+        raise HTTPException(status_code=422, detail="no changes")
     updated = _update("automations", automation_id, payload)
     if updated is None:
-        raise HTTPException(status_code=502, detail="gagal menyimpan otomasi")
+        raise HTTPException(status_code=502, detail="could not save the automation")
     return _automation_view(updated, _run_counts(tenant_id))
 
 
@@ -792,7 +803,7 @@ def activate_automation(request: Request, automation_id: str) -> dict[str, Any]:
     rows = _select("automations", {"select": _AUTOMATION_COLS, "id": f"eq.{automation_id}",
                                    "tenant_id": f"eq.{tenant_id}", "limit": "1"})
     if not rows:
-        raise HTTPException(status_code=404, detail="otomasi tidak ditemukan")
+        raise HTTPException(status_code=404, detail="automation not found")
     row = rows[0]
     draft = row.get("draft") if isinstance(row.get("draft"), dict) else {}
     ctx = _tenant_context(_tenant_row(tenant_id) or {})
@@ -818,7 +829,7 @@ def activate_automation(request: Request, automation_id: str) -> dict[str, Any]:
         "activated_at": datetime.now(timezone.utc).isoformat(),
     })
     if updated is None:
-        raise HTTPException(status_code=502, detail="gagal mengaktifkan otomasi")
+        raise HTTPException(status_code=502, detail="could not enable the automation")
     return _automation_view(updated, _run_counts(tenant_id))
 
 
@@ -828,10 +839,10 @@ def deactivate_automation(request: Request, automation_id: str) -> dict[str, Any
     rows = _select("automations", {"select": "id", "id": f"eq.{automation_id}",
                                    "tenant_id": f"eq.{tenant_id}", "limit": "1"})
     if not rows:
-        raise HTTPException(status_code=404, detail="otomasi tidak ditemukan")
+        raise HTTPException(status_code=404, detail="automation not found")
     updated = _update("automations", automation_id, {"status": "off"})
     if updated is None:
-        raise HTTPException(status_code=502, detail="gagal menonaktifkan otomasi")
+        raise HTTPException(status_code=502, detail="could not disable the automation")
     return _automation_view(updated, _run_counts(tenant_id))
 
 
@@ -841,9 +852,9 @@ def delete_automation(request: Request, automation_id: str) -> dict[str, Any]:
     rows = _select("automations", {"select": "id", "id": f"eq.{automation_id}",
                                    "tenant_id": f"eq.{tenant_id}", "limit": "1"})
     if not rows:
-        raise HTTPException(status_code=404, detail="otomasi tidak ditemukan")
+        raise HTTPException(status_code=404, detail="automation not found")
     if not _delete("automations", automation_id):
-        raise HTTPException(status_code=502, detail="gagal membuang otomasi")
+        raise HTTPException(status_code=502, detail="could not delete the automation")
     return {"deleted": automation_id}
 
 
@@ -856,7 +867,7 @@ def dry_run_automation(request: Request, automation_id: str, body: DryRunRequest
     rows = _select("automations", {"select": _AUTOMATION_COLS, "id": f"eq.{automation_id}",
                                    "tenant_id": f"eq.{tenant_id}", "limit": "1"})
     if not rows:
-        raise HTTPException(status_code=404, detail="otomasi tidak ditemukan")
+        raise HTTPException(status_code=404, detail="automation not found")
     row = rows[0]
     version = row.get("draft") if isinstance(row.get("draft"), dict) else {}
     ctx = _tenant_context(_tenant_row(tenant_id) or {})

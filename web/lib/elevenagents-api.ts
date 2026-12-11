@@ -571,7 +571,7 @@ export function deleteTest(testId: string): Promise<{ scenarios: TestScenario[] 
 export function runTests(
   testIds: string[],
   simulate = true,
-): Promise<{ results: TestResultRow[]; credits_charged: number; quota: TestQuota; warnings: string[] }> {
+): Promise<{ results: TestResultRow[]; units_charged: number; quota: TestQuota; warnings: string[] }> {
   return apiFetch('/api/agents/tests/run', {
     method: 'POST',
     body: JSON.stringify({ test_ids: testIds, simulate }),

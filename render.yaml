@@ -112,6 +112,9 @@ services:
       # directly on another origin.
       - key: NEXT_PUBLIC_API_BASE_URL
         value: ""
+      # Show the Google button only after configuring the provider in Supabase.
+      - key: NEXT_PUBLIC_GOOGLE_OAUTH_ENABLED
+        value: ""
       # Render private networking address of the API service ("host:port").
       # next.config.js normalises it to http://host:port at build time.
       - key: API_INTERNAL_URL

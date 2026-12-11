@@ -146,6 +146,19 @@ def _validate(data: dict) -> None:
                 raise ValueError(f"knowledge.yaml: payment.{k} must be a string, got {type(v).__name__}")
 
 
+def empty_kb() -> dict:
+    """Valid, empty knowledge block for installs that have no demo KB yet.
+
+    A self-hosted deploy starts without `data/knowledge.yaml`; rendering an
+    empty block keeps the prompt free of error markers instead of leaking
+    ``(section gagal dirender)`` to the agent.
+    """
+    return {"identity": {}, "offerings": [], "policies": {}, "faq": []}
+
+
+_EMPTY_KB_WARNED = False
+
+
 def load_yaml(path: Path | str | None = None) -> dict:
     """Load + validate knowledge YAML. Raises ValueError on schema violation.
 
@@ -155,17 +168,36 @@ def load_yaml(path: Path | str | None = None) -> dict:
 
     UI-A10: bila `path` None dan `draft_scope` aktif di konteks ini, data
     draft dipakai langsung (sudah tervalidasi) — tanpa menyentuh disk/global.
+
+    Missing file: an *explicit* path (argument, `DEMO_KNOWLEDGE_PATH`, or a
+    swapped `DEFAULT_PATH`) still raises FileNotFoundError, because the
+    operator asked for that file. The bare default path missing is the normal
+    self-hosted start — it degrades to `empty_kb()`.
     """
     if path is None:
         draft = _draft_data.get()
         if draft is not None:
             return draft
+    explicit = path is not None or DEFAULT_PATH != Path("data/knowledge.yaml")
+    env_path = os.environ.get("DEMO_KNOWLEDGE_PATH")
     p = Path(path) if path is not None else default_path()
     if not p.exists():
-        raise FileNotFoundError(
-            f"knowledge file not found: {p} "
-            "(set DEMO_KNOWLEDGE_PATH ke file YAML KB yang valid)"
-        )
+        if explicit or env_path:
+            raise FileNotFoundError(
+                f"knowledge file not found: {p} "
+                "(set DEMO_KNOWLEDGE_PATH ke file YAML KB yang valid)"
+            )
+        global _EMPTY_KB_WARNED
+        if not _EMPTY_KB_WARNED:
+            import sys as _sys
+
+            print(
+                f"[prompts] knowledge file not found: {p} — rendering an empty "
+                "knowledge block (set DEMO_KNOWLEDGE_PATH to use a KB)",
+                file=_sys.stderr,
+            )
+            _EMPTY_KB_WARNED = True
+        return empty_kb()
     with p.open("r", encoding="utf-8") as f:
         data = yaml.safe_load(f) or {}
     _validate(data)
@@ -299,6 +331,45 @@ _INFO_INTI_OFFERING_MAX = 5
 # Handset UAT 20 Okt: 60 memotong "…; harga 87 ribu" — harga hilang dari prompt.
 _INFO_INTI_NAME_MAX = 120
 
+# INFO INTI row labels. English is the default; the Indonesian labels the agents
+# were tuned with stay behind locale="id".
+_INFO_INTI_LABELS: dict[str, dict[str, str]] = {
+    "en": {
+        "address": "Address",
+        "hours": "Opening hours",
+        "open_now": "Open now",
+        "closed_now": "Closed now",
+        "parking": "Parking",
+        "contact": "Contact",
+        "payment": "Payment",
+        "facilities": "Facilities",
+        "breakfast_yes": "breakfast included",
+        "breakfast_no": "breakfast not included",
+        "checkin": "check-in",
+        "checkout": "check-out",
+        "transfer": "airport transfer",
+        "menu": "Main menu/services",
+        "services": "Main services",
+    },
+    "id": {
+        "address": "Alamat",
+        "hours": "Jam buka",
+        "open_now": "Saat ini: buka",
+        "closed_now": "Saat ini: tutup",
+        "parking": "Parkir",
+        "contact": "Kontak",
+        "payment": "Pembayaran",
+        "facilities": "Fasilitas",
+        "breakfast_yes": "sarapan termasuk",
+        "breakfast_no": "sarapan tidak termasuk",
+        "checkin": "check-in",
+        "checkout": "check-out",
+        "transfer": "transfer bandara",
+        "menu": "Menu/layanan andalan",
+        "services": "Layanan andalan",
+    },
+}
+
 
 def _first_text(*values) -> str:
     for v in values:
@@ -316,63 +387,78 @@ def _clip_words(text: str, limit: int) -> str:
     return (cut or t[:limit]).strip()
 
 
-def render_info_inti(data: dict | None = None) -> str:
+def render_info_inti(data: dict | None = None, locale: str | None = None) -> str:
     """Blok INFO INTI varian S2S: alamat, jam buka, parkir, kontak/pembayaran,
     fakta kebijakan ringkas (sarapan/check-in-out/transfer — HUM-08R), lalu
     3–5 menu/layanan andalan + harga bila tersedia.
 
     Kosong → "" (builder men-skip section — §5.1 tanpa placeholder).
+
+    English-first: ``locale`` defaults to the KB ``identity.language`` (the value
+    ``kb_render.render_knowledge_yaml`` writes from the tenant's configured
+    language), then to ``en``. The tuned Indonesian labels stay behind
+    ``locale="id"``. The ``INFO INTI:`` heading itself stays for both locales: it
+    is the section marker that matches ``## INFO_INTI``.
     """
     data = data if data is not None else load_yaml()
     ident = data.get("identity") or {}
     pol = data.get("policies") or {}
+    from src.prompts.locales import normalize_locale
+
+    raw_locale = locale if locale is not None else (
+        ident.get("language") if isinstance(ident, dict) else None
+    )
+    loc = normalize_locale(raw_locale)
+    labels = _INFO_INTI_LABELS[loc]
     lines: list[str] = []
     alamat = _first_text(ident.get("address"), ident.get("location"))
     if alamat:
-        lines.append(f"- Alamat: {alamat}")
+        lines.append(f"- {labels['address']}: {alamat}")
     hours = _first_text(pol.get("business_hours"), ident.get("business_hours"))
     if hours:
         from src.prompts.hours import closed_days_note, evaluate_now
         from src.prompts.tts import hours_to_speech
 
-        note = closed_days_note(hours)
+        note = closed_days_note(hours, loc)
         # WA-TIME: digit "10.00 – 22.00" dibaca Omni "sepuluh nol" — render
         # kata alami + status saat ini (WA 3 Nov 01.18 WITA dijawab "buka").
-        line = f"- Jam buka: {hours_to_speech(hours)}" + (f" ({note})" if note else "")
+        # English keeps the digits (the English prompt renders clocks as digits too).
+        spoken_hours = hours_to_speech(hours) if loc == "id" else hours
+        line = f"- {labels['hours']}: {spoken_hours}" + (f" ({note})" if note else "")
         status = evaluate_now(hours)
         if status == "open":
-            line += ". Saat ini: buka"
+            line += f". {labels['open_now']}"
         elif status == "closed":
-            line += ". Saat ini: tutup"
+            line += f". {labels['closed_now']}"
         lines.append(line)
     parkir = _first_text(pol.get("parking"), pol.get("parkir"), ident.get("parking"))
     if parkir:
-        lines.append(f"- Parkir: {parkir}")
+        lines.append(f"- {labels['parking']}: {parkir}")
     kontak = _first_text(*(ident.get(k) for k in _INFO_INTI_KONTAK_KEYS), pol.get("contact"))
     if kontak:
-        lines.append(f"- Kontak: {kontak}")
+        lines.append(f"- {labels['contact']}: {kontak}")
     payment = data.get("payment") or {}
     bayar = _first_text(payment.get("methods"), pol.get("payment"))
     if bayar:
-        lines.append(f"- Pembayaran: {bayar}")
+        lines.append(f"- {labels['payment']}: {bayar}")
     # HUM-08R (§8 putaran 2): fakta kebijakan ringkas ikut INFO INTI supaya
     # dijawab LANGSUNG tanpa tool — pertanyaan "sarapan termasuk?" (villa_02,
     # bahasa Inggris) tidak boleh memicu search_business_info. Key yang tidak
     # ada di KB dilewati (tanpa placeholder).
     fasilitas: list[str] = []
     if "breakfast_included" in pol:
-        fasilitas.append("sarapan termasuk" if pol.get("breakfast_included")
-                         else "sarapan tidak termasuk")
+        fasilitas.append(labels["breakfast_yes"] if pol.get("breakfast_included")
+                         else labels["breakfast_no"])
     _ci = _first_text(pol.get("checkin"), pol.get("check_in"))
     _co = _first_text(pol.get("checkout"), pol.get("check_out"))
     if _ci:
-        fasilitas.append(f"check-in {_ci}")
+        fasilitas.append(f"{labels['checkin']} {_ci}")
     if _co:
-        fasilitas.append(f"check-out {_co}")
+        fasilitas.append(f"{labels['checkout']} {_co}")
     if pol.get("airport_transfer_idr") is not None:
-        fasilitas.append(f"transfer bandara {_rupiah_short(pol['airport_transfer_idr'])}")
+        fasilitas.append(f"{labels['transfer']} {_rupiah_short(pol['airport_transfer_idr'])}")
     if fasilitas:
-        lines.append("- Fasilitas: " + ", ".join(fasilitas))
+        lines.append(f"- {labels['facilities']}: " + ", ".join(fasilitas))
     items: list[str] = []
     for o in (data.get("offerings") or [])[:_INFO_INTI_OFFERING_MAX]:
         if not isinstance(o, dict) or not str(o.get("name") or "").strip():
@@ -382,16 +468,18 @@ def render_info_inti(data: dict | None = None) -> str:
             label += f" ({_rupiah_short(o['price'])})"
         items.append(label)
     if items:
-        lines.append("- Menu/layanan andalan: " + "; ".join(items))
+        lines.append(f"- {labels['menu']}: " + "; ".join(items))
     elif _first_text(pol.get("services")):
-        lines.append("- Layanan andalan: " + _first_text(pol.get("services")))
+        lines.append(f"- {labels['services']}: " + _first_text(pol.get("services")))
     if not lines:
         return ""
     from src.prompts.tts import spell_rupiah
 
     # Handset 20 Okt: nominal ditulis dalam kata supaya Omni mengucapkannya
-    # dalam bahasa Indonesia, bukan "Rp45.000" dibaca Inggris/digit.
-    return spell_rupiah("INFO INTI:\n" + "\n".join(lines))
+    # dalam bahasa Indonesia, bukan "Rp45.000" dibaca Inggris/digit. English
+    # keeps "Rp 45.000": digits are the right reading there.
+    text = "INFO INTI:\n" + "\n".join(lines)
+    return spell_rupiah(text) if loc == "id" else text
 
 
 if __name__ == "__main__":

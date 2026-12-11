@@ -33,12 +33,12 @@ class DisabledChannelAdapter(ChannelAdapter):
         return False
 
     def parse(self, payload: Mapping[str, Any], *, tenant_id: str) -> InboundParse:
-        raise ChannelNotEnabled(self.kind, detail="integrasi kanal belum tersedia (Segera Hadir)")
+        raise ChannelNotEnabled(self.kind, detail="channel integration is not available yet (Coming Soon)")
 
     def parse_inbound(
         self, payload: Mapping[str, Any], *, tenant_id: str
     ) -> list[ChannelInboundEvent]:
-        raise ChannelNotEnabled(self.kind, detail="integrasi kanal belum tersedia (Segera Hadir)")
+        raise ChannelNotEnabled(self.kind, detail="channel integration is not available yet (Coming Soon)")
 
     async def send_text(
         self,
@@ -49,7 +49,7 @@ class DisabledChannelAdapter(ChannelAdapter):
         last_inbound_at: Any = None,
         idempotency_key: str | None = None,
     ) -> ChannelSendResult:
-        raise ChannelNotEnabled(self.kind, detail="integrasi kanal belum tersedia (Segera Hadir)")
+        raise ChannelNotEnabled(self.kind, detail="channel integration is not available yet (Coming Soon)")
 
     def resolve_tenant(self, binding_hint: Any) -> str | None:
         return None

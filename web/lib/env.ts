@@ -1,14 +1,17 @@
 /**
- * Runtime env validation — fails fast in production if API base missing.
- * EN-only, no auth yet; single var needed for client fetch.
+ * Endpoint configuration shared by the browser clients.
+ *
+ * Values are resolved per call: the runtime config injected by the root layout
+ * wins, and the `NEXT_PUBLIC_*` build-time value is the fallback. See
+ * `lib/runtime-env.ts` for why both exist.
  */
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || '';
-
-export function getApiBase(): string {
-  return API_BASE;
-}
-
-// Validate on import in production build — warn instead of crash for local dev
-if (typeof window === 'undefined' && process.env.NODE_ENV === 'production' && !API_BASE) {
-  console.warn('[env] NEXT_PUBLIC_API_BASE_URL is empty — API calls will 404. Set it in .env.');
-}
+export {
+  DEFAULT_SUPABASE_URL,
+  getApiBase,
+  getSupabaseAnonKey,
+  getSupabaseUrl,
+  resolveRuntimeValue,
+  supabaseClientUrl,
+  supabaseStorageKey,
+} from './runtime-env';
+export type { RuntimeEnvValues } from './runtime-env';

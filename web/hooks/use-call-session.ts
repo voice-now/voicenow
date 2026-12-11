@@ -21,8 +21,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getAuthHeader } from '@/lib/api';
-import { demoAttempt, type OutreachDemo } from '@/lib/outreach-visit';
-import { trackDemoEvent, trackOutreachDemo } from '@/lib/track';
+import { trackDemoEvent } from '@/lib/track';
 import { markDemoStarted, track as phTrack } from '@/lib/analytics';
 import type { CallState, DeviceInfo, RealtimeEvent } from '@/types/realtime';
 import { getTurnstileToken, prewarmTurnstile } from '@/lib/turnstile';
@@ -82,7 +81,7 @@ type CallOptions = {
   locale?: 'id' | 'en';
   preview?: { voice_id?: string | null; persona_id?: string | null; personality?: string | null };
   tenant?: boolean;
-  context?: 'hero' | 'pricing' | 'language' | 'use-case' | 'booking';
+  context?: 'hero' | 'language' | 'use-case' | 'booking';
   surface?: 'hero' | 'widget' | 'faq' | 'page';
 };
 
@@ -181,14 +180,13 @@ export function useCallSession({ idle = false }: { idle?: boolean } = {}) {
   const audioElRef = useRef<HTMLAudioElement | null>(null);
   // DEMO-TRACK-01 / POSTHOG-01: penanda sesi demo.
   const demoTrackRef = useRef(false);
-  const phDemoRef = useRef<{ outreach?: OutreachDemo | null; context?: string; surface?: string; ticket?: boolean; liveAt?: number; endReason?: string; actions?: number; signup?: boolean } | null>(null);
+  const phDemoRef = useRef<{ context?: string; surface?: string; ticket?: boolean; liveAt?: number; endReason?: string; actions?: number; signup?: boolean } | null>(null);
   const agentTurnRef = useRef(0);
 
   const phDemoFail = useCallback((reason: string) => {
     const a = phDemoRef.current;
     if (!a || a.liveAt) return;
     phDemoRef.current = null;
-    trackOutreachDemo('demo_failed', a.outreach);
     phTrack('demo_failed', { reason, context: a.context, surface: a.surface });
   }, []);
 
@@ -401,7 +399,7 @@ export function useCallSession({ idle = false }: { idle?: boolean } = {}) {
     if (prevDemo?.liveAt) {
       phTrack('demo_ended', { context: prevDemo.context, surface: prevDemo.surface, duration_sec: Math.round((Date.now() - prevDemo.liveAt) / 1000), end_reason: 'restarted' });
     }
-    phDemoRef.current = norm?.demo ? { outreach: demoAttempt(), context: norm.context, surface: norm.surface } : null;
+    phDemoRef.current = norm?.demo ? { context: norm.context, surface: norm.surface } : null;
     setTicketPreview(null);
     agentTurnRef.current = 0;
 
@@ -537,7 +535,6 @@ export function useCallSession({ idle = false }: { idle?: boolean } = {}) {
             const ph = phDemoRef.current;
             if (ph && !ph.liveAt) {
               ph.liveAt = Date.now();
-              trackOutreachDemo('demo_started', ph.outreach);
               markDemoStarted();
               phTrack('demo_started', { context: ph.context, surface: ph.surface });
             }
@@ -746,7 +743,6 @@ export function useCallSession({ idle = false }: { idle?: boolean } = {}) {
           const ph = phDemoRef.current;
           if (ph && !ph.liveAt) {
             ph.liveAt = Date.now();
-            trackOutreachDemo('demo_started', ph.outreach);
             markDemoStarted();
             phTrack('demo_started', { context: ph.context, surface: ph.surface });
           }
@@ -861,7 +857,7 @@ export function useCallSession({ idle = false }: { idle?: boolean } = {}) {
    *  pesan terpisah — ElevenLabs tidak punya kanal page_view seperti pipeline lama.
    *  Fungsi dipertahankan agar pemanggil tidak berubah; nilai terakhir dipakai
    *  untuk sesi berikutnya. */
-  const sendPageView = useCallback((context: 'hero' | 'pricing' | 'language' | 'use-case') => {
+  const sendPageView = useCallback((context: 'hero' | 'language' | 'use-case') => {
     if (context) timingsRef.current.last_context = timingsRef.current.last_context || performance.now();
   }, []);
 

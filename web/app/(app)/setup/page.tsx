@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { SetupGuide } from '@/components/dashboard/setup-guide';
 import { GuidedMetaWizard } from '@/components/integrations/guided-meta-wizard';
+import { McpSetupPanel } from '@/components/integrations/mcp-setup-panel';
 import { useActivation } from '@/lib/dashboard/use-activation';
 
 /** Prototype punya route /setup. Dashboard memakai SetupGuide yang sama saat tenant masih menyiapkan. */
@@ -21,6 +22,7 @@ export default function SetupPage() {
     <div className="space-y-5">
       <SetupGuide />
       <GuidedMetaWizard />
+      <McpSetupPanel />
     </div>
   );
 }

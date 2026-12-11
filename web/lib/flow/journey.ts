@@ -442,7 +442,7 @@ export function conversation(flow: Flow, ctx: JourneyContext) {
 
 const SAMPLE: Record<string, string> = {
   text: 'Contoh jawaban', number: '2', date: 'besok', time: 'jam tujuh malam',
-  yesno: 'iya', phone: '0812 0000 1234',
+  yesno: 'iya', phone: '0812-0000-0000',
 };
 
 /** Jawaban contoh untuk satu data. */

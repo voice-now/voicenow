@@ -3,8 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { listDocuments } from '@/lib/api';
 import { fetchFlow } from '@/lib/flow/api';
-import { qk, useAgentMe, useCallsList, usePersonas } from '@/lib/queries';
-import { effectivePersonaId, findPersona, personaDisplay } from '@/lib/persona-cards';
+import { qk, useAgentMe, useCallsList } from '@/lib/queries';
 import { activationSteps, summarize } from '@/lib/dashboard/activation';
 
 /** Tenant belum menerima pelanggan: belum terbit, sedang disiapkan, atau menunggu QR. */
@@ -22,7 +21,6 @@ export function useActivation() {
   const agentQ = useAgentMe();
   const flowQ = useQuery({ queryKey: ['flow'], queryFn: fetchFlow, staleTime: 30_000 });
   const callsQ = useCallsList({ limit: '4' });
-  const personasQ = usePersonas();
   // Dokumen adalah sumber kebenaran untuk sinyal pengetahuan. Draft
   // `knowledge.documentCount` bisa kosong/basi pada tenant yang sudah upload
   // lewat endpoint RAG (bug 23 Nov 2026); saat server belum mengirim angka
@@ -43,8 +41,9 @@ export function useActivation() {
   const draft = (me?.draft ?? {}) as Record<string, unknown>;
   const published = (me?.published ?? {}) as Record<string, unknown>;
   const status = String(me?.status || '');
-  const persona = findPersona(personasQ.data?.personas ?? [], effectivePersonaId(draft, published));
-  const personaName = persona ? personaDisplay(persona).short : 'Agen';
+  // Persona identity is deployment data, not a catalogue row: read the stored id.
+  const personaId = String(draft.persona_id || published.persona_id || '');
+  const personaName = 'Agen';
   const flow = flowQ.data;
   // /api/agents/me tidak membawa jenis bisnis; konteks alur membacanya dari tenants.vertical.
   const vertical = String(flow?.context?.vertical || draft.vertical || '');
@@ -55,7 +54,7 @@ export function useActivation() {
 
   const steps = activationSteps({
     hasBasics: Boolean(me?.name && vertical),
-    hasVoice: Boolean(effectivePersonaId(draft, published) || draft.voice_id),
+    hasVoice: Boolean(personaId || draft.voice_id),
     hasKnowledge: Boolean((actualDocumentCount ?? knowledge.documentCount) || kb.business_hours),
     // §6.2: selesai = alur terbit ada, tanpa draf tertunda, dan lolos pemeriksaan.
     hasFlow: Boolean(flow?.published?.needs?.some((n) => n.on)),

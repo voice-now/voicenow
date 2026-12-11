@@ -33,7 +33,6 @@ export type AuthDict = {
     asideLabel: string;
     headline: string;
     features: string[];
-    trial: string;
     title: string;
     subtitle: string;
     nameLabel: string;
@@ -55,6 +54,13 @@ export type AuthDict = {
     termsAfter: string;
     termsRequired: string;
     haveAccount: string;
+    /** Install sudah punya bisnis: pendaftaran publik ditutup. */
+    closedTitle: string;
+    closedBody: string;
+    closedDisabledBody: string;
+    /** Mode staf/undangan: jelaskan tujuan akun baru. */
+    staffNote: string;
+    inviteNote: string;
   };
   forgot: {
     title: string;
@@ -82,12 +88,12 @@ export type AuthDict = {
   };
   onboarding: {
     loadingAria: string;
-    /** 'Setup agen — {step}/7' */
+    /** 'Setup agen — {step}/6' */
     title: string;
     stepperLabel: string;
     /** 'Langkah {n}: {label}' */
     stepAria: string;
-    /** 'Langkah {n} dari 7' — dipakai stepper ringkas di layar sempit */
+    /** 'Langkah {n} dari 6' — dipakai stepper ringkas di layar sempit */
     progressLabel: string;
     /** 'Berikutnya: {label}' — langkah yang menunggu setelah langkah aktif */
     nextStep: string;
@@ -114,7 +120,7 @@ export const authId: AuthDict = {
   login: {
     skipToForm: 'Langsung ke form masuk',
     asideLabel: 'Tentang Voice Now',
-    quote: '“Agen saya siap menerima panggilan 24/7, bahkan saat saya sedang sibuk melayani tamu.”',
+    quote: '“Agen saya siap menerima panggilan 24/6, bahkan saat saya sedang sibuk melayani tamu.”',
     features: [
       'Agen AI menjawab panggilan WhatsApp bisnis Anda dalam hitungan detik.',
       'Otomatis mendeteksi Bahasa Indonesia, English, dan bahasa tamu lainnya.',
@@ -138,7 +144,6 @@ export const authId: AuthDict = {
     headline: 'Siapkan agen WhatsApp Anda',
     subtitle: 'Buat akun, lalu isi profil bisnis Anda.',
     features: [],
-    trial: '{credits} kredit selama {days} hari, sekali per nomor. Mulai saat WhatsApp terhubung. Tanpa kartu atau tagihan otomatis.',
     title: 'Buat akun Voice Now',
     nameLabel: 'Nama Anda',
     namePlaceholder: 'Nama yang ingin kami sapa',
@@ -159,6 +164,11 @@ export const authId: AuthDict = {
     termsAfter: '.',
     termsRequired: 'Centang persetujuan Syarat Layanan dan Kebijakan Privasi sebelum membuat akun.',
     haveAccount: 'Sudah punya akun? Masuk',
+    closedTitle: 'Pendaftaran ditutup di instalasi ini',
+    closedBody: 'Instalasi ini sudah memiliki satu bisnis. Minta pemilik mengirim tautan undangan dari dasbor, lalu buka tautan itu untuk bergabung sebagai staf.',
+    closedDisabledBody: 'Pendaftaran publik dinonaktifkan di instalasi ini. Minta tautan undangan dari pemilik bisnis.',
+    staffNote: 'Instalasi ini sudah memiliki satu bisnis. Akun baru Anda akan bergabung sebagai staf.',
+    inviteNote: 'Anda menerima undangan. Buat akun dengan alamat email yang diundang.',
   },
   forgot: {
     title: 'Lupa kata sandi?',
@@ -185,20 +195,19 @@ export const authId: AuthDict = {
   },
   onboarding: {
     loadingAria: 'Memuat',
-    title: 'Setup agen — {step}/7',
+    title: 'Setup agen — {step}/6',
     stepperLabel: 'Langkah setup',
     stepAria: 'Langkah {n}: {label}',
-    progressLabel: 'Langkah {n} dari 7',
+    progressLabel: 'Langkah {n} dari 6',
     nextStep: 'Berikutnya: {label}',
     lastStep: 'Langkah terakhir',
     steps: {
       1: 'Profil bisnis',
       2: 'Konfigurasi agen',
       3: 'Basis pengetahuan',
-      4: 'Persona & suara',
-      5: 'Uji panggilan',
-      6: 'Terbitkan agen',
-      7: 'Hubungkan WhatsApp',
+      4: 'Uji panggilan',
+      5: 'Terbitkan agen',
+      6: 'Hubungkan WhatsApp',
     },
   },
 };

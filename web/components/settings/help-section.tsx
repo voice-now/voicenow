@@ -12,6 +12,7 @@ import { apiErrorMessage } from '@/lib/i18n/errors';
 import { useT } from '@/lib/i18n/use-t';
 import { useAgentMe } from '@/lib/queries';
 import { useWaStatus } from '@/lib/use-wa-status';
+import { projectUrl } from '@/lib/project-site';
 
 const BUILD_SHA = process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? '';
 
@@ -21,18 +22,14 @@ const FAQ_LINKS: Record<HelpFaqId, string> = {
   knowledge: '/knowledge',
   test: '/realtime',
   disconnect: '/connect',
-  whatsappModes: '/guide/menghubungkan-whatsapp',
-  whatsappHistory: '/guide/menghubungkan-whatsapp',
-  whatsappCalling: '/guide/menghubungkan-whatsapp',
+  whatsappModes: '/setup',
+  whatsappHistory: '/setup',
+  whatsappCalling: '/setup',
   whatsappSwitch: '/settings#set-channels',
-  whatsappLimits: '/guide/menghubungkan-whatsapp',
+  whatsappLimits: '/setup',
   notifications: '/settings#set-team',
-  trial: '/billing',
-  plans: '/billing',
-  quota: '/billing',
-  cancel: '/refund',
   recording: '/calls',
-  deletion: '/privacy',
+  deletion: projectUrl('/privacy'),
 };
 
 const AGENT_VARIANT: Record<HelpAgentState, StatusBadgeVariant> = {
@@ -42,8 +39,8 @@ const AGENT_VARIANT: Record<HelpAgentState, StatusBadgeVariant> = {
   expired: 'amber',
 };
 
-const SUPPORT_EMAIL = 'support@voicenow.id';
-const PRIVACY_EMAIL = 'privacy@voicenow.id';
+const SUPPORT_DOCS_URL = projectUrl('/docs');
+const PRIVACY_POLICY_URL = projectUrl('/privacy');
 
 function ArrowLink({ href, children }: { href: string; children: ReactNode }) {
   return (
@@ -145,8 +142,8 @@ export function SettingsHelpSection() {
               variant={AGENT_VARIANT[agentState]}
               value={h.status.agentState[agentState].label}
               help={h.status.agentState[agentState].help}
-              href={agentState === 'expired' ? '/billing' : '/agents/config'}
-              link={agentState === 'expired' ? h.status.billingLink : h.status.agentLink}
+              href="/agents/config"
+              link={h.status.agentLink}
             />
           ) : agentQ.isError ? null : (
             <StatusRow
@@ -193,14 +190,19 @@ export function SettingsHelpSection() {
           <p className="text-xs text-muted-foreground">{h.contact.sub}</p>
           <dl className="space-y-1.5 pt-1">
             {([
-              [h.contact.support, SUPPORT_EMAIL],
-              [h.contact.privacy, PRIVACY_EMAIL],
-            ] as const).map(([label, email]) => (
-              <div key={email}>
+              [h.contact.support, SUPPORT_DOCS_URL],
+              [h.contact.privacy, PRIVACY_POLICY_URL],
+            ] as const).map(([label, href]) => (
+              <div key={href}>
                 <dt className="text-xs text-muted-foreground">{label}</dt>
                 <dd>
-                  <a href={`mailto:${email}`} className="break-all text-sm font-semibold text-primary hover:underline">
-                    {email}
+                  <a
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="break-all text-sm font-semibold text-primary hover:underline"
+                  >
+                    {href}
                   </a>
                 </dd>
               </div>
@@ -213,9 +215,9 @@ export function SettingsHelpSection() {
           <h3 className="text-sm font-semibold">{h.docs.title}</h3>
           <ul className="divide-y divide-[hsl(var(--hairline))]">
             {([
-              ['/terms', h.docs.terms],
-              ['/privacy', h.docs.privacy],
-              ['/refund', h.docs.refund],
+              // Legal documents live on the project site, not in this app.
+              [projectUrl('/terms'), h.docs.terms],
+              [projectUrl('/privacy'), h.docs.privacy],
             ] as const).map(([href, label]) => (
               <li key={href}>
                 <Link

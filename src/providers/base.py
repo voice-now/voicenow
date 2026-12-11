@@ -90,6 +90,11 @@ class AgentReply:
 
     audio: AudioClip | None = None
 
+    # A slow or briefly unreachable provider (for example a local model still
+    # loading) is worth retrying; the turn is not a dead conversation. Not part
+    # of ``to_payload`` (the wire shape of a successful reply is unchanged).
+    retryable: bool = False
+
     def to_payload(self) -> dict[str, Any]:
         return {
             "ok": self.ok,

@@ -1,89 +1,133 @@
 'use client';
 
-import { PromiseReplySetup, ThreadPromiseLinks } from '@/components/operations/ticket-promise';
-
-import { SetupEmptyState } from '@/components/dashboard/setup-empty-state';
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useMutation, useQuery, useQueryClient, type UseMutationResult, type UseQueryResult } from '@tanstack/react-query';
-import { toast } from 'sonner';
-import { AlertTriangle, ArrowLeft, Download, Info, MessageSquare, RefreshCw, Search } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import {
+  ArrowLeft,
+  Check,
+  MessageSquare,
+  RefreshCw,
+  Search,
+  UserRound,
+  X,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Switch } from '@/components/ui/switch';
-import { Textarea } from '@/components/ui/textarea';
 import { StatusBadge } from '@/components/vn/status-badge';
 import { ConsoleEmptyIllustration } from '@/components/vn/console-state';
-import { ApiError, apiFetch } from '@/lib/api';
-import { useActivation } from '@/lib/dashboard/use-activation';
-import { csvDateTime, useCsvExport, zonedHeader } from '@/lib/csv';
-import { getSupabase } from '@/lib/supabase';
-import { useBusinessSettings, useTicket, useUpdateTicket } from '@/lib/queries';
-import { fetchTeamSelf } from '@/lib/team';
 import { ConsentDialog } from '@/components/consent/consent-dialog';
-import { useWaStatus } from '@/lib/use-wa-status';
-import { useT } from '@/lib/i18n/use-t';
+import { ApiError, apiFetch } from '@/lib/api';
 import { useFmt } from '@/lib/i18n/use-fmt';
-import type { ChatsDict } from '@/lib/i18n/dictionaries/chats.id';
-
-type Mode = 'ai' | 'needs_human' | 'human';
-type Listener = 'active' | 'paused_call' | 'detached' | 'stale' | 'unknown';
-type Capabilities = { ready: boolean; whatsapp_status?: 'connected' | 'disconnected' | 'unknown'; reason?: string; identity_configured?: boolean; identity_mode?: string; history_complete: boolean; can_change_mode: boolean; can_reconcile?: boolean; media_policy?: string; listener_status?: Listener; listener_seen_at?: string | null };
-type Handoff = { reason: string; ticket_id: number; ticket_status?: string | null; created_at?: string | null };
-type Conversation = { conversation_id: string; title?: string | null; key_kind?: 'name' | 'number' | null; mode: Mode; generation: number; updated_at: string; last_message?: string | null; last_message_at?: string | null; last_sender?: 'customer' | 'ai' | 'human' | null; handoff?: Handoff | null; ai_disabled?: boolean; opt_out?: boolean; ambiguous?: boolean };
-type DispatchStatus = 'pending' | 'cancelled' | 'unknown' | 'sent' | 'failed';
-type Message = { message_id: string; content: string; created_at: string; direction: 'incoming' | 'outgoing'; sender?: 'customer' | 'ai' | 'human'; kind?: string; dispatch_status?: DispatchStatus | null; provider_receipt?: 'accepted' | 'delivered' | 'read'; matches_outgoing?: boolean; call_id?: string | null };
-type Related = { call_id: string; kind: string; dispatch_status: string; created_at: string };
-type ListResponse = { items: Conversation[]; complete: boolean };
-type MessageResponse = { items: Message[]; complete: boolean; related_requests?: Related[] };
-type PendingUnknownItem = { conversation_id: string; message_id: string; content: string; kind: string; title?: string | null; created_at: string };
-type PendingUnknown = { items: PendingUnknownItem[]; summary: { unknown: number } };
-
-// Bentuk respons divalidasi penuh. complete=false = server hanya mengirim 100 terbaru:
-// ditampilkan apa adanya dengan catatan jujur, bukan sebagai error.
-function validList(value: ListResponse): boolean {
-  return typeof value?.complete === 'boolean' && Array.isArray(value.items) && value.items.every((x) => x && typeof x.conversation_id === 'string' && !!x.conversation_id && ['ai', 'human', 'needs_human'].includes(x.mode) && Number.isInteger(x.generation) && typeof x.updated_at === 'string' && !Number.isNaN(Date.parse(x.updated_at)) && (x.title == null || typeof x.title === 'string') && (x.last_message == null || typeof x.last_message === 'string') && (x.handoff == null || (typeof x.handoff.reason === 'string' && Number.isInteger(x.handoff.ticket_id))));
-}
-function validMessages(value: MessageResponse): boolean {
-  return typeof value?.complete === 'boolean' && Array.isArray(value.items) && value.items.every((x) => x && typeof x.message_id === 'string' && typeof x.content === 'string' && typeof x.created_at === 'string' && !Number.isNaN(Date.parse(x.created_at)) && ['incoming', 'outgoing'].includes(x.direction) && (x.sender == null || ['customer', 'ai', 'human'].includes(x.sender)) && (x.direction === 'incoming' ? x.dispatch_status == null : ['pending', 'cancelled', 'unknown', 'sent', 'failed'].includes(x.dispatch_status ?? '')));
-}
-
-type Copy = ChatsDict;
+import { getSupabase } from '@/lib/supabase';
+import { useBusinessSettings } from '@/lib/queries';
+import { fetchTeamSelf, type TeamActor } from '@/lib/team';
+import {
+  FILTERS,
+  channelLabel,
+  channelShort,
+  contactLabel,
+  handoffCategoryLabel,
+  initialsOf,
+  matchesChannel,
+  matchesSearch,
+  nextIndex,
+  ownerInitials,
+  ownerLabel,
+  stateAriaLabel,
+  stateLabel,
+  stateTone,
+  visibleConversations,
+  waitingLabel,
+  type InboxChannel,
+  type InboxConversation,
+  type InboxFilter,
+  type InboxMessage,
+} from '@/lib/inbox-view';
 
 type AuthIdentity = { userId: string; accessToken: string };
 type AuthHeader = { Authorization: string };
+type ChannelStatus = { channel: InboxChannel; label: string; ready: boolean; reason: string };
+type Capabilities = {
+  ready: boolean;
+  reason?: string;
+  identity_mode?: string;
+  history_complete: boolean;
+  can_change_mode: boolean;
+  bound_channels?: InboxChannel[];
+  channels?: ChannelStatus[];
+  channel_statuses?: ChannelStatus[];
+};
+type ListResponse = { items: InboxConversation[]; complete: boolean; channels?: ChannelStatus[] };
+type MessagesResponse = {
+  items: InboxMessage[];
+  complete: boolean;
+  channel?: string;
+  ticket_id?: number | null;
+};
+type AccessStatus = { entitled: boolean; consent_accepted: boolean; reason: string };
+
+const STATES = new Set(['ai_handling', 'needs_human', 'human', 'closed']);
+const CHANNELS = new Set(['webchat', 'whatsapp', 'messenger', 'instagram', 'tiktok']);
+
+function validConversation(value: unknown): value is InboxConversation {
+  if (!value || typeof value !== 'object') return false;
+  const row = value as Record<string, unknown>;
+  return (
+    typeof row.conversation_id === 'string' &&
+    CHANNELS.has(String(row.channel)) &&
+    STATES.has(String(row.state)) &&
+    typeof row.generation === 'number' &&
+    (row.assignee == null ||
+      (typeof row.assignee === 'object' &&
+        typeof (row.assignee as Record<string, unknown>).id === 'string'))
+  );
+}
+
+function validList(value: unknown): value is ListResponse {
+  if (!value || typeof value !== 'object') return false;
+  const row = value as Record<string, unknown>;
+  return Array.isArray(row.items) && row.items.every(validConversation);
+}
+
+function validMessages(value: unknown): value is MessagesResponse {
+  if (!value || typeof value !== 'object') return false;
+  const row = value as Record<string, unknown>;
+  return (
+    Array.isArray(row.items) &&
+    row.items.every(
+      (item) =>
+        item &&
+        typeof item === 'object' &&
+        typeof (item as Record<string, unknown>).message_id === 'string' &&
+        typeof (item as Record<string, unknown>).content === 'string',
+    )
+  );
+}
 
 function phone(id: string): string {
-  const d = id.replace(/\D/g, '');
-  if (d.startsWith('62') && d.length >= 10) return `+62 ${d.slice(2, 5)}-${d.slice(5, 9)}-${d.slice(9)}`;
-  return d ? `+${d}` : id;
+  const digits = id.replace(/\D/g, '');
+  if (!digits) return id;
+  if (digits.startsWith('62') && digits.length >= 10) {
+    return `+62 ${digits.slice(2, 5)}-${digits.slice(5, 9)}-${digits.slice(9)}`;
+  }
+  return `+${digits}`;
 }
-/** Label tersimpan terpisah dari nomor terverifikasi; kunci name: hanya data lama. */
-const isSaved = (c: Conversation) => c.key_kind === 'name' || c.conversation_id.startsWith('name:');
-/** Judul chat WhatsApp; bila belum ada, nomor terformat atau nama dari kunci. */
-function nameOf(c: Conversation) {
-  const title = c.title?.trim();
-  if (title && title !== c.conversation_id) return title;
-  return c.conversation_id.startsWith('name:') ? c.conversation_id.slice(5) : phone(c.conversation_id);
+
+function contactDetail(conversation: InboxConversation): string {
+  if (conversation.channel === 'whatsapp' && /^\d+$/.test(conversation.conversation_id)) {
+    return phone(conversation.conversation_id);
+  }
+  if (conversation.channel === 'webchat') return conversation.conversation_id;
+  return conversation.conversation_id;
 }
-/** Filter chip + pencarian (judul, pesan terakhir, digit nomor) — sama untuk daftar dan CSV. */
-function matchesConversation(item: Conversation, filter: string, q: string): boolean {
-  const digits = q.replace(/\D/g, '');
-  return (filter === 'all' || item.mode === filter)
-    && (!q || [nameOf(item), item.last_message].some((v) => v?.toLocaleLowerCase().includes(q)) || (!!digits && item.conversation_id.includes(digits)));
-}
-function initials(c: Conversation) {
-  if (!isSaved(c)) return c.conversation_id.replace(/\D/g, '').slice(-2) || '#';
-  // Array.from: emoji di awal kata tidak terpotong setengah.
-  return nameOf(c).split(/\s+/).slice(0, 2).map((w) => Array.from(w)[0] ?? '').join('').toUpperCase();
-}
-/** Kode status balasan → kalimat bisnis; selain 409/422/503/404 hasilnya belum pasti (koneksi/server). */
-function replyError(e: unknown, c: Copy): string {
-  const x = c.composer.errors;
-  const status = e instanceof ApiError ? e.status : 0;
-  if (e instanceof ApiError && e.detail.includes('idempotency_key_conflict')) return x.alreadyQueued;
-  return status === 409 ? x.notVerified : status === 422 ? x.empty : status === 503 ? x.unavailable : status === 404 ? x.notAvailable : x.other;
+
+function replyError(error: unknown): string {
+  const status = error instanceof ApiError ? error.status : 0;
+  if (status === 409) return 'The conversation changed elsewhere. It was reloaded; try again.';
+  if (status === 422) return 'Write a message first (up to 4,000 characters).';
+  if (status === 503) return 'The inbox is unavailable right now. Try again shortly.';
+  return "The reply couldn't be sent. Check your connection and try again.";
 }
 
 export default function InboxPage() {
@@ -98,893 +142,943 @@ export default function InboxPage() {
       const accessToken = session?.access_token;
       setIdentity(userId && accessToken ? { userId, accessToken } : null);
     };
-    const { data } = auth.onAuthStateChange((_event, session) => { changes += 1; apply(session); });
-    void auth.getSession().then(({ data: initial }) => { if (changes === 0) apply(initial.session); }).catch(() => { if (changes === 0) apply(null); });
-    return () => { active = false; data.subscription.unsubscribe(); };
+    const { data } = auth.onAuthStateChange((_event, session) => {
+      changes += 1;
+      apply(session);
+    });
+    void auth
+      .getSession()
+      .then(({ data: initial }) => {
+        if (changes === 0) apply(initial.session);
+      })
+      .catch(() => {
+        if (changes === 0) apply(null);
+      });
+    return () => {
+      active = false;
+      data.subscription.unsubscribe();
+    };
   }, []);
   // Keyed subtree clears selection, filters, notices and pending mutations on account switch.
-  return identity ? <Suspense fallback={null}><InboxWorkspace key={identity.userId} identity={identity} /></Suspense> : null;
+  return identity ? (
+    <Suspense fallback={null}>
+      <InboxWorkspace key={identity.userId} identity={identity} />
+    </Suspense>
+  ) : null;
 }
 
 function InboxWorkspace({ identity }: { identity: AuthIdentity }) {
-  const { t } = useT();
   const team = useQuery({ queryKey: ['team-self'], queryFn: fetchTeamSelf, retry: false });
-  if (team.data?.actor?.role === 'staff') return <OperationalInbox identity={identity} owner={false} />;
-  if (team.data?.actor?.role === 'owner') return <OwnerInbox identity={identity} />;
-  return <p role="status">{team.isPending ? t.common.shell.loading : t.common.httpError.forbidden}</p>;
+  if (!team.data?.actor) {
+    return <p role="status">{team.isPending ? 'Loading inbox…' : "The inbox isn't available for this account."}</p>;
+  }
+  return <OperationalInbox identity={identity} actor={team.data.actor} />;
 }
 
-function OwnerInbox({ identity }: { identity: AuthIdentity }) {
-  const { setup, loading } = useActivation();
-  const { t } = useT();
-  const { waStatus } = useWaStatus();
+function OperationalInbox({ identity, actor }: { identity: AuthIdentity; actor: TeamActor }) {
+  const owner = actor.role === 'owner';
   const business = useBusinessSettings().data;
-  if (setup) return <SetupEmptyState kind="inbox" pageTitle={t.common.nav.items.inbox} />;
-  return <OperationalInbox identity={identity} owner ownerWa={waStatus} setupLoading={loading} business={business} />;
-}
-
-function OperationalInbox({ identity, owner, ownerWa, setupLoading = false, business }: {
-  identity: AuthIdentity;
-  owner: boolean;
-  ownerWa?: string;
-  setupLoading?: boolean;
-  business?: ReturnType<typeof useBusinessSettings>['data'];
-}) {
-  const { t, locale } = useT();
-  const en = locale === 'en';
-  // Plan name, never the raw database code ('pro' → 'Pro'); 'trial' has no pricing tier.
-  const planLabel = (code: string | null) =>
-    code === 'trial' ? 'Trial' : t.pricing.tiers.find((x) => x.code === code)?.tier ?? '';
-  const c: Copy = t.chats;
   const fmt = useFmt();
   const sp = useSearchParams();
   const client = useQueryClient();
-  const auth = { Authorization: `Bearer ${identity.accessToken}` };
+  const auth: AuthHeader = { Authorization: `Bearer ${identity.accessToken}` };
+  const [selectedId, setSelectedId] = useState<string | null>(() => sp.get('c'));
+  const [filter, setFilter] = useState<InboxFilter>('all');
+  const [channel, setChannel] = useState<InboxChannel | 'all'>('all');
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const [consentOpen, setConsentOpen] = useState(false);
-  // Draf balasan per percakapan di level ini: tidak hilang saat pindah percakapan atau
-  // saat status Inbox sesaat gagal dimuat (thread dilepas lalu dipasang lagi).
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  // Percakapan terpilih = state lokal (awal dari ?c=), dicerminkan ke URL agar
-  // reload/tautan Reservasi membuka thread yang sama.
-  const [selectedId, setSelectedId] = useState<string | null>(() => sp.get('c'));
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const threadRef = useRef<HTMLElement | null>(null);
+  const rowRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
   const select = (id: string | null) => {
     setNotice('');
     setSelectedId(id);
     window.history.replaceState(null, '', id ? `/inbox?c=${encodeURIComponent(id)}` : '/inbox');
   };
-  const paused = business?.agent_paused === true;
-  const savedOnly = business?.inbox_reply_scope === 'unsaved';
 
-  const capability = useQuery({ queryKey: ['inbox-capabilities', identity.userId], queryFn: () => apiFetch<Capabilities>('/api/inbox/capabilities', { headers: auth }), retry: false, refetchInterval: 10000 });
-  const official = capability.data?.identity_mode === 'official';
-  const pendingUnknown = useQuery({ queryKey: ['inbox-pending-unknown', identity.userId], queryFn: async () => {
-    const value = await apiFetch<PendingUnknown>('/api/inbox/pending-unknown', { headers: auth });
-    if (!Array.isArray(value?.items)) throw new Error('Invalid pending list');
-    return value;
-  }, enabled: owner && capability.data?.ready === true && capability.data?.history_complete === true && capability.data?.can_reconcile === true, retry: false, refetchInterval: 15000 });
-  const status = useQuery({ queryKey: ['inbox-plan-status', identity.userId], queryFn: async ({ signal }) => {
-    const value = await apiFetch<unknown>('/api/inbox/status', { signal, headers: auth });
-    const item = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
-    if (typeof item.plan_entitled !== 'boolean') throw new Error('Invalid plan status');
-    return { plan_entitled: item.plan_entitled, plan_code: typeof item.plan_code === 'string' && item.plan_code ? item.plan_code : null, consent_accepted: item.consent_accepted === true };
-  }, enabled: owner, retry: false, refetchInterval: 30000 });
-  const ready = !capability.isError && capability.data?.ready === true && capability.data?.history_complete === true;
-  const conversations = useQuery({ queryKey: ['inbox-conversations', identity.userId], queryFn: async () => {
-    const value = await apiFetch<ListResponse>('/api/inbox/conversations', { headers: auth });
-    if (!validList(value)) throw new Error('Invalid conversation list');
-    return value;
-  }, enabled: ready, retry: false, refetchInterval: 10000 });
+  const capability = useQuery({
+    queryKey: ['inbox-capabilities', identity.userId],
+    queryFn: () => apiFetch<Capabilities>('/api/inbox/capabilities', { headers: auth }),
+    retry: false,
+    refetchInterval: 15000,
+  });
+  const ready = capability.data?.ready === true;
+  const status = useQuery({
+    queryKey: ['inbox-access-status', identity.userId],
+    queryFn: () => apiFetch<AccessStatus>('/api/inbox/status', { headers: auth }),
+    enabled: owner,
+    retry: false,
+    refetchInterval: 30000,
+  });
+  const conversations = useQuery({
+    queryKey: ['inbox-conversations', identity.userId],
+    queryFn: async () => {
+      const value = await apiFetch<unknown>('/api/inbox/conversations', { headers: auth });
+      if (!validList(value)) throw new Error('Invalid conversation list');
+      return value;
+    },
+    enabled: ready,
+    retry: false,
+    refetchInterval: 8000,
+  });
   const items = conversations.data?.items ?? [];
-  const partial = conversations.data?.complete === false;
-  const counts: Record<string, number> = { all: items.length, needs_human: 0, human: 0, ai: 0 };
-  for (const item of items) counts[item.mode] += 1;
-  const activeFilter = filter ?? (counts.needs_human ? 'needs_human' : 'all');
-  const q = query.trim().toLocaleLowerCase();
-  const shown = items
-    .filter((item) => matchesConversation(item, activeFilter, q))
-    .sort((a, b) => Number(b.mode === 'needs_human') - Number(a.mode === 'needs_human'));
-  const selected = items.find((item) => item.conversation_id === selectedId);
-
-  // CSV = daftar percakapan sesuai chip + pencarian saat klik, data segar (≤100 terbaru, tanpa
-  // paging di API; complete=false → pemberitahuan "hanya N terbaru"). Sengaja TANPA isi pesan
-  // (last_message): CSV keluar dari kendali persetujuan/pencabutan AI Inbox, dan satu
-  // cuplikan terakhir bukan catatan percakapan. Jumlah pesan tidak tersedia di API daftar.
-  const exportCsv = useCsvExport('inbox', async (signal) => {
-    const value = await apiFetch<ListResponse>('/api/inbox/conversations', { headers: auth, signal });
-    if (!validList(value)) throw new Error('Invalid conversation list');
-    const k = c.csv;
-    return {
-      header: [k.number, k.name, zonedHeader(k.lastActivity), k.status],
-      rows: value.items.filter((item) => matchesConversation(item, activeFilter, q)).map((item) => [
-        isSaved(item) ? '' : phone(item.conversation_id),
-        isSaved(item) ? nameOf(item) : '',
-        csvDateTime(item.last_message_at ?? item.updated_at),
-        c.mode[item.mode],
-      ]),
-      capped: value.complete ? undefined : value.items.length,
-    };
+  const selected = items.find((item) => item.conversation_id === selectedId) ?? null;
+  const messages = useQuery({
+    queryKey: ['inbox-messages', identity.userId, selectedId, selected?.channel],
+    queryFn: async () => {
+      const value = await apiFetch<unknown>('/api/inbox/messages', {
+        headers: auth,
+        params: { conversation_id: selectedId ?? undefined, channel: selected?.channel },
+      });
+      if (!validMessages(value)) throw new Error('Invalid message history');
+      return value;
+    },
+    enabled: ready && Boolean(selected),
+    retry: false,
+    refetchInterval: 8000,
   });
 
-  const messages = useQuery({ queryKey: ['inbox-messages', identity.userId, selectedId], queryFn: async () => {
-    const value = await apiFetch<MessageResponse>('/api/inbox/messages', { params: { conversation_id: selectedId ?? undefined, include_team: '1' }, headers: auth });
-    if (!validMessages(value)) throw new Error('Invalid message history');
-    return value;
-  }, enabled: ready && !!selected && !conversations.isError, retry: false, refetchInterval: 10000 });
-
-  const changeMode = useMutation({ mutationFn: async (mode: 'ai' | 'human') => {
-    if (!selected) throw new Error('No conversation');
-    const result = await apiFetch<Conversation>('/api/inbox/mode', { method: 'POST', headers: auth, body: JSON.stringify({ conversation_id: selected.conversation_id, mode, expected_generation: selected.generation }) });
-    if (result?.conversation_id !== selected.conversation_id || result.mode !== mode || !Number.isInteger(result.generation) || result.generation <= selected.generation) throw new Error('Unconfirmed mode change');
-    return result;
-  }, onSuccess: async (result) => { setNotice(result.mode === 'human' ? c.tookOver : c.resumed); await client.invalidateQueries({ queryKey: ['inbox-conversations', identity.userId] }); },
-  onError: () => { setNotice(c.failed); void client.invalidateQueries({ queryKey: ['inbox-conversations', identity.userId] }); } });
-  const reconcileItem = useMutation({ mutationFn: async ({ item, outcome }: { item: PendingUnknownItem; outcome: 'sent' | 'cancelled' }) => {
-    const value = await apiFetch<{ status: string }>('/api/inbox/reconcile', { method: 'POST', headers: auth,
-      body: JSON.stringify({ conversation_id: item.conversation_id, message_id: item.message_id, outcome }) });
-    if (value?.status !== outcome) throw new Error('Unconfirmed review');
-  }, onSuccess: async () => { await Promise.all([
-    client.invalidateQueries({ queryKey: ['inbox-pending-unknown', identity.userId] }),
-    client.invalidateQueries({ queryKey: ['inbox-messages', identity.userId] }),
-    client.invalidateQueries({ queryKey: ['inbox-conversations', identity.userId] }),
-  ]); }, onError: () => toast.error(c.unknownQueue.error) });
-  const reconcile = useMutation({ mutationFn: async ({ message, outcome }: { message: Message; outcome: 'sent' | 'cancelled' }) => {
-    if (!selected || !message.message_id.startsWith('out:') || message.dispatch_status !== 'unknown') throw new Error('Message unavailable');
-    const result = await apiFetch<{ status: string }>('/api/inbox/reconcile', { method: 'POST', headers: auth, body: JSON.stringify({ conversation_id: selected.conversation_id, message_id: message.message_id.slice(4), outcome }) });
-    if (result?.status !== outcome) throw new Error('Unconfirmed review');
-  }, onSuccess: async () => { setNotice(c.rec.success); await client.invalidateQueries({ queryKey: ['inbox-messages', identity.userId] }); },
-  onError: () => { setNotice(c.rec.error); void client.invalidateQueries({ queryKey: ['inbox-messages', identity.userId] }); } });
-
-  const waStatus = ownerWa ?? (capability.data?.whatsapp_status === 'connected' ? 'logged_in'
-    : capability.data?.whatsapp_status === 'disconnected' ? 'offline' : 'unknown');
-  const listener = capability.data?.listener_status;
-  const healthAlert = !official && waStatus === 'offline' ? { title: c.health.waOff, body: '' }
-    : !official && waStatus === 'qr_pending' ? { title: c.health.waQr, body: '' }
-    : ready && (listener === 'stale' || listener === 'unknown' || listener === 'detached') ? { title: c.health.staleTitle, body: capability.data?.listener_seen_at && listener !== 'unknown' ? c.health.stale.replace('{t}', fmt.dateTime(capability.data.listener_seen_at)) : c.health.staleUnknown }
-    : null;
-  const plan = owner ? status.data : undefined;
-  // Alasan Inbox tertutup diambil dari status paket/persetujuan nyata; tanpa data itu tidak ditebak.
-  const why = !plan ? 'default' : !plan.plan_entitled ? 'plan' : !plan.consent_accepted ? 'consent' : 'default';
-  const channelReason = capability.data?.reason;
-  const readinessFailed = channelReason === 'store_unavailable' || channelReason === 'credential_storage_unavailable';
-  const showSetupIllustration = !setupLoading && !readinessFailed && !conversations.isError && items.length === 0 && (
-    channelReason === 'channel_unbound' || capability.data?.whatsapp_status === 'disconnected' || why === 'consent'
+  const channelStatuses =
+    capability.data?.channel_statuses ?? conversations.data?.channels ?? [];
+  const channelsInUse = useMemo(() => {
+    const seen = new Set<InboxChannel>();
+    for (const item of items) seen.add(item.channel);
+    return [...seen];
+  }, [items]);
+  const visible = useMemo(
+    () => visibleConversations(items, filter, channel, query, identity.userId),
+    [items, filter, channel, query, identity.userId],
   );
-  const showEmptyIllustration = !setupLoading && conversations.data?.complete === true
-    && items.length === 0 && activeFilter === 'all' && !q;
+  const counts = useMemo(() => {
+    const base = items.filter((item) => matchesChannel(item, channel) && matchesSearch(item, query));
+    return {
+      all: base.length,
+      needs_you: base.filter((item) => item.state === 'needs_human').length,
+      mine: base.filter((item) => item.assignee?.id === identity.userId).length,
+      ai_handling: base.filter((item) => item.state === 'ai_handling').length,
+      closed: base.filter((item) => item.state === 'closed').length,
+    } satisfies Record<InboxFilter, number>;
+  }, [items, channel, query, identity.userId]);
 
+  const patchConversation = (updated: InboxConversation) => {
+    client.setQueryData<ListResponse>(['inbox-conversations', identity.userId], (old) =>
+      old
+        ? {
+            ...old,
+            items: old.items.map((item) =>
+              item.conversation_id === updated.conversation_id
+                ? {
+                    ...item,
+                    state: updated.state,
+                    mode: updated.mode,
+                    generation: updated.generation,
+                    assignee: updated.assignee,
+                    handoff_reason: updated.handoff_reason,
+                    handoff_category: updated.handoff_category,
+                    waiting_since: updated.waiting_since,
+                  }
+                : item,
+            ),
+          }
+        : old,
+    );
+  };
 
+  const transition = useMutation({
+    mutationFn: async (target: 'take_over' | 'return_to_ai' | 'close') => {
+      if (!selected) throw new Error('No conversation selected');
+      const nextState = target === 'take_over' ? 'human' : target === 'close' ? 'closed' : 'ai_handling';
+      const result = await apiFetch<InboxConversation>('/api/inbox/state', {
+        method: 'POST',
+        headers: auth,
+        body: JSON.stringify({
+          conversation_id: selected.conversation_id,
+          channel: selected.channel,
+          state: nextState,
+          expected_generation: selected.generation,
+        }),
+      });
+      if (!result?.conversation_id || !STATES.has(String(result.state))) {
+        throw new Error('Unconfirmed state change');
+      }
+      return result;
+    },
+    onSuccess: (result) => {
+      patchConversation(result);
+      setNotice(
+        result.state === 'human'
+          ? 'You own this conversation. The AI will stay silent until you hand it back.'
+          : result.state === 'closed'
+            ? 'Conversation closed.'
+            : 'Handed back to the AI. It answers new messages only.',
+      );
+      void client.invalidateQueries({ queryKey: ['inbox-conversations', identity.userId] });
+    },
+    onError: (error) => {
+      setNotice(
+        error instanceof ApiError && error.status === 409
+          ? 'Someone else changed this conversation. The list was reloaded.'
+          : "The conversation state couldn't be saved.",
+      );
+      void client.invalidateQueries({ queryKey: ['inbox-conversations', identity.userId] });
+    },
+  });
+
+  const assign = useMutation({
+    mutationFn: async () => {
+      if (!selected) throw new Error('No conversation selected');
+      const result = await apiFetch<InboxConversation>('/api/inbox/assign', {
+        method: 'POST',
+        headers: auth,
+        body: JSON.stringify({
+          conversation_id: selected.conversation_id,
+          channel: selected.channel,
+          staff_id: identity.userId,
+          expected_generation: selected.generation,
+        }),
+      });
+      if (!result?.conversation_id || result.state !== 'human') throw new Error('Unconfirmed assignment');
+      return result;
+    },
+    onSuccess: (result) => {
+      patchConversation(result);
+      setNotice(`Assigned to ${result.assignee?.name ?? 'you'}.`);
+      void client.invalidateQueries({ queryKey: ['inbox-conversations', identity.userId] });
+    },
+    onError: () => setNotice("The assignment couldn't be saved."),
+  });
+
+  const send = useMutation({
+    mutationFn: async (text: string) => {
+      if (!selected || selected.state !== 'human') throw new Error('Take over first');
+      const result = await apiFetch<{ message_id: string; status: string }>('/api/inbox/reply', {
+        method: 'POST',
+        headers: auth,
+        body: JSON.stringify({
+          conversation_id: selected.conversation_id,
+          channel: selected.channel,
+          text,
+          idempotency_key: crypto.randomUUID(),
+        }),
+      });
+      if (typeof result?.message_id !== 'string' || !result.message_id) throw new Error('Unconfirmed reply');
+      return result;
+    },
+    onSuccess: () => {
+      setDrafts((current) => ({ ...current, [selected?.conversation_id ?? '']: '' }));
+      setNotice('Reply sent.');
+      void client.invalidateQueries({ queryKey: ['inbox-messages', identity.userId] });
+      void client.invalidateQueries({ queryKey: ['inbox-conversations', identity.userId] });
+      void messages.refetch();
+    },
+    onError: (error) => setNotice(replyError(error)),
+  });
+
+  const moveInList = (delta: number) => {
+    if (!visible.length) return;
+    const current = visible.findIndex((item) => item.conversation_id === selectedId);
+    const index = nextIndex(current, visible.length, delta);
+    if (index >= 0) {
+      const next = visible[index];
+      select(next.conversation_id);
+      rowRefs.current[next.conversation_id]?.focus();
+    }
+  };
+
+  const focusThread = () => threadRef.current?.focus();
+  const focusList = () => rowRefs.current[selectedId ?? '']?.focus() ?? listRef.current?.focus();
+
+  const consentMissing = owner && status.data?.entitled === true && status.data?.consent_accepted === false;
+  const whatsappBound =
+    (capability.data?.bound_channels ?? channelStatuses.filter((row) => row.ready).map((row) => row.channel)).includes(
+      'whatsapp',
+    );
+
+  if (capability.isPending) return <p role="status">Loading inbox…</p>;
+  if (capability.isError) {
+    return (
+      <div role="alert" className="rounded-xl border bg-white p-6">
+        <p role="alert">The inbox couldn&apos;t be loaded.</p>
+        <Button variant="outline" className="mt-3 min-h-11" onClick={() => capability.refetch()}>
+          <RefreshCw aria-hidden /> Try again
+        </Button>
+      </div>
+    );
+  }
+  if (!ready) {
+    return (
+      <section className="rounded-xl border bg-white p-6">
+        <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+          <ConsoleEmptyIllustration kind="empty" />
+          <div>
+            <h2 className="font-semibold">No channel is connected yet</h2>
+            <p className="mt-2 max-w-xl text-sm text-muted-foreground">
+              The inbox shows conversations from every connected channel. Connect web chat or WhatsApp to receive the
+              first one.
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button variant="outline" className="min-h-11" onClick={() => capability.refetch()}>
+                <RefreshCw aria-hidden /> Try again
+              </Button>
+              {owner && (
+                <Button asChild className="min-h-11">
+                  <Link href="/connect">Connect a channel</Link>
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-3">
-      {!healthAlert && capability.data?.identity_configured === true && (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
-          <p className="text-xs text-muted-foreground">
-            {en
-              ? 'Customer conversations handled by the agent and your team.'
-              : 'Percakapan pelanggan yang ditangani agen dan tim Anda.'}
-          </p>
-          <p className="hidden flex-wrap items-center gap-x-2 text-xs text-muted-foreground lg:flex" aria-live="polite" data-testid="inbox-health">
-            <span>{listener === 'paused_call' ? c.health.paused : (official || waStatus === 'logged_in') && ready && listener === 'active' ? c.health.ok : ''}</span>
-            {plan && <span>{plan.plan_entitled ? `${c.plan.replace('{p}', planLabel(plan.plan_code))}, ${plan.consent_accepted ? c.consentOk : c.consentMissing}` : c.planMissing.replace('{p}', planLabel(plan.plan_code ?? 'trial'))}</span>}
-            {plan && !plan.consent_accepted && (
-              <button type="button" className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4 [@media(pointer:fine)]:min-h-0" onClick={() => setConsentOpen(true)} disabled={!business?.tenant_id}>
-                {c.manage}
-              </button>
-            )}
-          </p>
-        </div>
-      )}
-
-
-      {ready && capability.data?.media_policy === 'handoff' && (
-        <p className="flex items-start gap-2 rounded-xl border bg-white px-4 py-3 text-xs leading-relaxed text-muted-foreground" data-testid="inbox-media-policy">
-          <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />{c.media.note}
-        </p>
-      )}
-
-      {owner && ready && pendingUnknown.data && pendingUnknown.data.items.length > 0 && (
-        <section className="rounded-xl border border-warning-solid/30 bg-warning-soft px-4 py-3.5 text-sm" data-testid="inbox-unknown-queue">
+      {consentMissing && whatsappBound && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-warning-solid/30 bg-warning-soft px-4 py-3 text-sm">
           <p>
-            <strong className="font-medium text-warning">{c.unknownQueue.title.replace('{n}', String(pendingUnknown.data.items.length))}</strong>{' '}
-            {c.unknownQueue.body}
+            <strong className="font-medium">WhatsApp AI Inbox consent is not recorded.</strong>{' '}
+            WhatsApp messages wait for a teammate until you accept the current notice. Web chat keeps working.
           </p>
-          <ul className="mt-3 space-y-2">
-            {pendingUnknown.data.items.slice(0, 3).map((item) => (
-              <li key={item.message_id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/70 px-3 py-2">
-                <span className="min-w-0 flex-1 truncate text-xs">{item.title ? `${item.title}: ` : ''}{item.content}</span>
-                <span className="flex gap-1.5">
-                  <Button size="sm" variant="outline" className="min-h-11 [@media(pointer:fine)]:h-9 [@media(pointer:fine)]:min-h-0" disabled={reconcileItem.isPending} onClick={() => reconcileItem.mutate({ item, outcome: 'sent' })}>{c.unknownQueue.sent}</Button>
-                  <Button size="sm" variant="ghost" className="min-h-11 [@media(pointer:fine)]:h-9 [@media(pointer:fine)]:min-h-0" disabled={reconcileItem.isPending} onClick={() => reconcileItem.mutate({ item, outcome: 'cancelled' })}>{c.unknownQueue.cancelled}</Button>
-                </span>
-              </li>
-            ))}
-          </ul>
-          {pendingUnknown.data.items.length > 3 && (
-            <p className="mt-2 text-xs text-muted-foreground">{c.unknownQueue.more.replace('{n}', String(pendingUnknown.data.items.length - 3))}</p>
-          )}
-        </section>
-      )}
-
-      {ready && capability.data?.identity_configured !== true && (
-        <div role="alert" className="rounded-xl border border-warning-solid/30 bg-warning-soft px-4 py-3 text-sm" data-testid="inbox-identity-alert">
-          <strong className="font-medium">{c.health.identityTitle}</strong>{' '}{c.health.identityBody}
+          <Button size="sm" className="min-h-11" onClick={() => setConsentOpen(true)}>
+            Review consent
+          </Button>
         </div>
       )}
 
-      {healthAlert && (
-        <div role="alert" className="flex gap-2.5 rounded-xl border border-warning-solid/30 bg-warning-soft px-4 py-3 text-sm" data-testid="inbox-health-alert">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
-          <p className="min-w-0">
-            <strong className="font-medium text-warning">{healthAlert.title}</strong>
-            {healthAlert.body && <> {healthAlert.body}</>}
-            {waStatus === 'logged_in' && <span className="text-muted-foreground"> {c.health.staleStep}</span>}{' '}
-            {owner && <Link className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4 [@media(pointer:fine)]:min-h-0" href={official ? '/integrations' : '/connect'}>{official ? t.common.nav.items.integrations : c.health.reconnect}</Link>}
-          </p>
-        </div>
-      )}
-
-      {ready && paused && (
-        <p role="status" className="flex items-start gap-2 rounded-xl border bg-white px-4 py-3 text-sm" data-testid="inbox-agent-paused">
-          <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />{c.agentPaused}
-        </p>
-      )}
-
-      {capability.isPending ? (
-        <p role="status" className="rounded-xl border bg-white p-6 text-sm">{c.loading}</p>
-      ) : capability.isError ? (
-        <div role="alert" className="rounded-xl border bg-white p-6">
-          <p>{c.error}</p>
-          <Button variant="outline" className="mt-3 min-h-11" onClick={() => capability.refetch()}><RefreshCw aria-hidden />{c.retry}</Button>
-        </div>
-      ) : !ready ? (
-        <section className="rounded-xl border bg-white p-6">
-          <div className={`flex items-start gap-3 ${showSetupIllustration ? 'flex-col sm:flex-row sm:items-center sm:gap-5' : ''}`}>
-            {showSetupIllustration ? <ConsoleEmptyIllustration kind="empty" /> : (
-              <MessageSquare className="mt-0.5 size-5 text-muted-foreground" aria-hidden />
-            )}
-            <div>
-              <h2 className="font-semibold">{c.unavailable}</h2>
-              <p className="mt-2 max-w-xl text-sm text-muted-foreground">{c.unavailableReason[why]}</p>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <Button variant="outline" className="min-h-11" onClick={() => capability.refetch()}><RefreshCw aria-hidden />{c.retry}</Button>
-                {why === 'consent' && <Button className="min-h-11" onClick={() => setConsentOpen(true)} disabled={!business?.tenant_id}>{c.manage}</Button>}
-                {why === 'plan' && <Button className="min-h-11" asChild><Link href="/billing">{c.viewPlans}</Link></Button>}
+      <section className="panel inbox-ai-workspace" data-testid="inbox-ai-workspace">
+        <div className="inbox-ai" data-mobile={selected ? 'thread' : 'list'}>
+          {/* Left: filters, search, conversation list */}
+          <section className="inbox-ai-pane inbox-ai-list" aria-label="Conversations">
+            <div className="inbox-ai-list-head">
+              <h1 className="inbox-ai-title">Inbox</h1>
+              <p className="inbox-ai-subtitle">Every channel, one queue. The AI answers until a teammate takes over.</p>
+              <div className="search-input">
+                <Search size={14} aria-hidden />
+                <input
+                  type="search"
+                  aria-label="Search conversations"
+                  placeholder="Search contact or message"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
               </div>
-            </div>
-          </div>
-        </section>
-      ) : (
-        // Workspace empat pane: filter, daftar, percakapan, detail pelanggan.
-        // Kepala tiap pane setinggi 52 agar garis horizontalnya sejajar.
-        <section className="panel inbox-workspace" data-testid="inbox-workspace">
-          <div className="inbox-grid" data-mobile={selected ? 'thread' : 'list'}>
-            {/* Pane 1: filter tampilan, kanal, dan pencarian live. Satu tempat,
-                tidak ada chip filter kedua di pane daftar. */}
-            <aside className="inbox-pane inbox-filters" aria-label={c.filterLabel}>
-              <div className="inbox-pane__head">{c.filterLabel}</div>
-              <div className="inbox-pane__body">
-                <div className="p-3 space-y-4">
-                  <div className="search-input">
-                    <Search size={14} aria-hidden />
-                    <input
-                      type="search"
-                      aria-label={c.search}
-                      placeholder={c.search}
-                      value={query}
-                      onChange={(e) => setQuery(e.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <p className="text-xs font-medium text-muted-foreground">{c.filterLabel}</p>
-                    {(['needs_human', 'human', 'ai', 'all'] as const).map((key) => (
-                      <button
-                        key={key}
-                        type="button"
-                        className="filter-option"
-                        aria-pressed={activeFilter === key}
-                        data-active={activeFilter === key ? 'true' : 'false'}
-                        onClick={() => setFilter(key)}
-                        data-testid={`inbox-filter-${key}`}
-                      >
-                        <span>{c.filters[key]}</span>
-                        <span className="vn-tnum text-muted-foreground">{fmt.num(counts[key])}</span>
-                      </button>
-                    ))}
-                  </div>
-                  <div className="space-y-1">
-                    <p className="text-xs font-medium text-muted-foreground">{en ? 'Channel' : 'Kanal'}</p>
-                    <p className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <span>WhatsApp</span>
-                      <span className="pill" data-tone={waStatus === 'logged_in' ? 'success' : 'neutral'}>
-                        {waStatus === 'logged_in' ? t.common.waStatus.connected : t.common.waStatus.unknown}
-                      </span>
-                    </p>
-                  </div>
-                  {partial && (
-                    <p className="text-[11px] leading-snug text-muted-foreground" data-testid="inbox-partial-list">
-                      {c.partialList.replace('{n}', fmt.num(items.length))}
-                    </p>
-                  )}
-                </div>
+              <div className="inbox-ai-filters" role="group" aria-label="Filter conversations">
+                {FILTERS.map((tab) => (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    className="inbox-ai-chip"
+                    aria-pressed={filter === tab.key}
+                    data-active={filter === tab.key ? 'true' : 'false'}
+                    onClick={() => setFilter(tab.key)}
+                    data-testid={`inbox-filter-${tab.key}`}
+                  >
+                    {tab.label}
+                    <span className="vn-tnum">{counts[tab.key]}</span>
+                  </button>
+                ))}
               </div>
-              <div className="panel-foot" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 'var(--space-2)' }}>
-                <p id="inbox-export-hint" className="text-[11px] leading-snug text-muted-foreground">
-                  {c.csv.hint.replace('{n}', String(shown.length))}
-                </p>
-                <p role="status" className="text-[11px] font-medium text-foreground">{exportCsv.notice}</p>
+              <div className="inbox-ai-channels" role="group" aria-label="Filter by channel">
                 <button
                   type="button"
-                  className="btn btn--sm btn--block"
-                  onClick={() => void exportCsv.start()}
-                  disabled={exportCsv.busy || shown.length === 0}
-                  aria-describedby="inbox-export-hint"
+                  className="inbox-ai-channel"
+                  aria-pressed={channel === 'all'}
+                  data-active={channel === 'all' ? 'true' : 'false'}
+                  onClick={() => setChannel('all')}
                 >
-                  {exportCsv.busy ? t.ops.csvExport.busy : t.ops.csvExport.button}
+                  All channels
                 </button>
-              </div>
-            </aside>
-
-            {/* Pane 2: daftar percakapan */}
-            <section className="inbox-pane inbox-pane--list" aria-label={c.title}>
-              <div className="inbox-pane__head">
-                <span>{en ? 'Conversations' : 'Percakapan'}</span>
-                <span className="ml-auto vn-tnum text-muted-foreground">{fmt.num(shown.length)}</span>
-              </div>
-              <div className="inbox-pane__body">
-                {conversations.isPending ? (
-                  <div className="p-3 space-y-2">
-                    <span className="skeleton skeleton--row" style={{ display: 'block' }} />
-                    <span className="skeleton skeleton--row" style={{ display: 'block' }} />
-                    <span className="skeleton skeleton--row" style={{ display: 'block' }} />
-                  </div>
-                ) : conversations.isError ? (
-                  <div className="p-3 text-sm" role="alert">
-                    <p>{c.listError}</p>
-                    <button type="button" className="btn btn--sm mt-2" onClick={() => void conversations.refetch()}>{c.retry}</button>
-                  </div>
-                ) : shown.length === 0 ? (
-                  <div className={`space-y-3 p-3 text-sm text-muted-foreground ${showEmptyIllustration ? 'py-8 text-center' : ''}`}>
-                    {showEmptyIllustration && <ConsoleEmptyIllustration kind="empty" className="mx-auto" />}
-                    <p>{items.length === 0 ? c.noData : activeFilter === 'needs_human' && !q ? c.noNeeds : c.noMatch}</p>
-                    {items.length > 0 && (
-                      <button
-                        type="button"
-                        className="btn btn--sm"
-                        onClick={() => { setQuery(''); setFilter('all'); }}
-                      >
-                        {c.clear}
-                      </button>
-                    )}
-                  </div>
-                ) : (
-                  shown.map((item) => {
-                    const at = item.last_message_at ?? item.updated_at;
-                    return (
-                      <button
-                        type="button"
-                        key={item.conversation_id}
-                        className="inbox-thread"
-                        data-active={selectedId === item.conversation_id ? 'true' : 'false'}
-                        aria-current={selectedId === item.conversation_id ? 'true' : undefined}
-                        onClick={() => select(item.conversation_id)}
-                      >
-                        <span className="inbox-thread__top">
-                          <span className="inbox-thread__name">{nameOf(item)}</span>
-                          <time className="inbox-thread__time" dateTime={at} title={fmt.dateTime(at)}>{shortWhen(at, fmt)}</time>
-                        </span>
-                        <span className="flex items-center gap-1.5">
-                          <ModeTag mode={item.mode} c={c} />
-                        </span>
-                        {item.last_message && (
-                          <span className="inbox-thread__snippet">
-                            {item.last_sender && item.last_sender !== 'customer' ? `${c.sender[item.last_sender]}: ` : ''}
-                            {item.last_message}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })
+                {(channelsInUse.length ? channelsInUse : channelStatuses.filter((row) => row.ready).map((row) => row.channel)).map(
+                  (value) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className="inbox-ai-channel"
+                      aria-pressed={channel === value}
+                      data-active={channel === value ? 'true' : 'false'}
+                      onClick={() => setChannel(value)}
+                      data-testid={`inbox-channel-${value}`}
+                    >
+                      <span aria-hidden>{channelShort(value)}</span>
+                      {channelLabel(value)}
+                    </button>
+                  ),
                 )}
               </div>
-            </section>
+            </div>
 
-            {/* Pane 3: percakapan */}
-            <section className="inbox-pane inbox-pane--chat">
-              {selected && !conversations.isError ? (
-                <Thread
-                  key={selected.conversation_id}
-                  c={c}
+            <div
+              ref={listRef}
+              className="inbox-ai-rows"
+              role="listbox"
+              aria-label="Conversation list"
+              tabIndex={0}
+              onKeyDown={(event) => {
+                if (event.key === 'ArrowDown') {
+                  event.preventDefault();
+                  moveInList(1);
+                } else if (event.key === 'ArrowUp') {
+                  event.preventDefault();
+                  moveInList(-1);
+                } else if (event.key === 'ArrowRight') {
+                  event.preventDefault();
+                  focusThread();
+                }
+              }}
+            >
+              {conversations.isPending ? (
+                <div className="space-y-2 p-3" aria-hidden>
+                  <span className="skeleton skeleton--row block" />
+                  <span className="skeleton skeleton--row block" />
+                  <span className="skeleton skeleton--row block" />
+                </div>
+              ) : conversations.isError ? (
+                <div className="p-3 text-sm" role="alert">
+                  <p>The conversation list couldn&apos;t be loaded.</p>
+                  <button type="button" className="btn btn--sm mt-2" onClick={() => conversations.refetch()}>
+                    Try again
+                  </button>
+                </div>
+              ) : visible.length === 0 ? (
+                <div className="inbox-ai-empty-list">
+                  <MessageSquare className="mx-auto size-5" aria-hidden />
+                  <p>
+                    {items.length === 0
+                      ? 'No conversations yet. New messages from any connected channel appear here.'
+                      : 'No conversations match this view.'}
+                  </p>
+                  {(query || filter !== 'all' || channel !== 'all') && (
+                    <button
+                      type="button"
+                      className="btn btn--sm"
+                      onClick={() => {
+                        setQuery('');
+                        setFilter('all');
+                        setChannel('all');
+                      }}
+                    >
+                      Clear search and filters
+                    </button>
+                  )}
+                </div>
+              ) : (
+                visible.map((item) => (
+                  <ConversationRow
+                    key={`${item.channel}:${item.conversation_id}`}
+                    conversation={item}
+                    active={selectedId === item.conversation_id}
+                    buttonRef={(node) => {
+                      rowRefs.current[item.conversation_id] = node;
+                    }}
+                    onSelect={() => select(item.conversation_id)}
+                    onOpenThread={focusThread}
+                  />
+                ))
+              )}
+            </div>
+            {conversations.data?.complete === false && (
+              <p className="inbox-ai-partial">Showing the {items.length} most recent conversations.</p>
+            )}
+          </section>
+
+          {/* Middle: thread + composer. Always rendered to keep the pane from jumping. */}
+          <section
+            ref={threadRef}
+            className="inbox-ai-pane inbox-ai-thread"
+            aria-label={selected ? `Conversation with ${contactLabel(selected)}` : 'Conversation'}
+            tabIndex={-1}
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowLeft') {
+                event.preventDefault();
+                focusList();
+              }
+            }}
+          >
+            {selected ? (
+              <>
+                <ThreadHeader
+                  conversation={selected}
+                  isMe={selected.assignee?.id === identity.userId}
+                  busy={transition.isPending || assign.isPending}
+                  fmt={fmt}
+                  onBack={() => select(null)}
+                  onTakeOver={() => transition.mutate('take_over')}
+                  onReturnToAi={() => transition.mutate('return_to_ai')}
+                  onClose={() => transition.mutate('close')}
+                  onAssign={() => assign.mutate()}
+                />
+                {selected.state === 'needs_human' && (
+                  <div className="takeover-banner" data-testid="inbox-handoff">
+                    <p>
+                      <strong className="font-medium">AI handed this conversation to your team.</strong>{' '}
+                      {handoffCategoryLabel(selected.handoff_category)}
+                      {selected.handoff_reason ? ` · ${selected.handoff_reason.replaceAll('_', ' ')}` : ''}
+                    </p>
+                    <p className="text-muted-foreground">
+                      Take over to reply, or hand it back to the AI if it may continue.
+                    </p>
+                  </div>
+                )}
+                {notice && (
+                  <p role="status" className="inbox-ai-notice">
+                    {notice}
+                  </p>
+                )}
+                <ThreadMessages
                   conversation={selected}
                   messages={messages}
-                  canChange={capability.data?.can_change_mode === true}
-                  canCompose={capability.data?.identity_configured === true}
-                  owner={owner}
-                  canReconcile={owner && capability.data?.can_reconcile === true}
-                  notice={notice}
-                  onBack={() => select(null)}
-                  changeMode={changeMode}
-                  reconcile={reconcile}
-                  auth={auth}
-                  userId={identity.userId}
-                  paused={paused}
-                  savedOnly={savedOnly}
-                  draft={drafts[selected.conversation_id] ?? ''}
-                  onDraft={(text) => setDrafts((d) => ({ ...d, [selected.conversation_id]: text }))}
-                />
-              ) : (
-                <div className="flex flex-1 flex-col">
-                  <div className="inbox-pane__head">{en ? 'Conversation' : 'Percakapan'}</div>
-                  <div className="flex flex-1 items-center justify-center p-6 text-center text-sm leading-relaxed text-muted-foreground">
-                    {selectedId && conversations.data
-                      ? (partial ? c.notInList.replace('{n}', fmt.num(items.length)) : c.noMatch)
-                      : c.select}
-                  </div>
-                </div>
-              )}
-            </section>
-
-            {/* Pane 4: detail pelanggan dan permintaan tercatat */}
-            <aside className="inbox-pane inbox-pane--inspector" aria-label={en ? 'Customer detail' : 'Detail pelanggan'}>
-              <div className="inbox-pane__head">{en ? 'Customer detail' : 'Detail pelanggan'}</div>
-              <div className="inbox-pane__body">
-                <CustomerInspector
-                  conversation={selected ?? null}
-                  messages={messages}
-                  c={c}
-                  en={en}
                   fmt={fmt}
-                  canChange={capability.data?.can_change_mode === true}
                 />
+                <Composer
+                  conversation={selected}
+                  draft={drafts[selected.conversation_id] ?? ''}
+                  onDraft={(text) =>
+                    setDrafts((current) => ({ ...current, [selected.conversation_id]: text }))
+                  }
+                  sending={send.isPending}
+                  onTakeOver={() => transition.mutate('take_over')}
+                  onSend={(text) => send.mutate(text)}
+                />
+              </>
+            ) : (
+              <div className="inbox-ai-thread-placeholder" role="status">
+                <MessageSquare className="size-6" aria-hidden />
+                <p>Select a conversation to read it and reply.</p>
+                <p className="text-xs">Keyboard: ↑ ↓ to move, → to open the thread, ← to return to the list.</p>
               </div>
-            </aside>
-          </div>
-        </section>
-      )}
-      {owner && <ConsentDialog open={consentOpen} onOpenChange={setConsentOpen} tenantId={business?.tenant_id ?? null}
-        onAccepted={() => { void client.invalidateQueries({ queryKey: ['inbox-capabilities', identity.userId] }); void client.invalidateQueries({ queryKey: ['inbox-plan-status', identity.userId] }); void client.invalidateQueries({ queryKey: ['inbox-conversations', identity.userId] }); }} />}
+            )}
+          </section>
+
+          {/* Right: context. Hidden below 1280px, never used as the only home for controls. */}
+          <aside className="inbox-ai-pane inbox-ai-context" aria-label="Conversation details">
+            <ConversationContext
+              conversation={selected}
+              messages={messages.data}
+              businessHours={business?.business_hours ?? null}
+              channelStatuses={channelStatuses}
+              fmt={fmt}
+            />
+          </aside>
+        </div>
+      </section>
+
+      <ConsentDialog
+        open={consentOpen}
+        onOpenChange={setConsentOpen}
+        tenantId={business?.tenant_id ?? null}
+        onAccepted={() => {
+          void client.invalidateQueries({ queryKey: ['inbox-capabilities', identity.userId] });
+          void client.invalidateQueries({ queryKey: ['inbox-access-status', identity.userId] });
+          void client.invalidateQueries({ queryKey: ['inbox-conversations', identity.userId] });
+        }}
+      />
     </div>
   );
 }
 
-function shortWhen(iso: string, fmt: ReturnType<typeof useFmt>): string {
-  const d = new Date(iso);
-  return d.toDateString() === new Date().toDateString() ? fmt.time(iso) : fmt.date(iso, { day: 'numeric', month: 'short' });
-}
-
-function ModeTag({ mode, c }: { mode: Mode; c: Copy }) {
-  return <span className={`shrink-0 rounded px-1.5 py-px text-[10px] font-semibold ${mode === 'needs_human' ? 'bg-warning-soft text-warning' : 'bg-info-soft text-info'}`}>{c.mode[mode]}</span>;
-}
-
-function Thread({ c, conversation, messages, owner, canChange, canCompose, canReconcile, notice, onBack, changeMode, reconcile, auth, userId, paused, savedOnly, draft, onDraft }: {
-  c: Copy; conversation: Conversation; messages: UseQueryResult<MessageResponse>; owner: boolean; canChange: boolean; canCompose: boolean; canReconcile: boolean; notice: string; onBack: () => void;
-  changeMode: UseMutationResult<Conversation, Error, 'ai' | 'human'>; reconcile: UseMutationResult<void, Error, { message: Message; outcome: 'sent' | 'cancelled' }>;
-  auth: AuthHeader; userId: string; paused: boolean; savedOnly: boolean; draft: string; onDraft: (text: string) => void;
+function ConversationRow({
+  conversation,
+  active,
+  buttonRef,
+  onSelect,
+  onOpenThread,
+}: {
+  conversation: InboxConversation;
+  active: boolean;
+  buttonRef: (node: HTMLButtonElement | null) => void;
+  onSelect: () => void;
+  onOpenThread: () => void;
 }) {
-  const fmt = useFmt();
-  const client = useQueryClient();
-  const id = conversation.conversation_id;
-  const sorted = [...(messages.data?.items ?? [])].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
-  const related = messages.data?.related_requests ?? [];
-  const next = conversation.mode === 'human' ? 'ai' : 'human';
-  const dayOf = (m: Message) => fmt.date(m.created_at, { weekday: 'long', day: 'numeric', month: 'long' });
-  const [reviewing, setReviewing] = useState<string | null>(null);
-  // Riwayat menempel ke pesan terbaru (buka thread / pesan baru) selama staf
-  // tidak sedang menggulir ke atas membaca riwayat lama.
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const stick = useRef(true);
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (el && stick.current) el.scrollTop = el.scrollHeight;
-  }, [sorted.length]);
-  const action = 'min-h-11 [@media(pointer:fine)]:h-9 [@media(pointer:fine)]:min-h-0';
-  const listKey = ['inbox-conversations', userId];
-  // "AI membalas percakapan ini": posisi baru tampil selama permintaan berjalan; toast dan
-  // nilai daftar berubah hanya setelah server mengonfirmasi.
-  const aiSwitch = useMutation({
-    mutationFn: async (disabled: boolean) => {
-      const result = await apiFetch<{ conversation_id: string; ai_disabled: boolean }>('/api/inbox/ai-switch', { method: 'POST', headers: auth, body: JSON.stringify({ conversation_id: id, disabled }) });
-      if (result?.conversation_id !== id || result.ai_disabled !== disabled) throw new Error('Unconfirmed AI switch');
-      return disabled;
-    },
-    onSuccess: (disabled) => {
-      toast.success(disabled ? c.aiSwitch.off : c.aiSwitch.on);
-      client.setQueryData<ListResponse>(listKey, (old) => old && { ...old, items: old.items.map((x) => (x.conversation_id === id ? { ...x, ai_disabled: disabled } : x)) });
-    },
-    onError: (e) => { toast.error(e instanceof ApiError && e.status === 404 ? c.aiSwitch.unavailable : c.aiSwitch.failed); },
-    onSettled: () => { void client.invalidateQueries({ queryKey: listKey }); },
-  });
-  // Mode saja tidak menjamin AI menjawab: STOP dan kontak tak terbukti tidak pernah dijawab AI,
-  // sakelar per percakapan dan jeda agen menahannya. Cakupan 'unsaved': chat kontak tersimpan
-  // sama sekali tidak dibaca (pesan barunya tidak masuk).
-  const hint = !canChange ? c.noControl
-    : !canCompose ? c.health.identityTitle
-    : savedOnly && isSaved(conversation) ? c.aiOff.saved
-    : conversation.opt_out || conversation.ambiguous ? c.aiOff.other
-    : conversation.ai_disabled ? c.aiOff.disabled
-    : conversation.mode !== 'ai' ? c.modeHint[conversation.mode]
-    : paused ? c.aiOff.other
-    : c.modeHint.ai;
+  const waiting = waitingLabel(conversation.waiting_since);
   return (
-    <section className="inbox-chat" aria-label={nameOf(conversation)}>
-      <div className="inbox-pane__head inbox-chat-head">
-        <Button variant="ghost" size="icon" className="size-11 shrink-0 min-[901px]:hidden" aria-label={c.back} onClick={onBack}><ArrowLeft aria-hidden /></Button>
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <h2 className="truncate text-[15px] font-semibold" style={{ margin: 0 }}>{nameOf(conversation)}</h2>
-          <StatusBadge variant={conversation.mode === 'needs_human' ? 'amber' : conversation.mode === 'human' ? 'blue' : 'green'} className="shrink-0">{c.mode[conversation.mode]}</StatusBadge>
-        </div>
-        {canChange && messages.data && !messages.isError && (
-          <div className="flex shrink-0 items-center">
-            <button
-              type="button"
-              className={conversation.mode === 'ai' ? 'btn btn--sm' : 'btn btn--sm btn--primary'}
-              disabled={changeMode.isPending || messages.isFetching}
-              onClick={() => changeMode.mutate(next)}
-              data-testid="inbox-mode-action"
-            >
-              {changeMode.isPending && changeMode.variables === next ? c.changing : next === 'ai' ? c.resume : c.takeover}
-            </button>
-          </div>
+    <button
+      ref={buttonRef}
+      type="button"
+      role="option"
+      className="inbox-ai-row"
+      aria-selected={active}
+      data-active={active ? 'true' : 'false'}
+      onClick={onSelect}
+      onDoubleClick={onOpenThread}
+      data-testid={`inbox-row-${conversation.conversation_id}`}
+    >
+      <span className="inbox-ai-avatar" aria-hidden>
+        {initialsOf(contactLabel(conversation))}
+      </span>
+      <span className="inbox-ai-row-main">
+        <span className="inbox-ai-row-top">
+          <span className="inbox-ai-row-name">{contactLabel(conversation)}</span>
+          <time
+            className="inbox-ai-row-time"
+            dateTime={conversation.waiting_since ?? undefined}
+            title={conversation.waiting_since ? `Waiting since ${conversation.waiting_since}` : 'No waiting time'}
+          >
+            {waiting}
+          </time>
+        </span>
+        <span className="inbox-ai-row-meta">
+          <span className="inbox-ai-channel-chip" data-channel={conversation.channel}>
+            <span aria-hidden>{channelShort(conversation.channel)}</span>
+            {channelLabel(conversation.channel)}
+          </span>
+          <StatusBadge variant={stateTone(conversation.state)} aria-label={stateAriaLabel(conversation.state)}>
+            {stateLabel(conversation.state)}
+          </StatusBadge>
+        </span>
+        {conversation.last_message && (
+          <span className="inbox-ai-row-preview">
+            {conversation.last_sender && conversation.last_sender !== 'customer'
+              ? `${conversation.last_sender === 'ai' ? 'AI' : 'Team'}: `
+              : ''}
+            {conversation.last_message}
+          </span>
         )}
-      </div>
-      {/* Baris lebar penuh: petunjuk bisa panjang dan tidak dipotong (390px tetap terbaca). */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-2 sm:px-4" data-testid="inbox-ai-row">
-        <p className="min-w-0 flex-1 basis-60 py-1 text-xs leading-snug text-muted-foreground" data-testid="inbox-mode-hint">{hint}</p>
-        {conversation.opt_out && <StatusBadge variant="amber" className="whitespace-normal rounded-lg">{c.flags.optOut}</StatusBadge>}
-        {conversation.ambiguous && <StatusBadge variant="gray" className="whitespace-normal rounded-lg">{c.flags.ambiguous}</StatusBadge>}
-        {/* STOP dan kontak tak terbukti tidak pernah dijawab AI: sakelar tidak berpengaruh di sana. */}
-        {owner && canChange && !conversation.opt_out && !conversation.ambiguous && (
-          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-xs font-medium [@media(pointer:fine)]:min-h-9">
-            <Switch checked={aiSwitch.isPending ? !aiSwitch.variables : !conversation.ai_disabled} disabled={aiSwitch.isPending}
-              onCheckedChange={(on) => aiSwitch.mutate(!on)} data-testid="inbox-ai-switch" />
-            {c.aiSwitch.label}
-          </label>
-        )}
-      </div>
-      {conversation.mode === 'needs_human' && (
-        <div className="takeover-banner" data-testid="inbox-handoff">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div className="min-w-0 flex-1 space-y-0.5">
-              <p><strong className="font-medium text-warning">{c.handoffTitle}{conversation.handoff?.created_at ? `, ${c.since.replace('{t}', fmt.dateTime(conversation.handoff.created_at))}` : ''}:</strong>{' '}
-                {conversation.handoff ? c.reasons[conversation.handoff.reason] ?? c.reasonOther : c.reasonOther}</p>
-              <p className="text-muted-foreground">{c.handoffStep}</p>
-            </div>
-            {canChange && messages.data && !messages.isError && (
-              <button
-                type="button"
-                className="btn btn--sm shrink-0"
-                disabled={changeMode.isPending || messages.isFetching}
-                onClick={() => changeMode.mutate('ai')}
-                data-testid="inbox-mode-resume"
-              >
-                {changeMode.isPending && changeMode.variables === 'ai' ? c.changing : c.resume}
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-      <ThreadPromiseLinks conversation={id} />
-      {related.length > 0 && (
-        <div className="vn-scroll flex items-center gap-x-3 overflow-x-auto whitespace-nowrap border-b px-3 py-2 text-xs sm:px-4" data-testid="inbox-related">
-          <span className="shrink-0 font-medium text-muted-foreground">{c.related}:</span>
-          {related.map((r) => (
-            <Link key={r.call_id} className="inline-flex min-h-11 shrink-0 items-center font-medium text-primary underline underline-offset-4 [@media(pointer:fine)]:min-h-0" href={`/reservations?call=${encodeURIComponent(r.call_id)}`}>
-              {c.kind[r.kind] ?? r.kind}, {fmt.dateTime(r.created_at)}
-            </Link>
-          ))}
-        </div>
-      )}
-      {notice && <p role="status" className="border-b bg-muted/40 px-3 py-2 text-xs font-medium sm:px-4">{notice}</p>}
-      <div ref={scrollRef} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}
-        className="vn-scroll inbox-pane__body">
-        {messages.data?.complete === false && !messages.isError && (
-          <p className="pt-2 text-center text-[11px] text-muted-foreground" data-testid="inbox-partial-thread">{c.partialThread.replace('{n}', fmt.num(messages.data.items.length))}</p>
-        )}
-        <ol className="space-y-1.5" aria-live="polite">
-          {messages.isPending ? <li role="status" className="pt-3 text-sm text-muted-foreground">{c.loading}</li>
-            : messages.isError ? <li role="alert" className="pt-3 text-sm"><p>{c.historyError}</p><Button variant="outline" className="mt-2 min-h-11" onClick={() => messages.refetch()}>{c.retry}</Button></li>
-            : sorted.length === 0 ? <li className="pt-3 text-sm text-muted-foreground">{c.emptyHistory}</li>
-            : sorted.map((m, index) => {
-              const day = dayOf(m);
-              const showDay = index === 0 || dayOf(sorted[index - 1]) !== day;
-              const out = m.direction === 'outgoing';
-              const who = c.sender[m.sender ?? (out ? 'ai' : 'customer')];
-              const canReview = m.dispatch_status === 'unknown' && canReconcile && m.message_id.startsWith('out:');
-              return (
-                <li key={m.message_id} className={out ? 'flex flex-col items-end' : 'flex flex-col items-start'}>
-                  {showDay && <p className="chat-day">{day}</p>}
-                  <article className={`bubble ${out ? 'bubble--out' : 'bubble--in'}`}>
-                    <p className="whitespace-pre-wrap break-words leading-snug">{m.content}</p>
-                    <p className="mt-1 flex flex-wrap items-center justify-end gap-x-1.5 text-[11px] text-muted-foreground">
-                      <span className="font-medium text-foreground/80">{who}{m.kind && c.kind[m.kind] ? `, ${c.kind[m.kind]}` : ''}</span>
-                      <time dateTime={m.created_at} className="tabular-nums" title={fmt.dateTime(m.created_at)}>{fmt.time(m.created_at)}</time>
-                      {m.dispatch_status && <span className={m.dispatch_status === 'failed' ? 'font-medium text-destructive' : m.dispatch_status === 'unknown' ? 'font-medium text-warning' : ''}>({m.provider_receipt ? c.providerReceipt[m.provider_receipt] : c.dispatch[m.dispatch_status]})</span>}
-                      {canReview && (
-                        <button type="button" className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-2 [@media(pointer:fine)]:min-h-0" aria-expanded={reviewing === m.message_id}
-                          onClick={() => setReviewing(reviewing === m.message_id ? null : m.message_id)}>{c.reviewSend}</button>
-                      )}
-                    </p>
-                    {m.matches_outgoing && <p className="mt-1 flex items-start gap-1 text-[11px] leading-snug text-muted-foreground" title={c.echo}><Info className="mt-px size-3 shrink-0" aria-hidden />{c.echoShort}</p>}
-                    {canReview && reviewing === m.message_id && (
-                      <div className="mt-1.5 space-y-1.5 border-t pt-1.5">
-                        <p className="text-[11px] text-muted-foreground">{c.dispatch.unknown}</p>
-                        <div className="flex flex-wrap gap-1.5">
-                          {(['sent', 'cancelled'] as const).map((outcome) => (
-                            <Button key={outcome} size="sm" variant="outline" className={action} disabled={reconcile.isPending || messages.isFetching}
-                              onClick={() => { if (window.confirm(outcome === 'sent' ? c.rec.confirmSent : c.rec.confirmCancel)) reconcile.mutate({ message: m, outcome }); }}>
-                              {c.rec[outcome]}
-                            </Button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </article>
-                </li>
-              );
-            })}
-        </ol>
-      </div>
-      {canChange && canCompose ? (
-        <Composer key={conversation.conversation_id} incoming={messages.data?.items.filter(m=>m.direction==='incoming' && !m.matches_outgoing).slice().sort((a,b)=>b.created_at.localeCompare(a.created_at))[0]} c={c} conversation={conversation} auth={auth} userId={userId} draft={draft} onDraft={onDraft}
-          ready={!!messages.data && !messages.isError} onSent={() => { stick.current = true; }} />
-      ) : (
-        <p className="border-t px-3 py-2 text-[11px] text-muted-foreground sm:px-4" data-testid="inbox-reply-note">{c.composer.note}</p>
-      )}
-    </section>
+        <span className="inbox-ai-row-owner">
+          <span className="inbox-ai-owner-initials" aria-hidden>
+            {ownerInitials(conversation)}
+          </span>
+          {conversation.state === 'ai_handling' ? 'AI is handling this' : ownerLabel(conversation)}
+        </span>
+      </span>
+    </button>
   );
 }
 
-/**
- * Inspector kanan Inbox: detail pelanggan, permintaan tercatat, dan catatan tim.
- *
- * Status permintaan memakai `PATCH /api/tickets/:id` yang sudah ada; tidak ada
- * endpoint penanggung jawab atau label per percakapan, jadi dua hal itu tidak
- * dikarang. Yang ditampilkan adalah keadaan nyata: siapa memegang percakapan
- * (mode AI/staf) dan catatan yang tersimpan pada permintaan.
- */
-function CustomerInspector({ conversation, messages, c, en, fmt, canChange }: {
-  conversation: Conversation | null;
-  messages: UseQueryResult<MessageResponse>;
-  c: Copy; en: boolean; fmt: ReturnType<typeof useFmt>; canChange: boolean;
+function ThreadHeader({
+  conversation,
+  isMe,
+  busy,
+  fmt,
+  onBack,
+  onTakeOver,
+  onReturnToAi,
+  onClose,
+  onAssign,
+}: {
+  conversation: InboxConversation;
+  isMe: boolean;
+  busy: boolean;
+  fmt: ReturnType<typeof useFmt>;
+  onBack: () => void;
+  onTakeOver: () => void;
+  onReturnToAi: () => void;
+  onClose: () => void;
+  onAssign: () => void;
 }) {
-  const { t } = useT();
-  const ticketId = conversation?.handoff?.ticket_id ?? null;
-  const ticketQ = useTicket(ticketId != null ? String(ticketId) : '');
-  const updateTicket = useUpdateTicket();
-  const related = messages.data?.related_requests ?? [];
-
-  if (!conversation) {
-    return <p className="text-sm text-muted-foreground">{en ? 'Pick a conversation to see its details.' : 'Pilih percakapan untuk melihat detailnya.'}</p>;
-  }
-
-  const status = ticketQ.data?.status ?? null;
-  const statusKeys = ['open', 'confirmed', 'escalated', 'cancelled', 'completed'] as const;
-
+  const closed = conversation.state === 'closed';
+  const human = conversation.state === 'human';
+  const waiting = waitingLabel(conversation.waiting_since);
   return (
-    <div className="space-y-5">
-      <section className="settings-section" style={{ padding: 0, border: 0 }}>
-        <h3 className="text-xs font-medium text-muted-foreground">{en ? 'Customer' : 'Pelanggan'}</h3>
-        <p className="text-sm font-semibold">{nameOf(conversation)}</p>
-        <dl className="kv">
-          <dt>{en ? 'Contact' : 'Kontak'}</dt>
-          <dd>{phone(conversation.conversation_id)}</dd>
-          <dt>{en ? 'Handled by' : 'Ditangani oleh'}</dt>
-          <dd>{c.mode[conversation.mode]}</dd>
-          <dt>{en ? 'Updated' : 'Diperbarui'}</dt>
-          <dd>{fmt.dateTime(conversation.last_message_at ?? conversation.updated_at)}</dd>
+    <header className="inbox-ai-thread-head">
+      <div className="inbox-ai-thread-title">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-11 shrink-0 min-[901px]:hidden"
+          aria-label="Back to conversation list"
+          onClick={onBack}
+        >
+          <ArrowLeft aria-hidden />
+        </Button>
+        <span className="inbox-ai-avatar inbox-ai-avatar--thread" aria-hidden>
+          {initialsOf(contactLabel(conversation))}
+        </span>
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h2 className="truncate text-[15px] font-semibold">{contactLabel(conversation)}</h2>
+            <StatusBadge variant={stateTone(conversation.state)} aria-label={stateAriaLabel(conversation.state)}>
+              {stateLabel(conversation.state)}
+            </StatusBadge>
+          </div>
+          <p className="inbox-ai-thread-sub">
+            <span className="inbox-ai-channel-chip" data-channel={conversation.channel}>
+              <span aria-hidden>{channelShort(conversation.channel)}</span>
+              {channelLabel(conversation.channel)}
+            </span>
+            <span aria-hidden>·</span>
+            <span>{conversation.state === 'ai_handling' ? 'Owned by AI' : `Owned by ${ownerLabel(conversation)}`}</span>
+            <span aria-hidden>·</span>
+            <span>Waiting {waiting}</span>
+            {conversation.waiting_since && (
+              <span className="text-muted-foreground"> (since {fmt.dateTime(conversation.waiting_since)})</span>
+            )}
+          </p>
+        </div>
+      </div>
+      <div className="inbox-ai-thread-actions" role="group" aria-label="Conversation ownership">
+        {!isMe && !closed && (
+          <Button size="sm" variant="outline" className="min-h-11" onClick={onAssign} disabled={busy}>
+            <UserRound aria-hidden /> Assign to me
+          </Button>
+        )}
+        {(conversation.state === 'ai_handling' || conversation.state === 'needs_human') && (
+          <Button size="sm" className="min-h-11" onClick={onTakeOver} disabled={busy} data-testid="inbox-takeover">
+            <UserRound aria-hidden /> Take over
+          </Button>
+        )}
+        {human && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="min-h-11"
+            onClick={onReturnToAi}
+            disabled={busy}
+            data-testid="inbox-return-ai"
+          >
+            Return to AI
+          </Button>
+        )}
+        {conversation.state === 'needs_human' && (
+          <Button size="sm" variant="outline" className="min-h-11" onClick={onReturnToAi} disabled={busy}>
+            Return to AI
+          </Button>
+        )}
+        {!closed ? (
+          <Button size="sm" variant="ghost" className="min-h-11" onClick={onClose} disabled={busy} data-testid="inbox-close">
+            <X aria-hidden /> Close
+          </Button>
+        ) : (
+          <Button size="sm" variant="outline" className="min-h-11" onClick={onReturnToAi} disabled={busy}>
+            Reopen for AI
+          </Button>
+        )}
+      </div>
+    </header>
+  );
+}
+
+function ThreadMessages({
+  conversation,
+  messages,
+  fmt,
+}: {
+  conversation: InboxConversation;
+  messages: UseQueryResult<MessagesResponse, Error>;
+  fmt: ReturnType<typeof useFmt>;
+}) {
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const stick = useRef(true);
+  const sorted = useMemo(
+    () =>
+      [...(messages.data?.items ?? [])].sort(
+        (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at),
+      ),
+    [messages.data?.items],
+  );
+  useEffect(() => {
+    const node = scrollRef.current;
+    if (node && stick.current) node.scrollTop = node.scrollHeight;
+  }, [sorted.length, conversation.conversation_id]);
+  return (
+    <div
+      ref={scrollRef}
+      className="inbox-ai-messages"
+      onScroll={(event) => {
+        const node = event.currentTarget;
+        stick.current = node.scrollHeight - node.scrollTop - node.clientHeight < 80;
+      }}
+      aria-live="polite"
+    >
+      {messages.isPending ? (
+        <div className="space-y-2" aria-hidden>
+          <span className="skeleton skeleton--row block w-2/3" />
+          <span className="skeleton skeleton--row ml-auto block w-1/2" />
+          <span className="skeleton skeleton--row block w-3/5" />
+        </div>
+      ) : messages.isError ? (
+        <div role="alert" className="text-sm">
+          <p>The message history couldn&apos;t be loaded.</p>
+          <Button variant="outline" className="mt-2 min-h-11" onClick={() => messages.refetch()}>
+            Try again
+          </Button>
+        </div>
+      ) : sorted.length === 0 ? (
+        <p className="inbox-ai-thread-placeholder-text">No messages yet.</p>
+      ) : (
+        <ol className="space-y-2">
+          {sorted.map((message) => {
+            const outgoing = message.direction === 'outgoing';
+            const sender = message.sender === 'ai' ? 'AI' : message.sender === 'customer' ? 'Customer' : 'Team';
+            return (
+              <li key={message.message_id} className={outgoing ? 'flex justify-end' : 'flex justify-start'}>
+                <article className={`bubble ${outgoing ? 'bubble--out' : 'bubble--in'}`}>
+                  <p className="whitespace-pre-wrap break-words leading-snug">{message.content || '—'}</p>
+                  <p className="mt-1 flex items-center justify-end gap-1.5 text-[11px] text-muted-foreground">
+                    <span className="font-medium text-foreground/80">{sender}</span>
+                    <time dateTime={message.created_at} title={fmt.dateTime(message.created_at)}>
+                      {fmt.time(message.created_at)}
+                    </time>
+                    {message.dispatch_status && <span>({message.dispatch_status})</span>}
+                  </p>
+                </article>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+function Composer({
+  conversation,
+  draft,
+  onDraft,
+  sending,
+  onTakeOver,
+  onSend,
+}: {
+  conversation: InboxConversation;
+  draft: string;
+  onDraft: (text: string) => void;
+  sending: boolean;
+  onTakeOver: () => void;
+  onSend: (text: string) => void;
+}) {
+  const human = conversation.state === 'human';
+  const closed = conversation.state === 'closed';
+  const text = draft.trim();
+  return (
+    <form
+      className="inbox-ai-composer"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (human && text && !sending) onSend(text);
+      }}
+    >
+      {!human && (
+        <p className="inbox-ai-composer-hint" data-testid="inbox-takeover-hint">
+          {closed
+            ? 'This conversation is closed. Reopen it for the AI or take it over to reply.'
+            : 'Take over this conversation to reply as a teammate. The AI keeps answering until you do.'}
+        </p>
+      )}
+      <div className="flex items-end gap-2">
+        <textarea
+          value={draft}
+          onChange={(event) => onDraft(event.target.value)}
+          maxLength={4000}
+          rows={2}
+          disabled={!human}
+          aria-label="Reply to the customer"
+          placeholder={human ? 'Write a reply…' : 'Take over to reply'}
+          className="inbox-ai-textarea"
+          data-testid="inbox-composer"
+        />
+        {human ? (
+          <Button type="submit" className="min-h-11 shrink-0" loading={sending} disabled={!text} data-testid="inbox-send">
+            Send
+          </Button>
+        ) : (
+          <Button type="button" className="min-h-11 shrink-0" onClick={onTakeOver} disabled={closed}>
+            <Check aria-hidden /> Take over
+          </Button>
+        )}
+      </div>
+      <p className="inbox-ai-composer-note">
+        Replies are recorded in this history. The AI stays silent while a teammate owns the conversation.
+      </p>
+    </form>
+  );
+}
+
+function ConversationContext({
+  conversation,
+  messages,
+  businessHours,
+  channelStatuses,
+  fmt,
+}: {
+  conversation: InboxConversation | null;
+  messages?: MessagesResponse;
+  businessHours: string | null;
+  channelStatuses: ChannelStatus[];
+  fmt: ReturnType<typeof useFmt>;
+}) {
+  if (!conversation) {
+    return (
+      <div className="inbox-ai-context-body">
+        <p className="text-sm text-muted-foreground">Pick a conversation to see contact details, hours and handoff context.</p>
+      </div>
+    );
+  }
+  const channelState = channelStatuses.find((row) => row.channel === conversation.channel);
+  const ticket = messages?.ticket_id ?? null;
+  return (
+    <div className="inbox-ai-context-body">
+      <section>
+        <h3 className="inbox-ai-context-heading">Contact</h3>
+        <p className="text-sm font-semibold">{contactLabel(conversation)}</p>
+        <dl className="inbox-ai-kv">
+          <dt>Contact</dt>
+          <dd>{contactDetail(conversation)}</dd>
+          <dt>Channel</dt>
+          <dd>
+            {channelLabel(conversation.channel)}
+            {channelState ? ` · ${channelState.ready ? 'connected' : 'not connected'}` : ''}
+          </dd>
+          <dt>Owner</dt>
+          <dd>{conversation.state === 'ai_handling' ? 'AI' : ownerLabel(conversation)}</dd>
+          <dt>Business hours</dt>
+          <dd>{businessHours || 'Not set'}</dd>
+          <dt>Last activity</dt>
+          <dd>{conversation.last_message_at ? fmt.dateTime(conversation.last_message_at) : '—'}</dd>
+          <dt>Waiting</dt>
+          <dd>
+            {waitingLabel(conversation.waiting_since)}
+            {conversation.waiting_since ? ` · ${fmt.dateTime(conversation.waiting_since)}` : ''}
+          </dd>
         </dl>
-        {conversation.opt_out ? <p className="pill" data-tone="warning">{c.flags.optOut}</p> : null}
+        {conversation.opt_out && <p className="inbox-ai-flag">Customer asked to stop. AI stays silent.</p>}
+        {conversation.ai_disabled && <p className="inbox-ai-flag">AI replies are off for this conversation.</p>}
       </section>
 
-      <section style={{ borderTop: 'var(--rule) solid hsl(var(--hairline))', paddingTop: 'var(--space-4)' }} className="space-y-2">
-        <h3 className="text-xs font-medium text-muted-foreground">{en ? 'Recorded request' : 'Permintaan tercatat'}</h3>
-        {ticketId == null ? (
+      <section>
+        <h3 className="inbox-ai-context-heading">Handoff</h3>
+        {conversation.state === 'ai_handling' ? (
+          <p className="text-sm text-muted-foreground">The AI is answering. It will hand off when it cannot continue.</p>
+        ) : !conversation.handoff_reason ? (
           <p className="text-sm text-muted-foreground">
-            {en ? 'No request was recorded from this conversation.' : 'Belum ada permintaan yang tercatat dari percakapan ini.'}
+            {conversation.state === 'closed'
+              ? 'No handoff reason recorded. This conversation was closed by a teammate.'
+              : 'No handoff reason recorded. A teammate took this conversation over directly.'}
           </p>
         ) : (
-          <div className="space-y-2">
-            <Link href={`/reservations?ticket=${ticketId}`} className="text-sm font-medium underline">
-              {en ? `Request #${ticketId}` : `Permintaan #${ticketId}`}
-            </Link>
-            {ticketQ.isPending ? (
-              <span className="skeleton skeleton--text" style={{ display: 'block', width: '70%' }} />
-            ) : ticketQ.isError ? (
-              <p className="text-xs text-muted-foreground">{en ? "Request details couldn't be loaded." : 'Rincian permintaan belum dapat dimuat.'}</p>
-            ) : (
-              <>
-                <label className="field">
-                  <span className="field__label">{en ? 'Status' : 'Status'}</span>
-                  <select
-                    className="select"
-                    value={status ?? 'open'}
-                    disabled={updateTicket.isPending}
-                    onChange={(e) => updateTicket.mutate({ id: ticketId, payload: { status: e.target.value } }, {
-                      onSuccess: () => toast.success(en ? 'Request status saved.' : 'Status permintaan tersimpan.'),
-                      onError: () => toast.error(en ? 'Status could not be saved.' : 'Status belum dapat disimpan.'),
-                    })}
-                  >
-                    {statusKeys.map((key) => (
-                      <option key={key} value={key}>{t.common.ticketStatus[key]}</option>
-                    ))}
-                  </select>
-                </label>
-                {ticketQ.data?.notes ? <p className="text-xs text-muted-foreground">{ticketQ.data.notes}</p> : null}
-              </>
-            )}
-          </div>
+          <p className="text-sm">
+            {handoffCategoryLabel(conversation.handoff_category)}
+            {conversation.handoff_reason ? (
+              <span className="text-muted-foreground"> · {conversation.handoff_reason.replaceAll('_', ' ')}</span>
+            ) : null}
+          </p>
         )}
-        {related.length > 0 ? (
-          <ul className="space-y-1">
-            {related.map((r) => (
-              <li key={r.call_id} className="text-xs">
-                <Link href={`/reservations?call=${encodeURIComponent(r.call_id)}`} className="underline">
-                  {c.kind[r.kind] ?? r.kind} · {fmt.dateTime(r.created_at)}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : null}
       </section>
 
-      <section style={{ borderTop: 'var(--rule) solid hsl(var(--hairline))', paddingTop: 'var(--space-4)' }} className="space-y-2">
-        <h3 className="text-xs font-medium text-muted-foreground">{en ? 'Team notes' : 'Catatan tim'}</h3>
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          {en
-            ? 'Notes are stored with the request, not on the conversation. Open the request to read or add one.'
-            : 'Catatan tersimpan pada permintaan, bukan pada percakapan. Buka permintaan untuk membaca atau menambah catatan.'}
-        </p>
-        {ticketId != null ? (
-          <Link href={`/reservations?ticket=${ticketId}`} className="btn btn--sm">
-            {en ? 'Open request' : 'Buka permintaan'}
+      <section>
+        <h3 className="inbox-ai-context-heading">Linked request</h3>
+        {ticket ? (
+          <Link href={`/reservations?ticket=${ticket}`} className="text-sm font-medium underline">
+            Request #{ticket}
           </Link>
-        ) : null}
-        {!canChange ? (
-          <p className="lock-strip">
-            {en ? 'Taking over this conversation is disabled for this account.' : 'Pengambilalihan percakapan dinonaktifkan untuk akun ini.'}
-          </p>
-        ) : null}
+        ) : (
+          <p className="text-sm text-muted-foreground">No request was recorded from this conversation.</p>
+        )}
+      </section>
+
+      <section>
+        <h3 className="inbox-ai-context-heading">State</h3>
+        <p className="text-sm">
+          <StatusBadge variant={stateTone(conversation.state)} aria-label={stateAriaLabel(conversation.state)}>
+            {stateLabel(conversation.state)}
+          </StatusBadge>
+        </p>
+        <p className="mt-2 text-xs text-muted-foreground">
+          AI handling → needs a human → assigned to a teammate → closed. Assigning always makes a teammate the owner.
+        </p>
       </section>
     </div>
-  );
-}
-
-/** Balasan staf → POST /api/inbox/reply; tampil seketika sebagai "Menunggu dikirim", lalu riwayat dimuat ulang. */
-function Composer({ c, conversation, auth, userId, draft, onDraft, ready, onSent, incoming }: {
-  incoming?:Message;
-  c: Copy; conversation: Conversation; auth: AuthHeader; userId: string; draft: string; onDraft: (text: string) => void; ready: boolean; onSent: () => void;
-}) {
-  const client = useQueryClient();
-  const id = conversation.conversation_id;
-  const historyKey = ['inbox-messages', userId, id];
-  const submitting = useRef(false);
-  const [review, setReview] = useState<{ text: string; incoming?: Message } | null>(null);
-  const [approved, setApproved] = useState<{ text: string; anchor: string; ticket: number | null } | null>(null);
-  // Dua tab: balasan pelanggan (kontrak kirim nyata) dan catatan internal.
-  // Catatan internal belum punya endpoint; tabnya menjelaskan itu, tidak mengarang.
-  const [tab, setTab] = useState<'reply' | 'note'>('reply');
-  const noteMode = tab === 'note';
-  const anchor = incoming?.message_id ?? '';
-  const text = draft.trim();
-  const promisesUpdate = /(?:\b(?:saya|kami|aku|kita)\s+(?:akan\s+|mau\s+)?(?:cek|periksa|check)\b|\bcek dulu\b|\blet me check\b|\bi(?:.ll| will) check\b)/i.test(draft);
-  const intents = useRef(new Map<string, string>());
-  const send = useMutation({
-    mutationFn: async ({ text, scope }: {text: string; scope: string}) => {
-      const tracked = scope.startsWith('ticket:');
-      const bytes = new TextEncoder().encode(JSON.stringify([tracked ? 'promise-check' : userId, id, scope, text]));
-      const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)),
-        (byte) => byte.toString(16).padStart(2, '0')).join('');
-      const storageKey = `vn-staff-intent:${digest}`;
-      // An acknowledged check of this ticket survives browser restarts and
-      // concurrent tabs; normal free-text replies keep their per-send key.
-      let intent = tracked ? 'promise-check:' + digest : intents.current.get(storageKey);
-      try { intent ??= sessionStorage.getItem(storageKey) ?? undefined; } catch { /* Private storage can be disabled. */ }
-      intent ??= crypto.randomUUID();
-      intents.current.set(storageKey, intent);
-      try { sessionStorage.setItem(storageKey, intent); } catch { /* Retain it for retry in this composer. */ }
-      const result = await apiFetch<{ message_id: string; status: DispatchStatus }>('/api/inbox/reply', { method: 'POST', headers: auth,
-        body: JSON.stringify({ conversation_id: id, text, idempotency_key: intent }) });
-      if (typeof result?.message_id !== 'string' || !result.message_id || !['pending', 'sent', 'cancelled', 'unknown'].includes(result.status)) throw new Error('Unconfirmed reply');
-      intents.current.delete(storageKey);
-      try { sessionStorage.removeItem(storageKey); } catch { /* The earlier write may have been unavailable. */ }
-      return { message_id: `out:${result.message_id}`, text, status: result.status };
-    },
-    onSuccess: ({ message_id, text, status }) => {
-      onDraft('');
-      onSent();
-      setApproved(null); setReview(null);
-      const mine: Message = { message_id, content: text, created_at: new Date().toISOString(), direction: 'outgoing', sender: 'human', kind: 'staff', dispatch_status: status };
-      client.setQueryData<MessageResponse>(historyKey, (old) => old && { ...old, items: [mine, ...old.items.filter((m) => m.message_id !== message_id)] });
-    },
-    // Balasan staf mengambil alih percakapan (mode → human): riwayat & daftar dimuat ulang,
-    // juga setelah gagal (balasan bisa saja sudah tersimpan sebelum koneksi putus).
-    onSettled: () => {
-      submitting.current = false;
-      void client.invalidateQueries({ queryKey: historyKey });
-      void client.invalidateQueries({ queryKey: ['inbox-conversations', userId] });
-    },
-  });
-  function confirmReview(ticket: number | null) {
-    if (!review) return;
-    setApproved({text: review.text, anchor: review.incoming?.message_id ?? '', ticket});
-    setReview(null);
-  }
-  const takeover = conversation.mode === 'ai';
-  return (
-    <>
-    {review && review.text === text && <PromiseReplySetup conversation={id} incoming={review.incoming}
-      onReady={confirmReview} onSkip={() => confirmReview(null)} />}
-    {approved?.ticket && approved.text === text && approved.anchor === anchor &&
-      <p className="px-3 pt-2 text-xs" role="status">{c.composer.promiseRecorded}</p>}
-    <form className="composer" onSubmit={(e) => {
-      if (noteMode) { e.preventDefault(); return; }
-      e.preventDefault();
-      if (text && promisesUpdate && (approved?.text !== text || approved.anchor !== anchor)) {
-        setReview({text, incoming}); return;
-      }
-      if (text && ready && !submitting.current) {
-        submitting.current = true;
-        const scope = promisesUpdate ? (approved?.ticket ? 'ticket:' + approved.ticket : 'message:' + anchor) : 'general';
-        send.mutate({text, scope});
-      }
-    }}>
-      <div className="composer__tabs" role="tablist" aria-label={c.composer.label}>
-        <button
-          type="button"
-          role="tab"
-          className="composer__tab"
-          aria-selected={!noteMode}
-          data-mode="reply"
-          onClick={() => setTab('reply')}
-        >
-          {c.composer.tabReply}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          className="composer__tab"
-          aria-selected={noteMode}
-          data-mode="note"
-          onClick={() => setTab('note')}
-        >
-          {c.composer.tabNote}
-        </button>
-      </div>
-      {takeover && !noteMode && <p id="inbox-composer-takeover" className="text-xs leading-snug text-muted-foreground">{c.composer.takeover}</p>}
-      {noteMode ? (
-        <div className="space-y-2">
-          <Textarea
-            value={draft}
-            onChange={(e) => onDraft(e.target.value)}
-            maxLength={4000}
-            rows={2}
-            data-mode="note"
-            aria-label={c.composer.noteLabel}
-            placeholder={c.composer.notePlaceholder}
-            className="max-h-32 min-h-11 resize-none text-base [field-sizing:content] sm:text-sm"
-          />
-          <p className="lock-strip" data-testid="inbox-note-unavailable">
-            {c.composer.noteUnavailable}
-          </p>
-          <a href={conversation.handoff?.ticket_id ? `/reservations?ticket=${conversation.handoff.ticket_id}` : '/reservations'} className="btn btn--sm">
-            {c.composer.noteOpenRequest}
-          </a>
-        </div>
-      ) : (
-      <div className="flex items-end gap-2">
-        <Textarea value={draft} onChange={(e) => onDraft(e.target.value)} readOnly={send.isPending} maxLength={4000} rows={2}
-          aria-label={c.composer.label} placeholder={c.composer.placeholder} aria-describedby={takeover ? 'inbox-composer-takeover' : undefined}
-          className="max-h-32 min-h-11 resize-none text-base [field-sizing:content] sm:text-sm" data-testid="inbox-composer" />
-        <Button type="submit" className="min-h-11 shrink-0" loading={send.isPending} disabled={!text || !ready} data-testid="inbox-send">
-          {send.isPending ? c.composer.sending : c.composer.send}
-        </Button>
-      </div>
-      )}
-      {send.isError && <p role="alert" className="text-xs font-medium text-destructive" data-testid="inbox-send-error">{replyError(send.error, c)}</p>}
-      <p className="text-[11px] text-muted-foreground" data-testid="inbox-reply-note">{c.composer.note}</p>
-    </form>
-    </>
   );
 }

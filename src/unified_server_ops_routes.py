@@ -195,9 +195,9 @@ def patch_reservation(request: Request, rid: int, payload: dict) -> dict:
     try:
         row = conn.execute("SELECT tenant_id FROM reservations WHERE id = ?", (rid,)).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail=f"id {rid} tidak ditemukan")
+            raise HTTPException(status_code=404, detail=f"id {rid} not found")
         if row["tenant_id"] != tid:
-            raise HTTPException(status_code=404, detail=f"id {rid} tidak ditemukan")
+            raise HTTPException(status_code=404, detail=f"id {rid} not found")
     finally:
         conn.close()
     from src.storage import update_reservation
@@ -215,13 +215,13 @@ def delete_reservation(request: Request, rid: int) -> dict:
     try:
         row = conn.execute("SELECT tenant_id FROM reservations WHERE id = ?", (rid,)).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail=f"id {rid} tidak ditemukan")
+            raise HTTPException(status_code=404, detail=f"id {rid} not found")
         if row["tenant_id"] != tid:
-            raise HTTPException(status_code=404, detail=f"id {rid} tidak ditemukan")
+            raise HTTPException(status_code=404, detail=f"id {rid} not found")
         cur = conn.execute("DELETE FROM reservations WHERE id = ?", (rid,))
         conn.commit()
         if cur.rowcount == 0:
-            raise HTTPException(status_code=404, detail=f"id {rid} tidak ditemukan")
+            raise HTTPException(status_code=404, detail=f"id {rid} not found")
     finally:
         conn.close()
     return {"ok": True}

@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { useCallSession } from '@/hooks/use-call-session';
 import { setTurnstileRequired } from '@/lib/turnstile';
+import { getApiBase } from '@/lib/env';
 import {
   LANDING_SCREEN_SECTIONS,
   demoContextForPath,
@@ -74,28 +75,18 @@ export function CallSessionProvider({ children }: { children: ReactNode }) {
     if (!onSurface && live) hangup();
   }, [onSurface, live, hangup]);
 
-  // MIR-01: mirror halaman saat panggilan hidup — route berubah atau section
-  // #harga terlihat di beranda → event enum lewat data channel (server-side
-  // whitelist; teks bebas tidak mungkin lolos).
+  // MIR-01: mirror halaman saat panggilan hidup — route berubah → event enum
+  // lewat data channel (server-side whitelist; teks bebas tidak mungkin lolos).
   useEffect(() => {
     if (callState !== 'connected') return;
     const send = (ctx: string | null | undefined) => {
       if (ctx && ctx !== lastCtxRef.current) {
         lastCtxRef.current = ctx;
-        sendPageView(ctx as 'hero' | 'pricing' | 'language' | 'use-case');
+        sendPageView(ctx as 'hero' | 'language' | 'use-case');
       }
     };
     send(demoContextForPath(pathname));
-    const harga = document.getElementById('harga');
-    let io: IntersectionObserver | null = null;
-    if (harga) {
-      io = new IntersectionObserver(
-        ([e]) => send(e.isIntersecting ? 'pricing' : demoContextForPath(pathname)),
-        { threshold: 0.4 },
-      );
-      io.observe(harga);
-    }
-    return () => io?.disconnect();
+    return undefined;
   }, [callState, pathname, sendPageView]);
 
   // DEMO-V2: bagian layar yang sedang dilihat → agen tahu apa yang ada di layar.
@@ -145,7 +136,7 @@ export function CallSessionProvider({ children }: { children: ReactNode }) {
   // Readiness metadata never blocks microphone permission; the signed-url endpoint enforces admission.
   useEffect(() => {
     if (!onSurface) return;
-    const base = process.env.NEXT_PUBLIC_API_BASE_URL || '';
+    const base = getApiBase();
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(), 4000);
     fetch(`${base}/api/demo/status`, { signal: abort.signal })

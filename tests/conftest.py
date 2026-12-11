@@ -20,6 +20,11 @@ def _clean_baseline_env(monkeypatch):
     monkeypatch.setenv("ALLOW_OPEN_API", "1")
     # No commercial prelaunch gate in the open-source core.
     monkeypatch.delenv("TURNSTILE_SECRET_KEY", raising=False)
+    # A developer `.env` (loaded by `src/*` at import) must not change behaviour:
+    # AGENT_TZ silently flips the hours evaluator and spoken-date resolution,
+    # and the DB port variables leak into connection-parameter tests.
+    for _var in ("AGENT_TZ", "DATABASE_URL", "SUPABASE_DB_PORT", "POSTGRES_PORT"):
+        monkeypatch.delenv(_var, raising=False)
 
 
 @pytest.fixture(autouse=True)

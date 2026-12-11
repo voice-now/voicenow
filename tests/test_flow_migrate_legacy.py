@@ -25,8 +25,8 @@ def test_intents_faq_maps_to_the_general_question_path():
     assert on["rules"]["faq"] is True
     assert off["rules"]["faq"] is False
     # jalur "Pertanyaan umum" ikut hilang dari instruksi, bukan dari daftar terkunci
-    assert "Pertanyaan umum" in "\n".join(R.render_flow_sections(on))
-    assert "Pertanyaan umum" not in "\n".join(R.render_flow_sections(off))
+    assert "Pertanyaan umum" in "\n".join(R.render_flow_sections(on, locale="id"))
+    assert "Pertanyaan umum" not in "\n".join(R.render_flow_sections(off, locale="id"))
 
 
 def test_intents_faq_does_not_turn_off_a_recording_need():
@@ -62,7 +62,7 @@ def test_intents_escalation_false_downgrades_handoff_to_capture():
 def test_intents_escalation_true_keeps_handoff_and_the_human_path():
     """Jalur 'Minta bicara dengan orang' terkunci: selalu ada, tidak bisa dimatikan."""
     flow = _migrate({"template": "restoran", "intents": {"escalation": False}})
-    text = "\n".join(R.render_flow_sections(flow))
+    text = "\n".join(R.render_flow_sections(flow, locale="id"))
     assert "Minta bicara dengan orang" in text
     assert "Minta bicara dengan orang" in [r["title"] for r in S.CATALOG["rules"] if r["kind"] == "locked"]
 
@@ -72,7 +72,7 @@ def test_intents_escalation_true_keeps_handoff_and_the_human_path():
 def test_closing_sentence_maps_to_stage_five():
     flow = _migrate({"template": "restoran", "closing": "Terima kasih sudah menghubungi Warung Sari."})
     assert flow["closing"] == "Terima kasih sudah menghubungi Warung Sari."
-    text = "\n".join(R.render_flow_sections(flow))
+    text = "\n".join(R.render_flow_sections(flow, locale="id"))
     assert "Terima kasih sudah menghubungi Warung Sari." in text
 
 
@@ -121,8 +121,8 @@ def test_unsure_prefers_the_more_specific_rules_value():
 
 
 def test_unsure_changes_the_instruction_text():
-    escalate = "\n".join(R.render_flow_sections(_migrate({"template": "restoran"}, {"rules": {"unsure": "escalate"}})))
-    reask = "\n".join(R.render_flow_sections(_migrate({"template": "restoran"}, {"rules": {"unsure": "reask"}})))
+    escalate = "\n".join(R.render_flow_sections(_migrate({"template": "restoran"}, {"rules": {"unsure": "escalate"}}), locale="id"))
+    reask = "\n".join(R.render_flow_sections(_migrate({"template": "restoran"}, {"rules": {"unsure": "reask"}}), locale="id"))
     assert "tawarkan bicara dengan staf" in escalate
     assert "minta ulang" in reask.lower()
     assert "minta ulang" not in escalate.lower()

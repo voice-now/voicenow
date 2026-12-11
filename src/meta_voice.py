@@ -112,13 +112,18 @@ def registry_replier(*, system_prompt: str = "", max_tokens: int = 256) -> Messa
     Provider yang belum dikonfigurasi menghasilkan ``AgentReply`` bertipe
     (``provider_not_configured``), bukan exception di webhook.
     """
-    from src.providers.base import ProviderError, ProviderNotConfigured
+    from src.providers.base import (
+        ProviderError,
+        ProviderNotConfigured,
+        ProviderTimeout,
+        ProviderUnavailable,
+    )
     from src.providers.llm import LLMMessage, LLMRequest
     from src.providers.registry import get_registry
 
     async def _reply(tenant_id: str, event: ChannelInboundEvent) -> AgentReply:
         if not event.has_text:
-            return AgentReply(False, reason="empty_message", detail="tidak ada teks untuk dibalas")
+            return AgentReply(False, reason="empty_message", detail="there is no text to reply to")
         try:
             provider = get_registry().resolve("llm")
         except ProviderNotConfigured as exc:
@@ -133,10 +138,21 @@ def registry_replier(*, system_prompt: str = "", max_tokens: int = 256) -> Messa
             )
         except ProviderError as exc:
             log.warning("Provider reply failed (%s)", type(exc).__name__)
-            return AgentReply(False, reason="provider_error", detail=type(exc).__name__)
+            if isinstance(exc, ProviderTimeout):
+                reason = "provider_timeout"
+            elif isinstance(exc, ProviderUnavailable):
+                reason = "provider_unavailable"
+            else:
+                reason = "provider_error"
+            return AgentReply(
+                False,
+                reason=reason,
+                detail=type(exc).__name__,
+                retryable=reason != "provider_error",
+            )
         text = (response.text or "").strip()
         if not text:
-            return AgentReply(False, reason="empty_reply", detail="provider tidak menghasilkan teks")
+            return AgentReply(False, reason="empty_reply", detail="the provider produced no text")
         return AgentReply(True, text=text[:4096])
 
     return _reply
@@ -172,9 +188,36 @@ def registry_turn_replier(
         )
         if not result.ok:
             return AgentReply(
-                False, reason=result.reason or "agent_error", detail=result.detail
+                False,
+                reason=result.reason or "agent_error",
+                detail=result.detail,
+                retryable=result.retryable,
             )
         return AgentReply(True, text=result.text, audio=result.audio)
+
+    return _reply
+
+
+def standalone_replier() -> MessageReplier:
+    """``MessageReplier`` backed by the standalone orchestrator (``src.orchestrator.whatsapp``).
+
+    Used automatically by :func:`reply_to_message` when ``AGENT_ORCHESTRATOR``
+    selects standalone mode; boot may also register it through
+    :func:`register_replier`. Its result can carry ``audio`` (a voice note).
+    """
+
+    async def _reply(tenant_id: str, event: ChannelInboundEvent) -> AgentReply:
+        from src.orchestrator.whatsapp import TEXT_BUDGET_S, VOICE_BUDGET_S, reply
+
+        budget = TEXT_BUDGET_S if event.has_text else VOICE_BUDGET_S
+        try:
+            async with asyncio.timeout(budget):
+                return await reply(tenant_id, event)
+        except TimeoutError:
+            log.warning("standalone reply exceeded %.0fs budget", budget)
+            return AgentReply(
+                False, reason="orchestrator_timeout", detail=f"> {budget:.0f}s", retryable=True
+            )
 
     return _reply
 
@@ -185,7 +228,7 @@ def registry_turn_replier(
 
 
 def _resolve_starter() -> ConversationStarter | None:
-    """Registered starter, else a bound realtime provider's ``start_conversation``."""
+    """Registered start function, else a bound realtime provider's ``start_conversation``."""
     if _starter is not None:
         return _starter
     try:
@@ -199,9 +242,13 @@ def _resolve_starter() -> ConversationStarter | None:
 
 
 def _resolve_replier() -> MessageReplier | None:
-    """Registered replier, else the turn pipeline when an LLM provider is bound."""
+    """Registered replier → standalone mode → the turn pipeline when an LLM is bound."""
     if _replier is not None:
         return _replier
+    from src.orchestrator.whatsapp import standalone_active
+
+    if standalone_active():
+        return standalone_replier()
     try:
         from src.providers.registry import get_registry
 
@@ -246,7 +293,7 @@ def _normalize_start(result: Any) -> ConversationStart:
                     data = produced
                     break
     if not data:
-        return ConversationStart(False, reason="seam_invalid", detail="bentuk hasil seam tidak dikenal")
+        return ConversationStart(False, reason="seam_invalid", detail="unknown seam result shape")
     conversation_id = data.get("conversation_id") or data.get("id")
     ok = bool(data.get("ok", conversation_id is not None))
     return ConversationStart(
@@ -303,7 +350,7 @@ async def start_conversation(
             detail="voice seam is not wired (register_starter)",
         )
     if channel is not None and str(channel) != event.channel:
-        return ConversationStart(False, reason="channel_mismatch", detail="kanal event tidak cocok")
+        return ConversationStart(False, reason="channel_mismatch", detail="the event channel does not match")
     try:
         return _normalize_start(await _call(starter, tenant_id, event))
     except Exception as exc:  # noqa: BLE001 — seam pihak lain tidak boleh memutus webhook
@@ -340,26 +387,37 @@ async def reply_to_message(tenant_id: str, event: ChannelInboundEvent) -> AgentR
                     data = produced
                     break
     if not data:
-        return AgentReply(False, reason="seam_invalid", detail="bentuk balasan seam tidak dikenal")
+        return AgentReply(False, reason="seam_invalid", detail="unknown seam reply shape")
     text = data.get("text")
     if not isinstance(text, str) or not text.strip():
         return AgentReply(
             False,
             conversation_id=str(data["conversation_id"]) if data.get("conversation_id") else None,
             reason=str(data.get("reason") or "empty_reply"),
-            detail="agen tidak menghasilkan teks",
+            detail="the agent produced no text",
+            # `retryable` is not part of the JSON payload, so read it off the
+            # typed reply object (slow/unreachable provider) when present.
+            retryable=bool(getattr(result, "retryable", False)),
         )
-    # Audio balasan hanya bisa dibawa objek hasil (bytes tidak masuk payload JSON).
+    reply = AgentReply(
+        True,
+        text=text.strip()[:4096],
+        conversation_id=str(data["conversation_id"]) if data.get("conversation_id") else None,
+        booking_offer=getattr(result, "booking_offer", None),  # only from a typed AgentReply
+    )
+    # Audio and the post-send handoff only exist on the result object (bytes never
+    # travel through the JSON payload). A plain-dict replier may still return
+    # ``audio`` directly, as the legacy seam did.
     audio = getattr(result, "audio", None)
     if not isinstance(audio, AudioClip):
         candidate = data.get("audio")
         audio = candidate if isinstance(candidate, AudioClip) else None
-    return AgentReply(
-        True,
-        text=text.strip()[:4096],
-        conversation_id=str(data["conversation_id"]) if data.get("conversation_id") else None,
-        audio=audio,
-    )
+    handoff_reason = getattr(result, "handoff_reason", None)
+    if audio is None and not handoff_reason:
+        return reply
+    from src.orchestrator.whatsapp import as_voice_reply
+
+    return as_voice_reply(reply, audio=audio, handoff_reason=handoff_reason)
 
 
 async def start_call_conversation(
@@ -367,7 +425,7 @@ async def start_call_conversation(
 ) -> ConversationStart:
     """Khusus ``call_started``: fail-closed sampai Calling API terbukti."""
     if event.kind != "call_started":
-        return ConversationStart(False, reason="not_a_call", detail="event bukan panggilan masuk")
+        return ConversationStart(False, reason="not_a_call", detail="event is not an inbound call")
     return ConversationStart(False, reason="calling_unproven", detail=calling_status()["reason"])
 
 
@@ -430,6 +488,7 @@ __all__ = [
     "reply_to_message",
     "reset_seams",
     "seam_status",
+    "standalone_replier",
     "start_call_conversation",
     "start_conversation",
 ]

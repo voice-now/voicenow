@@ -17,7 +17,7 @@ export const authEn = {
   login: {
     skipToForm: 'Skip to the sign-in form',
     asideLabel: 'About Voice Now',
-    quote: '“My agent takes calls 24/7, even when I am busy looking after guests.”',
+    quote: '“My agent takes calls 24/6, even when I am busy looking after guests.”',
     features: [
       'An AI agent answers your business WhatsApp calls within seconds.',
       'Detects Indonesian, English, and whatever else your guests speak.',
@@ -40,7 +40,6 @@ export const authEn = {
     asideLabel: 'About Voice Now',
     headline: 'Set up your WhatsApp agent',
     features: [],
-    trial: '{credits} credits over {days} days, once per number. Starts when you connect WhatsApp. No card or automatic billing.',
     title: 'Create your Voice Now account',
     subtitle: 'Create an account, then tell us about your business.',
     nameLabel: 'Your name',
@@ -62,6 +61,11 @@ export const authEn = {
     termsAfter: '.',
     termsRequired: 'Tick the Terms of Service and Privacy Policy agreement before creating an account.',
     haveAccount: 'Already have an account? Sign in',
+    closedTitle: 'Sign-up is closed on this install',
+    closedBody: 'This install already has its one business. Ask the owner to send you an invitation link from the dashboard, then open that link to join as staff.',
+    closedDisabledBody: 'Public sign-up is disabled on this install. Ask the business owner for an invitation link.',
+    staffNote: 'This install already has its one business. Your new account will join as staff.',
+    inviteNote: 'You are accepting an invitation. Create an account with the invited email address.',
   },
   forgot: {
     title: 'Forgot your password?',
@@ -88,10 +92,10 @@ export const authEn = {
   },
   onboarding: {
     loadingAria: 'Loading',
-    title: 'Agent setup — {step}/7',
+    title: 'Agent setup — {step}/6',
     stepperLabel: 'Setup steps',
     stepAria: 'Step {n}: {label}',
-    progressLabel: 'Step {n} of 7',
+    progressLabel: 'Step {n} of 6',
     nextStep: 'Next: {label}',
     lastStep: 'Final step',
     // cast supaya union ID|EN tetap Record<number, string> dan bisa diindeks angka
@@ -99,10 +103,9 @@ export const authEn = {
       1: 'Business profile',
       2: 'Configure agent',
       3: 'Knowledge base',
-      4: 'Persona & voice',
-      5: 'Test call',
-      6: 'Publish agent',
-      7: 'Connect WhatsApp',
+      4: 'Test call',
+      5: 'Publish agent',
+      6: 'Connect WhatsApp',
     } as Record<number, string>,
   },
 } satisfies AuthDict;

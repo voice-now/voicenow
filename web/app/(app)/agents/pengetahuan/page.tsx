@@ -1,14 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
 import { toast } from 'sonner';
 import {
   BookOpen,
   FileText,
   Link as LinkIcon,
   Loader2,
-  Lock,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -105,7 +103,6 @@ export default function PengetahuanAgenPage() {
 
   const [documents, setDocuments] = useState<KnowledgeDocument[]>([]);
   const [limit, setLimit] = useState<number | null>(null);
-  const [crawlAllowed, setCrawlAllowed] = useState(false);
   const [note, setNote] = useState('');
   const [sizes, setSizes] = useState<{ used_bytes: number | null; document_count: number | null; indexed: boolean | null; note: string } | null>(null);
 
@@ -127,7 +124,6 @@ export default function PengetahuanAgenPage() {
       const data = await fetchKnowledgeBase();
       setDocuments(data.documents ?? []);
       setLimit(typeof data.limit === 'number' ? data.limit : null);
-      setCrawlAllowed(data.crawl_allowed === true);
       setNote(data.note ?? '');
       try {
         const size = await fetchKnowledgeSize();
@@ -152,7 +148,6 @@ export default function PengetahuanAgenPage() {
   }, [load]);
 
   const limitReached = limit != null && documents.length >= limit;
-  const crawlLocked = !crawlAllowed;
 
   function resetForm() {
     setName('');
@@ -172,7 +167,7 @@ export default function PengetahuanAgenPage() {
       return;
     }
     if (limitReached) {
-      setFormError(`The limit of ${limit} sources for your plan has been reached.`);
+      setFormError(`The limit of ${limit} sources has been reached.`);
       return;
     }
     setBusy(true);
@@ -225,7 +220,7 @@ export default function PengetahuanAgenPage() {
       const status = (e as { status?: number } | null)?.status;
       setFormError(
         status === 403
-          ? 'Site crawling is available on the Pro and Business plans.'
+          ? 'Site crawling is not available on this server.'
           : status === 422
             ? 'The source could not be added yet. Check the name, address, or file size.'
             : apiErrorMessage(e, t.common.httpError),
@@ -307,8 +302,7 @@ export default function PengetahuanAgenPage() {
               {limit != null ? <Progress ariaLabel="Knowledge source usage" value={usagePct} /> : null}
               {limitReached ? (
                 <p className="text-[11px] leading-relaxed text-muted-foreground">
-                  The source limit for your plan has been reached. Delete an old source or{' '}
-                  <Link className="underline" href="/billing">view plans</Link> to add more.
+                  The source limit has been reached. Delete an old source to add more.
                 </p>
               ) : null}
               {note ? <p className="text-[11px] leading-relaxed text-muted-foreground">{note}</p> : null}
@@ -328,7 +322,6 @@ export default function PengetahuanAgenPage() {
                 {MODE_COPY.map((item) => {
                   const Icon = item.icon;
                   const active = mode === item.value;
-                  const locked = item.value === 'crawl' && crawlLocked;
                   return (
                     <button
                       key={item.value}
@@ -344,105 +337,92 @@ export default function PengetahuanAgenPage() {
                       )}
                     >
                       <Icon className="size-3.5" aria-hidden /> {item.label}
-                      {locked ? <Lock className="size-3" aria-hidden /> : null}
                     </button>
                   );
                 })}
               </div>
 
-              {mode === 'crawl' && crawlLocked ? (
-                <div className="flex flex-col items-start gap-2 rounded-[10px] border border-dashed border-[hsl(var(--border))] p-3">
-                  <p className="inline-flex items-center gap-2 text-sm font-medium text-foreground">
-                    <Lock className="size-4" aria-hidden /> Site crawling is available on the Pro and Business plans
-                  </p>
-                  <p className="text-xs leading-relaxed text-muted-foreground">
-                    Your plan supports text, a single link, and files. The Billing page explains the plans that include site crawling.
-                  </p>
-                  <Button variant="outline" size="sm" asChild><Link href="/billing">View plans</Link></Button>
+              <div className="grid gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="kb-name">{mode === 'file' ? 'Source name (optional)' : 'Source name'}</Label>
+                  <Input
+                    id="kb-name"
+                    value={name}
+                    maxLength={80}
+                    placeholder="Example: Service hours and pricing"
+                    onChange={(event) => setName(event.target.value)}
+                  />
                 </div>
-              ) : (
-                <div className="grid gap-3">
+
+                {mode === 'text' ? (
                   <div className="space-y-1.5">
-                    <Label htmlFor="kb-name">{mode === 'file' ? 'Source name (optional)' : 'Source name'}</Label>
-                    <Input
-                      id="kb-name"
-                      value={name}
-                      maxLength={80}
-                      placeholder="Example: Service hours and pricing"
-                      onChange={(event) => setName(event.target.value)}
+                    <Label htmlFor="kb-text">Information content</Label>
+                    <Textarea
+                      id="kb-text"
+                      rows={5}
+                      value={text}
+                      placeholder="Write business information the agent may read. Do not write personal customer data."
+                      onChange={(event) => setText(event.target.value)}
                     />
+                    <p className="text-[11px] text-muted-foreground">Text content is sent to the voice service and is not stored in VoiceNow.</p>
                   </div>
+                ) : null}
 
-                  {mode === 'text' ? (
-                    <div className="space-y-1.5">
-                      <Label htmlFor="kb-text">Information content</Label>
-                      <Textarea
-                        id="kb-text"
-                        rows={5}
-                        value={text}
-                        placeholder="Write business information the agent may read. Do not write personal customer data."
-                        onChange={(event) => setText(event.target.value)}
-                      />
-                      <p className="text-[11px] text-muted-foreground">Text content is sent to the voice service and is not stored in VoiceNow.</p>
-                    </div>
-                  ) : null}
-
-                  {mode === 'url' ? (
-                    <div className="space-y-1.5">
-                      <Label htmlFor="kb-url">Page address</Label>
-                      <Input
-                        id="kb-url"
-                        value={url}
-                        inputMode="url"
-                        placeholder="https://"
-                        onChange={(event) => setUrl(event.target.value)}
-                      />
-                      <p className="text-[11px] text-muted-foreground">The agent reads the content of this page. Make sure the page is publicly accessible.</p>
-                    </div>
-                  ) : null}
-
-                  {mode === 'file' ? (
-                    <div className="space-y-1.5">
-                      <Label htmlFor="kb-file">File</Label>
-                      <input
-                        id="kb-file"
-                        ref={fileRef}
-                        type="file"
-                        accept=".pdf,.txt,.md,.docx"
-                        onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-                        className="block w-full rounded-[10px] border border-[hsl(var(--input))] bg-card px-3 py-2 text-sm file:mr-3 file:rounded-[8px] file:border-0 file:bg-[hsl(var(--secondary))] file:px-3 file:py-1.5 file:text-xs file:font-medium"
-                      />
-                      <p className="text-[11px] text-muted-foreground">PDF, TXT, MD, or DOCX up to 10 MB.</p>
-                    </div>
-                  ) : null}
-
-                  {mode === 'crawl' && !crawlLocked ? (
-                    <div className="space-y-1.5">
-                      <Label htmlFor="kb-crawl">Site address</Label>
-                      <Input
-                        id="kb-crawl"
-                        value={url}
-                        inputMode="url"
-                        placeholder="https://"
-                        onChange={(event) => setUrl(event.target.value)}
-                      />
-                      <p className="text-[11px] text-muted-foreground">
-                        Up to the first 10 pages from the same site. Results appear as separate sources.
-                      </p>
-                    </div>
-                  ) : null}
-
-                  {formError ? <p className="text-sm text-destructive" role="alert">{formError}</p> : null}
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button onClick={() => void submit()} loading={busy} disabled={busy || limitReached}>
-                      {busy ? null : mode === 'file' ? <Upload className="mr-1.5 size-4" aria-hidden /> : <Plus className="mr-1.5 size-4" aria-hidden />}
-                      {mode === 'crawl' ? 'Crawl site' : 'Add source'}
-                    </Button>
-                    <p className="text-[11px] text-muted-foreground">This may take a moment until the status becomes “ready”.</p>
+                {mode === 'url' ? (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="kb-url">Page address</Label>
+                    <Input
+                      id="kb-url"
+                      value={url}
+                      inputMode="url"
+                      placeholder="https://"
+                      onChange={(event) => setUrl(event.target.value)}
+                    />
+                    <p className="text-[11px] text-muted-foreground">The agent reads the content of this page. Make sure the page is publicly accessible.</p>
                   </div>
+                ) : null}
+
+                {mode === 'file' ? (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="kb-file">File</Label>
+                    <input
+                      id="kb-file"
+                      ref={fileRef}
+                      type="file"
+                      accept=".pdf,.txt,.md,.docx"
+                      onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+                      className="block w-full rounded-[10px] border border-[hsl(var(--input))] bg-card px-3 py-2 text-sm file:mr-3 file:rounded-[8px] file:border-0 file:bg-[hsl(var(--secondary))] file:px-3 file:py-1.5 file:text-xs file:font-medium"
+                    />
+                    <p className="text-[11px] text-muted-foreground">PDF, TXT, MD, or DOCX up to 10 MB.</p>
+                  </div>
+                ) : null}
+
+                {mode === 'crawl' ? (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="kb-crawl">Site address</Label>
+                    <Input
+                      id="kb-crawl"
+                      value={url}
+                      inputMode="url"
+                      placeholder="https://"
+                      onChange={(event) => setUrl(event.target.value)}
+                    />
+                    <p className="text-[11px] text-muted-foreground">
+                      Up to the first 10 pages from the same site. Results appear as separate sources.
+                    </p>
+                  </div>
+                ) : null}
+
+                {formError ? <p className="text-sm text-destructive" role="alert">{formError}</p> : null}
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button onClick={() => void submit()} loading={busy} disabled={busy || limitReached}>
+                    {busy ? null : mode === 'file' ? <Upload className="mr-1.5 size-4" aria-hidden /> : <Plus className="mr-1.5 size-4" aria-hidden />}
+                    {mode === 'crawl' ? 'Crawl site' : 'Add source'}
+                  </Button>
+                  <p className="text-[11px] text-muted-foreground">This may take a moment until the status becomes “ready”.</p>
                 </div>
-              )}
+              </div>
             </CardContent>
           </Card>
 

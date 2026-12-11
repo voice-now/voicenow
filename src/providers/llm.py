@@ -42,7 +42,10 @@ class LLMRequest(BaseModel):
     tools: Sequence[LLMToolSpec] = ()
     tool_choice: Literal["auto", "none", "required"] = "auto"
     response_format: Literal["text", "json"] = "text"
-    timeout_s: float = 8.0  # selaras LLM_READ_TIMEOUT_S (src/services/llm.py:71)
+    # None = pakai budget adapter (`LLM_READ_TIMEOUT_S`); nilai eksplisit
+    # menimpa per request. Dulu default 8.0 membuat `complete()` mengabaikan
+    # env, jadi model lokal yang lambat selalu timeout walau env dinaikkan.
+    timeout_s: float | None = None
     stop: Sequence[str] = ()
 
 

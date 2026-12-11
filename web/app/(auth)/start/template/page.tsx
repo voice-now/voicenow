@@ -96,7 +96,7 @@ export default function StartTemplatePage() {
         request.current = null;
         return;
       }
-      router.push('/start/voice');
+      router.push('/start/preview');
     } catch (err) {
       if (err instanceof ApiError && err.status === 422 && err.detail.includes('invalid_notification_phone')) {
         showPhoneError('invalid');
@@ -174,7 +174,7 @@ export default function StartTemplatePage() {
           {notes.length > 0 && <div role="status" className="space-y-2 rounded-[var(--radius-card)] border border-border p-3 text-sm">
             <p className="font-medium">{copy.templateSavedWithNotes}</p>
             <ul className="list-disc space-y-1 pl-5" lang="id">{notes.map(note => <li key={note}>{note}</li>)}</ul>
-            <Button type="button" variant="outline" disabled={saving} onClick={() => router.push('/start/voice')}>{copy.templateContinue}</Button>
+            <Button type="button" variant="outline" disabled={saving} onClick={() => router.push('/start/preview')}>{copy.templateContinue}</Button>
           </div>}
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         </form>

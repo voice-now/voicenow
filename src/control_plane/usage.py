@@ -1,8 +1,8 @@
 """Usage metering relay: channels -> control plane -> ``usage_events``.
 
-The relay stores append-only voice seconds per tenant; the self-hosted quota
-module derives credit consumption (``ceil(seconds / 3)``) from the same rows on
-read, so metering and quota never disagree.
+The relay stores append-only voice seconds per tenant; the self-hosted usage
+module derives usage units (``ceil(seconds / 3)``) from the same rows on read,
+so metering and the usage limit never disagree.
 
 POST /control/v1/usage  (machine-to-machine, ingest key - NOT JWT)
   Auth: Authorization: Bearer <raw-key>, compared in constant time against
@@ -164,10 +164,10 @@ def _sql_escape(s: str | None) -> str:
 
 
 def _insert_events(events: list[dict]) -> int:
-    """Insert events ke ``usage_events`` + debit kredit D-24. Return jumlah BARU masuk.
+    """Insert events into ``usage_events``. Return the number of NEW rows.
 
-    Idempoten: baris yang sudah ada (unique ``usage_events_call_once``) tidak dihitung
-    dan **tidak** didebit lagi, jadi retry relay tidak menggandakan tagihan.
+    Idempotent: rows that already exist (unique ``usage_events_call_once``) are not
+    counted again, so a retried relay never double-counts usage.
     Raises RuntimeError on DB failure (caller decides spool).
     """
     if not events:
@@ -182,8 +182,8 @@ def _insert_events(events: list[dict]) -> int:
         vals.append(f"('{tid}'::uuid, {call_id_sql}, {secs}, {kind_sql}, {reported_sql}::timestamptz)")
     # LF-004: container/channel retries a relay whose answer was lost — the partial unique
     # index usage_events_call_once (tenant, call_id, kind='call_seconds') + DO NOTHING
-    # keeps a retried call from being billed twice. RETURNING tells us which rows are new
-    # so kredit hanya didebit untuk event yang benar-benar masuk.
+    # keeps a retried call from being counted twice. RETURNING tells us which rows are
+    # new, so usage is only recorded for events that really landed.
     sql = (
         "INSERT INTO public.usage_events (tenant_id, call_id, seconds, kind, reported_at) VALUES "
         + ", ".join(vals)

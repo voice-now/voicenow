@@ -10,12 +10,19 @@ const API_PORT = process.env.DEV_API_PORT || '3000';
 // PaaS providers commonly expose private addresses as `host:port` without a
 // scheme (Render's `fromService.hostport`, Railway's private networking), so
 // normalise the value to an absolute origin and drop any trailing slash.
-function resolveApiOrigin() {
-  const raw = (process.env.API_INTERNAL_URL || '').trim().replace(/\/+$/, '');
-  if (!raw) return `http://127.0.0.1:${API_PORT}`;
+function resolveInternalOrigin(rawValue, fallback) {
+  const raw = (rawValue || '').trim().replace(/\/+$/, '');
+  if (!raw) return fallback;
   return /^https?:\/\//i.test(raw) ? raw : `http://${raw}`;
 }
-const API_ORIGIN = resolveApiOrigin();
+const API_ORIGIN = resolveInternalOrigin(process.env.API_INTERNAL_URL, `http://127.0.0.1:${API_PORT}`);
+// Browser auth and REST calls use the dashboard's own origin; the server
+// proxies them to Supabase so a self-hoster can change the published Supabase
+// port (or terminate TLS) without rebuilding the browser bundle.
+const SUPABASE_ORIGIN = resolveInternalOrigin(
+  process.env.SUPABASE_INTERNAL_URL || process.env.SUPABASE_URL,
+  'http://127.0.0.1:54321',
+);
 
 // DEV-TAILNET: origin tambahan untuk dev server (mis. IP LAN atau tailnet) agar
 // Next 16 tidak memblokir /_next dan HMR saat diakses dari perangkat lain.
@@ -39,9 +46,21 @@ module.exports = {
     NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '',
     NEXT_PUBLIC_SYNTHETIC_AUTH: process.env.NEXT_PUBLIC_SYNTHETIC_AUTH || '',
   },
+  experimental: {
+    // Next proxies the /api rewrite through its internal http proxy, which
+    // defaults to a 30 s timeout. A self-hosted local model can legitimately
+    // spend longer than that on one turn (model load + generation) even though
+    // the API's own LLM_READ_TIMEOUT_S budget is 120 s. Without this the
+    // browser sees a proxy 500 while the API is still answering, so a slow
+    // model looks like a dead conversation instead of the typed retryable
+    // error the API returns. Keep the proxy above the API budget.
+    proxyTimeout: 180_000,
+  },
   async rewrites() {
     return [
       { source: '/api/:path*', destination: `${API_ORIGIN}/api/:path*` },
+      { source: '/auth/v1/:path*', destination: `${SUPABASE_ORIGIN}/auth/v1/:path*` },
+      { source: '/rest/v1/:path*', destination: `${SUPABASE_ORIGIN}/rest/v1/:path*` },
       { source: '/control/:path*', destination: `${API_ORIGIN}/control/:path*` },
       { source: '/healthz', destination: `${API_ORIGIN}/healthz` },
       { source: '/offer', destination: `${API_ORIGIN}/offer` },
@@ -54,8 +73,10 @@ module.exports = {
       // Halaman detail tiket lama dihapus (duplikat TicketDrawer, fetch-nya tanpa auth → 401).
       // permanent:false supaya tidak terkunci cache browser kalau kelak berubah lagi.
       { source: '/tickets/:id', destination: '/operations?view=list&ticket=:id', permanent: false },
-      { source: '/languages', destination: '/language', permanent: true },
-      { source: '/languages/:path*', destination: '/language', permanent: true },
+      // The public `/language` page is gone with the rest of the marketing
+      // routes; `/languages` used to alias it. Nothing serves either now, so
+      // the aliases are dropped instead of pointing at a 404. Language is
+      // per-install (vn_locale cookie, see app/layout.tsx).
     ];
   },
 };

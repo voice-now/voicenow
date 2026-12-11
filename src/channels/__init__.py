@@ -8,7 +8,7 @@ Isi:
 * :mod:`src.channels.messenger` / :mod:`src.channels.instagram` /
   :mod:`src.channels.tiktok` — seam non-aktif ("Segera Hadir").
 * :mod:`src.channels.registry` — lookup adapter + katalog kanal untuk UI.
-* :mod:`src.channels.gate` — Credit Gate + Concurrency Cap (fail-closed).
+* :mod:`src.channels.gate` — usage gate + concurrency cap (fail-closed).
 
 Submodul sengaja **tidak** diimpor otomatis di sini: pemanggil mengimpor modul
 yang dibutuhkannya (`from src.channels.gate import preflight`) supaya paket ini

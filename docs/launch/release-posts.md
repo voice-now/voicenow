@@ -54,7 +54,7 @@ keeps a human in the loop through a shared inbox.
 | Shared inbox | WhatsApp binding, shared Human Inbox, handoff, consent evidence |
 | Voice notes | STT → agent → TTS pipeline with a typed degraded path |
 | Meta onboarding | Self-hosted bring-your-own Meta app wizard |
-| Agent configuration | Versioned prompts, pgvector knowledge base, flows, tools, quotas |
+| Agent configuration | Versioned prompts, pgvector knowledge base, flows, tools, operator-set usage limits |
 | Providers | OpenAI-compatible LLM, faster-whisper STT, Kokoro TTS, neutral provider seam |
 | Plugins | Manifest-driven HTTP plugins, HMAC signing, SSRF guard, fail-safe |
 | Deployment | Compose, Coolify, Render, Railway |
@@ -152,8 +152,9 @@ Docs and deploy guides are in the repo. Happy to answer anything.
 
 - _Question about scaling:_ explain single API replica, Postgres as the shared
   state, and that horizontal scaling is on the roadmap.
-- _Question about data retention:_ point to the retention module and the
-  `inbox_retention` settings; be explicit that defaults are conservative.
+- _Question about data retention:_ point to `docs/setup/privacy-and-data.md`.
+  Nothing is deleted automatically in this build; deletion is an operator
+  command, and the page names the parts that still need manual SQL.
 - _Question about voice latency:_ explain that STT/TTS are HTTP adapters, so
   latency is dominated by the provider; local CPU models are slower.
 
@@ -231,12 +232,14 @@ The pipeline is deliberately plain HTTP and OpenAI-compatible:
 - LLM: any `/v1/chat/completions` endpoint (bundled profile uses Ollama)
 - TTS: any `/v1/audio/speech` endpoint (bundled profile uses Kokoro)
 
-So the local stack is one profile:
+So the local stack is one profile, and it points the API at its own services
+(no `.env` edits, no API key):
 
+    cp .env.example .env
     docker compose --profile local up -d
-    docker compose exec ollama ollama pull llama3.2
 
-and in .env:
+The profile pulls `llama3.2` on first start. These are the defaults it wires;
+set them in `.env` only to use another provider:
 
     LLM_BASE_URL=http://ollama:11434/v1
     LLM_API_KEY=ollama
@@ -272,7 +275,7 @@ An open-source agent runtime with a typed plugin contract (not another chat wrap
 
 ```
 Most "AI agent" projects stop at a chat loop. We wanted the unglamorous parts:
-channel webhooks, a human inbox, tenant isolation, quotas, tool contracts, and
+channel webhooks, a human inbox, tenant isolation, operator-set usage limits, tool contracts, and
 a way to plug in a booking or CRM backend without forking the core.
 
 Voice Now is an Apache-2.0, self-hosted runtime for that:

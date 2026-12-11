@@ -160,17 +160,24 @@ def _open_days(low: str) -> set[int] | None:
 
 
 _DAY_NAMES_ID = ("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
+_DAY_NAMES_EN = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 
 
-def closed_days_note(business_hours: str | None) -> str:
+def closed_days_note(business_hours: str | None, locale: str = "id") -> str:
     """'Selasa-Minggu 09.00-17.00' → 'Senin tutup' (prompt: model tak perlu
     menyimpulkan hari tutup dari rentang). '' bila setiap hari / tak pasti /
-    teks sudah menyebut tutup."""
+    teks sudah menyebut tutup.
+
+    Default stays ``id`` because the only caller is the KB data renderer
+    (``knowledge.render_info_inti``); a prompt builder that renders an English
+    section passes ``locale="en"`` and gets "closed on Monday"."""
     low = (business_hours or "").strip().casefold()
     days = _open_days(low) if low else None
     if not days or len(days) == 7 or _CLOSED_RE.search(low):
         return ""
-    return ", ".join(_DAY_NAMES_ID[d] for d in sorted(set(range(7)) - days)) + " tutup"
+    names = _DAY_NAMES_ID if locale == "id" else _DAY_NAMES_EN
+    days_text = ", ".join(names[d] for d in sorted(set(range(7)) - days))
+    return days_text + " tutup" if locale == "id" else f"closed on {days_text}"
 
 
 _NUM_WORD_PAT = "|".join(sorted(map(re.escape, _NUM_WORDS), key=len, reverse=True))

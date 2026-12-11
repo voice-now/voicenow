@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import AsyncIterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import httpx
@@ -140,6 +140,13 @@ class LocalWhisperSTT:
     def config(self) -> LocalWhisperConfig:
         """Konfigurasi efektif; tanpa override dibaca dari env setiap panggilan."""
         return self._config or LocalWhisperConfig.from_env()
+
+    def with_model(self, model: str) -> LocalWhisperSTT:
+        """Copy of this adapter with another model (shared injected client)."""
+        return LocalWhisperSTT(
+            replace(self.config(), model=model),
+            client=None if self._owns_client else self._client,
+        )
 
     def _http(self) -> httpx.AsyncClient:
         if self._client is None:

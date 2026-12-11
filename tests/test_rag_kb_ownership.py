@@ -5,6 +5,7 @@ Voice Now) — "berapa biayanya" untuk tenant Acai Queen → "Mulai Rp 99.000/bu
 dan dokumen tenant tak pernah dicari karena fast-path selalu menang.
 """
 import src.tools as tools_mod
+import src.tools.knowledge as knowledge_tools
 from src.storage import rag as rag_mod
 
 TENANT = "7232e87f-fefb-4e23-9df9-bf133c3b1d73"
@@ -19,8 +20,10 @@ def _route(monkeypatch, *, tenant_env: str | None, doc_tokens: int, query: str =
     monkeypatch.setattr(rag_mod, "doc_token_count", lambda _t=None: doc_tokens)
     monkeypatch.setattr(rag_mod, "kb_token_count", lambda _t=None: 1000 + doc_tokens)
     taken: list[str] = []
-    monkeypatch.setattr(tools_mod, "_fast_path", lambda *a, **kw: (taken.append("fast") or ([], False, 0)))
-    monkeypatch.setattr(tools_mod, "_hybrid_search", lambda *a, **kw: (taken.append("hybrid") or ([], False, 0, 40, 0.0)))
+    # The retrieval paths live in src.tools.knowledge; patch them where the
+    # lookup resolves them (the package only re-exports the names).
+    monkeypatch.setattr(knowledge_tools, "_fast_path", lambda *a, **kw: (taken.append("fast") or ([], False, 0)))
+    monkeypatch.setattr(knowledge_tools, "_hybrid_search", lambda *a, **kw: (taken.append("hybrid") or ([], False, 0, 40, 0.0)))
     args = {"query": query}
     if tenant:
         args["__tenant_id__"] = tenant

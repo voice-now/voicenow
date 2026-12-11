@@ -1,49 +1,122 @@
 # Voice Now
 
-Open-source, self-hosted, model-agnostic AI agent platform for WhatsApp chat and
-voice notes.
-Apache-2.0 licensed — no vendor lock-in, no external account required to run it.
+Self-hosted AI receptionist for WhatsApp: chats, voice notes and a shared human
+inbox, running on your own infrastructure.
 
-Voice Now answers customers on WhatsApp, handles voice notes end-to-end
-(speech-to-text → LLM → text-to-speech), and keeps a human in the loop through a
-shared inbox. Every AI provider, channel
-gateway and booking/ticketing backend is an adapter: swap it with an
-environment variable or a small class.
+- **Apache-2.0** — no vendor lock-in, no paid tier inside the code, no account to
+  create before you can run it.
+- **Bring your own Meta app** — you connect your own WhatsApp Business number
+  with your own Meta app, WABA and System User token (guided wizard in the app).
+- **Bring your own model keys** — LLM, speech-to-text, text-to-speech and realtime
+  voice are adapters behind one neutral provider seam; point them at any
+  OpenAI-compatible service, or run the optional offline profile.
 
-> **Channels and calls today:** WhatsApp is the only active channel. The
-> Messenger, Instagram and TikTok adapters are present but disabled, and live
-> voice calls are not implemented yet. Both are on the roadmap.
+This repository ships **the app only**. The public site — feature pages, the
+managed cloud, the privacy policy and the terms — lives on
+[voicenow.id](https://voicenow.id) and is not served from here. That is why `/`
+redirects straight to `/login`: there is no marketing page in this codebase, and
+legal links in the UI point at the project site.
 
----
+- Project site / managed cloud: <https://voicenow.id>
+- Privacy policy: <https://voicenow.id/privacy>
+- Terms: <https://voicenow.id/terms>
 
-## Contents
-
-- [What is in the box](#what-is-in-the-box)
-- [Architecture](#architecture)
-- [Quickstart (5 minutes)](#quickstart-5-minutes)
-- [One-Click Deploy](#one-click-deploy)
-- [First-run walkthrough](#first-run-walkthrough)
-- [Offline AI with `--profile local`](#offline-ai-with---profile-local)
-- [Guided Meta Business Portfolio wizard](#guided-meta-business-portfolio-wizard)
-- [Plugins](#plugins)
-- [Repository layout](#repository-layout)
-- [Development](#development)
-- [Security notes](#security-notes)
-- [License](#license)
+> **Channels and calls today:** WhatsApp is the only active third-party channel
+> (alongside the built-in web chat). The Messenger, Instagram and TikTok
+> adapters are present but disabled, and live voice calls are not implemented
+> yet. Both are on the roadmap.
 
 ---
+
+## Quickstart
+
+Requirements: Docker Engine 24+ with the Compose v2 plugin, and ~5 GB of free
+disk for the core stack. Nothing else — no cloud account, no API keys.
+
+```bash
+git clone https://github.com/voice-now/voicenow.git
+cd voicenow
+cp .env.example .env
+docker compose --profile local up -d
+```
+
+`--profile local` also starts the optional offline AI services (Ollama, a
+faster-whisper STT server and a Kokoro TTS server), so the stack can answer
+without any external API key and without editing `.env`: the API's provider
+defaults already point at those containers (`http://ollama:11434/v1`,
+`http://stt:8080/v1`, `http://tts:8880/v1`). The `ollama-pull` service fetches
+the default model (`llama3.2`) on the first start, so there is no manual
+`ollama pull` step; follow it with `docker compose logs -f ollama-pull` if you
+want the very first message answered. Until the model is ready the turn fails
+with a typed, retryable error instead of a dead conversation.
+
+Drop the flag for the leaner stack and supply your own provider keys instead:
+
+```bash
+docker compose up -d
+```
+
+Then open:
+
+| URL | What |
+| --- | --- |
+| <http://localhost:3001> | Dashboard — `/` → `/login`; create the first account on `/signup` |
+| <http://localhost:3001/setup> | Setup guide + the guided Meta wizard |
+| <http://localhost:3001/help> | In-app help |
+| <http://localhost:54321> | Supabase-compatible gateway (auth + REST) |
+| `localhost:54322` | Postgres, published for `psql` (loopback only) |
+
+Every published port binds to `127.0.0.1` and is configurable in `.env`
+(`API_PORT`, `WEB_PORT`, `SUPABASE_PORT`, `POSTGRES_PORT`). The offline profile
+also exposes `OLLAMA_PORT`, `STT_PORT` and `TTS_PORT` on loopback for debugging;
+each default is a small range (`11434-11443`, `8090-8099`, `8880-8889`) so a
+port that is already busy — `8080` is a common one — falls through to the next
+free port instead of aborting the whole `up`. The API always uses the container
+port, so the host mapping never changes how the stack talks to its services.
+
+### Changing ports after the first build
+
+The dashboard hands the browser its endpoints on every request, so changing
+`API_PORT`, `WEB_PORT` or `SUPABASE_PORT` in `.env` needs
+`docker compose up -d` — a recreate, not an image rebuild. The browser talks
+only to the dashboard origin: the Next.js server proxies `/api` and `/control`
+to the API and `/auth/v1` + `/rest/v1` to Supabase. That also removes the
+mixed-content failure where an HTTPS dashboard tried to call an HTTP Supabase.
+
+Three values are **public** (visible to every visitor, like any `NEXT_PUBLIC_*`
+value) and may be overridden at runtime:
+
+| Variable | Purpose |
+| --- | --- |
+| `PUBLIC_SUPABASE_URL` | Empty (default) = same-origin proxy; set it only when the browser must reach Supabase directly |
+| `PUBLIC_SUPABASE_ANON_KEY` | The Supabase anon key; defaults to `NEXT_PUBLIC_SUPABASE_ANON_KEY` |
+| `PUBLIC_API_BASE_URL` | Empty (default) = same-origin `/api` proxy; set it only for a separate API origin |
+
+The service-role key, `JWT_SECRET`, `META_APP_SECRET`,
+`META_TOKEN_ENCRYPTION_KEY` and provider API keys stay private — never expose
+them through a `PUBLIC_*` variable. If you change `WEB_PORT`, also update
+`SITE_URL` to the matching origin so Supabase email links point at the right
+port; then run `docker compose up -d`.
+
+Stop the stack with `docker compose down`, or `docker compose down -v` to drop the
+Postgres volume as well.
+
+A second `docker compose up -d` on the same volume is a no-op: migrations are
+recorded in `public.schema_migrations` and the SQL under `migrations/` is not
+replayed.
 
 ## What is in the box
 
 | Capability | What ships |
 | --- | --- |
-| **Shared inbox** | WhatsApp channel binding, shared Human Inbox, ticket promises and handoff, consent evidence |
+| **Shared inbox** | First-party web chat plus WhatsApp channel binding, shared Human Inbox, ticket promises and handoff, consent evidence |
 | **Voice notes** | STT → agent turn → TTS pipeline for WhatsApp audio messages, with a typed degraded path that routes audio to the inbox instead of guessing |
 | **Meta onboarding** | Self-hosted *bring your own* Meta app wizard (App ID, WABA ID, Phone Number ID, System User token). No Meta Tech Provider approval needed |
-| **Agent configuration** | Versioned prompts, knowledge base (RAG with pgvector), flows/automations, tools, quotas and usage metering |
+| **Agent configuration** | Versioned prompts, knowledge base (RAG with pgvector), flows/automations, tools, and usage metering |
 | **Providers** | One neutral provider seam for LLM, STT, TTS and realtime voice. Ships OpenAI-compatible LLM, faster-whisper STT, Kokoro TTS and stubs for tests |
 | **Plugins** | Manifest-driven HTTP plugins with HMAC-SHA256 signing, SSRF protection and a `capture_only` fail-safe |
-| **Self-hosted stack** | Docker Compose for Postgres + pgvector, GoTrue, PostgREST, Kong, the API and the dashboard — plus an optional offline AI profile |
+| **Stack** | Docker Compose for Postgres + pgvector, GoTrue, PostgREST, Kong, the API and the dashboard, plus an optional offline AI profile |
+| **Deploy** | Templates for Coolify, Railway and Render that read the same environment variables |
 
 ## Architecture
 
@@ -64,7 +137,7 @@ flowchart LR
   LLM["LLM provider<br/>(OpenAI-compatible)"]
   STT["STT service<br/>(faster-whisper)"]
   TTS["TTS service<br/>(Kokoro)"]
-  Plugins["Plugins<br/>(booking, sales, …)"]
+  Plugins["Plugins<br/>(booking, ticketing, …)"]
 
   Browser --> Web
   Browser --> Kong
@@ -91,166 +164,102 @@ Request paths in one line each:
 - The API talks to Postgres directly (psycopg) and calls AI providers over plain
   HTTP; no vendor SDKs are imported by the core.
 
-## Quickstart (5 minutes)
+## Bring your own model keys
 
-### Requirements
+Providers are chosen with environment variables; nothing is baked into the
+image. The default stack ships **no** model credentials on purpose — its
+provider defaults are the offline services from `compose.local.yml`, which need
+no key. When one of those services is not running (the lean `docker compose up`
+without a key) the turn degrades in a typed way instead of failing a
+conversation. Set `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` (and
+`STT_BASE_URL` / `TTS_BASE_URL`) to point at a hosted OpenAI-compatible
+provider.
 
-- Docker Engine 24+ with the Compose v2 plugin (`docker compose`, not `docker-compose`)
-- ~5 GB free disk for the core stack (the optional `--profile local` AI models need much more)
-- Nothing else — no Supabase account, no API keys
+## Web chat (no third-party account)
 
-### Start the stack
+The first-party web chat channel proves the whole pipeline — inbound message,
+usage/consent gate, agent flow and knowledge base, Human Inbox, and staff
+handoff — without a Meta account:
 
-```bash
-git clone https://github.com/voice-now/voicenow.git
-cd voicenow
+1. Copy `data/knowledge.example.yaml` to `data/knowledge.yaml` (optional; see
+   “Optional: knowledge base” below) and, unless you use `--profile local`,
+   configure an OpenAI-compatible model (`LLM_BASE_URL`, `LLM_API_KEY`,
+   `LLM_MODEL`). Without a model the visitor gets a neutral message and the
+   thread lands in the inbox with `ai_seam_unavailable` as the handoff reason.
+2. Start the stack and sign in. Open **`/console`** for the web chat console:
+   it sends a visitor message, shows the streamed reply, shows the inbox thread
+   with `customer` / `ai` / `human` sender labels, and lets staff take over and
+   reply. Replies are delivered to the visitor over a server-sent-events stream.
+   The AI replies only after the install has an accepted AI Inbox consent;
+   onboarding records it when the wizard is completed, and **Settings → Privacy
+   & data → WhatsApp AI consent** does it later. If the assistant is still
+   starting up, the console says so and keeps the message ready to send again.
+3. Open **`/webchat-demo.html`** to test the embeddable widget. To embed it on
+   another site, add that origin to the allow-list and copy the snippet:
 
-cp .env.example .env        # safe local demo values, explained below
-docker compose up -d
-```
+   ```html
+   <script src="https://your-app.example.com/webchat.js"
+           data-site-key="site-local" defer></script>
+   ```
 
-The first run pulls Postgres + Supabase edge images and builds two slim images
-(`voicenow-api` < 400 MB, `voicenow-web`). Subsequent starts are seconds.
+Configuration lives in the environment (see `.env.example`):
 
-Watch it come up:
+- `WEBCHAT_SITE_KEY` — one public site key (default `site-local`).
+- `WEBCHAT_ALLOWED_ORIGINS` — comma-separated origins for that site; the
+  default is the local dashboard origin.
+- `WEBCHAT_TENANT_ID` — tenant for the site; empty means the first active
+  tenant, which is the right default for a single-business install.
+- `WEBCHAT_SITES` — JSON object when one install serves several sites, each
+  with its own origins and tenant.
+- `WEBCHAT_MAX_MESSAGE_CHARS`, `WEBCHAT_RATE_LIMIT_PER_MINUTE`,
+  `WEBCHAT_RATE_LIMIT_PER_IP_PER_MINUTE` — limits enforced by the public
+  endpoint before any database work.
 
-```bash
-docker compose ps
-curl -fsS http://127.0.0.1:3000/healthz            # API liveness
-curl -fsS http://127.0.0.1:3000/api/healthz        # API liveness (monitored path)
-curl -fsS http://127.0.0.1:54321/auth/v1/health    # GoTrue
-```
+The public endpoints (`POST /api/webchat/message`, `GET /api/webchat/stream`,
+`GET /api/webchat/config`) verify the site key and the request origin against
+the site allow-list, deduplicate by client message id, and never return a tenant
+id or an internal error. Staff actions use the existing Human Inbox routes with
+`channel=webchat`.
 
-Then open:
+The SSE broker and the rate limiter are in-process, which matches the Compose
+stack's single API worker. A horizontally scaled deployment needs a shared bus
+and limiter (for example Redis) in front of these routes.
 
-| URL | What |
-| --- | --- |
-| <http://127.0.0.1:3001> | Dashboard — create an account on `/signup`, then complete onboarding |
-| <http://127.0.0.1:3001/setup> | Setup guide + Guided Meta wizard |
-| <http://127.0.0.1:54321> | Supabase-compatible gateway (auth + REST) |
-| `127.0.0.1:54322` | Postgres (published for `psql`, bound to loopback) |
-
-Ports are configurable in `.env` (`API_PORT`, `WEB_PORT`, `SUPABASE_PORT`,
-`POSTGRES_PORT`); every published port binds to `127.0.0.1` only.
-
-### Local demo credentials
-
-`.env.example` ships **public, local-development-only** credentials so the
-quickstart works offline:
-
-- `JWT_SECRET` — HS256 secret that signs the demo `anon` / `service_role` API keys
-- `GOTRUE_JWT_KEYS` — demo ES256 signing key; GoTrue issues user tokens with it
-- `PGRST_JWT_SECRET` — JWK set PostgREST uses to verify both user and demo keys
-
-They are all part of one matching set and are allowlisted in `.gitleaks.toml`
-because they are not secrets in any deployment. Rotate all of them together
-and regenerate the keys in `docker/kong.yml` before exposing the stack to a
-network you do not own. See [Security notes](#security-notes).
-
-### Stop / clean up
-
-```bash
-docker compose down          # stop, keep data
-docker compose down -v       # stop, delete the Postgres volume
-```
-
-## One-Click Deploy
-
-The same two images ship with templates for the platforms below. Every target
-reads the same environment variables; pick the one that matches how much of the
-stack you want to own.
-
-| Target | Best for | Template | Guide |
-| --- | --- | --- | --- |
-| **Coolify** | Full self-hosted stack (Supabase + API + dashboard) on your own server, automatic TLS | [`deploy/coolify/docker-compose.yml`](deploy/coolify/docker-compose.yml) | [docs/deploy/coolify.md](docs/deploy/coolify.md) |
-| **Railway** | Managed API + dashboard, Supabase Cloud or a Supabase template | [`railway.toml`](railway.toml) + [`deploy/railway/`](deploy/railway) | [docs/deploy/railway.md](docs/deploy/railway.md) |
-| **Render** | Fastest public HTTPS deployment with a Blueprint | [`render.yaml`](render.yaml) | [docs/deploy/render.md](docs/deploy/render.md) |
-
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/voice-now/voicenow)
-
-Publishing from a fork? Replace `voice-now` in the button URL with your GitHub organization.
-The API and dashboard images honour a platform-assigned `$PORT`, so Render,
-Railway and Coolify can inject their own port without changing the Compose
-defaults. See the [deployment overview](docs/deploy/README.md) for a side-by-side
-comparison and the [launch pack](docs/launch/README.md) for release materials.
-
-## First-run walkthrough
-
-1. **Create the first account** at <http://127.0.0.1:3001/signup>. Signups
-   auto-confirm locally (`GOTRUE_MAILER_AUTOCONFIRM=true`) so no SMTP is needed.
-2. **Onboarding** asks for the business profile, language and agent persona. The
-   baseline schema creates the tenant, consent evidence and a profile row
-   (`auth.users` → `public.profiles` trigger).
-3. **Open the Setup guide** at `/setup` (also linked from the dashboard). It
-   tracks what is still missing: provider configuration, channel binding, first
-   automation.
-4. **Connect your Meta business** with the guided wizard (next section).
-5. **Send a test message** to the bound WhatsApp number. Voice notes are
-   transcribed, answered by the agent, and (when TTS is configured) answered with
-   a voice note. Everything is visible in the Human Inbox.
-
-## Offline AI with `--profile local`
-
-The default stack deliberately ships **no** AI models: providers degrade in a
-typed way instead of failing. To run entirely offline, add the optional profile:
-
-```bash
-docker compose --profile local up -d
-docker compose exec ollama ollama pull llama3.2
-```
-
-Then point the API at the local services in `.env`:
 
 ```dotenv
-LLM_BASE_URL=http://ollama:11434/v1
-LLM_API_KEY=ollama
-LLM_MODEL=llama3.2
+# Any OpenAI-compatible chat endpoint
+LLM_BASE_URL=https://your-provider.example/v1
+LLM_API_KEY=<your key>
+LLM_MODEL=<model name>
 
+# Optional speech services (the offline profile fills these in for you)
 STT_BASE_URL=http://stt:8080/v1
 TTS_BASE_URL=http://tts:8880/v1
 ```
 
-and recreate the API so it picks the values up:
+The full contract — every variable, the adapter classes and how to add a
+provider — is in [`docs/providers.md`](docs/providers.md).
 
-```bash
-docker compose up -d api web
-```
+## Bring your own Meta app
 
-What the profile starts (all bound to `127.0.0.1`):
-
-| Service | Image | Port | API |
-| --- | --- | --- | --- |
-| `ollama` | `ollama/ollama:latest` | `11434` | OpenAI-compatible `/v1/chat/completions` |
-| `stt` | `fedirz/faster-whisper-server:latest-cpu` | `8080` | `/v1/audio/transcriptions` |
-| `tts` | `ghcr.io/remsky/kokoro-fastapi-cpu:latest` | `8880` | `/v1/audio/speech` |
-
-Validate the profile without downloading the model images:
-
-```bash
-docker compose --profile local config -q
-```
-
-## Guided Meta Business Portfolio wizard
-
-Voice Now can operate with *your own* Meta app, WABA and phone number — no Meta
-Tech Provider review. Open **`/setup`** and use the
-**“Connect your Meta Business portfolio”** card (also linked from `/connect`).
-
-1. **Prepare** — create a Business-type app in Meta for Developers, add the
-   WhatsApp product, create a System User with `whatsapp_business_messaging`
-   and `whatsapp_business_management`, and generate a permanent token.
-2. **Credentials** — paste the **App ID**, **WABA ID**, **Phone Number ID**,
-   **Webhook Verify Token** and **System User Access Token**. The token is
-   encrypted at rest with `META_TOKEN_ENCRYPTION_KEY` (Fernet) and never
-   returned by the API.
-3. **Expose the webhook** — the wizard shows the callback URL
-   (`<your public origin>/api/meta/webhook`). It must be reachable over HTTPS;
-   use a tunnel or reverse proxy for local development.
-4. **Verify** — the wizard calls the Graph API, checks the phone profile and
-   confirms that the server knows the webhook secrets (`META_WEBHOOK_VERIFY_TOKEN`
-   and `META_APP_SECRET`).
-
-Before using the wizard, set:
+Open **`/setup`** and use the **“Connect your Meta Business portfolio”** card
+(also linked from `/connect`). You supply the App ID, WABA ID, Phone Number ID,
+webhook verify token and a System User token; the token is encrypted at rest with
+`META_TOKEN_ENCRYPTION_KEY` (Fernet) and never returned by the API. The wizard
+shows the webhook URL (`<your public origin>/api/meta/webhook`) and, after you
+save, runs **Verify connection**: the backend subscribes your app to the WABA,
+reads the number back from Meta, and shows the callback URL plus this business's
+verify token to paste into Meta. Each failing step names Meta's error and the
+next step. See
+[`docs/setup/whatsapp-manual.md`](docs/setup/whatsapp-manual.md) for the in-app
+route, the three alternatives (MCP agent, in-app, fully manual) and the error
+mapping. The fully manual route is
+[`docs/setup/meta-app-checklist.md`](docs/setup/meta-app-checklist.md): exact
+pages, what each step must show, and the error → cause → fix table — including
+the `subscribed_apps` subscription without which no webhook ever reaches the
+app. An agent driving the same setup itself should read
+[`docs/setup/agent-setup.md`](docs/setup/agent-setup.md), which lists the
+ordered calls, the response gates and the stop conditions.
 
 ```dotenv
 META_BYO_ENABLED=1
@@ -266,36 +275,44 @@ Generate the Fernet key with:
 python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
 
-The wizard is backed by `/api/integrations/meta`, `/api/integrations/meta/byo/save`
-and `/api/integrations/meta/byo/verify`; the webhook lives at
-`/api/meta/webhook`.
+### Set up the webhook with your own AI agent
+
+Meta ships a beta WhatsApp Business Tools MCP server
+(`https://mcp.facebook.com/whatsapp_business_tools`) that Claude Code/Desktop,
+ChatGPT and the Codex CLI/app can connect to. Your agent can then configure the
+Meta webhook for you instead of you filling Meta's forms by hand.
+
+`/setup` and `/connect` show a **Set up with your AI agent (Meta MCP)** panel
+with the callback URL and a per-business, rotatable verify token to copy. The
+manual wizard above is unchanged, and the operator env token keeps working as a
+fallback. Prerequisites, the three copy-paste prompts, the System User token
+deep link and troubleshooting are in
+[`docs/setup/whatsapp-mcp.md`](docs/setup/whatsapp-mcp.md).
+
+### Finish the setup from that same agent (VoiceNow MCP)
+
+VoiceNow also exposes its own MCP server at `/api/mcp`, so the agent that talks
+to Meta can bind the WABA and phone number and publish the flow without you
+copying ids between windows. Create a scoped **agent token** in
+**Settings → Agents & API**, connect the endpoint as a remote (Streamable HTTP)
+MCP server, and give the agent the token as a Bearer credential.
+
+The WhatsApp access token is never a tool argument: binding accepts ids only,
+and when no token is stored the tool returns a single-use dashboard link where
+**you** paste the token. Endpoint setup for Claude Code/Desktop and Codex, the
+tool/scope table and one worked prompt are in
+[`docs/setup/agent-mcp.md`](docs/setup/agent-mcp.md).
+
+The opt-in standalone WhatsApp reply path is described in
+[`docs/whatsapp-orchestrator.md`](docs/whatsapp-orchestrator.md).
 
 ## Plugins
 
-Booking and sales functionality is not baked into the core. Each integration is
-an HTTP plugin described by a typed manifest (`PluginManifest`); the same shape
-is used in documentation and in the wire contract:
-
-```json
-{
-  "schema_version": "1",
-  "name": "booking",
-  "display_name": "Booking",
-  "version": "1.0.0",
-  "tools": [
-    {
-      "name": "booking_prepare",
-      "description": "Prepare a reservation",
-      "side_effect": "write",
-      "timeout_s": 3
-    }
-  ],
-  "auth": { "type": "hmac", "secret_env": "PLUGIN_BOOKING_SECRET" }
-}
-```
-
-Enable it with environment variables — the plugin keeps its own deployment and
-its own release cycle:
+Booking, ticketing and CRM functionality is not baked into the core. Each
+integration is an HTTP plugin described by a typed manifest; the core signs every
+call (`X-VoiceNow-Signature`, HMAC-SHA256), enforces a 300-second clock skew,
+blocks private addresses (SSRF guard) and never lets a failing plugin break a
+conversation.
 
 ```dotenv
 PLUGINS_ENABLED=booking
@@ -303,15 +320,49 @@ PLUGIN_BOOKING_URL=https://booking.example.com
 PLUGIN_BOOKING_SECRET=<shared secret>
 ```
 
-The core signs every call (`X-VoiceNow-Signature`, HMAC-SHA256 over
-`timestamp.raw_body`), enforces a 300-second clock skew, blocks private
-addresses (SSRF guard) and never lets a failing plugin break a conversation:
-errors become `{"ok": false, "fallback": "capture_only", "reason": …}` so the
-agent falls back to capturing the request in the Human Inbox.
+The wire protocol, signing examples and a reference FastAPI plugin are in
+[`docs/plugins.md`](docs/plugins.md).
 
-Read the full wire protocol, signing examples and a reference FastAPI plugin in
-[`docs/plugins.md`](docs/plugins.md). Provider adapters (LLM/STT/TTS/realtime)
-are documented in [`docs/providers.md`](docs/providers.md).
+## One-Click Deploy
+
+The same two images ship with templates for the platforms below. Every target
+reads the same environment variables; pick the one that matches how much of the
+stack you want to own.
+
+| Target | Best for | Template | Guide |
+| --- | --- | --- | --- |
+| **Coolify** | Full self-hosted stack (Supabase + API + dashboard) on your own server, automatic TLS | [`deploy/coolify/docker-compose.yml`](deploy/coolify/docker-compose.yml) | [docs/deploy/coolify.md](docs/deploy/coolify.md) |
+| **Railway** | Managed API + dashboard, Supabase Cloud or a Supabase template | [`railway.toml`](railway.toml) + [`deploy/railway/`](deploy/railway) | [docs/deploy/railway.md](docs/deploy/railway.md) |
+| **Render** | Fastest public HTTPS deployment with a Blueprint | [`render.yaml`](render.yaml) | [docs/deploy/render.md](docs/deploy/render.md) |
+
+Publishing from a fork? Replace `voice-now` in the template URLs with your GitHub
+organization. The API and dashboard images honour a platform-assigned `$PORT`, so
+Render, Railway and Coolify can inject their own port without changing the
+Compose defaults. The side-by-side comparison is in
+[`docs/deploy/README.md`](docs/deploy/README.md); release materials (demo script,
+release copy, launch checklist) are in the launch pack at
+[`docs/launch/README.md`](docs/launch/README.md).
+
+## Where the docs live
+
+| Document | What it covers |
+| --- | --- |
+| [`docs/providers.md`](docs/providers.md) | LLM / STT / TTS / realtime contract and adapter guide |
+| [`docs/plugins.md`](docs/plugins.md) | Plugin manifest, HMAC signing, SSRF rules, reference plugin |
+| [`docs/setup/meta-app-checklist.md`](docs/setup/meta-app-checklist.md) | Manual Meta app → WABA → webhook path, with pass criteria and the error table |
+| [`docs/setup/agent-setup.md`](docs/setup/agent-setup.md) | The same setup as ordered Graph calls and response gates for an AI agent |
+| [`docs/setup/whatsapp-manual.md`](docs/setup/whatsapp-manual.md) | In-app **Verify connection** route and Meta's error mapping |
+| [`docs/setup/whatsapp-mcp.md`](docs/setup/whatsapp-mcp.md) | Configure Meta's webhook through Meta's beta WhatsApp MCP server |
+| [`docs/setup/agent-mcp.md`](docs/setup/agent-mcp.md) | Voice Now's own MCP server: scoped agent tokens, bind, publish |
+| [`docs/setup/privacy-and-data.md`](docs/setup/privacy-and-data.md) | What a self-hosted install stores, what leaves the server, and how deletion works |
+| [`llms.txt`](llms.txt) | Machine-oriented index for AI agents: what this is, install, doc map |
+| [`docs/whatsapp-orchestrator.md`](docs/whatsapp-orchestrator.md) | Standalone WhatsApp reply path |
+| [`docs/deploy/`](docs/deploy/README.md) | Side-by-side deployment overview |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Branch/commit conventions, provider and plugin rules |
+| [`SECURITY.md`](SECURITY.md) | How to report a vulnerability (not a public issue) |
+| [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) | Contributor Covenant |
+| [`CHANGELOG.md`](CHANGELOG.md) | What changed, release by release |
+| [`docs/launch/README.md`](docs/launch/README.md) | v1.0 launch checklist and demo script |
 
 ## Repository layout
 
@@ -319,9 +370,9 @@ are documented in [`docs/providers.md`](docs/providers.md).
 src/                 FastAPI API, agents, inbox, automations, providers, plugins
 src/providers/       LLM / STT / TTS / realtime contracts + adapters
 src/plugins/         manifest, HMAC signing, HTTP client, registry
-web/                 Next.js 16 dashboard (App Router, shadcn/ui)
-migrations/          Single idempotent baseline (0001_init.sql)
-docker/              Kong declarative config
+web/                 Next.js 16 dashboard (App Router, shadcn/ui) — the whole UI
+migrations/          Migration files (0001 baseline → 0006), applied once by docker/db-init.sh
+docker/              Kong config, the migration ledger runner and the API entrypoint
 Dockerfile           API image (python:3.13-slim, uv, non-root)
 web/Dockerfile       Dashboard image (node:22-alpine, standalone)
 docker-compose.yml   Core self-hosted stack
@@ -329,15 +380,52 @@ compose.local.yml    Optional offline AI profile
 render.yaml          Render Blueprint (API + dashboard)
 railway.toml         Railway config-as-code for the API service
 deploy/              Coolify Compose stack and Railway per-service configs
+docs/                Provider, plugin and deployment guides
+docs/setup/          Meta app checklist, in-app verify, the two MCP setup paths, privacy and data
 docs/deploy/         Deployment guides (Coolify, Railway, Render)
 docs/launch/         v1.0 launch checklist, demo script and release copy
+llms.txt             Machine-oriented doc index for AI agents
 tests/               pytest suite (providers, plugins, inbox, Meta, RAG, …)
-docs/                Provider, plugin and deployment guides
 ```
 
-## Development
+## First-run walkthrough
 
-Run the API and dashboard directly on the host:
+1. **Create the first account** at `/signup`. Signups auto-confirm locally
+   (`GOTRUE_MAILER_AUTOCONFIRM=true`) so no SMTP is needed.
+2. **Onboarding** asks for the business profile, language and agent persona. The
+   baseline schema creates the tenant, consent evidence and a profile row
+   (`auth.users` → `public.profiles` trigger).
+3. **Open the setup guide** at `/setup` (also linked from the dashboard). It
+   tracks what is still missing: provider configuration, channel binding, first
+   automation.
+4. **Connect your Meta business** with the guided wizard.
+5. **Send a test message** to the bound WhatsApp number. Voice notes are
+   transcribed, answered by the agent, and (when TTS is configured) answered with
+   a voice note. Everything is visible in the inbox.
+
+## Optional: knowledge base
+
+The agent answers from the RAG documents you upload in the dashboard. A static
+YAML knowledge base is optional and rendered into the prompt when present:
+
+```bash
+cp data/knowledge.example.yaml data/knowledge.yaml   # before `docker compose up`
+```
+
+Compose mounts the clone's `data/` directory read-only at `/app/data-seed`, and
+the API entrypoint seeds the writable `/app/data` copy on first boot, so the
+file reaches the running agent without a rebuild. The seed never overwrites a
+knowledge base you edited in the dashboard afterwards; to push a new host copy
+into a running container use
+`docker compose cp data/knowledge.yaml api:/app/data/knowledge.yaml` and
+restart the API. You can also point at any file with `DEMO_KNOWLEDGE_PATH`.
+
+Without `data/knowledge.yaml` the agent starts with an empty knowledge block — no
+error, no placeholder text in the prompt — and logs one line saying the file was
+not found. An explicit path (`DEMO_KNOWLEDGE_PATH`) that does not exist is an
+operator error and fails the prompt build instead of silently degrading.
+
+## Development
 
 ```bash
 uv sync --extra dev
@@ -353,6 +441,7 @@ Quality gates (the same ones CI runs):
 ```bash
 uv run ruff check src/ tests/
 uv run pytest -q
+./scripts/check-internal-identifiers.sh
 
 cd web
 npm run typecheck
@@ -362,28 +451,40 @@ npm run build
 docker compose --profile local config -q
 ```
 
-See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the full workflow, branch/commit
-conventions and the provider/plugin guidelines.
+End-to-end check of a running stack (signup → tenant → consent → agent template
+→ publish → prompt → dashboard routes):
 
-## Security notes
+```bash
+docker compose up -d
+python3 scripts/smoke-compose.py
+```
+
+## Security
+
+Please do **not** open a public issue for a vulnerability. The process, scope and
+response expectations are in [`SECURITY.md`](SECURITY.md).
+
+Operational notes for anyone exposing the stack:
 
 - `.env.example` contains **demo** credentials only. They are intentionally
   public, allowlisted in `.gitleaks.toml`, and must be rotated together before
   any non-local deployment.
 - All Compose ports bind to `127.0.0.1`. Put a TLS reverse proxy in front of the
-  dashboard and webhook before exposing them.
+  dashboard and the webhook before exposing them.
 - Auth fails closed: the API verifies Supabase JWTs against the gateway JWKS.
-  `ALLOW_OPEN_API=1` disables that check and is meant only for standalone local
-  tests. Never enable it in production.
-- Plugin and automation webhooks are HMAC-signed and SSRF-guarded (HTTPS only,
-  public DNS resolution, private/loopback/link-local addresses rejected,
-  redirects disabled).
+  `ALLOW_OPEN_API=1` disables that check and is meant only for local tests.
 - Meta access tokens are encrypted at rest with Fernet
-  (`META_TOKEN_ENCRYPTION_KEY`); rotating the key makes stored tokens
-  unreadable.
+  (`META_TOKEN_ENCRYPTION_KEY`); rotating the key makes stored tokens unreadable.
 - Run `./scripts/check-internal-identifiers.sh` and gitleaks before publishing a
   fork — CI runs both.
 
+## Contributing
+
+Read [`CONTRIBUTING.md`](CONTRIBUTING.md) (workflow, branch/commit conventions,
+provider and plugin guidelines) and
+[`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md). Changes are recorded in
+[`CHANGELOG.md`](CHANGELOG.md).
+
 ## License
 
-Apache License 2.0. See [`LICENSE`](LICENSE).
+Apache License 2.0. See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).

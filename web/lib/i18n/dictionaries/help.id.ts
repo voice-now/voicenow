@@ -16,10 +16,6 @@ export type HelpFaqId =
   | 'whatsappSwitch'
   | 'whatsappLimits'
   | 'notifications'
-  | 'trial'
-  | 'plans'
-  | 'quota'
-  | 'cancel'
   | 'recording'
   | 'deletion';
 
@@ -38,7 +34,6 @@ export type HelpDict = {
     waLink: string;
     agentState: Record<HelpAgentState, { label: string; help: string }>;
     agentLink: string;
-    billingLink: string;
     /** docs/16: WhatsApp terhubung ≠ siap menerima panggilan. */
     readiness: string;
     dashboardLink: string;
@@ -50,7 +45,7 @@ export type HelpDict = {
     items: Record<HelpFaqId, { q: string; a: string; link: string }>;
   };
   contact: { title: string; sub: string; support: string; privacy: string; tip: string };
-  docs: { title: string; terms: string; privacy: string; refund: string };
+  docs: { title: string; terms: string; privacy: string };
   /** Diikuti SHA build singkat; baris disembunyikan bila build tidak membawa SHA. */
   version: string;
 };
@@ -77,7 +72,6 @@ export const helpId: HelpDict = {
       expired: { label: 'Layanan berakhir', help: 'Pilih paket di halaman Tagihan untuk mengaktifkan agen lagi.' },
     },
     agentLink: 'Buka Agen Saya',
-    billingLink: 'Buka Tagihan',
     readiness: 'WhatsApp terhubung belum tentu berarti agen siap. Kesiapan lengkap, termasuk sisa kuota, tampil di Dashboard.',
     dashboardLink: 'Buka Dashboard',
   },
@@ -156,40 +150,12 @@ export const helpId: HelpDict = {
       // web/app/(app)/settings/page.tsx:45,244 (saklar Notifikasi email).
       notifications: {
         q: 'Email pemberitahuan apa saja yang saya terima?',
-        a: 'Kami mengirim email ke alamat akun pemilik saat penelepon minta dihubungi staf, saat WhatsApp bisnis terputus, dan saat kuota menit tersisa 20% atau habis. Ketiganya aktif sejak awal dan dapat dimatikan satu per satu di Pengaturan, bagian Notifikasi email.',
+        a: 'Kami mengirim email ke alamat akun pemilik saat penelepon minta dihubungi staf, saat WhatsApp bisnis terputus, dan saat batas pemakaian hampir tercapai atau sudah tercapai. Ketiganya aktif sejak awal dan dapat dimatikan satu per satu di Pengaturan, bagian Notifikasi email.',
         link: 'Buka Pengaturan',
       },
-      // Sumber: web/app/(marketing)/terms/page.tsx:162-186 (Pasal 3); docs/16-ui-ux-design-principles.md:105;
-      // src/control_plane/quota.py:5 (kuota trial 50); src/control_plane/inbox_entitlement.py:4,18
-      // (AI Inbox hanya Pro/Bisnis; trial tidak termasuk, consent ditolak 403 di src/unified_server_inbox_routes.py:144).
-      trial: {
-        q: 'Kapan trial dimulai dan apa yang terjadi setelahnya?',
-        a: 'Trial 7 hari dimulai saat nomor WhatsApp bisnis Anda berhasil tersambung, dengan 300 kredit (hingga 15 menit telepon atau 300 balasan chat AI) serta AI Voice + AI Inbox, tanpa kartu kredit. Setelah 7 hari ada masa tenggang 3 hari; agen tetap menjawab dalam sisa kuota trial. Tidak ada tagihan otomatis: Anda sendiri yang memilih paket di halaman Tagihan. Bila sampai akhir masa tenggang belum ada paket yang dibayar, agen dihentikan dan data Anda disimpan 30 hari agar dapat dipulihkan bila Anda berlangganan dalam masa itu.',
-        link: 'Buka Tagihan',
-      },
-      // Sumber: web/app/(marketing)/terms/page.tsx:92-159 (Pasal 2), 205-213 (DOKU, prabayar);
-      // web/app/(app)/billing/page.tsx:114 (harga & kuota dari /api/billing/plans).
-      plans: {
-        q: 'Paket apa saja yang tersedia?',
-        a: 'Tersedia paket Starter, Pro, dan Bisnis yang dapat dibayar bulanan atau tahunan, serta Enterprise dengan penawaran khusus. Kuota menit berlaku per siklus 30 hari, dan menit yang tidak terpakai tidak dibawa ke siklus berikutnya. Harga dan kuota tiap paket tampil di halaman Tagihan sebelum Anda membayar lewat DOKU.',
-        link: 'Lihat paket di Tagihan',
-      },
-      // Sumber: web/app/(marketing)/terms/page.tsx:189-202 (Pasal 4); src/control_plane/payments.py:7;
-      // src/control_plane/quota.py:63,258-294 (toleransi 10%); src/main.py:577 (sapaan lalu tutup);
-      // deploy/tenant_gateway.py:38 (QUOTA_CUTOFF=1); web/app/(marketing)/support/page.tsx:197.
-      quota: {
-        q: 'Bagaimana jika menit habis sebelum siklus berakhir?',
-        a: 'Tambah menit dengan membeli top-up atau memilih paket di halaman Tagihan. Kredit top-up berlaku 90 hari sejak pembelian dan tidak hangus saat kuota bulanan diperbarui. Bila kuota beserta toleransi 10% sudah terpakai, agen hanya menyapa lalu menutup panggilan sampai menit ditambah, paket baru aktif, atau siklus berikutnya dimulai.',
-        link: 'Buka Tagihan',
-      },
-      // Sumber: web/app/(marketing)/support/page.tsx:138-140 (tanpa autodebit/perpanjangan otomatis);
-      // web/app/(marketing)/terms/page.tsx:213,226-231,285;
-      // web/app/(marketing)/refund/page.tsx:88,112-116,158-167,184.
-      cancel: {
-        q: 'Bagaimana cara berhenti berlangganan atau meminta pengembalian dana?',
-        a: 'Tidak ada pendebetan atau perpanjangan otomatis: paket hanya berlanjut bila Anda membayar periode berikutnya, dan akses tetap aktif sampai akhir periode yang sudah dibayar. Untuk berhenti lebih awal, hubungi support@voicenow.id. Pengembalian dana diajukan lewat email yang sama paling lambat 30 hari sejak transaksi, dengan ID transaksi dari halaman Tagihan. Pembayaran ganda dikembalikan; pengembalian untuk sisa periode ditinjau satu per satu.',
-        link: 'Baca Kebijakan Pengembalian Dana',
-      },
+      // Batas pemakaian dijelaskan di docs dan halaman dukungan; tidak ada
+      // paket, trial, atau top-up di produk self-hosted ini.
+
       // Sumber: web/app/(marketing)/privacy/page.tsx:450,456-460 (Pasal 9); src/main.py:858 (WAV hanya debug);
       // src/metrics.py:126 (metrik tanpa audio/teks); web/app/(app)/calls/page.tsx:142 (ekspor CSV).
       recording: {
@@ -201,18 +167,17 @@ export const helpId: HelpDict = {
       // web/app/(marketing)/terms/page.tsx:183,288.
       deletion: {
         q: 'Bagaimana cara menghapus akun dan data saya?',
-        a: 'Ajukan dari Pengaturan → Akun → Minta penghapusan akun (atau email privacy@voicenow.id). Penghapusan selesai paling lambat 30 hari setelah permintaan diterima. Catatan tagihan dan bukti persetujuan tetap disimpan sesuai kewajiban hukum.',
+        a: 'Ajukan dari Pengaturan → Akun → Minta penghapusan akun (atau lihat kontak di halaman Kebijakan Privasi). Penghapusan selesai paling lambat 30 hari setelah permintaan diterima. Catatan tagihan dan bukti persetujuan tetap disimpan sesuai kewajiban hukum.',
         link: 'Baca Kebijakan Privasi',
       },
     },
   },
-  // Sumber: web/app/(marketing)/terms/page.tsx:53; web/app/(marketing)/privacy/page.tsx:257;
-  // web/app/(marketing)/refund/page.tsx:158-168; web/app/(marketing)/support/page.tsx:172-174.
+  // Sumber: web/app/(marketing)/terms/page.tsx; web/app/(marketing)/privacy/page.tsx.
   // Legal page tidak menyebut waktu tanggapan dukungan, jadi copy ini tidak menjanjikannya.
   contact: {
     title: 'Hubungi kami',
     sub: 'Kirim email ke alamat yang sesuai dengan kebutuhan Anda.',
-    support: 'Layanan, tagihan, dan pengembalian dana',
+    support: 'Layanan dan penggunaan agen',
     privacy: 'Privasi, salinan data, dan penghapusan akun',
     tip: 'Sebutkan email akun dan nama bisnis Anda di dalam pesan.',
   },
@@ -220,7 +185,6 @@ export const helpId: HelpDict = {
     title: 'Ketentuan & kebijakan',
     terms: 'Syarat & Ketentuan',
     privacy: 'Kebijakan Privasi',
-    refund: 'Kebijakan Pengembalian Dana',
   },
   version: 'Versi web',
 };

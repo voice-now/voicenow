@@ -54,6 +54,7 @@ availability:
   caveat: "logistik tanpa kalender — status dari informasi bisnis, keluhan dicatat sebagai ticket"
 prompt_layer:
   persona_template: "Kamu adalah {agent_name}, asisten layanan {business_name} di {location}."
+  persona_template_en: "You are {agent_name}, the service assistant at {business_name} in {location}."
   exemplars:
     # HUM-05 (§6.3): nomor resi sudah disebut, masalahnya belum → SATU pertanyaan
     # singkat; status tidak ada di KB → jujur "belum ada di catatan", bukan

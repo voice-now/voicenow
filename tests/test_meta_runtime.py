@@ -1,4 +1,4 @@
-"""Pipeline runtime stateless: pesan selalu masuk Human Inbox, AI digerbangi kredit."""
+"""Pipeline runtime stateless: pesan selalu masuk Human Inbox, AI digerbangi usage."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import pytest
 
 from src.channels.base import ChannelSendResult
 from src.channels.gate import GateDecision
-from src.contracts.d24 import ChannelInboundEvent, QuotaState
+from src.contracts.d24 import ChannelInboundEvent, UsageState
 
 TENANT = "11111111-1111-1111-1111-111111111111"
 
@@ -40,12 +40,12 @@ class _FakeAdapter:
         return self.result
 
 
-def _quota(balance: int = 1500, plan: int = 1500) -> QuotaState:
-    return QuotaState(
+def _usage(balance: int = 1500, limit: int = 1500) -> UsageState:
+    return UsageState(
         tenant_id=TENANT,
         balance=balance,
-        plan_credits=plan,
-        used_credits=max(0, plan - balance),
+        limit_units=limit,
+        used_units=max(0, limit - balance),
         concurrency_active=0,
         concurrency_cap=2,
     )
@@ -55,7 +55,7 @@ def _quota(balance: int = 1500, plan: int = 1500) -> QuotaState:
 def pipeline(monkeypatch):
     """Runtime dengan adapter/inbox/ledger palsu; tanpa DB dan tanpa jaringan."""
     from src.channels import gate
-    from src.control_plane import quota as ledger
+    from src.control_plane import usage_limits as ledger
     from src import inbox_wa, meta_runtime, meta_voice
 
     state = {
@@ -65,7 +65,7 @@ def pipeline(monkeypatch):
         "records": [],
         "charges": [],
         "replied": set(),
-        "quota": _quota(),
+        "usage": _usage(),
     }
 
     adapter = _FakeAdapter()
@@ -84,9 +84,9 @@ def pipeline(monkeypatch):
         state["replied"].add(inbound_event_id)
         return {"id": "m1"}
 
-    def charge_chat_reply(tenant, reply_ref, *, metadata=None, occurred_at=None):
+    def record_chat_reply(tenant, reply_ref, *, metadata=None, occurred_at=None):
         state["charges"].append(reply_ref)
-        return {"credits": 1}
+        return {"units": 1}
 
     async def reply_to_message(tenant, event):
         state["replies"] += 1
@@ -94,20 +94,26 @@ def pipeline(monkeypatch):
 
     monkeypatch.setattr(inbox_wa, "record_inbound", record_inbound)
     monkeypatch.setattr(inbox_wa, "record_ai_reply", record_ai_reply)
-    monkeypatch.setattr(inbox_wa, "has_ai_reply", lambda tenant, event_id: event_id in state["replied"])
+    monkeypatch.setattr(
+        inbox_wa, "has_ai_reply", lambda tenant, event_id, **kwargs: event_id in state["replied"]
+    )
     monkeypatch.setattr(inbox_wa, "ai_allowed", lambda tenant, conversation, **kwargs: {"allowed": True, "reason": "ok", "window_open": True})
-    monkeypatch.setattr(inbox_wa, "last_inbound_at", lambda tenant, conversation: datetime.now(timezone.utc))
-    monkeypatch.setattr(inbox_wa, "handoff", lambda tenant, conversation, reason: state["handoffs"].append(reason))
+    monkeypatch.setattr(
+        inbox_wa, "last_inbound_at", lambda tenant, conversation, **kwargs: datetime.now(timezone.utc)
+    )
+    monkeypatch.setattr(
+        inbox_wa, "handoff", lambda tenant, conversation, reason, **kwargs: state["handoffs"].append(reason)
+    )
     monkeypatch.setattr(meta_voice, "reply_to_message", reply_to_message)
-    monkeypatch.setattr(ledger, "charge_chat_reply", charge_chat_reply)
-    monkeypatch.setattr(ledger, "quota_state", lambda tenant: state["quota"])
+    monkeypatch.setattr(ledger, "record_chat_reply", record_chat_reply)
+    monkeypatch.setattr(ledger, "usage_state", lambda tenant: state["usage"])
     monkeypatch.setattr(ledger, "try_acquire_call", lambda *a, **k: True)
     monkeypatch.setattr(ledger, "alert_due", lambda tenant, threshold, cycle: False)
     monkeypatch.setattr(ledger, "current_cycle_key", lambda tenant: "cycle-1")
-    monkeypatch.setattr(gate, "preflight", lambda tenant, call_id, **kwargs: GateDecision(True, "ok", _quota(), channel="whatsapp", alerts=()))
-    monkeypatch.setattr(meta_runtime, "_binding", lambda tenant: {"tenant_id": TENANT, "phone_number_id": "1234567890", "access_token": "tok"})
+    monkeypatch.setattr(gate, "preflight", lambda tenant, call_id, **kwargs: GateDecision(True, "ok", _usage(), channel="whatsapp", alerts=()))
+    monkeypatch.setattr(meta_runtime, "_binding", lambda tenant, *args: {"tenant_id": TENANT, "phone_number_id": "1234567890", "access_token": "tok"})
     monkeypatch.setattr(meta_runtime, "get_adapter", lambda kind: adapter)
-    monkeypatch.setattr(meta_runtime, "_chat_access_denial", lambda tenant: None)
+    monkeypatch.setattr(meta_runtime, "_chat_access_denial", lambda tenant, channel="whatsapp": None)
     return state, adapter
 
 
@@ -117,7 +123,7 @@ def test_message_is_stored_before_ai_and_reply_is_charged_once(pipeline):
 
     outcome = asyncio.run(meta_runtime.process_event(TENANT, _event()))
     assert outcome.action == "ai_replied"
-    assert outcome.credits_charged == 1
+    assert outcome.units_charged == 1
     assert state["stored"][0]["event_id"] == "wamid.A"
     assert adapter.sent[0]["to"] == "628111222333"
     assert adapter.sent[0]["key"] == "wamid.A"
@@ -131,7 +137,7 @@ def test_same_inbound_message_id_debits_only_once(pipeline):
     first = asyncio.run(meta_runtime.process_event(TENANT, _event()))
     second = asyncio.run(meta_runtime.process_event(TENANT, _event()))
 
-    assert first.credits_charged == 1
+    assert first.units_charged == 1
     assert second.action == "stored" and second.reason == "already_replied"
     assert state["charges"] == ["wamid.A"]  # satu debit untuk satu pesan masuk
     assert len(adapter.sent) == 1  # tidak ada balasan ganda
@@ -153,7 +159,7 @@ def test_rebound_number_during_reply_cannot_send_or_debit(pipeline, monkeypatch)
     state, adapter = pipeline
 
     async def rebound(_tenant, _event):
-        monkeypatch.setattr(meta_runtime, "_binding", lambda _: {"phone_number_id": "1234567891"})
+        monkeypatch.setattr(meta_runtime, "_binding", lambda *_: {"phone_number_id": "1234567891"})
         return meta_voice.AgentReply(True, text="Balasan untuk nomor semula")
 
     monkeypatch.setattr(meta_voice, "reply_to_message", rebound)
@@ -174,29 +180,29 @@ def test_failed_meta_delivery_is_visible_to_staff(pipeline):
     assert state["records"][0]["status"] == "failed"
 
 
-def test_zero_credit_stops_ai_and_keeps_human_inbox_fallback(pipeline, monkeypatch):
+def test_zero_balance_stops_ai_and_keeps_human_inbox_fallback(pipeline, monkeypatch):
     state, adapter = pipeline
     from src.channels import gate
     from src import meta_runtime
 
-    state["quota"] = _quota(balance=0)
+    state["usage"] = _usage(balance=0)
     monkeypatch.setattr(
         gate,
         "preflight",
         lambda tenant, call_id, **kwargs: GateDecision(
             False,
-            "ai_paused_quota",
-            state["quota"],
+            "ai_paused_usage_limit",
+            state["usage"],
             human_inbox_fallback=True,
             channel="whatsapp",
         ),
     )
     outcome = asyncio.run(meta_runtime.process_event(TENANT, _event("wamid.B")))
     assert outcome.action == "human_inbox"
-    assert outcome.reason == "ai_paused_quota"
-    assert outcome.credits_charged == 0
+    assert outcome.reason == "ai_paused_usage_limit"
+    assert outcome.units_charged == 0
     assert state["stored"][0]["event_id"] == "wamid.B"  # pesan tetap tersimpan
-    assert state["handoffs"] == ["ai_paused_quota"]
+    assert state["handoffs"] == ["ai_paused_usage_limit"]
     assert state["replies"] == 0 and adapter.sent == [] and state["charges"] == []
 
 
@@ -320,11 +326,11 @@ def test_call_started_does_not_reserve_or_report_connected_without_media(allowed
 
     def preflight(tenant, call_id, **kwargs):
         admissions.append((tenant, call_id, kwargs))
-        return GateDecision(allowed, "ok" if allowed else "ai_paused_quota", _quota(), human_inbox_fallback=True)
+        return GateDecision(allowed, "ok" if allowed else "ai_paused_usage_limit", _usage(), human_inbox_fallback=True)
 
     monkeypatch.setenv("META_CALLING_ENABLED", "1")
     monkeypatch.setattr(meta_runtime.gate, "preflight", preflight)
-    monkeypatch.setattr(meta_runtime, "_binding", lambda _: {"phone_number_id": "1234567890", "mode": "standard"})
+    monkeypatch.setattr(meta_runtime, "_binding", lambda *_: {"phone_number_id": "1234567890", "mode": "standard"})
     monkeypatch.setattr(meta_runtime, "_handoff_call", lambda *args: handoffs.append(args) or True, raising=False)
     meta_voice.register_starter(lambda *_: pytest.fail("a conversation ID cannot provide call audio"))
     event = ChannelInboundEvent(
@@ -341,7 +347,7 @@ def test_call_started_does_not_reserve_or_report_connected_without_media(allowed
         outcome = asyncio.run(meta_runtime.process_event(TENANT, event))
     finally:
         meta_voice.reset_seams()
-    expected = "calling_unproven" if allowed else "ai_paused_quota"
+    expected = "calling_unproven" if allowed else "ai_paused_usage_limit"
     assert (outcome.action, outcome.reason) == ("staff_ticket", expected)
     assert meta_runtime.calling_unproven() is True
     assert admissions == [(TENANT, "call-2", {"channel": "whatsapp", "reserve_call": False})]
@@ -352,13 +358,13 @@ def test_call_started_does_not_reserve_or_report_connected_without_media(allowed
     ("coexistence", "1234567890", "calling_requires_standard"),
     ("standard", "1234567891", "channel_changed"),
 ])
-def test_invalid_call_binding_is_denied_before_credit_check(mode, phone, reason, pipeline, monkeypatch):
+def test_invalid_call_binding_is_denied_before_usage_check(mode, phone, reason, pipeline, monkeypatch):
     from dataclasses import replace
     from src import meta_runtime
 
     monkeypatch.setenv("META_CALLING_ENABLED", "1")
-    monkeypatch.setattr(meta_runtime, "_binding", lambda _: {"phone_number_id": phone, "mode": mode})
-    monkeypatch.setattr(meta_runtime.gate, "preflight", lambda *a, **k: pytest.fail("unexpected credit admission"))
+    monkeypatch.setattr(meta_runtime, "_binding", lambda *_: {"phone_number_id": phone, "mode": mode})
+    monkeypatch.setattr(meta_runtime.gate, "preflight", lambda *a, **k: pytest.fail("unexpected usage admission"))
     event = replace(_event(kind="call_started", text=None), raw={"call_id": "call-3"})
     outcome = asyncio.run(meta_runtime.process_event(TENANT, event))
     assert (outcome.action, outcome.reason) == ("denied", reason)
@@ -391,7 +397,7 @@ def test_chat_without_current_business_consent_goes_to_staff(pipeline, monkeypat
     state, adapter = pipeline
     from src import meta_runtime
 
-    monkeypatch.setattr(meta_runtime, "_chat_access_denial", lambda tenant: "consent_unverified")
+    monkeypatch.setattr(meta_runtime, "_chat_access_denial", lambda tenant, channel="whatsapp": "consent_unverified")
     outcome = asyncio.run(meta_runtime.process_event(TENANT, _event()))
     assert (outcome.action, outcome.reason) == ("human_inbox", "consent_unverified")
     assert not state["replies"] and not state["charges"] and not adapter.sent
@@ -406,7 +412,7 @@ def test_staff_can_take_over_during_elevenlabs_chat(pipeline, monkeypatch):
         {"allowed": False, "reason": "human_mode", "window_open": True},
     ])
 
-    def observe(_tenant, _conversation, *, expected_generation):
+    def observe(_tenant, _conversation, *, expected_generation, **kwargs):
         assert expected_generation == 0  # Generation saved with the inbound message.
         return next(observations)
 

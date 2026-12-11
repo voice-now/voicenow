@@ -1,0 +1,48 @@
+# Voice Now
+
+> Self-hosted AI receptionist for WhatsApp: voice notes, chat and a shared
+> human inbox, running on your own infrastructure. Apache-2.0, no account
+> needed to run it, bring your own Meta app and your own model keys.
+
+Voice Now is a Docker Compose stack (Postgres + pgvector, GoTrue, PostgREST,
+Kong, a FastAPI API and a Next.js dashboard). One business per install is the
+default. Setup happens in the dashboard: `/setup` and `/connect` hold the Meta
+wizard, `/help` is the in-app guide, `/login` and `/signup` are the first-run
+entry points. This repository ships the app only; there is no marketing site in
+it.
+
+## Install
+
+```bash
+git clone https://github.com/voice-now/voicenow.git
+cd voicenow
+cp .env.example .env
+docker compose --profile local up -d
+```
+
+Open <http://localhost:3001>. The `local` profile adds offline AI containers,
+so the stack answers without any API key. For a leaner stack that uses your own
+provider keys, drop the profile: `docker compose up -d`.
+
+## Setup
+
+- [Meta app checklist](docs/setup/meta-app-checklist.md): the manual Meta app → WABA → webhook path, each step with what it must show, plus the error → cause → fix table. Start here when messages do not arrive.
+- [Agent-operated setup](docs/setup/agent-setup.md): the same setup as ordered Graph calls and response gates for an AI agent, with the stop conditions (never paste a token into chat, never log one, stop at login/2FA).
+- [In-app Graph verify](docs/setup/whatsapp-manual.md): press **Verify connection** on `/setup` or `/connect`; what each check proves, the report states and the error mapping.
+- [Meta MCP route](docs/setup/whatsapp-mcp.md): let your own agent configure Meta's webhook through Meta's beta WhatsApp Business Tools MCP server, with the three copy-paste prompts.
+- [Voice Now MCP server](docs/setup/agent-mcp.md): connect an agent to `/api/mcp`, bind the WABA with ids only, hand the token over through a one-time link, publish the flow.
+
+## Reference
+
+- [README](README.md): quickstart, architecture, web chat, deploy targets, first-run walkthrough.
+- [Providers](docs/providers.md): the LLM / STT / TTS / realtime contract and how to add an adapter.
+- [Plugins](docs/plugins.md): plugin manifest, HMAC-SHA256 signing, SSRF rules, a reference plugin.
+- [WhatsApp orchestrator](docs/whatsapp-orchestrator.md): the opt-in standalone reply path.
+- [Deployment](docs/deploy/README.md): Coolify, Railway and Render side by side.
+- [CHANGELOG](CHANGELOG.md): what changed, release by release.
+
+## Optional
+
+- [Security](SECURITY.md): report a vulnerability privately, never in a public issue.
+- [Contributing](CONTRIBUTING.md): branch and commit conventions, provider and plugin rules, the quality gates CI runs.
+- [Launch pack](docs/launch/README.md): demo script and release copy.

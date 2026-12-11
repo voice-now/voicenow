@@ -5,12 +5,12 @@ import type { Metadata } from 'next';
  * noindex dipasang lewat meta robots (bukan Disallow di robots.txt) supaya
  * crawler tetap boleh membaca directive-nya.
  *
- * `?plan=trial` adalah parameter pemilihan paket, bukan URL kanonik berbeda —
- * karena itu canonical menunjuk /signup. Ini juga menutup laporan GSC
- * "Duplicate without user-selected canonical" untuk /signup dan /signup?plan=trial.
+ * Query string apa pun (mis. parameter kampanye lama) bukan URL kanonik
+ * berbeda — karena itu canonical selalu menunjuk /signup. Ini juga menutup
+ * laporan GSC "Duplicate without user-selected canonical".
  */
 export const metadata: Metadata = {
-  title: 'Sign Up and Try Free for 7 Days · Voice Now',
+  title: 'Create Your Account · Voice Now',
   robots: { index: false, follow: false },
   alternates: { canonical: '/signup' },
 };

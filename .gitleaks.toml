@@ -39,6 +39,10 @@ regexes = [
   '''ScRn_ru3mI5uqyV08VUDHXBiDq_tmWbEJjXasftWclo''',
   # Demo Fernet key for META_TOKEN_ENCRYPTION_KEY (local development only).
   '''msSdxwbfTMMTenScze8bfZBAvZkUUfiRcnqBlhNEtVk=''',
-  # Opaque localStorage key (not a credential) flagged by the generic-api-key heuristic.
+  # Verified non-secrets already in history (checked by hand 2026-12-09): the fixed
+  # password of the throwaway local smoke-test user, a Graph keyword argument, and a
+  # browser localStorage key name from a file deleted from the tree. None grants access.
+  '''Smoke-passw0rd-1''',
+  '''max_bytes=64_000''',
   '''vn_outreach_visit_v1''',
 ]

@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
 import { toast } from 'sonner';
 import { Loader2, Lock, Plus, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react';
 
@@ -13,7 +12,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { fetchBlueprint, saveBlueprint } from '@/lib/elevenagents-api';
 import type { Blueprint, BlueprintResponse, GuardrailsConfig } from '@/lib/elevenagents-api';
-import { planLabel } from '@/lib/agent-features';
 import { apiErrorMessage } from '@/lib/i18n/errors';
 import { useT } from '@/lib/i18n/use-t';
 
@@ -21,9 +19,8 @@ import { useT } from '@/lib/i18n/use-t';
  * Pagar pengaman (fitur 7).
  *
  * Prinsip privasi v1.7 tampil sebagai kartu terkunci yang selalu aktif — bukan
- * switch yang bisa dimatikan. Empat pagar dasar bisa diubah; aturan tambahan
- * hanya untuk paket Bisnis dan ditampilkan terkunci (bukan disembunyikan) bagi
- * paket lain.
+ * switch yang bisa dimatikan. Empat pagar dasar dan aturan tambahan sama-sama
+ * bisa diubah oleh operator.
  */
 
 const MAX_CUSTOM = 5;
@@ -68,7 +65,7 @@ function clone<T>(value: T): T {
 
 export function GuidedGuardrailsPanel() {
   const { t } = useT();
-  const [data, setData] = useState<BlueprintResponse | null>(null);
+  const [, setData] = useState<BlueprintResponse | null>(null);
   const [original, setOriginal] = useState<GuardrailsConfig | null>(null);
   const [guards, setGuards] = useState<GuardrailsConfig | null>(null);
   const [blueprint, setBlueprint] = useState<Blueprint | null>(null);
@@ -116,8 +113,6 @@ export function GuidedGuardrailsPanel() {
     return () => window.removeEventListener('beforeunload', handler);
   }, [dirty]);
 
-  const features = data?.features;
-  const planCode = data?.plan_code ?? 'starter';
   const custom = guards?.custom ?? [];
   const tooMany = custom.length > MAX_CUSTOM;
 
@@ -257,56 +252,42 @@ export function GuidedGuardrailsPanel() {
             <span className="vn-chip">{custom.length} dari {MAX_CUSTOM}</span>
           </div>
 
-          {!features?.guardrails_custom ? (
-            <div className="flex flex-col items-start gap-2 rounded-[10px] border border-dashed border-[hsl(var(--border))] p-3">
-              <p className="inline-flex items-center gap-2 text-sm font-medium text-foreground">
-                <Lock className="size-4" aria-hidden /> Aturan tambahan tersedia di paket Bisnis
-              </p>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Paket {planLabel(planCode)} memakai pagar dasar di atas. Halaman Tagihan menjelaskan paket yang memuat aturan tambahan.
-              </p>
-              <Button variant="outline" size="sm" asChild><Link className="rounded-sm underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]" href="/billing">Lihat paket</Link></Button>
-            </div>
-          ) : (
-            <>
-              <div className="flex flex-col gap-2">
-                {custom.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">Belum ada aturan tambahan.</p>
-                ) : null}
-                {custom.map((rule, index) => (
-                  <div key={index} className="flex items-start gap-2">
-                    <Input
-                      value={rule}
-                      maxLength={MAX_CUSTOM_CHARS}
-                      aria-label={`Aturan tambahan ${index + 1}`}
-                      placeholder="Contoh: Jangan menjanjikan jadwal dokter tanpa konfirmasi staf."
-                      onChange={(event) => patch((next) => { next.custom[index] = event.target.value; })}
-                    />
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`Hapus aturan ${index + 1}`}
-                      onClick={() => patch((next) => { next.custom.splice(index, 1); })}
-                    >
-                      <Trash2 className="size-4" aria-hidden />
-                    </Button>
-                  </div>
-                ))}
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-col gap-2">
+            {custom.length === 0 ? (
+              <p className="text-xs text-muted-foreground">Belum ada aturan tambahan.</p>
+            ) : null}
+            {custom.map((rule, index) => (
+              <div key={index} className="flex items-start gap-2">
+                <Input
+                  value={rule}
+                  maxLength={MAX_CUSTOM_CHARS}
+                  aria-label={`Aturan tambahan ${index + 1}`}
+                  placeholder="Contoh: Jangan menjanjikan jadwal dokter tanpa konfirmasi staf."
+                  onChange={(event) => patch((next) => { next.custom[index] = event.target.value; })}
+                />
                 <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => patch((next) => { next.custom.push(''); })}
-                  disabled={custom.length >= MAX_CUSTOM}
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Hapus aturan ${index + 1}`}
+                  onClick={() => patch((next) => { next.custom.splice(index, 1); })}
                 >
-                  <Plus className="mr-1.5 size-4" aria-hidden /> Tambah aturan
+                  <Trash2 className="size-4" aria-hidden />
                 </Button>
-                <p className="text-[11px] text-muted-foreground">Maksimal {MAX_CUSTOM} aturan, masing-masing {MAX_CUSTOM_CHARS} karakter.</p>
               </div>
-              {tooMany ? <p className="text-[11px] text-destructive">Kurangi aturan menjadi {MAX_CUSTOM} sebelum menyimpan.</p> : null}
-            </>
-          )}
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => patch((next) => { next.custom.push(''); })}
+              disabled={custom.length >= MAX_CUSTOM}
+            >
+              <Plus className="mr-1.5 size-4" aria-hidden /> Tambah aturan
+            </Button>
+            <p className="text-[11px] text-muted-foreground">Maksimal {MAX_CUSTOM} aturan, masing-masing {MAX_CUSTOM_CHARS} karakter.</p>
+          </div>
+          {tooMany ? <p className="text-[11px] text-destructive">Kurangi aturan menjadi {MAX_CUSTOM} sebelum menyimpan.</p> : null}
         </CardContent>
       </Card>
 

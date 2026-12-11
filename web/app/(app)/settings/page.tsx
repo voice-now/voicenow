@@ -3,12 +3,12 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { TeamSettings } from '@/components/team-settings';
-import { Bell, Building2, CircleHelp, CreditCard, Globe, MessageSquareText, ShieldCheck, UserRound, Users } from 'lucide-react';
+import { Bell, Building2, CircleHelp, Globe, KeyRound, MessageSquareText, ShieldCheck, UserRound, Users } from 'lucide-react';
 import { ErrorState } from '@/components/ui/error-state';
 import { FieldError } from '@/components/ui/field-error';
 import { Switch } from '@/components/ui/switch';
 import AddressMapPreview from '@/components/address-map-preview';
-import { useBusinessSettings, useCredits, usePatchBusinessSettings, type BusinessPatch, type NotifyKind } from '@/lib/queries';
+import { useBusinessSettings, usePatchBusinessSettings, type BusinessPatch, type NotifyKind } from '@/lib/queries';
 import { useT } from '@/lib/i18n/use-t';
 import { apiErrorMessage, apiErrorDetail } from '@/lib/i18n/errors';
 import type { Locale } from '@/lib/i18n/locale-context';
@@ -19,10 +19,11 @@ import { AccountSecurity } from './account-security';
 import { DeleteRequest } from './delete-request';
 import { SettingsChannelsSection } from '@/components/settings/channels-integrations-section';
 import { SettingsHelpSection } from '@/components/settings/help-section';
+import { AgentTokensPanel } from '@/components/settings/agent-tokens-panel';
 
-type SectionKey = 'business' | 'channels' | 'team' | 'credits' | 'privacy' | 'help';
+type SectionKey = 'business' | 'channels' | 'agents' | 'team' | 'privacy' | 'help';
 
-const SECTION_ORDER: SectionKey[] = ['business', 'channels', 'team', 'credits', 'privacy', 'help'];
+const SECTION_ORDER: SectionKey[] = ['business', 'channels', 'agents', 'team', 'privacy', 'help'];
 
 
 /**
@@ -38,7 +39,6 @@ const SECTION_ORDER: SectionKey[] = ['business', 'channels', 'team', 'credits', 
 export default function SettingsPage() {
   const biz = useBusinessSettings();
   const patch = usePatchBusinessSettings();
-  const credits = useCredits();
   const { t, locale, setLocale } = useT();
   const s = t.account.settings;
   const en = locale === 'en';
@@ -129,8 +129,8 @@ export default function SettingsPage() {
   const navItems: { key: SectionKey; label: string; icon: typeof Building2 }[] = [
     { key: 'business', label: s.sections.business, icon: Building2 },
     { key: 'channels', label: s.sections.channels, icon: MessageSquareText },
+    { key: 'agents', label: en ? 'Agents & API' : 'Agen & API', icon: KeyRound },
     { key: 'team', label: s.sections.team, icon: Users },
-    { key: 'credits', label: s.sections.credits, icon: CreditCard },
     { key: 'privacy', label: s.sections.privacy, icon: ShieldCheck },
     { key: 'help', label: s.sections.help, icon: CircleHelp },
   ];
@@ -282,7 +282,20 @@ export default function SettingsPage() {
           </section>
           ) : null}
 
-          {/* 3. Tim & notifikasi */}
+          {/* 3. Agen & API (MCP) */}
+          {active === 'agents' ? (
+          <section className="settings-section" id="set-agents" role="tabpanel" aria-labelledby="tab-agents" data-section="agents">
+            <h2 className="settings-section__title">{en ? 'Agents & API' : 'Agen & API'}</h2>
+            <p className="settings-section__desc">
+              {en
+                ? 'Scoped tokens for your own AI agent. It can read the webhook settings, bind WhatsApp and publish the flow while you keep the WhatsApp access token to yourself.'
+                : 'Token berskope untuk agen AI Anda sendiri. Agen dapat membaca pengaturan webhook, menyambungkan WhatsApp, dan menerbitkan alur, sementara token akses WhatsApp tetap di tangan Anda.'}
+            </p>
+            <AgentTokensPanel />
+          </section>
+          ) : null}
+
+          {/* 4. Tim & notifikasi */}
           {active === 'team' ? (
           <section className="settings-section" id="set-team" role="tabpanel" aria-labelledby="tab-team" data-section="team">
             <h2 className="settings-section__title">{s.team.title}</h2>
@@ -337,44 +350,6 @@ export default function SettingsPage() {
                 </p>
               </div>
               <div className="field"><MessageTemplates managementOnly onUse={() => {}} /></div>
-            </div>
-          </section>
-          ) : null}
-
-          {/* 4. Kredit & paket */}
-          {active === 'credits' ? (
-          <section className="settings-section" id="set-credits" role="tabpanel" aria-labelledby="tab-credits" data-section="credits">
-            <h2 className="settings-section__title">{s.sections.creditTitle}</h2>
-            <p className="settings-section__desc">
-              {en
-                ? 'Plan, credit balance, and invoices are managed in Billing.'
-                : 'Paket, saldo kredit, dan invoice dikelola di Tagihan.'}
-            </p>
-            <div className="set-row">
-              <div>
-                <p className="set-row__label">{t.common.shell.creditRemaining}</p>
-                <p className="set-row__desc">{credits.data?.planCode ? credits.data.planCode.toUpperCase() : (en ? 'No plan yet' : 'Belum ada paket')}</p>
-              </div>
-              <div className="flex flex-wrap items-center gap-3">
-                {credits.data ? (
-                  <>
-                    <p className="vn-tnum text-xl font-semibold">
-                      {credits.data.remaining} / {credits.data.allocated}
-                    </p>
-                    <div className="h-1.5 w-full max-w-[180px] overflow-hidden rounded-full bg-secondary">
-                      <div
-                        className="h-full rounded-full bg-[hsl(var(--primary))]"
-                        style={{ width: `${Math.min(100, Math.max(0, credits.data.usedPercent))}%` }}
-                      />
-                    </div>
-                  </>
-                ) : credits.isPending ? (
-                  <span className="skeleton skeleton--text" style={{ display: 'block', width: 160 }} />
-                ) : (
-                  <p className="text-sm text-muted-foreground">{s.sections.creditUnavailable}</p>
-                )}
-                <Link href="/billing" className="btn btn--sm">{s.sections.openBilling}</Link>
-              </div>
             </div>
           </section>
           ) : null}

@@ -97,6 +97,9 @@ ROUTES: dict[tuple[str, str], Rule] = {
     ("POST", "/api/inbox/consent/revoke"): Rule("inbox.consent_revoke", "inbox"),
     # mode human → inbox.takeover, ai → inbox.resume; the conversation id is a phone number: never kept.
     ("POST", "/api/inbox/mode"): Rule("inbox.mode", "inbox", None, ("mode",)),
+    # AI-first handoff: ownership changes are audited as their own actions.
+    ("POST", "/api/inbox/state"): Rule("inbox.state", "inbox", None, ("state",)),
+    ("POST", "/api/inbox/assign"): Rule("inbox.assign", "inbox"),
     ("POST", "/api/inbox/reconcile"): Rule("inbox.reconcile", "inbox", None, ("outcome",)),
     # Account binding: the 8-digit code and its hash are never kept (no detail fields).
     # Batch 3: staff reply text and the conversation id (phone number) are never kept.
@@ -163,22 +166,27 @@ ROUTES: dict[tuple[str, str], Rule] = {
     ("DELETE", "/api/knowledge/documents/{doc_id}"): Rule("kb.delete", "knowledge", "document:{doc_id}"),
     ("POST", "/api/knowledge/documents/{doc_id}/reindex"): Rule("kb.reindex", "knowledge", "document:{doc_id}"),
     ("PATCH", "/api/settings/business"): Rule("settings.update", "settings", None, ("*",)),
+    # Agent MCP (migrations/0009): tokens are credentials, so only the label and
+    # the requested scopes are recorded. The WhatsApp access token submitted
+    # through the one-time link page is never an audit detail.
+    ("POST", "/api/settings/agent-tokens"):
+        Rule("settings.agent_token_created", "settings", None, ("name", "scopes")),
+    ("DELETE", "/api/settings/agent-tokens/{token_id}"):
+        Rule("settings.agent_token_revoked", "settings", "agent_token:{token_id}"),
+    ("POST", "/api/integrations/whatsapp-token-link/complete"):
+        Rule("settings.whatsapp_token_stored", "settings"),
     ("POST", "/api/message-templates"): Rule("template.create", "settings", "template:@id", ("name",)),
     ("PUT", "/api/message-templates/{template_id}"):
         Rule("template.update", "settings", "template:{template_id}", ("name",)),
     ("DELETE", "/api/message-templates/{template_id}"): Rule("template.delete", "settings", "template:{template_id}"),
-    # Outside the JWT middleware: the claims come from re-verifying the bearer the
-    # handler already verified (payments._caller_sub), off the request path.
-    ("POST", "/control/v1/invoices"):
-        Rule("billing.invoice_create", "billing", "invoice:@invoice_id", ("kind", "plan_code", "billing_cycle")),
-    ("POST", "/control/v1/invoices/qa/va-doku"):
-        Rule("billing.qa_checkout", "billing", "invoice:@invoice_id"),
-    ("POST", "/control/v1/invoices/{invoice_id}/checkout"): Rule("billing.checkout", "billing", "invoice:{invoice_id}"),
 }
 
 # Mutating routes deliberately not recorded, with the reason (reviewed with ROUTES).
 EXCLUDED: dict[str, str] = {
     "POST /api/meta/webhook": "signed provider event; content and credentials never enter the activity log",
+    "POST /api/mcp":
+        "tenant MCP endpoint: every tool call writes its own row in agent_token_audit, "
+        "and agent transcript arguments must never enter the activity log",
     "POST /api/elevenlabs/webhook": "signed provider post-call webhook; content and credentials never enter the activity log",
     "POST /api/demo/signed-url": "anonymous public demo signed-URL request (rate-limited, no account mutation)",
     # D-24 Adendum 7 Des 2026: transport demo Qwen (token/config/SDP/tool) tidak
@@ -198,7 +206,6 @@ EXCLUDED: dict[str, str] = {
     # ELEVENAGENTS-13: validasi alamat & perkiraan harga tidak menyimpan apa pun.
     "POST /api/agents/me/tools/webhook/validate":
         "read-only: validates the destination address, stores nothing",
-    "POST /api/agents/me/llm-usage/estimate": "read-only: rough credit estimate, stores nothing",
     "POST /api/admin/elevenlabs/templates/sync":
         "admin: provider template catalog sync, local catalog is not modified",
     "POST /api/automations/{automation_id}/dry-run": "read-only: interactive test, no send",
@@ -221,8 +228,6 @@ EXCLUDED: dict[str, str] = {
     "POST /api/marketing/conversations/{slug}/audio": "admin: marketing content",
     "POST /control/v1/admin/demo-agent": "admin tooling",
     "POST /control/v1/admin/demo-agent/toggle": "admin tooling",
-    "POST /control/v1/admin/discount-codes": "admin tooling",
-    "PATCH /control/v1/admin/discount-codes/{code}": "admin tooling",
     "PATCH /control/v1/admin/prelaunch": "admin tooling",
     "POST /control/v1/admin/tenants/{tenant_id}/ai-inbox": "admin tooling",
     "POST /control/v1/admin/tenants/{tenant_id}/booking-addon": "admin tooling",
@@ -256,7 +261,6 @@ EXCLUDED: dict[str, str] = {
     "POST /api/knowledge/test-retrieval": "read-only semantics: knowledge search",
     "POST /control/v1/invoices/quote": "read-only semantics: price quote",
     "POST /control/v1/invoices/{invoice_id}/sync": "automatic: payment status poll after checkout (web/lib/checkout.ts)",
-    "POST /api/billing/trial-invoice": "automatic: idempotent Rp0 trial record, no current web caller",
     "POST /api/audit/client-event": "records its own validated event",
     "POST /api/account/deletion-request": "records account.deletion_requested itself, synchronously",
 }

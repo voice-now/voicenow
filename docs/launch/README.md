@@ -84,8 +84,9 @@ Then check the public surface by hand:
    [release-posts.md](release-posts.md) and replace placeholders.
 3. Attach the demo video (mp4, 1080p) or link the hosted version.
 4. Tick **Set as the latest release** and pin the release.
-5. Add the release notes to the repository's `CHANGELOG` only if one exists —
-   do not create a one-off changelog for the launch.
+5. The repository now ships a `CHANGELOG.md` with the `v1.0.0` section already
+   prepared from merged work. Add the release date to that section when the tag
+   is created; do not paste the marketing copy from `release-posts.md` into it.
 
 ## 4. Demo recording checklist
 

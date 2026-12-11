@@ -4,10 +4,9 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { toast } from 'sonner';
 import { Mic } from 'lucide-react';
-import { useAgentMe, usePersonas, usePublishAgent } from '@/lib/queries';
+import { useAgentMe, usePublishAgent } from '@/lib/queries';
 import { useT } from '@/lib/i18n/use-t';
 import { useFmt } from '@/lib/i18n/use-fmt';
-import { effectivePersonaId, findPersona, personaDisplay } from '@/lib/persona-cards';
 
 /**
  * Kepala Agent Studio (OPS-24).
@@ -29,17 +28,11 @@ export function AgentStudioHeader() {
   const en = locale === 'en';
   const pathname = usePathname() || '';
   const { data: me } = useAgentMe();
-  const { data: personasResp } = usePersonas();
 
-  const draft = (me?.draft ?? {}) as Record<string, unknown>;
-  const published = (me?.published ?? {}) as Record<string, unknown>;
-  const personas = personasResp?.personas ?? [];
-  const persona = findPersona(personas, effectivePersonaId(draft, published));
-  const displayName = me?.name || persona?.name || (en ? 'Your agent' : 'Agen Anda');
+  const displayName = me?.name || (en ? 'Your agent' : 'Agen Anda');
   const voiceLabel = me?.provider_published_at
     ? (en ? 'Published to voice service' : 'Terbit di layanan suara')
     : (en ? 'Voice publication unconfirmed' : 'Publikasi suara belum terkonfirmasi');
-  const personaLabel = persona ? personaDisplay(persona).short : '';
 
   const publish = usePublishAgent();
   const showPublish = pathname !== '/agents/config' && me?.dirty === true;
@@ -50,7 +43,6 @@ export function AgentStudioHeader() {
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-lg font-semibold" style={{ textWrap: 'balance' }}>{displayName}</h2>
-            {personaLabel ? <span className="pill" data-tone="neutral">{personaLabel}</span> : null}
             {me?.status ? (
               <span className="pill" data-tone={me.status === 'active' ? 'success' : me.status === 'suspended' ? 'danger' : 'neutral'}>
                 {me.status === 'active'

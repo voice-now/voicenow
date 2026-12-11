@@ -1,227 +1,3 @@
-export type PricingTier = {
-  code: 'starter' | 'pro' | 'business' | 'enterprise';
-  tier: string;
-  badge: string;
-  price: number | null;
-  annualPrice: number | null;
-  credits: number | null;
-  minutes: number | null;
-  usage: string;
-  features: string[];
-  soon: string[];
-  note: string | null;
-  cta: string;
-  highlight: boolean;
-  trialBadge: string | null;
-  trialNote: string | null;
-  founding: { monthly: number; annual: number } | null;
-};
-
-export type PricingSection = {
-  title: string;
-  subtitle: string;
-  display: {
-    launchUpdates: string;
-    trial: string;
-    choose: string;
-    minutes: string;
-    orReplies: string;
-    first: { monthly: string; annual: string };
-    renewal: { monthly: string; annual: string };
-    periodPrice: { monthly: string; annual: string };
-    trialAtLaunch: string;
-    privacy: string;
-    highlights: Record<'starter' | 'pro' | 'business' | 'enterprise', string[]>;
-  };
-  tiers: PricingTier[];
-  soonLabel: string;
-  customPrice: string;
-  salesUrl: string;
-  topup: string;
-  topups: { code: 's' | 'm' | 'l'; price: number; credits: number; minutes: number }[];
-  perMonth: string;
-  perMonthSuffix: string;
-  cycle: {
-    label: string;
-    monthly: string;
-    annual: string;
-    annualBadge: string;
-    perYearBilled: string;
-    billedMonthly: string;
-    save: string;
-    perYearSuffix: string;
-    annualNote: string;
-  };
-  anchor: string;
-  promo: {
-    name: string;
-    title: string;
-    titleOpen: string;
-    slots: string;
-    example: string;
-    line: string;
-    cta: string;
-    note: string;
-  };
-  agreeNotePrefix: string;
-  agreeNoteTerms: string;
-  agreeNoteJoiner: string;
-  agreeNoteRefund: string;
-};
-
-/** Neutral, English-first OSS pricing copy. No currency or commercial credit references. */
-const pricing: PricingSection = {
-  title: 'Open source, self-hosted, bring your own keys',
-  subtitle:
-    'Voice Now is Apache-2.0. Run it on your own infrastructure and connect the AI, speech, and Meta services you already trust.',
-  display: {
-    launchUpdates: 'Release notes',
-    trial: 'Apache-2.0 · self-hosted · no vendor lock-in',
-    choose: 'Get started with {plan}',
-    minutes: 'Bring your own speech provider',
-    orReplies: 'or run a local model',
-    first: { monthly: 'Monthly', annual: 'Yearly' },
-    renewal: { monthly: 'Monthly renewal', annual: 'Yearly renewal' },
-    periodPrice: { monthly: 'Monthly price', annual: 'Yearly price' },
-    trialAtLaunch: 'Apache-2.0 · self-hosted · no credit card',
-    privacy: 'Privacy Policy',
-    highlights: {
-      starter: ['Self-hosted deployment', 'Bring your own LLM keys', 'WhatsApp Cloud API with your own Meta app'],
-      pro: ['Everything in Community', 'Guided Meta onboarding wizard', 'Provider status dashboard'],
-      business: ['Everything in Team', 'Multi-tenant control plane', 'Workflow and booking modules'],
-      enterprise: ['Everything in Business', 'Custom deployment support', 'Commercial support options'],
-    },
-  },
-  tiers: [
-    {
-      code: 'starter',
-      tier: 'Community',
-      badge: 'Open source',
-      price: null,
-      annualPrice: null,
-      credits: null,
-      minutes: null,
-      usage: 'Self-hosted, Apache-2.0, bring your own keys',
-      features: [
-        'AI voice receptionist and inbox',
-        'WhatsApp Cloud API with your own Meta app',
-        'Knowledge base, tickets, and staff hand-off',
-        'Community support',
-      ],
-      soon: [],
-      note: null,
-      cta: 'Get started',
-      highlight: false,
-      trialBadge: null,
-      trialNote: null,
-      founding: null,
-    },
-    {
-      code: 'pro',
-      tier: 'Team',
-      badge: 'Recommended',
-      price: null,
-      annualPrice: null,
-      credits: null,
-      minutes: null,
-      usage: 'For small teams running their own deployment',
-      features: [
-        'Everything in Community',
-        'Guided Meta Business onboarding wizard',
-        'Model and speech provider status dashboard',
-        'Booking and workflow modules',
-      ],
-      soon: [],
-      note: null,
-      cta: 'Get started',
-      highlight: true,
-      trialBadge: null,
-      trialNote: null,
-      founding: null,
-    },
-    {
-      code: 'business',
-      tier: 'Business',
-      badge: 'Multi-team',
-      price: null,
-      annualPrice: null,
-      credits: null,
-      minutes: null,
-      usage: 'Multi-tenant deployments and advanced operations',
-      features: [
-        'Everything in Team',
-        'Multi-tenant control plane',
-        'Audit log and usage exports',
-        'Custom knowledge and automation workflows',
-      ],
-      soon: [],
-      note: null,
-      cta: 'Get started',
-      highlight: false,
-      trialBadge: null,
-      trialNote: null,
-      founding: null,
-    },
-    {
-      code: 'enterprise',
-      tier: 'Enterprise',
-      badge: 'Tailored',
-      price: null,
-      annualPrice: null,
-      credits: null,
-      minutes: null,
-      usage: 'Custom deployment, support, and compliance review',
-      features: [
-        'Everything in Business',
-        'Deployment and architecture review',
-        'Priority support options',
-        'Custom service-level agreement',
-      ],
-      soon: [],
-      note: null,
-      cta: 'Contact the maintainers',
-      highlight: false,
-      trialBadge: null,
-      trialNote: null,
-      founding: null,
-    },
-  ],
-  soonLabel: 'Coming soon',
-  customPrice: 'Contact the maintainers',
-  salesUrl: 'https://github.com',
-  topup: 'There are no credit top-ups: you pay your own infrastructure and AI providers directly.',
-  topups: [],
-  perMonth: '/mo',
-  perMonthSuffix: ' per month',
-  cycle: {
-    label: 'Billing cycle',
-    monthly: 'Monthly',
-    annual: 'Yearly',
-    annualBadge: 'Self-hosted',
-    perYearBilled: 'billed {price}/year',
-    billedMonthly: 'billed monthly',
-    save: 'Save {amount} a year',
-    perYearSuffix: '/year',
-    annualNote: 'Voice Now itself has no license fee.',
-  },
-  anchor:
-    'Voice Now has no per-seat license. You own the deployment and pay only for the infrastructure and providers you choose.',
-  promo: {
-    name: 'Community',
-    title: 'Open source for everyone',
-    titleOpen: 'Open source for everyone',
-    slots: '',
-    example: '',
-    line: '',
-    cta: 'Get started',
-    note: '',
-  },
-  agreeNotePrefix: 'By deploying, you agree to the',
-  agreeNoteTerms: 'Apache-2.0 License',
-  agreeNoteJoiner: 'and the',
-  agreeNoteRefund: 'documentation',
-};
-
 export const enDict = {
   meta: { lang: 'en' },
   navbar: {
@@ -230,7 +6,6 @@ export const enDict = {
     caraKerja: 'How it works',
     industri: 'Industries',
     keamanan: 'Security',
-    harga: 'Pricing',
     faq: 'FAQ',
     login: 'Sign in',
     dashboard: 'Dashboard',
@@ -361,7 +136,6 @@ export const enDict = {
     ],
     ctaAll: 'See all business examples',
   },
-  pricing,
   faq: {
     title: 'Frequently asked questions',
     items: [
@@ -572,70 +346,6 @@ export const enDict = {
       },
     },
   },
-  pricingPage: {
-    title: 'Deployment options',
-    subtitle: 'Everything you need to run Voice Now yourself.',
-    demoLabel: 'Ask the demo agent',
-    compareTitle: 'What is included',
-    featureLabel: 'Capabilities',
-    calcTitle: 'Run the numbers for your stack',
-    calcDesc: 'Voice Now has no license fee; you pay your infrastructure and AI providers directly.',
-    calcLabel: 'Conversations per month',
-    calcUnit: 'conversations',
-    calcPlanLabel: 'Deployment',
-    calcMonthlyLabel: 'Estimated cost',
-    calcTopupLabel: 'Providers',
-    calcTopupNone: 'Bring your own',
-    faqTitle: 'Deployment questions',
-    faq: [
-      {
-        q: 'Do I need a commercial license?',
-        a: 'No. Voice Now is Apache-2.0. You can run, modify, and self-host it for your business.',
-      },
-      {
-        q: 'Which AI providers can I use?',
-        a: 'Any OpenAI-compatible LLM endpoint, local models through Ollama, Anthropic, Gemini, and local speech pipelines such as Faster-Whisper, Kokoro, or Piper.',
-      },
-      {
-        q: 'Do I need Meta Tech Provider approval?',
-        a: 'No. The self-hosted wizard uses your own Meta app, WABA, phone number, and System User token. Tech Provider approval is only required for a managed multi-tenant cloud offering.',
-      },
-      {
-        q: 'How do I get support?',
-        a: 'Open an issue in the repository or use the community channels listed in the README. Commercial support is available from the maintainers.',
-      },
-    ],
-  },
-  comparePage: {
-    eyebrow: 'Comparison',
-    title: 'When a Voice Agent Makes Sense, and When It Does Not',
-    subtitle:
-      'Four ways to handle inbound calls, compared plainly.',
-    colFeature: '',
-    colUs: 'Voice Now',
-    colManual: 'Answering it yourself',
-    colCallCenter: 'Outsourced call centre',
-    colChatbot: 'Text chatbot',
-    rows: [
-      { label: 'Answers outside working hours', us: 'Yes, at no extra cost', manual: 'Needs overtime or a night shift', callCenter: 'Yes, at night rates', chatbot: 'Yes, but not by phone' },
-      { label: 'Answers voice calls', us: 'Yes', manual: 'Yes', callCenter: 'Yes', chatbot: 'No' },
-      { label: 'Time to start replying', us: 'Within seconds', manual: 'As fast as someone picks up', callCenter: 'Queued, usually tens of seconds', chatbot: 'Instant, but in text' },
-      { label: 'Knows your business detail', us: 'From the information you enter', manual: 'Completely', callCenter: 'Needs script training', chatbot: 'From the information you enter' },
-      { label: 'Cost when calls are quiet', us: 'Unused quota', manual: 'Salary runs regardless', callCenter: 'Monthly minimum', chatbot: 'Low' },
-      { label: 'Handling a sudden spike', us: 'Several calls at once', manual: 'Queued or missed', callCenter: 'Yes, if you bought the capacity', chatbot: 'Yes' },
-      { label: 'Nuance and empathy', us: 'Limited', manual: 'Best', callCenter: 'Varies', chatbot: 'Lowest' },
-      { label: 'Setup', us: 'Authorize your business number with Meta', manual: 'Hiring and training', callCenter: 'Contract and scripting', chatbot: 'Hours to days' },
-    ],
-    honestTitle: 'When Voice Now is the wrong choice',
-    honestDesc: 'We would rather you knew this now than after you subscribed.',
-    honest: [
-      'Your calls are rare but very high value. Answer them yourself.',
-      'Conversations need empathy, such as serious complaints or delicate negotiations.',
-      'You need binding medical, legal or financial advice.',
-      'Your customers would rather type. A text chatbot fits better.',
-      'You need a contractual uptime guarantee. We do not offer an SLA yet.',
-    ],
-  },
   widget: {
     label: 'Try Live Call',
     connect: 'Connect',
@@ -659,9 +369,9 @@ export const enDict = {
     speakerYou: 'You',
     tapToTalk: 'Tap to try talking to Voice Now',
     tapToTalkAgain: 'Tap to talk again',
-    ctaTrial: 'Start 7-Day Trial',
+    ctaTrial: 'Deploy Voice Now',
     ctaCallAgain: 'Call the Demo Again',
-    ctaTrialNote: 'Free for 7 days · no credit card',
+    ctaTrialNote: 'self-hosted · Apache-2.0',
     ctaTrialHint: 'Opens signup, this call will end',
   },
   languagePage: {
@@ -689,13 +399,12 @@ export const enDict = {
       middleEast: 'Middle East',
     },
     cta: {
-      contactSales: 'Contact sales',
       tryItOut: 'Try it out',
     },
     navLabel: 'Languages',
   },
   bookingAddon: {
-    badge: 'Pro, Business, and eligible trials',
+    badge: 'Included in the self-hosted install',
     title: 'Voice Now Booking',
     subtitle: 'Live schedule, AI capacity rules, and WhatsApp reminders in one board.',
     stripBenefit: 'Live schedule and capacity',
@@ -706,17 +415,17 @@ export const enDict = {
       'WhatsApp reminders',
     ],
     ctaDetail: 'View Booking',
-    ctaAction: 'Start 7-Day Trial',
+    ctaAction: 'Deploy Voice Now',
   },
   bookingPage: {
     metaTitle: 'Voice Now Booking: Answer Calls, Fill Your Schedule',
     metaDesc: 'Booking engine add-on for Voice Now. Check capacity automatically, book from WhatsApp, and send guest reminders.',
     heroTitle: 'Incoming calls, turned into bookings.',
     heroDesc: 'AI answers questions, checks seats, and fills your schedule.',
-    ctaTrial: 'Start 7-Day Trial',
+    ctaTrial: 'Deploy Voice Now',
     ctaDemo: 'Talk to the demo',
     ctaOpenApp: 'Open Voice Now Booking',
-    addonNote: 'Free during Beta for Voice Now users.',
+    addonNote: 'Part of the self-hosted install; no add-on purchase.',
     flowTitle: 'See how AI handles every guest',
     flowSubtitle: 'Pick a scenario to view the guest message and board update.',
     steps: [
@@ -761,7 +470,7 @@ export const enDict = {
       },
     ],
     closingTitle: 'Ready to turn incoming calls into filled tables?',
-    closingDesc: 'Start your 7-day free Voice Now trial and enable the Booking Engine.',
+    closingDesc: 'Deploy Voice Now on your own infrastructure and enable the Booking Engine.',
   },
 };
 

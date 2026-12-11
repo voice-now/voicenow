@@ -9,7 +9,9 @@
 #
 # The optional offline voice services (ollama, stt, tts) live in
 # compose.local.yml and only start with `--profile local`; they are heavy
-# model images and are never pulled by the default quickstart.
+# model images and are never pulled by the default quickstart. The API provider
+# defaults below point at those in-network services, so `--profile local` needs
+# no `.env` edits: set LLM_* / STT_* / TTS_* in `.env` only to override them.
 # ---------------------------------------------------------------------------
 
 name: voicenow
@@ -166,9 +168,11 @@ services:
 
   # -------------------------------------------------------------------------
   # One-shot migration runner. Waits for GoTrue so `auth.users` (and the
-  # trigger the baseline installs on it) exists, then applies every file in
-  # migrations/ with ON_ERROR_STOP=1. Re-runs are safe: the baseline is
-  # idempotent.
+  # trigger the baseline installs on it) exists, then applies each file in
+  # migrations/ exactly once, recording it in public.schema_migrations.
+  # A second `docker compose up` is a no-op: the ledger is checked before the
+  # SQL is replayed, so a renamed view/table from a later migration can never
+  # be fed back into an earlier baseline file.
   # -------------------------------------------------------------------------
   db-init:
     image: postgres:16-alpine
@@ -180,16 +184,11 @@ services:
         condition: service_healthy
     environment:
       PGPASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      DB_NAME: ${POSTGRES_DB:-postgres}
     volumes:
       - ./migrations:/migrations:ro
-    entrypoint: ["/bin/sh", "-c"]
-    command:
-      - |
-        set -eu
-        for sql in /migrations/*.sql; do
-          echo "[db-init] applying $$sql"
-          psql -v ON_ERROR_STOP=1 -h db -U postgres -d postgres -f "$$sql"
-        done
+      - ./docker/db-init.sh:/usr/local/bin/db-init.sh:ro
+    entrypoint: ["/bin/sh", "/usr/local/bin/db-init.sh"]
 
   # -------------------------------------------------------------------------
   # API (FastAPI/uvicorn). Talks to Postgres directly and to Kong internally.
@@ -202,10 +201,30 @@ services:
     depends_on:
       db-init:
         condition: service_completed_successfully
+    volumes:
+      # Consent activation journal (outside the database, survives restarts).
+      - api-state:/app/cache
+      # Read-only view of the clone's `data/` directory. The image entrypoint
+      # seeds the writable /app/data from it, so the documented
+      # `cp data/knowledge.example.yaml data/knowledge.yaml` reaches the API
+      # without rebuilding or `docker cp`.
+      - ./data:/app/data-seed:ro
     environment:
       APP_ENV: ${APP_ENV:-development}
       AGENT_TZ: ${AGENT_TZ:-UTC}
       ALLOW_OPEN_API: ${ALLOW_OPEN_API:-0}
+      PUBLIC_SIGNUP_MODE: ${PUBLIC_SIGNUP_MODE:-owner_only}
+      ALLOW_ADDITIONAL_TENANTS: ${ALLOW_ADDITIONAL_TENANTS:-false}
+      INSTALL_BUSINESS_NAME: ${INSTALL_BUSINESS_NAME:-Voice Now}
+      INSTALL_BUSINESS_SLUG: ${INSTALL_BUSINESS_SLUG:-voice-now}
+      INSTALL_BUSINESS_VERTICAL: ${INSTALL_BUSINESS_VERTICAL:-retail}
+      INVITE_TTL_HOURS: ${INVITE_TTL_HOURS:-168}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-1}
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-postgres}
       SUPABASE_DB_HOST: db
       SUPABASE_DB_PORT: "5432"
@@ -224,26 +243,46 @@ services:
       META_BYO_ENABLED: ${META_BYO_ENABLED:-1}
       META_TOKEN_ENCRYPTION_KEY: ${META_TOKEN_ENCRYPTION_KEY:-}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
-      LLM_BASE_URL: ${LLM_BASE_URL:-}
-      LLM_API_KEY: ${LLM_API_KEY:-}
-      LLM_MODEL: ${LLM_MODEL:-}
+      # First-party web chat: public widget + dashboard console. The default
+      # single-business site uses WEB_PORT for its local origin allow-list.
+      WEB_PORT: ${WEB_PORT:-3001}
+      WEBCHAT_SITE_KEY: ${WEBCHAT_SITE_KEY:-site-local}
+      WEBCHAT_ALLOWED_ORIGINS: ${WEBCHAT_ALLOWED_ORIGINS:-}
+      WEBCHAT_TENANT_ID: ${WEBCHAT_TENANT_ID:-}
+      WEBCHAT_DISPLAY_NAME: ${WEBCHAT_DISPLAY_NAME:-}
+      WEBCHAT_GREETING: ${WEBCHAT_GREETING:-}
+      WEBCHAT_SITES: ${WEBCHAT_SITES:-}
+      WEBCHAT_MAX_MESSAGE_CHARS: ${WEBCHAT_MAX_MESSAGE_CHARS:-2000}
+      WEBCHAT_RATE_LIMIT_PER_MINUTE: ${WEBCHAT_RATE_LIMIT_PER_MINUTE:-20}
+      WEBCHAT_RATE_LIMIT_PER_IP_PER_MINUTE: ${WEBCHAT_RATE_LIMIT_PER_IP_PER_MINUTE:-60}
+      # Local providers: these defaults point at the containers published by
+      # compose.local.yml (only started with `--profile local`). With the
+      # profile on, the stack answers without any `.env` edit or API key. Set
+      # LLM_* / STT_* / TTS_* in `.env` to point at a hosted provider instead.
+      # `LLM_READ_TIMEOUT_S` is the per-chunk read budget: a CPU-only Ollama
+      # can take 25-30 s to load the model on the first turn, and the old 8 s
+      # default abandoned it as `ai_llm_failed`.
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://ollama:11434/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-ollama}
+      LLM_MODEL: ${LLM_MODEL:-llama3.2}
       LLM_MAX_TOKENS: ${LLM_MAX_TOKENS:-240}
-      LLM_READ_TIMEOUT_S: ${LLM_READ_TIMEOUT_S:-8}
-      STT_BASE_URL: ${STT_BASE_URL:-}
+      LLM_READ_TIMEOUT_S: ${LLM_READ_TIMEOUT_S:-120}
+      STT_BASE_URL: ${STT_BASE_URL:-http://stt:8080/v1}
       STT_API_KEY: ${STT_API_KEY:-}
       STT_MODEL: ${STT_MODEL:-whisper-1}
       STT_TIMEOUT_S: ${STT_TIMEOUT_S:-30}
-      TTS_BASE_URL: ${TTS_BASE_URL:-}
+      TTS_BASE_URL: ${TTS_BASE_URL:-http://tts:8880/v1}
       TTS_API_KEY: ${TTS_API_KEY:-}
       TTS_MODEL: ${TTS_MODEL:-kokoro}
       TTS_VOICE: ${TTS_VOICE:-af_heart}
+      DEMO_KNOWLEDGE_PATH: ${DEMO_KNOWLEDGE_PATH:-}
       TTS_FORMAT: ${TTS_FORMAT:-opus}
       TTS_TIMEOUT_S: ${TTS_TIMEOUT_S:-30}
       EMBED_BASE_URL: ${EMBED_BASE_URL:-}
       EMBED_API_KEY: ${EMBED_API_KEY:-}
       EMBED_MODEL: ${EMBED_MODEL:-}
-      AI_CREDIT_QUOTA: ${AI_CREDIT_QUOTA:-100000}
-      AI_QUOTA_CYCLE_DAYS: ${AI_QUOTA_CYCLE_DAYS:-30}
+      AI_USAGE_UNIT_LIMIT: ${AI_USAGE_UNIT_LIMIT:-0}
+      AI_USAGE_CYCLE_DAYS: ${AI_USAGE_CYCLE_DAYS:-30}
       AI_CONCURRENCY_CAP: ${AI_CONCURRENCY_CAP:-2}
       AI_MAX_CONCURRENT_CALLS: ${AI_MAX_CONCURRENT_CALLS:-40}
       PLUGIN_BOOKING_URL: ${PLUGIN_BOOKING_URL:-}
@@ -270,7 +309,9 @@ services:
         NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:-http://localhost:54321}
         NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}
         NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-}
+        NEXT_PUBLIC_GOOGLE_OAUTH_ENABLED: ${NEXT_PUBLIC_GOOGLE_OAUTH_ENABLED:-}
         API_INTERNAL_URL: http://api:3000
+        SUPABASE_INTERNAL_URL: http://kong:8000
     restart: unless-stopped
     depends_on:
       api:
@@ -278,8 +319,15 @@ services:
     environment:
       PORT: "3001"
       HOSTNAME: 0.0.0.0
+      # Browser-facing endpoints, read per request (no rebuild needed when a
+      # published port changes). Empty = same-origin: the Next.js server proxies
+      # /auth/v1, /rest/v1, /api and /control.
+      PUBLIC_SUPABASE_URL: ${PUBLIC_SUPABASE_URL:-}
+      PUBLIC_SUPABASE_ANON_KEY: ${PUBLIC_SUPABASE_ANON_KEY:-${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}}
+      PUBLIC_API_BASE_URL: ${PUBLIC_API_BASE_URL:-}
     ports:
       - "127.0.0.1:${WEB_PORT:-3001}:3001"
 
 volumes:
   db-data:
+  api-state:

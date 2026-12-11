@@ -8,9 +8,6 @@ import { VoiceOrb } from '@/components/marketing/voice-orb';
 import { VoiceTranscript } from '@/components/marketing/voice-transcript';
 import WizardNav from '@/components/onboarding/wizard-nav';
 import { useT } from '@/lib/i18n/use-t';
-import { usePersonas } from '@/lib/queries';
-import { personaAccent, personaDisplay } from '@/lib/persona-cards';
-import { PersonaAvatar } from '@/components/admin/PersonaAvatar';
 
 function formatElapsed(ms: number) {
   const s = Math.floor(ms / 1000);
@@ -19,13 +16,12 @@ function formatElapsed(ms: number) {
   return `${mm}:${ss}`;
 }
 
-// Langkah 4: Uji panggilan — murni panggilan, TANPA pemilih persona (dipisah ke
-// langkah 3, laporan uji user 20 Sep #2). Orb = tombol panggil, pola hero
-// (#3): idle orb besar 208px bisa diklik, in-call menyusut 112px + timer +
-// mute/akhiri. Persona terpilih di langkah 3 dibawa sebagai preview.persona_id.
+// Langkah 4: Uji panggilan. Orb = tombol panggil, pola hero (#3): idle orb besar
+// 208px bisa diklik, in-call menyusut 112px + timer + mute/akhiri. When the
+// deployment stored a persona id for the tenant it is passed as preview.persona_id.
 export default function StepTrialCall({ tenant, onNext, onBack, optionalSetup = false }: { tenant?: any; onNext?: () => void; onBack?: () => void; optionalSetup?: boolean }) {
   const { t } = useT();
-  const tt = t.onboarding.trial;
+  const tt = t.onboarding.testCall;
   const cs = useCallSession();
   // DEMO-V2: panggilan demo situs (provider root) bisa masih hidup dari pendaftaran —
   // tutup dulu supaya mikrofon tidak dipakai dua panggilan sekaligus.
@@ -38,12 +34,6 @@ export default function StepTrialCall({ tenant, onNext, onBack, optionalSetup = 
   const isTimeout = useMemo(() => cs.events.some((e: any) => e.type === 'preview_timeout'), [cs.events]);
   const transcriptMini = useMemo(() => cs.events.filter((e: any) => e.type === 'stt' || e.type === 'agent').slice(-8), [cs.events]);
 
-  const { data: personasResp } = usePersonas();
-  const personaId = String(tenant?.agent_config?.persona_id || '');
-  const persona = useMemo(
-    () => (personasResp?.personas ?? []).find((p) => p.id === personaId),
-    [personasResp, personaId],
-  );
   const tryChips = [tt.tryHours, tt.tryServices, tt.tryBooking].filter(Boolean);
 
   useEffect(() => {
@@ -62,15 +52,10 @@ export default function StepTrialCall({ tenant, onNext, onBack, optionalSetup = 
   async function handleStart() {
     setErr('');
     const preview: Record<string, string> = {};
+    // Persona identity is deployment data in the OSS core; when the tenant has
+    // one, pass it through, otherwise let the provider use its default voice.
     const personaId = String(tenant?.agent_config?.persona_id || '');
-    if (personaId) {
-      preview.persona_id = personaId;
-    } else if (persona) {
-      preview.persona_id = persona.id;
-    } else {
-      setErr(tt.noPersona);
-      return;
-    }
+    if (personaId) preview.persona_id = personaId;
     if (demoCall.state === 'connected' || demoCall.state === 'connecting') demoCall.hangup();
     await cs.startCall({ preview } as any);
   }
@@ -111,21 +96,6 @@ export default function StepTrialCall({ tenant, onNext, onBack, optionalSetup = 
     <div data-testid="wizard-step-trial-call" className="flex flex-col flex-1 min-h-0">
       <div className="flex-1 flex flex-col min-h-0 px-6 pb-4 pt-1 space-y-4 sm:px-8">
         <div className="space-y-3">
-          {persona ? (
-            <div data-testid="trial-persona" className="flex items-center gap-3 rounded-xl border bg-card p-3">
-              <PersonaAvatar avatarKey={persona.avatar_key} avatarPath={persona.avatar_path} name={personaDisplay(persona).short} size={48} allowLegacyPhoto />
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold">{personaDisplay(persona).short}</p>
-                <p className="truncate text-xs text-muted-foreground">
-                  {personaDisplay(persona).role} · {personaAccent(persona, t.onboarding.persona.accentId, t.onboarding.persona.accentEn)}
-                </p>
-              </div>
-            </div>
-          ) : (
-            <p data-testid="trial-no-persona" className="rounded-md border px-3 py-2 text-xs text-muted-foreground">
-              {tt.noPersona}
-            </p>
-          )}
           <p className="text-xs text-muted-foreground">{tt.remaining.replace('{remaining}', String(remaining))}</p>
           {tryChips.length > 0 && (
             <div className="flex flex-wrap gap-2" role="group" aria-label={tt.tryLabel}>

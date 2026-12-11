@@ -19,23 +19,15 @@ import {
   useAnalyticsSummary,
   useBusinessSettings,
   useCallsList,
-  useCredits,
   useIntegrations,
   useInboxQueue,
   useOpsState,
   usePatchBusinessSettings,
-  usePersonaIdentity,
-  usePersonas,
-  useQuota,
   useTickets,
-  type Persona,
   type Ticket,
 } from '@/lib/queries';
-import { creditsFailure } from '@/lib/credits';
-import { CreditBanner, CreditMeter, CreditSkeleton, CreditUnavailable } from '@/components/vn/credit-meter';
 import { ConsoleSkeleton, ConsoleState } from '@/components/vn/console-state';
 import { useWaStatus } from '@/lib/use-wa-status';
-import { planPhase } from '@/lib/plan-status';
 import { apiErrorMessage } from '@/lib/i18n/errors';
 import { useT } from '@/lib/i18n/use-t';
 import { useFmt } from '@/lib/i18n/use-fmt';
@@ -43,12 +35,16 @@ import { PromiseMetrics } from '@/components/operations/promise-metrics';
 import { PromiseQueue } from '@/components/operations/ticket-promise';
 import { TicketDrawer } from '@/components/board/ticket-drawer';
 import { SetupGuide } from '@/components/dashboard/setup-guide';
+import { InstallBusinessCard } from '@/components/dashboard/install-business-card';
+import { StaffDashboard } from '@/components/dashboard/staff-dashboard';
+import { useQuery } from '@tanstack/react-query';
+import { apiFetch } from '@/lib/api';
+import type { TeamRoster } from '@/lib/team';
 import { useActivation } from '@/lib/dashboard/use-activation';
 import { knowledgeChecks } from '@/lib/dashboard/activation';
 import { fetchAutomations } from '@/lib/flow/api';
 import type { Automation } from '@/lib/flow/types';
 import { cn } from '@/lib/utils';
-import { effectivePersonaId, findPersona, personaDisplay } from '@/lib/persona-cards';
 
 type Period = 'today' | '7d' | '30d';
 
@@ -125,15 +121,20 @@ export default function DashboardPage() {
   const activation = useActivation();
   const agentQ = useAgentMe();
   const callsQ = useCallsList({ limit: '4', source: 'elevenlabs' });
-  const quotaQ = useQuota();
-  const creditsQ = useCredits();
-  const credits = creditsQ.data ?? null;
   const opsQ = useOpsState();
   const settingsQ = useBusinessSettings();
   const patchSettings = usePatchBusinessSettings();
   const integrationsQ = useIntegrations();
   const inboxQueueQ = useInboxQueue();
   const { waStatus, mode: waMode } = useWaStatus();
+  // Staff share the one business but do not administer it. This tiny read also
+  // feeds the install card, so the dashboard can show the right surface.
+  const teamQ = useQuery({
+    queryKey: ['team-roster'],
+    queryFn: () => apiFetch<TeamRoster>('/api/team/members', { cache: 'no-store' }),
+    retry: false,
+    staleTime: 30_000,
+  });
 
   const [openTicket, setOpenTicket] = useState<Ticket | null>(null);
   const [pauseOpen, setPauseOpen] = useState(false);
@@ -157,34 +158,17 @@ export default function DashboardPage() {
 
   const agentMe = agentQ.data;
   const analytics = analyticsQ.data;
-  const quota = quotaQ.data;
   const settings = settingsQ.data;
 
   const draft = (agentMe?.draft ?? {}) as Record<string, unknown>;
-  const publishedCfg = (agentMe?.published ?? {}) as Record<string, unknown>;
   const published = agentMe?.provider_published_at;
   const tenantStatus = String(agentMe?.status || '');
   const suspended = tenantStatus === 'suspended';
 
-  const { data: personasResp } = usePersonas();
-  const personas = personasResp?.personas ?? [];
-  const activePersonaId = String(publishedCfg.persona_id || '');
-  const activePersona: Persona | null =
-    (activePersonaId ? personas.find((p) => p.id === activePersonaId || p.slug === activePersonaId) : undefined) ?? null;
-  const identityQuery = usePersonaIdentity(activePersonaId, Boolean(published) && !activePersona);
-  const identityPersona = identityQuery.data ?? null;
-  const resolvedPersona: Persona | null = activePersona ?? (identityPersona
-    ? ({
-        id: identityPersona.id,
-        slug: identityPersona.slug ?? '',
-        name: identityPersona.name,
-        avatar_key: identityPersona.avatar_key ?? null,
-      } as unknown as Persona)
-    : null);
-  const dispName = resolvedPersona?.name || '';
-  const dispShort = dispName ? dispName.split('—')[0]?.trim() || dispName : '';
-  const draftPersona = findPersona(personas, effectivePersonaId(draft, publishedCfg));
-  const pillName = dispShort || (draftPersona ? personaDisplay(draftPersona).short : '') || (en ? 'Agent' : 'Agen');
+  // Persona identity is deployment data in the OSS core (no catalogue table),
+  // so the status panel names the agent, not a commercial persona card.
+  const agentDisplayName = agentMe?.name || (en ? 'Agent' : 'Agen');
+  const pillName = agentDisplayName;
 
   // Antrean = open + escalated dari /api/ops/state (satu sumber untuk strip,
   // daftar keputusan, dan badge rail). Server memotong tiap daftar di 100 baris.
@@ -197,17 +181,13 @@ export default function DashboardPage() {
   const expired = tenantStatus === 'expired';
   const paused = settings?.agent_paused === true;
   const canPause = Boolean(published) && !expired && !suspended && typeof settings?.agent_paused === 'boolean';
-  const quotaKnown = quota != null;
-  const quotaDepleted = quotaKnown && ((quota as { cutoff?: boolean }).cutoff || Number(quota?.remaining ?? 0) <= 0);
-  const creditsPaused = credits?.paused === true;
-  const linkedWithCredits = Boolean(published) && !expired && !suspended && settings != null && !paused
-    && waStatus === 'logged_in' && quotaKnown && !quotaDepleted && !creditsPaused;
+  // A self-hosted install has no plan or credit balance to read: the channel is
+  // linked once the agent is published, the WhatsApp session is live and the
+  // operator has not paused the agent.
+  const linkedWithSettings = Boolean(published) && !expired && !suspended && settings != null && !paused
+    && waStatus === 'logged_in';
 
   const waNotConnected = waStatus === 'qr_pending' || waStatus === 'offline';
-  const isPendingTrial =
-    (planPhase(quota, quotaQ.dataUpdatedAt) === 'not_started' ||
-      ((tenantStatus === 'draft' || quota?.tenant_status === 'draft') && !quota?.trial_ends_at)) &&
-    (!credits || (credits.allocated <= 0 && credits.remaining <= 0 && credits.topupRemaining <= 0));
 
   const statusView = expired
     ? { tone: 'danger', label: v3.statusExpired }
@@ -217,10 +197,10 @@ export default function DashboardPage() {
         ? { tone: 'neutral', label: v3.pillDraft.replace('{name}', pillName) }
         : paused
           ? { tone: 'warning', label: v3.statusPaused }
-          : linkedWithCredits
+          : linkedWithSettings
             ? { tone: 'success', label: waMode === 'coexistence' ? v3.pillChatLinked : v3.pillLinked }
             : waStatus === 'logged_in'
-              ? { tone: 'neutral', label: quotaDepleted || creditsPaused ? v3.statusQuotaExhausted : v3.statusChecking }
+              ? { tone: 'neutral', label: v3.statusChecking }
               : waStatus === 'unknown' || waStatus === 'loading'
                 ? { tone: 'neutral', label: v3.statusChecking }
                 : { tone: 'warning', label: v3.pillWaiting.replace('{name}', pillName) };
@@ -265,7 +245,7 @@ export default function DashboardPage() {
   const pendingReview = automations.filter((a) => a.status === 'draft');
   const recentCalls = callsQ.data?.items ?? [];
 
-  const failedQueries = [analyticsQ, quotaQ, settingsQ].filter((q) => q.isError && q.data === undefined);
+  const failedQueries = [analyticsQ, settingsQ].filter((q) => q.isError && q.data === undefined);
 
   function setPaused(next: boolean) {
     setPauseError('');
@@ -283,7 +263,15 @@ export default function DashboardPage() {
   }
 
   if (activation.loading && !agentQ.isError) return <ConsoleSkeleton label={opsCopy.loadingLabel} />;
-  if (activation.setup) return <SetupGuide hasDraftAutomations={pendingReview.length > 0} />;
+  if (teamQ.data?.actor?.role === 'staff') return <StaffDashboard business={teamQ.data.business} />;
+  if (activation.setup) {
+    return (
+      <div className="min-w-0 space-y-4">
+        <InstallBusinessCard />
+        <SetupGuide hasDraftAutomations={pendingReview.length > 0} />
+      </div>
+    );
+  }
 
   // 503 / gagal total: dua panel ringkas + ilustrasi, bukan layar kosong.
   if (agentQ.isError && failedQueries.length > 0) {
@@ -376,13 +364,13 @@ export default function DashboardPage() {
               {paused ? v3.resume : v3.pause}
             </button>
           ) : null}
-          {expired ? (
-            <Link href="/billing" className="btn btn--primary">{v3.choosePlan}</Link>
-          ) : agentMe ? (
+          {agentMe ? (
             <Link href={primaryHref} className="btn btn--primary" data-testid="dash-primary">{primaryLabel}</Link>
           ) : null}
         </div>
       </div>
+
+      <InstallBusinessCard />
 
       <Dialog
         open={pauseOpen}
@@ -423,8 +411,6 @@ export default function DashboardPage() {
           </button>
         </div>
       ) : null}
-
-      {credits && !isPendingTrial ? <CreditBanner credits={credits} onTopup={() => { window.location.href = '/billing#topup-credits'; }} /> : null}
 
       {/* Strip KPI: satu panel, empat kolom berpemisah vertikal (ledger di mobile) */}
       <section className="kpi-strip" aria-label={opsCopy.contextLine} data-testid="dash-kpi">
@@ -516,7 +502,7 @@ export default function DashboardPage() {
           <div className="panel-head">
             <div className="panel-head__text">
               <h2 className="panel-title">{opsCopy.agentTitle}</h2>
-              <p className="panel-sub">{dispShort || (en ? 'No published persona yet' : 'Belum ada persona terbit')}</p>
+              <p className="panel-sub">{agentDisplayName}</p>
             </div>
             <span className="pill" data-tone={statusView.tone} role="status">{statusView.label}</span>
           </div>
@@ -732,21 +718,31 @@ export default function DashboardPage() {
         </section>
 
         <div className="space-y-4">
-          <section className="panel" data-testid="dash-usage">
+          <section className="panel" id="usage" data-testid="dash-usage">
             <div className="panel-head">
               <div className="panel-head__text">
-                <h2 className="panel-title">{t.common.shell.creditRemaining}</h2>
+                <h2 className="panel-title">{v3.usageTitle}</h2>
+                <p className="panel-sub">{v3.usageSub}</p>
               </div>
-              <Link href="/billing" className="btn btn--quiet btn--sm">{v3.seeUsage}</Link>
             </div>
-            <div className="panel-pad">
-              {credits ? (
-                <CreditMeter credits={credits} pendingTrial={isPendingTrial} compact />
-              ) : creditsQ.isPending ? (
-                <CreditSkeleton />
-              ) : (
-                <CreditUnavailable reason={creditsFailure(creditsQ.error)} onRetry={() => void creditsQ.refetch()} />
-              )}
+            <div className="panel-body">
+              <div className="list-row">
+                <span className="list-row__main"><span className="text-sm">{v3.usageCalls}</span></span>
+                <span className="list-row__aside vn-tnum text-sm">{analytics ? fmt.num(Number(totals.calls ?? 0)) : '\u2014'}</span>
+              </div>
+              <div className="list-row">
+                <span className="list-row__main"><span className="text-sm">{v3.usageAnswered}</span></span>
+                <span className="list-row__aside vn-tnum text-sm">{analytics ? fmt.num(Number(totals.answered ?? 0)) : '\u2014'}</span>
+              </div>
+              <div className="list-row">
+                <span className="list-row__main"><span className="text-sm">{v3.usageAvg}</span></span>
+                <span className="list-row__aside vn-tnum text-sm">
+                  {typeof avgValue === 'number' ? opsCopy.kpiSeconds.replace('{n}', String(Math.round(avgValue))) : '\u2014'}
+                </span>
+              </div>
+              <p className="panel-foot px-1 text-xs leading-relaxed text-muted-foreground" data-testid="dash-usage-limit">
+                {v3.usageLimitNote}
+              </p>
             </div>
           </section>
 

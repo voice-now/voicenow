@@ -3,14 +3,15 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useState } from 'react';
-import { Check, ChevronDown, LifeBuoy, Mail, MessageCircle, MessagesSquare } from 'lucide-react';
+import { BookOpen, Check, ChevronDown, LifeBuoy, MessagesSquare } from 'lucide-react';
 import { useT } from '@/lib/i18n/use-t';
 import { useFmt } from '@/lib/i18n/use-fmt';
 import { useActivation } from '@/lib/dashboard/use-activation';
 import { SUPPORT_OPEN_EVENT } from '@/lib/support/events';
+import { projectUrl } from '@/lib/project-site';
 import { CONSOLE_ILLUSTRATIONS } from '@/components/vn/console-state';
 
-const SUPPORT_WA = 'https://wa.me/6289676949700';
+const docsUrl = projectUrl('/docs');
 const HELP_ROW =
   'flex min-h-[44px] items-center gap-2 rounded-md px-2 hover:bg-[hsl(var(--secondary))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[hsl(var(--ring))]';
 const onboardingArt = CONSOLE_ILLUSTRATIONS.onboarding;
@@ -150,21 +151,16 @@ export function SetupGuide({ hasDraftAutomations = false }: { hasDraftAutomation
               <MessagesSquare size={16} aria-hidden /> {s.help.chat}
             </button>
           </li>
-          {[
-            { href: SUPPORT_WA, icon: MessageCircle, label: s.help.whatsapp },
-            { href: 'mailto:support@voicenow.id', icon: Mail, label: s.help.email },
-          ].map((item) => (
-            <li key={item.href}>
-              <a
-                href={item.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={HELP_ROW}
-              >
-                <item.icon size={16} aria-hidden /> {item.label}
-              </a>
-            </li>
-          ))}
+          <li>
+            <a
+              href={docsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={HELP_ROW}
+            >
+              <BookOpen size={16} aria-hidden /> {s.help.docs}
+            </a>
+          </li>
           <li>
             <Link href="/help" className={HELP_ROW}>
               <LifeBuoy size={16} aria-hidden /> {s.help.guide}

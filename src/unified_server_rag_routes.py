@@ -75,7 +75,7 @@ def _rag_tenant_id(request: Request) -> str:
         return tid or "00000000-0000-0000-0000-000000000000"
     # LF-012: tanpa tenant terverifikasi JANGAN jatuh ke satu tenant dummy bersama
     # (semua user tanpa tenant dulu berbagi satu bucket dokumen).
-    raise HTTPException(status_code=409, detail="tenant belum dibuat — selesaikan langkah bisnis dulu")
+    raise HTTPException(status_code=409, detail="tenant not created yet — finish the business step first")
 
 
 @router.get("/api/knowledge/documents")
@@ -167,7 +167,7 @@ async def rag_upload(
             raise HTTPException(status_code=400, detail=f"fetch url failed: {e}")
         except Exception:
             # Transport details (resolved IPs, upstream errors) stay server-side.
-            raise HTTPException(status_code=400, detail="fetch url failed: URL tidak dapat diambil")
+            raise HTTPException(status_code=400, detail="fetch url failed: the URL could not be fetched")
         if not text.strip():
             raise HTTPException(status_code=400, detail="url extract empty")
         source_type = "url"

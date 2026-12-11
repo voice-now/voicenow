@@ -1,4 +1,4 @@
-"""Kontrak data D-24: agent ElevenLabs, event kanal, dan delta kredit.
+"""Kontrak data D-24: agent ElevenLabs, event kanal, dan status usage.
 
 Kontrak ini adalah *bahasa bersama* antara tiga lapisan yang didekomposisi pada
 sprint `feat/elevenlabs-pivot`:
@@ -6,7 +6,7 @@ sprint `feat/elevenlabs-pivot`:
 * ``src/elevenlabs/`` — provisioning & webhook ElevenLabs ElevenAgents.
 * ``src/channels/`` — ingress/egress omnichannel (Meta WhatsApp aktif, kanal lain
   sebagai *seam*).
-* ``src/billing/`` + ``src/control_plane/`` — pooled credit ledger & quota.
+* ``src/control_plane/`` — usage metering and concurrency leases.
 
 Semuanya murni (tanpa I/O) kecuali dinyatakan lain, supaya mudah diuji dan tidak
 menarik dependensi jaringan ke unit test.
@@ -17,7 +17,7 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime
 from types import MappingProxyType
 from typing import Any, Final, Literal, Mapping, Sequence
 
@@ -36,20 +36,15 @@ LLM_DEEP_CANDIDATES: Final = (
     "gemini-3-pro-preview",
 )
 
-ChannelKind = Literal["whatsapp", "messenger", "instagram", "tiktok"]
-"""Kanal yang dikenal. Hanya ``whatsapp`` yang aktif pada D-24 v1."""
+ChannelKind = Literal["webchat", "whatsapp", "messenger", "instagram", "tiktok"]
+"""Kanal yang dikenal. ``webchat`` dan ``whatsapp`` aktif pada D-24 v1.
+
+``webchat`` is the first-party channel: the embeddable widget on the operator's
+own site talks to :mod:`src.unified_server_webchat_routes`, so a fresh install
+can prove the whole pipeline without a Meta account.
+"""
 
 InboundKind = Literal["message", "call_started", "call_ended", "status", "unknown"]
-
-CreditKind = Literal[
-    "plan_cycle",  # grant kredit paket per siklus 30 hari
-    "trial",  # grant trial one-time 300 kredit
-    "topup",  # grant top-up 800/3.000/6.500 kredit
-    "voice_call",  # konsumsi panggilan voice (ceil(detik/3))
-    "chat_reply",  # konsumsi 1 balasan chat AI
-    "adjustment",  # koreksi manual/admin (+/-)
-    "expiry",  # kredit hangus
-]
 
 # ---------------------------------------------------------------------------
 # Privasi v1.7 — WAJIB pada setiap agent tenant (D-24)
@@ -69,7 +64,7 @@ PRIVACY_V17: Final = MappingProxyType(
 """Setelan privasi yang wajib dikirim pada setiap create/update agent tenant.
 
 Voice Now tidak menyimpan audio atau transkrip percakapan; hanya metadata,
-metering kredit, tiket/booking, dan ``data_collection`` terstruktur.
+metering usage, tiket/booking, dan ``data_collection`` terstruktur.
 """
 
 
@@ -89,9 +84,9 @@ class AgentPrivacy:
 
     def __post_init__(self) -> None:
         if self.record_voice or not self.delete_audio or not self.delete_transcript_and_pii:
-            raise ValueError("privasi v1.7 D-24: record_voice=false & delete_*=true wajib")
+            raise ValueError("privacy v1.7 D-24: record_voice=false and delete_*=true are required")
         if self.retention_days != 0:
-            raise ValueError("privasi v1.7 D-24: retention_days wajib 0")
+            raise ValueError("privacy v1.7 D-24: retention_days must be 0")
 
     def to_payload(self) -> dict[str, Any]:
         return {
@@ -117,15 +112,15 @@ class DataCollectionField:
     values: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
-        _require_text(self.key, "Nama field data", max_len=60)
+        _require_text(self.key, "Data field name", max_len=60)
         if self.type not in ("string", "number", "boolean", "enum"):
-            raise ValueError("Jenis field data tidak dikenal")
+            raise ValueError("unknown data field kind")
         if len(self.description or "") > 200:
-            raise ValueError("Penjelasan field data maksimal 200 karakter")
+            raise ValueError("a data field description is limited to 200 characters")
         if len(self.values) > 20:
-            raise ValueError("Pilihan field data maksimal 20")
+            raise ValueError("at most 20 data field options")
         for item in self.values:
-            _require_text(item, "Pilihan field data", max_len=80)
+            _require_text(item, "Data field options", max_len=80)
 
     def to_payload(self) -> dict[str, Any]:
         """Nilai ``platform_settings.data_collection[<key>]`` (``AnalysisProperty``).
@@ -166,15 +161,14 @@ class ElevenLabsAgentConfig:
     """Kontrak 1 Tenant = 1 ElevenLabs Agent (``eleven_realtime_v1_mini``).
 
     ``privacy`` selalu :class:`AgentPrivacy` default sehingga pemanggil tidak bisa
-    membuat agent tanpa privasi v1.7. Voice cloning hanya untuk paket ``business``
-    dan harus digerbangi pemanggil lewat :meth:`voice_cloning_allowed`.
+    membuat agent tanpa privasi v1.7. Voice cloning adalah pilihan deployment dan
+    harus digerbangi pemanggil lewat :meth:`voice_cloning_allowed`.
     """
 
     tenant_id: str
     agent_name: str
     voice_id: str
-    plan_code: str = "trial"
-    language: str = "id"  # id | en | multi
+    language: str = "en"  # en | id | multi — English is the default
     first_message: str | None = None
     system_prompt: str | None = None
     kb_limit: int | None = None
@@ -190,20 +184,18 @@ class ElevenLabsAgentConfig:
 
     def __post_init__(self) -> None:
         if not self.tenant_id.strip():
-            raise ValueError("tenant_id wajib")
+            raise ValueError("tenant_id is required")
         if not self.agent_name.strip():
-            raise ValueError("agent_name wajib")
+            raise ValueError("agent_name is required")
         if not self.voice_id.strip():
-            raise ValueError("voice_id wajib")
-        if self.enable_voice_cloning and self.plan_code != "business":
-            raise ValueError("Voice Cloning hanya untuk paket business (D-24)")
-
+            raise ValueError("voice_id is required")
     # -- gerbang fitur ----------------------------------------------------
     def voice_cloning_allowed(self) -> bool:
-        return self.plan_code == "business"
+        """Voice cloning is available whenever the deployment enabled it."""
+        return self.enable_voice_cloning
 
     def kb_documents_allowed(self, current: int = 0) -> int:
-        """Sisa slot dokumen KB; ``None`` = tanpa cap (Bisnis "KB lanjutan")."""
+        """Sisa slot dokumen KB; ``None`` = tanpa cap."""
         if self.kb_limit is None:
             return 2_147_483_647
         return max(0, int(self.kb_limit) - int(current))
@@ -260,7 +252,7 @@ class ChannelInboundEvent:
     """Event masuk yang sudah dinormalisasi dari webhook provider mana pun.
 
     ``event_id`` adalah kunci idempotensi provider (mis. ``messages[].id`` WhatsApp)
-    sehingga retry webhook tidak menggandakan balasan atau kredit.
+    sehingga retry webhook tidak menggandakan balasan atau baris usage.
     """
 
     channel: ChannelKind
@@ -277,9 +269,9 @@ class ChannelInboundEvent:
 
     def __post_init__(self) -> None:
         if not self.tenant_id.strip():
-            raise ValueError("tenant_id wajib")
+            raise ValueError("tenant_id is required")
         if not self.event_id.strip():
-            raise ValueError("event_id wajib (idempotensi)")
+            raise ValueError("event_id is required (idempotency)")
 
     @property
     def is_message(self) -> bool:
@@ -291,62 +283,46 @@ class ChannelInboundEvent:
 
 
 # ---------------------------------------------------------------------------
-# Delta credit ledger
+# Status usage (dipakai pre-flight gate & UI)
 # ---------------------------------------------------------------------------
 
-@dataclass(frozen=True, slots=True)
-class CreditLedgerDelta:
-    """Satu baris ledger kredit terpadu.
+# Persisted handoff reason written when a tenant runs out of usage units. The
+# neutral name replaced ``ai_paused_quota``; rows written before migration 0004
+# still carry the old value, so :func:`normalize_handoff_reason` maps it on read.
+PAUSED_USAGE_LIMIT: Final = "ai_paused_usage_limit"
+LEGACY_PAUSED_QUOTA: Final = "ai_paused_quota"  # read-only alias, remove next release
+_HANDOFF_REASON_ALIASES: Final[Mapping[str, str]] = MappingProxyType(
+    {LEGACY_PAUSED_QUOTA: PAUSED_USAGE_LIMIT}
+)
 
-    ``credits`` positif = grant, negatif = konsumsi. ``source_ref`` adalah kunci
-    idempotensi (conversation id ElevenLabs, invoice id, atau ``cycle:<n>``) —
-    konsumsi dengan ``source_ref`` yang sama tidak boleh dicatat dua kali.
+_PAUSED_LIMIT: Final = PAUSED_USAGE_LIMIT
+
+
+def normalize_handoff_reason(value: str | None) -> str | None:
+    """Map a pre-0004 persisted ``handoff_reason`` to its neutral name.
+
+    The database migration rewrites stored rows, but a deployment that still
+    runs the previous release can write the old value after the migration has
+    been applied. Reading both spellings for one release keeps the Human Inbox
+    honest during that window; the alias can be dropped with the next release.
     """
-
-    tenant_id: str
-    credits: int
-    kind: CreditKind
-    source_ref: str
-    occurred_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
-    lot_expires_at: datetime | None = None
-    metadata: Mapping[str, Any] = field(default_factory=lambda: MappingProxyType({}))
-
-    def __post_init__(self) -> None:
-        if not self.tenant_id.strip():
-            raise ValueError("tenant_id wajib")
-        if not self.source_ref.strip():
-            raise ValueError("source_ref wajib (idempotensi)")
-        if self.credits == 0:
-            raise ValueError("credits tidak boleh 0")
-        if self.kind in ("voice_call", "chat_reply") and self.credits > 0:
-            raise ValueError("kind konsumsi harus bernilai negatif")
-        if self.kind in ("plan_cycle", "trial", "topup") and self.credits < 0:
-            raise ValueError("kind grant harus bernilai positif")
-
-    @property
-    def is_grant(self) -> bool:
-        return self.credits > 0
-
-
-# ---------------------------------------------------------------------------
-# Status kuota (dipakai Credit Gate & UI)
-# ---------------------------------------------------------------------------
-
-_QUOTA_PAUSED: Final = "ai_paused_quota"
+    if not value:
+        return value
+    return _HANDOFF_REASON_ALIASES.get(value, value)
 
 
 @dataclass(frozen=True, slots=True)
-class QuotaState:
-    """Snapshot kuota tenant untuk pre-flight gate dan meter UI.
+class UsageState:
+    """Snapshot usage tenant untuk pre-flight gate dan meter UI.
 
-    ``ai_paused`` True ketika kredit ``<= 0``: AI berhenti, pesan masuk tetap
-    disimpan ke Human Inbox (``human_inbox_fallback``).
+    ``ai_paused`` True ketika sisa pemakaian ``<= 0``: AI berhenti, pesan masuk
+    tetap disimpan ke Human Inbox (``human_inbox_fallback``).
     """
 
     tenant_id: str
     balance: int
-    plan_credits: int
-    used_credits: int
+    limit_units: int
+    used_units: int
     concurrency_active: int = 0
     concurrency_cap: int = 2
 
@@ -356,13 +332,13 @@ class QuotaState:
 
     @property
     def pause_reason(self) -> str | None:
-        return _QUOTA_PAUSED if self.ai_paused else None
+        return _PAUSED_LIMIT if self.ai_paused else None
 
     @property
     def used_percent(self) -> int:
-        if self.plan_credits <= 0:
+        if self.limit_units <= 0:
             return 100 if self.balance <= 0 else 0
-        pct = round(self.used_credits * 100 / self.plan_credits)
+        pct = round(self.used_units * 100 / self.limit_units)
         return max(0, min(100, int(pct)))
 
     def alerts_due(self, thresholds: tuple[int, ...] = (80, 100)) -> tuple[int, ...]:
@@ -378,8 +354,8 @@ class QuotaState:
         return {
             "tenant_id": self.tenant_id,
             "balance": self.balance,
-            "plan_credits": self.plan_credits,
-            "used_credits": self.used_credits,
+            "limit_units": self.limit_units,
+            "used_units": self.used_units,
             "used_percent": self.used_percent,
             "ai_paused": self.ai_paused,
             "pause_reason": self.pause_reason,
@@ -390,7 +366,7 @@ class QuotaState:
 
 
 # ---------------------------------------------------------------------------
-# Laporan pasca-panggilan (webhook ElevenLabs → ledger)
+# Laporan pasca-panggilan (webhook ElevenLabs → usage_events)
 # ---------------------------------------------------------------------------
 
 @dataclass(frozen=True, slots=True)
@@ -402,26 +378,16 @@ class PostCallReport:
     duration_seconds: int
     answered: bool = True
     channel: ChannelKind = "whatsapp"
-    call_charge: int | None = None
-    llm_charge: int | None = None
-    dev_discount: bool | None = None
     data_collection: Mapping[str, Any] = field(
         default_factory=lambda: MappingProxyType({})
     )
 
-    def credits(self) -> int:
-        """Credits to debit: ``ceil(seconds / 3)`` with a 1-credit floor."""
+    def usage_units(self) -> int:
+        """Usage units to record: ``ceil(seconds / 3)`` with a floor of one."""
         if not self.answered:
             return 0
         seconds = max(0, int(self.duration_seconds))
         return max(1, math.ceil(seconds / 3)) if seconds else 0
-
-    def charging_metadata(self) -> dict[str, Any]:
-        return {
-            "call_charge": self.call_charge,
-            "llm_charge": self.llm_charge,
-            "dev_discount": self.dev_discount,
-        }
 
 
 # ---------------------------------------------------------------------------
@@ -443,6 +409,15 @@ class ChannelCapability:
 
 CHANNEL_CAPABILITIES: Final = MappingProxyType(
     {
+        "webchat": ChannelCapability(
+            kind="webchat",
+            label="Web chat",
+            active=True,
+            voice=False,
+            messaging=True,
+            coexistence=False,
+            notes="Embeddable widget on your own site. No third-party account required.",
+        ),
         "whatsapp": ChannelCapability(
             kind="whatsapp",
             label="WhatsApp",
@@ -500,10 +475,6 @@ GUARDRAIL_CUSTOM_MAX_CHARS: Final = 200
 TOOL_WEBHOOK_TIMEOUT_S: Final = 15
 # LLM_MODEL_FAST / LLM_MODEL_DEEP_DEFAULT / LLM_DEEP_CANDIDATES didefinisikan
 # di bagian atas modul ini (kontrak netral, tanpa impor vendor).
-TESTING_QUOTA_D24: Final = MappingProxyType(
-    {"starter": 5, "pro": 25, "business": 100, "trial": 5}
-)
-TESTING_CREDIT_FEE: Final = 5
 # DEFAULT_DEMO_VOICE_ID juga didefinisikan di atas (placeholder netral).
 KB_CRAWL_MAX_PAGES: Final = 10
 
@@ -538,8 +509,8 @@ def _require_identifier(value: Any, field_name: str) -> str:
     text = str(value or "").strip()
     if not _ID_RE.match(text):
         raise ValueError(
-            f"{field_name} harus memakai huruf kecil, angka, garis bawah, atau "
-            "tanda hubung (maks 64 karakter)"
+            f"{field_name} must use lowercase letters, digits, underscores, or "
+            "hyphens (max 64 characters)"
         )
     return text
 
@@ -564,9 +535,9 @@ def _normalize_identifier(value: Any, *, fallback: str) -> str:
 def _require_text(value: Any, field_name: str, *, min_len: int = 1, max_len: int = 200) -> str:
     text = str(value or "").strip()
     if len(text) < min_len:
-        raise ValueError(f"{field_name} wajib diisi")
+        raise ValueError(f"{field_name} is required")
     if len(text) > max_len:
-        raise ValueError(f"{field_name} maksimal {max_len} karakter")
+        raise ValueError(f"{field_name} is limited to {max_len} characters")
     return text
 
 
@@ -643,7 +614,6 @@ class LLMPreset:
     model_id: str
     label_id: str
     description_id: str
-    plans: tuple[str, ...]
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -665,7 +635,6 @@ LLM_PRESETS: Final = MappingProxyType(
             description_id=(
                 "Jawaban cepat dan biaya paling ringan. Cocok untuk sebagian besar bisnis."
             ),
-            plans=("starter", "pro", "business", "trial"),
         ),
         "mendalam": LLMPreset(
             code="mendalam",
@@ -674,7 +643,6 @@ LLM_PRESETS: Final = MappingProxyType(
             description_id=(
                 "Untuk pertanyaan berlapis dan penanganan keluhan rumit. Biaya lebih tinggi."
             ),
-            plans=("pro", "business"),
         ),
     }
 )
@@ -712,20 +680,20 @@ class WorkflowNode:
     transfer_to: str | None = None
 
     def __post_init__(self) -> None:
-        _require_slug(self.node_id, "ID langkah")
+        _require_slug(self.node_id, "Step ID")
         if self.type not in WORKFLOW_NODE_TYPES:
             raise ValueError(f"Jenis langkah tidak dikenal: {self.type}")
-        _require_text(self.label, "Nama langkah", max_len=80)
+        _require_text(self.label, "Step name", max_len=80)
         if len(self.instruction or "") > 1200:
-            raise ValueError("Instruksi langkah maksimal 1200 karakter")
+            raise ValueError("step instructions are limited to 1200 characters")
         if self.type == "tool":
             kind = (self.tool_kind or "").strip()
             if not kind:
-                raise ValueError("Langkah aksi wajib memilih aksi yang dijalankan")
+                raise ValueError("an action step must select the action it runs")
             if kind not in MANAGED_TOOL_KINDS:
-                raise ValueError("Aksi langkah tidak dikenal")
+                raise ValueError("unknown step action")
         if self.type == "transfer" and self.transfer_to != "staff":
-            raise ValueError("Langkah alihkan hanya bisa ditujukan ke staf")
+            raise ValueError("a transfer step may only target staff")
 
     def to_payload(self) -> dict[str, Any]:
         row: dict[str, Any] = {
@@ -748,10 +716,10 @@ class WorkflowEdge:
     condition: str = ""
 
     def __post_init__(self) -> None:
-        _require_slug(self.source, "Langkah asal")
-        _require_slug(self.target, "Langkah tujuan")
+        _require_slug(self.source, "Source step")
+        _require_slug(self.target, "Target step")
         if len(self.condition or "") > 200:
-            raise ValueError("Syarat perpindahan maksimal 200 karakter")
+            raise ValueError("transition conditions are limited to 200 characters")
 
     def to_payload(self) -> dict[str, Any]:
         return {"source": self.source, "target": self.target, "condition": self.condition}
@@ -770,34 +738,34 @@ class AgentWorkflow:
         object.__setattr__(self, "edges", edges)
         for node in nodes:
             if not isinstance(node, WorkflowNode):
-                raise ValueError("Langkah alur tidak valid")
+                raise ValueError("invalid flow step")
         for edge in edges:
             if not isinstance(edge, WorkflowEdge):
-                raise ValueError("Perpindahan alur tidak valid")
+                raise ValueError("invalid flow transition")
         if not 2 <= len(nodes) <= WORKFLOW_MAX_NODES:
             raise ValueError(f"Alur butuh 2–{WORKFLOW_MAX_NODES} langkah")
         if len(edges) > WORKFLOW_MAX_EDGES:
             raise ValueError(f"Alur maksimal {WORKFLOW_MAX_EDGES} perpindahan")
         if self.prevent_subagent_loops is not True:
-            raise ValueError("Perlindungan alur berulang wajib aktif")
+            raise ValueError("loop protection must be enabled")
         ids = [node.node_id for node in nodes]
         if len(set(ids)) != len(ids):
-            raise ValueError("ID langkah alur harus unik")
+            raise ValueError("flow step ids must be unique")
         if nodes[0].type != "converse":
-            raise ValueError("Langkah pertama alur harus berupa percakapan")
+            raise ValueError("the first flow step must be a conversation")
         if not any(node.type == "end" for node in nodes):
-            raise ValueError("Alur wajib punya langkah penutup")
+            raise ValueError("the flow must have a closing step")
         known = set(ids)
         outgoing: dict[str, int] = {node_id: 0 for node_id in ids}
         for edge in edges:
             if edge.source not in known or edge.target not in known:
-                raise ValueError("Perpindahan alur menunjuk langkah yang tidak ada")
+                raise ValueError("a flow transition points to a step that does not exist")
             if edge.source == edge.target:
-                raise ValueError("Perpindahan alur tidak boleh menunjuk dirinya sendiri")
+                raise ValueError("a flow transition may not point to itself")
             outgoing[edge.source] += 1
         for node in nodes:
             if node.type == "end" and outgoing[node.node_id]:
-                raise ValueError("Langkah penutup tidak boleh punya perpindahan keluar")
+                raise ValueError("a closing step may not have an outgoing transition")
             if node.type in ("converse", "tool") and outgoing[node.node_id] == 0:
                 raise ValueError(f"Langkah '{node.label}' belum punya tujuan berikutnya")
 
@@ -825,14 +793,14 @@ class AgentProcedure:
     enabled: bool = True
 
     def __post_init__(self) -> None:
-        _require_identifier(self.procedure_id, "ID SOP")
-        _require_text(self.name, "Nama SOP", max_len=80)
+        _require_identifier(self.procedure_id, "SOP ID")
+        _require_text(self.name, "SOP name", max_len=80)
         if len(self.trigger or "") > 200:
-            raise ValueError("Kapan SOP dipakai maksimal 200 karakter")
+            raise ValueError("SOP usage notes are limited to 200 characters")
         if not 1 <= len(self.steps) <= PROCEDURE_MAX_STEPS:
             raise ValueError(f"SOP butuh 1–{PROCEDURE_MAX_STEPS} langkah")
         for step in self.steps:
-            _require_text(step, "Langkah SOP", max_len=400)
+            _require_text(step, "SOP step", max_len=400)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -868,7 +836,7 @@ class AgentProcedure:
             procedure_id=_normalize_identifier(procedure_id, fallback="sop"),
             name=str(row.get("name") or ""),
             trigger=str(row.get("trigger") or ""),
-            steps=tuple(str(step) for step in _rows(row.get("steps"), "Langkah SOP")),
+            steps=tuple(str(step) for step in _rows(row.get("steps"), "SOP step")),
             enabled=bool(row.get("enabled", True)),
         )
 
@@ -941,9 +909,9 @@ class AudioConfig:
     stability: float | None = None
 
     def __post_init__(self) -> None:
-        _require_text(self.voice_id, "Suara agen", max_len=120)
+        _require_text(self.voice_id, "Agent voice", max_len=120)
         if self.style not in TTS_STYLE_PRESETS:
-            raise ValueError("Gaya bicara tidak dikenal")
+            raise ValueError("unknown speaking style")
         if self.speed is not None:
             object.__setattr__(
                 self,
@@ -996,7 +964,7 @@ class TurnConfig:
 
     def __post_init__(self) -> None:
         if self.style not in _TURN_EAGERNESS:
-            raise ValueError("Gaya jeda bicara tidak dikenal")
+            raise ValueError("unknown speech pause style")
         object.__setattr__(
             self,
             "turn_timeout_s",
@@ -1035,7 +1003,7 @@ class QueueConfig:
 
     def __post_init__(self) -> None:
         if self.hold_audio not in ("none", "default", "custom"):
-            raise ValueError("Jenis audio tunggu tidak dikenal")
+            raise ValueError("unknown hold audio kind")
         seconds = _number(
             self.wait_timeout_seconds,
             "Batas waktu tunggu",
@@ -1044,14 +1012,14 @@ class QueueConfig:
             unit=" detik",
         )
         if int(seconds) != seconds:
-            raise ValueError("Batas waktu tunggu harus bilangan bulat detik")
+            raise ValueError("the wait timeout must be a whole number of seconds")
         object.__setattr__(self, "wait_timeout_seconds", int(seconds))
         if self.hold_audio == "custom":
             url = (self.hold_audio_url or "").strip()
             if not url.startswith("https://"):
-                raise ValueError("Audio tunggu kustom harus memakai alamat HTTPS")
+                raise ValueError("custom hold audio must use an HTTPS address")
             if len(url) > 2048:
-                raise ValueError("Alamat audio tunggu terlalu panjang")
+                raise ValueError("the hold audio address is too long")
             object.__setattr__(self, "hold_audio_url", url)
 
     def to_payload(self) -> dict[str, Any]:
@@ -1086,12 +1054,12 @@ class EvaluationCriterion:
     pass_condition: str = ""
 
     def __post_init__(self) -> None:
-        _require_identifier(self.criterion_id, "ID kriteria")
-        _require_text(self.name, "Pertanyaan kualitas", max_len=80)
+        _require_identifier(self.criterion_id, "Criterion ID")
+        _require_text(self.name, "Quality question", max_len=80)
         if len(self.description or "") > 200:
-            raise ValueError("Penjelasan kriteria maksimal 200 karakter")
+            raise ValueError("criterion descriptions are limited to 200 characters")
         if len(self.pass_condition or "") > 200:
-            raise ValueError("Syarat lulus maksimal 200 karakter")
+            raise ValueError("pass conditions are limited to 200 characters")
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -1120,9 +1088,9 @@ class EvaluationCriterion:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "EvaluationCriterion":
-        row = _mapping_row(data, "Kriteria")
+        row = _mapping_row(data, "Criteria")
         allowed = {"criterion_id", "id", "name", "description", "pass_condition"}
-        _reject_unknown(row, allowed, prefix="Kriteria")
+        _reject_unknown(row, allowed, prefix="Criteria")
         criterion_id = row.get("criterion_id") or row.get("id") or row.get("name")
         return cls(
             criterion_id=_normalize_identifier(criterion_id, fallback="kriteria"),
@@ -1141,7 +1109,7 @@ class EvaluationConfig:
             raise ValueError(f"Checklist kualitas maksimal {EVALUATION_MAX_CRITERIA} butir")
         ids = [item.criterion_id for item in self.criteria]
         if len(set(ids)) != len(ids):
-            raise ValueError("ID kriteria kualitas harus unik")
+            raise ValueError("quality criterion ids must be unique")
 
     def to_payload(self) -> dict[str, Any]:
         """Bentuk blueprint UI/JSON (dipakai ``AgentBlueprint.to_dict``)."""
@@ -1199,7 +1167,7 @@ class GuardrailsConfig:
         if len(self.custom) > GUARDRAIL_CUSTOM_MAX:
             raise ValueError(f"Aturan larangan khusus maksimal {GUARDRAIL_CUSTOM_MAX}")
         for rule in self.custom:
-            _require_text(rule, "Aturan larangan", max_len=GUARDRAIL_CUSTOM_MAX_CHARS)
+            _require_text(rule, "Prohibition rules", max_len=GUARDRAIL_CUSTOM_MAX_CHARS)
 
     def to_payload(self) -> dict[str, Any]:
         """Bentuk ``platform_settings.guardrails`` (``GuardrailsV1``, ``version: "1"``).
@@ -1264,15 +1232,15 @@ class ManagedToolConfig:
 
     def __post_init__(self) -> None:
         if self.kind not in MANAGED_TOOL_KINDS:
-            raise ValueError("Jenis aksi tidak dikenal")
+            raise ValueError("unknown action kind")
         if len(self.label or "") > 80:
-            raise ValueError("Nama aksi maksimal 80 karakter")
+            raise ValueError("action names are limited to 80 characters")
         if self.notify_channel not in ("whatsapp", "email"):
-            raise ValueError("Saluran notifikasi tidak dikenal")
+            raise ValueError("unknown notification channel")
         if len(self.webhook_url or "") > 2048:
-            raise ValueError("Alamat tujuan terlalu panjang")
+            raise ValueError("the destination address is too long")
         if self.webhook_url and not self.webhook_url.strip().startswith("https://"):
-            raise ValueError("Alamat tujuan wajib memakai HTTPS")
+            raise ValueError("the destination address must use HTTPS")
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -1293,7 +1261,7 @@ class ManagedToolConfig:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "ManagedToolConfig":
-        row = _mapping_row(data, "Aksi")
+        row = _mapping_row(data, "Action")
         allowed = {
             "kind",
             "enabled",
@@ -1303,7 +1271,7 @@ class ManagedToolConfig:
             "notify_channel",
             "notify_target",
         }
-        _reject_unknown(row, allowed, prefix="Aksi")
+        _reject_unknown(row, allowed, prefix="Action")
         return cls(
             kind=str(row.get("kind") or ""),
             enabled=bool(row.get("enabled", True)),
@@ -1330,15 +1298,15 @@ class TemplateStep:
     def __post_init__(self) -> None:
         if self.kind not in WORKFLOW_NODE_TYPES:
             raise ValueError(f"Jenis langkah template tidak dikenal: {self.kind}")
-        _require_text(self.label, "Nama langkah template", max_len=80)
+        _require_text(self.label, "Template step name", max_len=80)
         if len(self.instruction or "") > 1200:
-            raise ValueError("Instruksi langkah template maksimal 1200 karakter")
+            raise ValueError("template step instructions are limited to 1200 characters")
         if self.kind == "tool":
             kind = (self.tool_kind or "").strip()
             if not kind:
-                raise ValueError("Langkah aksi template wajib memilih aksi")
+                raise ValueError("a template action step must select an action")
             if kind not in MANAGED_TOOL_KINDS:
-                raise ValueError("Aksi langkah template tidak dikenal")
+                raise ValueError("unknown template step action")
 
 
 @dataclass(frozen=True, slots=True)
@@ -1347,8 +1315,8 @@ class TemplatePreviewTurn:
     agent: str
 
     def __post_init__(self) -> None:
-        _require_text(self.customer, "Pertanyaan contoh", max_len=300)
-        _require_text(self.agent, "Jawaban contoh", max_len=500)
+        _require_text(self.customer, "Example question", max_len=300)
+        _require_text(self.agent, "Example answer", max_len=500)
 
     def to_dict(self) -> dict[str, str]:
         return {"customer": self.customer, "agent": self.agent}
@@ -1364,16 +1332,16 @@ class AgentTestScenario:
     template_id: str | None = None
 
     def __post_init__(self) -> None:
-        _require_identifier(self.test_id, "ID skenario uji")
-        _require_text(self.name, "Nama skenario uji", max_len=80)
+        _require_identifier(self.test_id, "Test scenario ID")
+        _require_text(self.name, "Test scenario name", max_len=80)
         if len(self.description or "") > 300:
-            raise ValueError("Penjelasan skenario maksimal 300 karakter")
+            raise ValueError("scenario descriptions are limited to 300 characters")
         if len(self.utterances) > 5:
-            raise ValueError("Skenario uji maksimal 5 kalimat pelanggan")
+            raise ValueError("a test scenario has at most 5 customer turns")
         for line in self.utterances:
-            _require_text(line, "Kalimat pelanggan", max_len=500)
+            _require_text(line, "Customer turn", max_len=500)
         if len(self.expected_behavior or "") > 500:
-            raise ValueError("Perilaku yang diharapkan maksimal 500 karakter")
+            raise ValueError("expected behaviour is limited to 500 characters")
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -1387,7 +1355,7 @@ class AgentTestScenario:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "AgentTestScenario":
-        row = _mapping_row(data, "Skenario uji")
+        row = _mapping_row(data, "Test scenario")
         allowed = {
             "test_id",
             "id",
@@ -1397,14 +1365,14 @@ class AgentTestScenario:
             "expected_behavior",
             "template_id",
         }
-        _reject_unknown(row, allowed, prefix="Skenario uji")
+        _reject_unknown(row, allowed, prefix="Test scenario")
         raw_id = row.get("test_id") or row.get("id") or row.get("name")
         return cls(
             test_id=_normalize_identifier(raw_id, fallback="uji"),
             name=str(row.get("name") or ""),
             description=str(row.get("description") or ""),
             utterances=tuple(
-                str(item) for item in _rows(row.get("utterances"), "Kalimat pelanggan")
+                str(item) for item in _rows(row.get("utterances"), "Customer turn")
             ),
             expected_behavior=str(row.get("expected_behavior") or ""),
             template_id=(str(row["template_id"]) if row.get("template_id") else None),
@@ -1428,27 +1396,28 @@ class AgentTemplate:
     knowledge_suggestions: tuple[str, ...] = ()
     test_scenarios: tuple[AgentTestScenario, ...] = ()
     preview_turns: tuple[TemplatePreviewTurn, ...] = ()
-    recommended_plan: str = "starter"
+    # Once carried a plan tier; the self-hosted core recommends no tier.
+    recommended_plan: str = ""
 
     def __post_init__(self) -> None:
-        _require_identifier(self.template_id, "ID template")
-        _require_text(self.vertical, "Industri template", max_len=80)
-        _require_text(self.name, "Nama template", max_len=80)
-        _require_text(self.tagline, "Ringkasan template", max_len=200)
-        _require_text(self.greeting, "Sapaan template", max_len=1000)
-        _require_text(self.business_focus, "Fokus bisnis template", max_len=2000)
+        _require_identifier(self.template_id, "Template ID")
+        _require_text(self.vertical, "Template industry", max_len=80)
+        _require_text(self.name, "Template name", max_len=80)
+        _require_text(self.tagline, "Template summary", max_len=200)
+        _require_text(self.greeting, "Template greeting", max_len=1000)
+        _require_text(self.business_focus, "Template business focus", max_len=2000)
         if not 3 <= len(self.steps) <= 8:
             raise ValueError("Template butuh 3–8 langkah")
         if not any(step.kind in ("end", "transfer") for step in self.steps):
-            raise ValueError("Template wajib punya langkah penutup atau alihkan")
+            raise ValueError("the template must end with a closing or transfer step")
         if len(self.knowledge_suggestions) < 3:
-            raise ValueError("Template butuh minimal 3 saran pengetahuan")
+            raise ValueError("the template needs at least 3 knowledge suggestions")
         if not 1 <= len(self.test_scenarios) <= 5:
             raise ValueError("Template butuh 1–5 skenario uji")
         if not 2 <= len(self.preview_turns) <= 4:
             raise ValueError("Template butuh 2–4 contoh percakapan")
         if len(self.data_fields) > 20:
-            raise ValueError("Field data pelanggan template maksimal 20")
+            raise ValueError("at most 20 customer data fields per template")
 
     # -- representasi -----------------------------------------------------
     def to_summary(self) -> dict[str, Any]:
@@ -1602,8 +1571,8 @@ class AgentTemplate:
         _reject_unknown(row, allowed, prefix="Template")
 
         procedures: list[AgentProcedure] = []
-        for index, raw in enumerate(_rows(row.get("procedures"), "SOP template")):
-            procedure_row: Mapping[str, Any] = _mapping_row(raw, "SOP template")
+        for index, raw in enumerate(_rows(row.get("procedures"), "Template SOP")):
+            procedure_row: Mapping[str, Any] = _mapping_row(raw, "Template SOP")
             if "procedure_id" not in procedure_row:
                 procedure_row = {
                     **procedure_row,
@@ -1614,8 +1583,8 @@ class AgentTemplate:
             procedures.append(AgentProcedure.from_dict(procedure_row))
 
         steps: list[TemplateStep] = []
-        for raw in _rows(row.get("steps"), "Langkah template"):
-            step_row = _mapping_row(raw, "Langkah template")
+        for raw in _rows(row.get("steps"), "Template steps"):
+            step_row = _mapping_row(raw, "Template steps")
             steps.append(
                 TemplateStep(
                     kind=str(step_row.get("kind") or ""),
@@ -1631,8 +1600,8 @@ class AgentTemplate:
             )
 
         data_fields: list[DataCollectionField] = []
-        for raw in _rows(row.get("data_fields"), "Field data template"):
-            field_row = _mapping_row(raw, "Field data template")
+        for raw in _rows(row.get("data_fields"), "Template data fields"):
+            field_row = _mapping_row(raw, "Template data fields")
             data_fields.append(
                 DataCollectionField(
                     key=str(field_row.get("key") or ""),
@@ -1640,14 +1609,14 @@ class AgentTemplate:
                     description=str(field_row.get("description") or ""),
                     required=bool(field_row.get("required", False)),
                     values=tuple(
-                        str(item) for item in _rows(field_row.get("values"), "Pilihan field data")
+                        str(item) for item in _rows(field_row.get("values"), "Data field options")
                     ),
                 )
             )
 
         preview_turns: list[TemplatePreviewTurn] = []
-        for raw in _rows(row.get("preview_turns"), "Contoh percakapan"):
-            turn_row = _mapping_row(raw, "Contoh percakapan")
+        for raw in _rows(row.get("preview_turns"), "Conversation examples"):
+            turn_row = _mapping_row(raw, "Conversation examples")
             preview_turns.append(
                 TemplatePreviewTurn(
                     customer=str(turn_row.get("customer") or ""),
@@ -1661,7 +1630,7 @@ class AgentTemplate:
             name=str(row.get("name") or ""),
             tagline=str(row.get("tagline") or ""),
             industries=tuple(
-                str(item) for item in _rows(row.get("industries"), "Industri template")
+                str(item) for item in _rows(row.get("industries"), "Template industry")
             ),
             greeting=str(row.get("greeting") or ""),
             business_focus=str(row.get("business_focus") or ""),
@@ -1685,7 +1654,7 @@ class AgentTemplate:
                 for item in _rows(row.get("test_scenarios"), "Skenario uji template")
             ),
             preview_turns=tuple(preview_turns),
-            recommended_plan=str(row.get("recommended_plan") or "starter"),
+            recommended_plan=str(row.get("recommended_plan") or ""),
         )
 
 
@@ -1732,40 +1701,40 @@ class AgentBlueprint:
 
     def __post_init__(self) -> None:
         if not isinstance(self.workflow, AgentWorkflow):
-            raise ValueError("Alur agen tidak valid")
+            raise ValueError("invalid agent flow")
         if not isinstance(self.audio, AudioConfig):
-            raise ValueError("Suara agen wajib dipilih")
+            raise ValueError("an agent voice must be selected")
         if not isinstance(self.turn, TurnConfig):
-            raise ValueError("Pengaturan jeda bicara tidak valid")
+            raise ValueError("invalid speech pause settings")
         if not isinstance(self.queue, QueueConfig):
-            raise ValueError("Pengaturan antrean tidak valid")
+            raise ValueError("invalid queue settings")
         if not isinstance(self.evaluation, EvaluationConfig):
-            raise ValueError("Pengaturan evaluasi tidak valid")
+            raise ValueError("invalid evaluation settings")
         if not isinstance(self.guardrails, GuardrailsConfig):
-            raise ValueError("Pengaturan pagar pengaman tidak valid")
+            raise ValueError("invalid guardrail settings")
         object.__setattr__(self, "procedures", tuple(self.procedures))
         object.__setattr__(self, "data_collection", tuple(self.data_collection))
         object.__setattr__(self, "tools", tuple(self.tools))
-        _require_text(self.agent_name, "Nama agen", max_len=120)
-        _require_text(self.greeting, "Sapaan agen", max_len=1000)
-        _require_text(self.business_focus, "Fokus bisnis", max_len=2000)
+        _require_text(self.agent_name, "Agent name", max_len=120)
+        _require_text(self.greeting, "Agent greeting", max_len=1000)
+        _require_text(self.business_focus, "Business focus", max_len=2000)
         if self.language not in ("id", "en", "multi"):
-            raise ValueError("Bahasa agen tidak dikenal")
+            raise ValueError("unknown agent language")
         if self.llm_preset not in LLM_PRESETS:
-            raise ValueError("Profil kecerdasan tidak dikenal")
+            raise ValueError("unknown intelligence preset")
         if len(self.data_collection) > 20:
-            raise ValueError("Field data pelanggan maksimal 20")
+            raise ValueError("at most 20 customer data fields")
         if len(self.procedures) > 20:
-            raise ValueError("SOP maksimal 20")
+            raise ValueError("at most 20 SOPs")
         for item in self.procedures:
             if not isinstance(item, AgentProcedure):
-                raise ValueError("SOP tidak valid")
+                raise ValueError("invalid SOP")
         for item in self.data_collection:
             if not isinstance(item, DataCollectionField):
-                raise ValueError("Field data pelanggan tidak valid")
+                raise ValueError("invalid customer data fields")
         kinds = [tool.kind for tool in self.tools]
         if len(set(kinds)) != len(kinds):
-            raise ValueError("Setiap jenis aksi hanya boleh dipilih sekali")
+            raise ValueError("each action kind may only be selected once")
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -1795,17 +1764,17 @@ class AgentBlueprint:
         ``ValueError`` bahasa Indonesia — bukan ``AttributeError``.
         """
         if not isinstance(data, Mapping):
-            raise ValueError("Pengaturan agen harus berupa objek")
+            raise ValueError("agent settings must be an object")
         unknown = sorted(set(data) - _BLUEPRINT_KEYS)
         if unknown:
             raise ValueError(f"Pengaturan tidak dikenal: {', '.join(unknown)}")
 
         workflow_raw = data.get("workflow")
         if not isinstance(workflow_raw, Mapping):
-            raise ValueError("Alur agen wajib diisi")
+            raise ValueError("the agent flow is required")
         nodes: list[WorkflowNode] = []
-        for raw in _rows(workflow_raw.get("nodes"), "Langkah alur"):
-            node_row = _mapping_row(raw, "Langkah alur")
+        for raw in _rows(workflow_raw.get("nodes"), "Flow steps"):
+            node_row = _mapping_row(raw, "Flow steps")
             node_id = node_row.get("node_id") or node_row.get("id")
             nodes.append(
                 WorkflowNode(
@@ -1822,10 +1791,10 @@ class AgentBlueprint:
                 )
             )
         if not nodes:
-            raise ValueError("Alur agen wajib punya langkah")
+            raise ValueError("the agent flow must have at least one step")
         edges: list[WorkflowEdge] = []
-        for raw in _rows(workflow_raw.get("edges"), "Perpindahan alur"):
-            edge_row = _mapping_row(raw, "Perpindahan alur")
+        for raw in _rows(workflow_raw.get("edges"), "Flow transitions"):
+            edge_row = _mapping_row(raw, "Flow transitions")
             edges.append(
                 WorkflowEdge(
                     source=_slugify(edge_row.get("source"), fallback="langkah"),
@@ -1836,7 +1805,7 @@ class AgentBlueprint:
 
         audio_raw = data.get("audio")
         if not isinstance(audio_raw, Mapping):
-            raise ValueError("Suara agen wajib dipilih")
+            raise ValueError("an agent voice must be selected")
         audio = AudioConfig(
             voice_id=str(audio_raw.get("voice_id") or ""),
             voice_name=str(audio_raw.get("voice_name") or ""),
@@ -1877,9 +1846,9 @@ class AgentBlueprint:
 
         evaluation_raw = data.get("evaluation")
         if isinstance(evaluation_raw, Mapping):
-            criteria_rows = _rows(evaluation_raw.get("criteria"), "Kriteria kualitas")
+            criteria_rows = _rows(evaluation_raw.get("criteria"), "Quality criteria")
         else:
-            criteria_rows = _rows(evaluation_raw, "Kriteria kualitas")
+            criteria_rows = _rows(evaluation_raw, "Quality criteria")
         criteria = tuple(EvaluationCriterion.from_dict(item) for item in criteria_rows)
 
         guardrails_raw = _optional_mapping(data.get("guardrails"), "Pagar pengaman")
@@ -1890,7 +1859,7 @@ class AgentBlueprint:
             moderation=bool(guardrails_raw.get("moderation", True)),
             custom=tuple(
                 str(item)
-                for item in _rows(guardrails_raw.get("custom"), "Aturan larangan")
+                for item in _rows(guardrails_raw.get("custom"), "Prohibition rules")
             ),
         )
 
@@ -1900,8 +1869,8 @@ class AgentBlueprint:
         )
 
         data_collection: list[DataCollectionField] = []
-        for raw in _rows(data.get("data_collection"), "Field data pelanggan"):
-            field_row = _mapping_row(raw, "Field data pelanggan")
+        for raw in _rows(data.get("data_collection"), "Customer data fields"):
+            field_row = _mapping_row(raw, "Customer data fields")
             raw_values = field_row.get("values")
             if not raw_values:
                 raw_values = field_row.get("enum_values")
@@ -1912,14 +1881,14 @@ class AgentBlueprint:
                     description=str(field_row.get("description") or ""),
                     required=bool(field_row.get("required", False)),
                     values=tuple(
-                        str(item) for item in _rows(raw_values, "Pilihan field data")
+                        str(item) for item in _rows(raw_values, "Data field options")
                     ),
                 )
             )
 
         tools = tuple(
             ManagedToolConfig.from_dict(item)
-            for item in _rows(data.get("tools"), "Aksi")
+            for item in _rows(data.get("tools"), "Action")
         )
 
         return cls(
@@ -1993,8 +1962,6 @@ __all__ = [
     "MANAGED_TOOL_KINDS",
     "PRIVACY_V17",
     "PROCEDURE_MAX_STEPS",
-    "TESTING_CREDIT_FEE",
-    "TESTING_QUOTA_D24",
     "TOOL_WEBHOOK_TIMEOUT_S",
     "TTS_STYLE_PRESETS",
     "WORKFLOW_MAX_EDGES",
@@ -2011,8 +1978,6 @@ __all__ = [
     "ChannelInboundEvent",
     "ChannelKind",
     "CompiledAgent",
-    "CreditKind",
-    "CreditLedgerDelta",
     "DEFAULT_REALTIME_MODEL",
     "DEFAULT_TTS_MODEL",
     "DataCollectionField",
@@ -2028,7 +1993,7 @@ __all__ = [
     "MediaRef",
     "PostCallReport",
     "QueueConfig",
-    "QuotaState",
+    "UsageState",
     "TemplatePreviewTurn",
     "TemplateStep",
     "TurnConfig",

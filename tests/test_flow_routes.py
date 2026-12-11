@@ -137,9 +137,28 @@ def test_preview_returns_backend_rendered_instructions(client, routes):
     assert r.status_code == 200, r.text
     text = r.json()["instructions"]
     assert "Lima tahap" not in text  # bukan salinan UI
-    assert "Menyapa" in text and "Reservasi meja" in text
+    # A tenant with no language configured gets the English renderer; the need
+    # name and the owner-authored question are data and stay as stored.
+    assert "Greet:" in text and "Reservasi meja" in text
     assert "Untuk berapa orang?" in text
+    assert "Service hours: 10:00 to 22:00." in text
+
+
+def test_preview_follows_the_tenant_language(client, routes, monkeypatch):
+    import src.flow.schema as schema
+    import src.unified_server_flow_routes as fr
+
+    monkeypatch.setattr(
+        fr, "_tenant_row",
+        lambda tid: {**ROW, "agent_config": {**ROW["agent_config"], "language": "id"}},
+    )
+    flow = schema.build_flow("receptionist", "restaurant")
+    r = client.post("/api/agents/me/flow/preview", headers=_auth(), json={"flow": flow})
+    assert r.status_code == 200, r.text
+    text = r.json()["instructions"]
+    assert "Menyapa" in text
     assert "Jam layanan: 10:00 sampai 22:00." in text
+    assert "Service hours:" not in text
 
 
 def test_catalog_endpoint_exposes_the_shared_catalog(client):
@@ -425,12 +444,14 @@ def test_onboarding_template_rejects_missing_or_malformed_phone_before_install(c
     assert installer == {}
 
 
-def test_onboarding_template_rejects_stale_business_before_install(client, routes, installer):
+def test_onboarding_template_derives_business_from_session_not_body(client, routes, installer):
+    # The body's tenant_id is a deprecated client hint: the verified session
+    # tenant wins, so a stale tab cannot target another business.
     payload = {"tenant_id": "00000000-0000-4000-8000-000000000090", "template": "blank",
                "request_id": "00000000-0000-4000-8000-000000000080", "admin_phone": "+12025550124"}
     response = client.post("/api/onboarding/template", headers=_auth(), json=payload)
-    assert response.status_code == 409
-    assert installer == {}
+    assert response.status_code == 200, response.text
+    assert installer["p_tenant"] == TENANT_ID
 
 
 def test_onboarding_cannot_finish_when_idempotent_storage_is_unavailable(client, routes, monkeypatch):
@@ -495,6 +516,23 @@ def test_uji_returns_a_runtime_trace(client, routes):
     assert body["evidence"]["uses_live_decision_code"] is True
     assert body["evidence"]["uses_language_model"] is False
     assert body["greeting"]
+
+
+def test_uji_greeting_follows_the_tenant_language(client, routes, monkeypatch):
+    import src.unified_server_flow_routes as fr
+
+    base = {**ROW, "agent_config": {"kb_basic": ROW["agent_config"]["kb_basic"]},
+            "agent_config_draft": {}}
+    monkeypatch.setattr(fr, "_tenant_row", lambda tid: dict(base))
+    body = client.post("/api/agents/me/flow/uji", headers=_auth(),
+                       json={"flow": _built(), "utterances": []}).json()
+    assert body["greeting"].startswith("Hello, thank you for contacting Warung Sari.")
+
+    indonesian = {**base, "agent_config": {**base["agent_config"], "language": "id"}}
+    monkeypatch.setattr(fr, "_tenant_row", lambda tid: dict(indonesian))
+    body = client.post("/api/agents/me/flow/uji", headers=_auth(),
+                       json={"flow": _built(), "utterances": []}).json()
+    assert body["greeting"].startswith("Halo, terima kasih sudah menghubungi Warung Sari.")
 
 
 def test_uji_reads_the_draft_flow_so_the_owner_tests_before_publishing(client, routes, monkeypatch):

@@ -1,17 +1,17 @@
-"""Credit gate + concurrency cap — the guardrail that runs before any AI call.
+"""Usage gate + concurrency cap — the guardrail that runs before any AI call.
 
 Enforced rules (fail-closed):
 
-* Credits ``<= 0`` -> AI stops (``ai_paused_quota``); the message still lands in
-  the Human Inbox (``human_inbox_fallback=True``) and no provider cost occurs.
+* Remaining usage ``<= 0`` -> AI stops; the message still lands in the Human
+  Inbox (``human_inbox_fallback=True``) and no provider cost occurs.
 * Concurrency slots per tenant (``AI_CONCURRENCY_CAP``) are taken through
   ``call_leases``; a full pool -> ``concurrency_cap``.
-* Unreachable quota store -> ``ledger_unavailable``; **AI does not run**.
+* Unreachable usage store -> ``ledger_unavailable``; **AI does not run**.
 * Thresholds at 80% and 100% are de-duplicated per cycle; operator pressure is
   reported when live calls reach >= 70% of the configured capacity.
 
 This module keeps no state of its own: every decision comes from
-:mod:`src.control_plane.quota` and operator environment variables.
+:mod:`src.control_plane.usage_limits` and operator environment variables.
 """
 
 from __future__ import annotations
@@ -21,14 +21,19 @@ import os
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from src.control_plane import quota as ledger
-from src.contracts.d24 import CHANNEL_CAPABILITIES, ChannelKind, QuotaState
+from src.control_plane import usage_limits as ledger
+from src.contracts.d24 import CHANNEL_CAPABILITIES, ChannelKind, UsageState
 
 log = logging.getLogger(__name__)
 
+# ``ai_paused_usage_limit`` is the wire value persisted as ``handoff_reason``.
+# Rows written by the previous release carry the older commercial spelling;
+# migration 0004 rewrites them and
+# :func:`src.contracts.d24.normalize_handoff_reason` accepts both while a
+# deployment is mid-upgrade.
 GateReason = Literal[
     "ok",
-    "ai_paused_quota",
+    "ai_paused_usage_limit",
     "concurrency_cap",
     "ledger_unavailable",
     "channel_inactive",
@@ -45,7 +50,7 @@ class GateDecision:
 
     allow: bool
     reason: GateReason
-    quota: QuotaState | None = None
+    usage: UsageState | None = None
     human_inbox_fallback: bool = False
     lease_acquired: bool = False
     alerts: tuple[int, ...] = ()
@@ -54,7 +59,7 @@ class GateDecision:
 
     @property
     def ai_paused(self) -> bool:
-        return self.reason == "ai_paused_quota"
+        return self.reason == "ai_paused_usage_limit"
 
     def to_payload(self) -> dict[str, Any]:
         return {
@@ -65,7 +70,7 @@ class GateDecision:
             "alerts": list(self.alerts),
             "detail": self.detail,
             "channel": self.channel,
-            "quota": self.quota.to_payload() if self.quota else None,
+            "usage": self.usage.to_payload() if self.usage else None,
         }
 
 
@@ -75,7 +80,7 @@ def channel_active(channel: str) -> bool:
     return bool(capability and capability.active)
 
 
-def _alerts_due(tenant_id: str, state: QuotaState) -> tuple[int, ...]:
+def _alerts_due(tenant_id: str, state: UsageState) -> tuple[int, ...]:
     """Klaim alert 80/100% per siklus, lalu kirim email owner (tidak pernah raise)."""
     due = state.alerts_due(ALERT_THRESHOLDS)
     if not due:
@@ -96,24 +101,24 @@ def _alerts_due(tenant_id: str, state: QuotaState) -> tuple[int, ...]:
     return tuple(claimed)
 
 
-def _notify_owner(tenant_id: str, state: QuotaState, threshold: int) -> None:
+def _notify_owner(tenant_id: str, state: UsageState, threshold: int) -> None:
     """Log the owner alert; mail transport is a deployment concern, not a gate."""
     subject = (
-        "Your AI credits are almost used up"
+        "Your AI usage is almost at the configured limit"
         if threshold < 100
-        else "Your AI credits are exhausted - AI paused"
+        else "Your AI usage limit is reached - AI paused"
     )
     text = (
-        f"AI credit usage reached {state.used_percent}% of the "
-        f"{state.plan_credits}-credit allowance. "
-        f"{max(0, state.balance)} credits left."
+        f"AI usage reached {state.used_percent}% of the "
+        f"{state.limit_units}-unit allowance. "
+        f"{max(0, state.balance)} units left."
     )
     if threshold >= 100:
         text += (
             "\n\nAI is paused and new messages go to the Human Inbox until the "
-            "credit allowance is increased."
+            "usage limit is raised."
         )
-    log.warning("owner credit alert (tenant=%s threshold=%s): %s %s", tenant_id, threshold, subject, text)
+    log.warning("owner usage alert (tenant=%s threshold=%s): %s %s", tenant_id, threshold, subject, text)
 
 
 def preflight(
@@ -126,7 +131,7 @@ def preflight(
 ) -> GateDecision:
     """Pre-flight decision: run the AI, or stop with a reason.
 
-    ``reserve_call=False`` is used for chat messages (no call slot) so the credit
+    ``reserve_call=False`` is used for chat messages (no call slot) so the usage
     gate still applies without consuming call concurrency.
     """
     if not channel_active(channel):
@@ -137,22 +142,22 @@ def preflight(
             detail=f"channel {channel} is not active yet",
         )
     try:
-        state = ledger.quota_state(tenant_id)
-    except ledger.CreditLedgerUnavailable:
+        state = ledger.usage_state(tenant_id)
+    except ledger.UsageLedgerUnavailable:
         return GateDecision(
             allow=False,
             reason="ledger_unavailable",
             channel=channel,
             human_inbox_fallback=True,
-            detail="credit ledger unreachable: AI does not run (fail-closed)",
+            detail="usage ledger unreachable: AI does not run (fail-closed)",
         )
-    except ledger.CreditLedgerError:
+    except ledger.UsageLedgerError:
         return GateDecision(
             allow=False,
             reason="ledger_unavailable",
             channel=channel,
             human_inbox_fallback=True,
-            detail="credit ledger rejected the request: AI does not run (fail-closed)",
+            detail="usage ledger rejected the request: AI does not run (fail-closed)",
         )
 
     alerts = _alerts_due(tenant_id, state)
@@ -160,20 +165,20 @@ def preflight(
     if state.ai_paused:
         return GateDecision(
             allow=False,
-            reason="ai_paused_quota",
-            quota=state,
+            reason="ai_paused_usage_limit",
+            usage=state,
             channel=channel,
             human_inbox_fallback=True,
             alerts=alerts,
             detail=(
-                f"credit balance {state.balance} <= 0: messages go to the Human Inbox, "
+                f"remaining usage {state.balance} <= 0: messages go to the Human Inbox, "
                 "AI does not run (no provider cost)"
             ),
         )
 
     if not reserve_call:
         return GateDecision(
-            allow=True, reason="ok", quota=state, channel=channel, alerts=alerts
+            allow=True, reason="ok", usage=state, channel=channel, alerts=alerts
         )
 
     kwargs: dict[str, Any] = {"cap": state.concurrency_cap}
@@ -181,32 +186,32 @@ def preflight(
         kwargs["ttl_seconds"] = ttl_seconds
     try:
         acquired = ledger.try_acquire_call(tenant_id, call_id, **kwargs)
-    except ledger.CreditLedgerUnavailable:
+    except ledger.UsageLedgerUnavailable:
         return GateDecision(
             allow=False,
             reason="ledger_unavailable",
-            quota=state,
+            usage=state,
             channel=channel,
             human_inbox_fallback=True,
             alerts=alerts,
             detail="concurrency lease could not be recorded: AI does not run (fail-closed)",
         )
-    except ledger.CreditLedgerError:
+    except ledger.UsageLedgerError:
         return GateDecision(
             allow=False,
             reason="ledger_unavailable",
-            quota=state,
+            usage=state,
             channel=channel,
             human_inbox_fallback=True,
             alerts=alerts,
-            detail="concurrency lease rejected by the ledger: AI does not run (fail-closed)",
+            detail="concurrency lease rejected by the usage ledger: AI does not run (fail-closed)",
         )
 
     if not acquired:
         return GateDecision(
             allow=False,
             reason="concurrency_cap",
-            quota=state,
+            usage=state,
             channel=channel,
             alerts=alerts,
             detail=(
@@ -217,7 +222,7 @@ def preflight(
     return GateDecision(
         allow=True,
         reason="ok",
-        quota=state,
+        usage=state,
         channel=channel,
         lease_acquired=True,
         alerts=alerts,

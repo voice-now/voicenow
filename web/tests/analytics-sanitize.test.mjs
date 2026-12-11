@@ -42,7 +42,7 @@ test('URLs keep only origin+path; referrer only origin; click ids dropped', () =
 test('admin/internal pages and malformed events are dropped', () => {
   at('/admin/tenants/1');
   assert.equal(sanitizeEvent({ event: '$pageview', properties: {} }), null);
-  at('/pricing');
+  at('/settings');
   assert.equal(sanitizeEvent({ event: 'x', get properties() { throw new Error('boom'); } }), null);
 });
 
@@ -54,8 +54,9 @@ test('track is a silent no-op until the SDK is bound', () => {
   assert.deepEqual(sent, [['demo_started', { context: 'hero' }]]);
 });
 
-// LANDING-V3-T1: CTA hero/penutup kini punya id section; tautan wa.me = kontak sales, bukan trial.
-test('CTA clicks carry their section id; wa.me links count as sales contact', () => {
+// LANDING-V3-T1: CTA hero/penutup kini punya id section; hanya tautan /signup
+// yang dihitung sebagai trial, tautan lain tidak mengirim event.
+test('CTA clicks carry their section id; only /signup is a trial start', () => {
   const handlers = {};
   globalThis.document = { addEventListener: (type, fn) => { handlers[type] = fn; } };
   globalThis.window = {
@@ -75,12 +76,11 @@ test('CTA clicks carry their section id; wa.me links count as sales contact', ()
   click('/signup?plan=trial', 'hero');
   click('https://wa.me/6289676949700?text=halo', 'harga');
   click('https://wa.me/6289676949700?text=launch', 'harga', null, true);
-  click('/pricing', 'faq');
+  click('/settings', 'faq');
   // LANDING-V3-T2: kartu pasca-demo di dalam hero tetap terpisah dari tombol hero.
   click('/signup?plan=trial', 'hero', 'post_call');
   assert.deepEqual(sent, [
     ['trial_start_clicked', { source: 'link', plan: 'trial', cta_section: 'hero', after_demo: false }],
-    ['sales_contact_clicked', { channel: 'whatsapp', cta_section: 'harga' }],
     ['trial_start_clicked', { source: 'link', plan: 'trial', cta_section: 'post_call', after_demo: false }],
   ]);
 });

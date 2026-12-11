@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { CheckCircle2 } from 'lucide-react';
 import { GuidedMetaWizard } from '@/components/integrations/guided-meta-wizard';
+import { McpSetupPanel } from '@/components/integrations/mcp-setup-panel';
 import { ConnectWhatsappDialog } from '@/components/integrations/connect-whatsapp-dialog';
 import { whatsappLinkText } from '@/components/onboarding/step-whatsapp';
 import { useMetaSignupStatus } from '@/components/integrations/meta-signup';
@@ -80,8 +81,9 @@ export default function ConnectPage() {
           : <StartDraftNotice status={draft.status} retry={draft.retry} />}
       </section>
 
-      <div className="xl:col-span-2">
+      <div className="space-y-4 xl:col-span-2">
         <GuidedMetaWizard />
+        <McpSetupPanel />
       </div>
 
       <aside className="panel panel-pad space-y-3">

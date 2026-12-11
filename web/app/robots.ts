@@ -1,60 +1,24 @@
 import type { MetadataRoute } from 'next';
-import { absoluteUrl } from '@/lib/site-url';
 
 /**
- * Pemilik tunggal /robots.txt (sebelumnya public/robots.txt statis; file itu
- * dihapus agar tidak ada dua sumber yang saling menimpa).
+ * Sole owner of `/robots.txt` for the app-only build.
  *
- * Aturan publik tidak berubah: wildcard Allow untuk semua halaman marketing,
- * Disallow untuk route privat. Yang ditambahkan hanya deklarasi sitemap.
+ * Everything this repository serves is either an auth screen (`/login`,
+ * `/signup`, password reset) or a signed-in workspace (`app/(app)`); the public
+ * site with its features and legal pages is served from the project site and is
+ * not part of this deployment. Listing individual routes here only ever rots:
+ * the previous version disallowed a fixed list of dashboard paths and pointed
+ * crawlers at a sitemap of marketing pages that no longer exist.
  *
- * Sengaja TIDAK menambah grup user-agent khusus (Googlebot/OAI-SearchBot/
- * PerplexityBot/Bingbot). Grup khusus MENGGANTIKAN kecocokan `*` untuk bot itu,
- * jadi menambahkannya berarti setiap Disallow route privat harus ditulis ulang —
- * dan bila terlewat, route privat justru terbuka. Saat ini `*` sudah mengizinkan
- * halaman publik dan memblokir yang privat untuk semua crawler.
- *
- * /login dan /signup tidak di-Disallow: keduanya memakai meta robots noindex,
- * dan directive di dalam HTML hanya terbaca bila halaman boleh di-crawl.
+ * So the whole origin is closed instead. This is a hint, not access control —
+ * AuthGate remains the real gate. The auth screens also carry their own
+ * `noindex` metadata.
  */
-/**
- * Route terautentikasi (grup app/(app) + admin + callback auth). Daftar ini
- * sebelumnya hanya memuat sebagian: /inbox, /calls, /reservations, dan
- * /analytics tidak tercantum, sehingga halaman tenant itu bisa dirayapi.
- * Robots bukan kontrol akses — AuthGate tetap penegak sesungguhnya; ini hanya
- * mencegah crawler membuang anggaran pada halaman yang selalu menolak tamu.
- */
-const PRIVATE_PATHS = [
-  '/admin',
-  '/dashboard',
-  '/billing',
-  '/settings',
-  '/onboarding',
-  '/operations',
-  '/realtime',
-  '/live',
-  '/tickets',
-  '/inbox',
-  '/calls',
-  '/call',
-  '/reservations',
-  '/knowledge',
-  '/integrations',
-  '/activity',
-  '/analytics',
-  '/agents',
-  '/help',
-  '/auth',
-  '/internal',
-];
-
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: '*',
-      allow: '/',
-      disallow: PRIVATE_PATHS,
+      disallow: '/',
     },
-    sitemap: absoluteUrl('/sitemap.xml'),
   };
 }

@@ -118,8 +118,32 @@ export default function StepBusiness({
           : null,
         ...(vertical ? { vertical, workflow_template: TEMPLATE_BY_VERTICAL[vertical] || 'kustom' } : {}),
       };
-      if (tenant?.id) {
-        const { data: fresh, error: fetchErr } = await supabase.from('tenants').select('*').eq('id', tenant.id).single();
+      // Single-business install: claim (or resume) the one business before the
+      // wizard edits it, so onboarding never creates a second tenant or hides a
+      // refusal behind a generic error.
+      let effectiveTenant = tenant;
+      if (!effectiveTenant?.id) {
+        const { ensureInstallIdentity, InstallBlockedError } = await import('@/lib/install');
+        const ensured = await ensureInstallIdentity();
+        if (ensured && ['refused', 'disabled', 'needs_email'].includes(ensured.status)) {
+          const code = ensured.status === 'disabled'
+            ? 'signup_disabled'
+            : ensured.status === 'refused'
+              ? 'install_claimed'
+              : 'email_not_verified';
+          throw new InstallBlockedError(ensured.status, code, ensured.message ?? 'install-refused');
+        }
+        const { data: claimed } = await supabase
+          .from('tenants')
+          .select('*')
+          .eq('owner_id', session.user.id)
+          .neq('status', 'deleted')
+          .order('created_at', { ascending: true })
+          .limit(1);
+        if (claimed?.[0]) effectiveTenant = claimed[0] as unknown as typeof tenant;
+      }
+      if (effectiveTenant?.id) {
+        const { data: fresh, error: fetchErr } = await supabase.from('tenants').select('*').eq('id', effectiveTenant.id).single();
         if (fetchErr) throw fetchErr;
         if (!fresh) throw new Error(t.onboarding.nav.tenantNotFound);
         const merged = { ...(fresh.agent_config || {}), ...payload, onboarding_step: 1 };
@@ -131,7 +155,7 @@ export default function StepBusiness({
             agent_config: merged,
             updated_at: new Date().toISOString(),
           })
-          .eq('id', tenant.id)
+          .eq('id', effectiveTenant.id)
           .select('*')
           .single();
         if (updErr) throw updErr;
@@ -173,6 +197,11 @@ export default function StepBusiness({
     } catch (e: unknown) {
       // LF-037: no raw database/server text in the wizard; details stay in the console.
       console.error(e);
+      const blocked = e as { name?: string; code?: string } | null;
+      if (blocked && blocked.name === 'InstallBlockedError') {
+        window.location.assign(`/signup?error=${encodeURIComponent(blocked.code || 'install_claimed')}`);
+        return;
+      }
       setErr(e instanceof Error && e.message === t.onboarding.nav.tenantNotFound ? e.message : t.common.httpError.generic);
     } finally {
       setSaving(false);

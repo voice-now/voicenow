@@ -1,14 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import {
   ArrowRight,
   Check,
   Loader2,
-  Lock,
   MessagesSquare,
   RefreshCw,
   Search,
@@ -30,7 +28,7 @@ import type {
   TemplateDetail,
   TemplateSummary,
 } from '@/lib/elevenagents-api';
-import { planLabel, TEMPLATE_VERTICALS } from '@/lib/agent-features';
+import { TEMPLATE_VERTICALS } from '@/lib/agent-features';
 import { apiErrorMessage } from '@/lib/i18n/errors';
 import { useT } from '@/lib/i18n/use-t';
 import { cn } from '@/lib/utils';
@@ -54,11 +52,6 @@ const STEP_KIND_LABEL: Record<string, string> = {
   transfer: 'Alihkan ke staf',
   end: 'Penutup',
 };
-
-function planBadge(plan: string | undefined | null) {
-  const code = plan === 'business' || plan === 'pro' || plan === 'trial' ? plan : 'starter';
-  return code === 'starter' ? 'Semua paket' : `Paket ${planLabel(code)}`;
-}
 
 function TemplateCard({
   template,
@@ -85,7 +78,6 @@ function TemplateCard({
     >
       <span className="flex items-center justify-between gap-2">
         <span className="truncate text-sm font-semibold text-foreground">{template.name}</span>
-        <span className="vn-chip shrink-0">{planBadge(template.recommended_plan)}</span>
       </span>
       <span className="text-[11px] text-muted-foreground">{template.vertical}</span>
       <span className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">{template.tagline}</span>
@@ -170,7 +162,6 @@ export function TemplateGallerySplitPane() {
   const router = useRouter();
 
   const [templates, setTemplates] = useState<TemplateSummary[]>([]);
-  const [canUse, setCanUse] = useState(true);
   const [note, setNote] = useState('');
   const [listLoading, setListLoading] = useState(true);
   const [listError, setListError] = useState<string | null>(null);
@@ -192,7 +183,6 @@ export function TemplateGallerySplitPane() {
     try {
       const data = await fetchTemplates();
       setTemplates(data.templates ?? []);
-      setCanUse(data.can_use !== false);
       setNote(data.note ?? '');
       setSelectedId((current) => current || data.templates?.[0]?.template_id || '');
     } catch (e) {
@@ -215,7 +205,6 @@ export function TemplateGallerySplitPane() {
         const data = await fetchTemplate(templateId);
         setDetail(data.template);
         setFlow({ nodes: data.flow?.nodes ?? [], edges: data.flow?.edges ?? [] });
-        setCanUse(data.can_use !== false);
         } catch (e) {
         setDetail(null);
         setDetailError(apiErrorMessage(e, t.common.httpError));
@@ -396,7 +385,6 @@ export function TemplateGallerySplitPane() {
                   <h2 className="text-lg font-semibold text-foreground">{detail.name}</h2>
                   <p className="mt-0.5 max-w-prose text-sm leading-relaxed text-muted-foreground">{detail.tagline}</p>
                 </div>
-                <span className="vn-chip">{planBadge(detail.recommended_plan)}</span>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -477,13 +465,7 @@ export function TemplateGallerySplitPane() {
                   Template hanya mengisi draf pengaturan. Agen belum menerima panggilan sampai Anda terbitkan.
                 </p>
                 <div className="flex items-center gap-2">
-                  {!canUse ? (
-                    <span className="inline-flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
-                      <Lock className="size-3.5" aria-hidden /> Template ini belum tersedia untuk paket Anda.{' '}
-                      <Link className="underline" href="/billing">Lihat paket</Link>
-                    </span>
-                  ) : null}
-                  <Button onClick={() => void applySelectedTemplate()} disabled={!canUse || applying} aria-busy={applying || undefined}>
+                  <Button onClick={() => void applySelectedTemplate()} disabled={applying} aria-busy={applying || undefined}>
                     {applying ? <Loader2 className="mr-2 size-4 animate-spin motion-reduce:animate-none" /> : null}
                     Gunakan template
                   </Button>

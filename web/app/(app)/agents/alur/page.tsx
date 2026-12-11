@@ -42,8 +42,7 @@ import {
 import { endLabel, greetingOf, journey, sampleNow, stages as buildStages } from '@/lib/flow/journey';
 import { fetchAutomations, type Automation } from '@/lib/flow/api';
 import { parseHours } from '@/lib/business-hours';
-import { useAgentMe, usePersonas } from '@/lib/queries';
-import { effectivePersonaId, findPersona, personaDisplay } from '@/lib/persona-cards';
+import { useAgentMe } from '@/lib/queries';
 import type { Journey, Stage } from '@/lib/flow/journey';
 import type { FieldType, Flow, FlowField, FlowPayload, FlowNeed, FlowTemplate, NeedAction } from '@/lib/flow/types';
 
@@ -179,14 +178,9 @@ export default function AlurAgenPage() {
     return () => { cancelled = true; };
   }, []);
 
-  // Persona dan sapaan dari sumber yang sama dengan Atur agen (draf, lalu versi terbit).
-  const personasQ = usePersonas();
-  const personaName = useMemo(() => {
-    const draft = (agentQ.data?.draft ?? {}) as Record<string, unknown>;
-    const published = (agentQ.data?.published ?? {}) as Record<string, unknown>;
-    const hit = findPersona(personasQ.data?.personas ?? [], effectivePersonaId(draft, published));
-    return hit ? personaDisplay(hit).short : 'agent';
-  }, [agentQ.data, personasQ.data]);
+  // The OSS core has no persona catalogue: the greeting sample uses the
+  // neutral agent name unless the tenant stored its own greeting below.
+  const personaName = 'agent';
   const ownGreeting = String(((agentQ.data?.draft ?? {}) as Record<string, unknown>).greeting || '');
 
   const businessHoursText = useMemo(() => {

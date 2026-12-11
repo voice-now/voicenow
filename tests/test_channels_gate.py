@@ -1,6 +1,6 @@
-"""Credit gate + concurrency cap — all tests run without network or DB.
+"""Usage gate + concurrency cap — all tests run without network or DB.
 
-Ledger functions in ``src.control_plane.quota`` are patched; what is under test
+Ledger functions in ``src.control_plane.usage_limits`` are patched; what is under test
 is the gate decision itself.
 """
 
@@ -9,24 +9,18 @@ from __future__ import annotations
 import pytest
 
 from src.channels import gate
-from src.contracts.d24 import QuotaState
-from src.control_plane import quota as ledger
-
-CONCURRENCY_CAP = {
-    "starter": ledger.plan_concurrency_cap("starter"),
-    "pro": ledger.plan_concurrency_cap("pro"),
-    "business": ledger.plan_concurrency_cap("business"),
-}
+from src.contracts.d24 import UsageState
+from src.control_plane import usage_limits as ledger
 
 TENANT = "11111111-1111-1111-1111-111111111111"
 
 
-def _quota(balance=1200, plan=1500, active=0, cap=2) -> QuotaState:
-    return QuotaState(
+def _usage(balance=1200, limit=1500, active=0, cap=2) -> UsageState:
+    return UsageState(
         tenant_id=TENANT,
         balance=balance,
-        plan_credits=plan,
-        used_credits=max(0, plan - balance),
+        limit_units=limit,
+        used_units=max(0, limit - balance),
         concurrency_active=active,
         concurrency_cap=cap,
     )
@@ -40,29 +34,25 @@ def quiet_alerts(monkeypatch):
     return True
 
 
-def test_hard_stop_at_zero_credits_pauses_ai_and_falls_back(monkeypatch, quiet_alerts):
-    monkeypatch.setattr(ledger, "quota_state", lambda tenant: _quota(balance=0))
+def test_hard_stop_at_zero_units_pauses_ai_and_falls_back(monkeypatch, quiet_alerts):
+    monkeypatch.setattr(ledger, "usage_state", lambda tenant: _usage(balance=0))
     monkeypatch.setattr(ledger, "try_acquire_call", lambda *a, **k: pytest.fail("lease tidak boleh diambil"))
 
     decision = gate.preflight(TENANT, "msg-1", channel="whatsapp", reserve_call=False)
     assert decision.allow is False
-    assert decision.reason == "ai_paused_quota"
+    assert decision.reason == "ai_paused_usage_limit"
     assert decision.human_inbox_fallback is True
     assert decision.ai_paused is True
-    assert decision.quota is not None and decision.quota.pause_reason == "ai_paused_quota"
+    assert decision.usage is not None and decision.usage.pause_reason == "ai_paused_usage_limit"
     payload = decision.to_payload()
     assert payload["human_inbox_fallback"] is True
-    assert payload["quota"]["ai_paused"] is True
+    assert payload["usage"]["ai_paused"] is True
 
 
-@pytest.mark.parametrize(
-    ("plan_code", "expected"),
-    [("starter", 2), ("pro", 2), ("business", 2)],
-)
-def test_concurrency_denied_at_plan_cap(monkeypatch, quiet_alerts, plan_code, expected):
-    assert ledger.plan_concurrency_cap(plan_code) == expected == CONCURRENCY_CAP[plan_code]
+def test_concurrency_denied_at_cap(monkeypatch, quiet_alerts):
+    expected = ledger.default_concurrency_cap()
     denied: list[tuple[str, str, int]] = []
-    monkeypatch.setattr(ledger, "quota_state", lambda tenant: _quota(active=expected, cap=expected))
+    monkeypatch.setattr(ledger, "usage_state", lambda tenant: _usage(active=expected, cap=expected))
 
     def deny(tenant, call_id, *, cap, ttl_seconds=None):
         denied.append((tenant, call_id, cap))
@@ -79,7 +69,7 @@ def test_concurrency_denied_at_plan_cap(monkeypatch, quiet_alerts, plan_code, ex
 
 def test_concurrency_lease_acquired_below_cap(monkeypatch, quiet_alerts):
     seen: list[int] = []
-    monkeypatch.setattr(ledger, "quota_state", lambda tenant: _quota(active=1, cap=3))
+    monkeypatch.setattr(ledger, "usage_state", lambda tenant: _usage(active=1, cap=3))
 
     def acquire(tenant, call_id, *, cap, ttl_seconds=None):
         seen.append(cap)
@@ -93,30 +83,30 @@ def test_concurrency_lease_acquired_below_cap(monkeypatch, quiet_alerts):
 
 
 def test_chat_preflight_does_not_take_a_call_slot(monkeypatch, quiet_alerts):
-    monkeypatch.setattr(ledger, "quota_state", lambda tenant: _quota())
+    monkeypatch.setattr(ledger, "usage_state", lambda tenant: _usage())
     monkeypatch.setattr(ledger, "try_acquire_call", lambda *a, **k: pytest.fail("chat tidak butuh lease"))
     decision = gate.preflight(TENANT, "wamid.1", reserve_call=False)
     assert decision.allow is True and decision.lease_acquired is False
 
 
-@pytest.mark.parametrize("error", [ledger.CreditLedgerUnavailable, ledger.CreditLedgerError])
+@pytest.mark.parametrize("error", [ledger.UsageLedgerUnavailable, ledger.UsageLedgerError])
 def test_ledger_unreachable_fails_closed(monkeypatch, quiet_alerts, error):
     def boom(tenant):
         raise error("db down")
 
-    monkeypatch.setattr(ledger, "quota_state", boom)
+    monkeypatch.setattr(ledger, "usage_state", boom)
     decision = gate.preflight(TENANT, "call-1")
     assert decision.allow is False
     assert decision.reason == "ledger_unavailable"
     assert decision.human_inbox_fallback is True
-    assert decision.quota is None
+    assert decision.usage is None
 
 
 def test_lease_failure_after_balance_fails_closed(monkeypatch, quiet_alerts):
-    monkeypatch.setattr(ledger, "quota_state", lambda tenant: _quota())
+    monkeypatch.setattr(ledger, "usage_state", lambda tenant: _usage())
 
     def boom(*args, **kwargs):
-        raise ledger.CreditLedgerUnavailable("timeout")
+        raise ledger.UsageLedgerUnavailable("timeout")
 
     monkeypatch.setattr(ledger, "try_acquire_call", boom)
     decision = gate.preflight(TENANT, "call-9")
@@ -127,19 +117,19 @@ def test_lease_failure_after_balance_fails_closed(monkeypatch, quiet_alerts):
 def test_alerts_due_at_80_and_100(monkeypatch):
     monkeypatch.setattr(ledger, "current_cycle_key", lambda tenant: "cycle-42")
     monkeypatch.setattr(ledger, "alert_due", lambda tenant, threshold, cycle: True)
-    # 0 credits = 100% used → both thresholds (80 & 100) are due together.
-    monkeypatch.setattr(ledger, "quota_state", lambda tenant: _quota(balance=0, plan=1500))
+    # 0 remaining units = 100% used → both thresholds (80 & 100) are due together.
+    monkeypatch.setattr(ledger, "usage_state", lambda tenant: _usage(balance=0, limit=1500))
     monkeypatch.setattr(ledger, "try_acquire_call", lambda *a, **k: True)
 
     decision = gate.preflight(TENANT, "call-1")
-    assert decision.reason == "ai_paused_quota"
+    assert decision.reason == "ai_paused_usage_limit"
     assert decision.alerts == (80, 100)
 
 
 def test_alerts_not_duplicated_when_claim_lost(monkeypatch):
     monkeypatch.setattr(ledger, "current_cycle_key", lambda tenant: "cycle-42")
     monkeypatch.setattr(ledger, "alert_due", lambda tenant, threshold, cycle: False)
-    monkeypatch.setattr(ledger, "quota_state", lambda tenant: _quota(balance=100, plan=1500))
+    monkeypatch.setattr(ledger, "usage_state", lambda tenant: _usage(balance=100, limit=1500))
     monkeypatch.setattr(ledger, "try_acquire_call", lambda *a, **k: True)
     decision = gate.preflight(TENANT, "call-1")
     assert decision.alerts == ()

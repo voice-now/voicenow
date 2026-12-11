@@ -7,8 +7,10 @@
  * `web/tests/elevenagents-studio.test.mjs` supaya angka di UI tidak pernah
  * berbeda dari katalog backend tanpa ketahuan.
  *
- * Harga, kredit, concurrency, trial, top-up, dan FOUNDING tetap milik `lib/d24.ts`;
- * berkas ini hanya menambah matriks fitur D-24 (tanpa mengubah angka komersial).
+ * The pricing/credit catalogue (`lib/d24.ts`) was removed with the credit meter;
+ * this matrix is still the frozen Agent Studio capability map the panels read
+ * their limits from. Replacing these gates with operator configuration is a
+ * follow-up that needs a backend contract for self-hosted limits.
  */
 
 import type { PlanCode } from './elevenagents-api';

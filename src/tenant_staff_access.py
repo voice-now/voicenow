@@ -15,10 +15,10 @@ from src.control_plane import db
 
 # Only operational endpoints can admit a signed, tenant-confirmed staff identity.
 _GET = re.compile(
-    r"/api/(?:ops/state|reservations|ticket-promises(?:/(?:thread(?:-sources)?|metrics))?|tickets(?:/[0-9]+(?:/promise|/manual-call-followups|/wa-draft|/wa-intents)?)?|tickets/actions/wa-(?:draft|intents)|inbox/(?:capabilities|conversations|messages|status))"
+    r"/api/(?:ops/state|reservations|ticket-promises(?:/(?:thread(?:-sources)?|metrics))?|tickets(?:/[0-9]+(?:/promise|/manual-call-followups|/wa-draft|/wa-intents)?)?|tickets/actions/wa-(?:draft|intents)|inbox/(?:capabilities|channels|conversations|messages|status))"
 )
 _POST = re.compile(
-    r"/api/(?:tickets/[0-9]+/(?:promise/(?:answer|send|manual|receipt)|manual-call-followups|wa-intents)|tickets/actions/wa-intents|ticket-promises/(?:from-chat|chat-source)|inbox/(?:reply|mode))"
+    r"/api/(?:tickets/[0-9]+/(?:promise/(?:answer|send|manual|receipt)|manual-call-followups|wa-intents)|tickets/actions/wa-intents|ticket-promises/(?:from-chat|chat-source)|inbox/(?:reply|mode|state|assign))"
 )
 _PATCH = re.compile(r"/api/tickets/(?:[0-9]+|actions/state)")
 _PUT = re.compile(r"/api/tickets/[0-9]+/promise")

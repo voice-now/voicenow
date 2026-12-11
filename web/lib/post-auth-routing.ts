@@ -1,7 +1,8 @@
 'use client';
 import { getSupabase } from '@/lib/supabase';
-import { invoiceReturnPath, returnedInvoice } from '@/lib/checkout';
+import { supabaseStorageKey } from '@/lib/runtime-env';
 import { hasCompletedStart, loadMyTenant } from '@/lib/start/tenant';
+import { ensureInstallIdentity, signOutLocally } from '@/lib/install';
 
 /** Tujuan setelah login, signup, atau callback, berdasarkan peran dan data onboarding. */
 export async function resolvePostAuthPath(): Promise<string | null> {
@@ -11,8 +12,7 @@ export async function resolvePostAuthPath(): Promise<string | null> {
   // FLOW-01 synthetic session (opt-in flag, dev only) → alur /start.
   if (process.env.NEXT_PUBLIC_SYNTHETIC_AUTH === '1' && process.env.NODE_ENV !== 'production') {
     try {
-      const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-      const key = url ? `sb-${new URL(url).hostname.split('.')[0]}-auth-token` : '';
+      const key = supabaseStorageKey();
       if (key && (localStorage.getItem(key) || '').includes('e2e-fake-jwt')) return '/start';
     } catch {}
   }
@@ -22,9 +22,21 @@ export async function resolvePostAuthPath(): Promise<string | null> {
     .eq('id', session.user.id)
     .single();
   if (prof?.role === 'admin') return '/admin';
-  // A merchant return needs reconciliation before normal wizard/dashboard routing.
-  // The UUID is only a lookup hint; the authenticated sync endpoint checks ownership.
-  if (returnedInvoice()) return invoiceReturnPath('/onboarding');
+
+  // Single-business install: claim the one business on the first authenticated
+  // landing, or apply the operator's signup policy (staff / refusal / disabled).
+  // Idempotent, so every post-auth entry point can call it.
+  const ensured = await ensureInstallIdentity();
+  if (ensured && ['refused', 'disabled', 'needs_email'].includes(ensured.status)) {
+    await signOutLocally();
+    const code = ensured.status === 'disabled'
+      ? 'signup_disabled'
+      : ensured.status === 'refused'
+        ? 'install_claimed'
+        : 'email_not_verified';
+    return `/signup?error=${code}`;
+  }
+
   const ownerId = session.user.id;
   try {
     const tenant = await loadMyTenant(ownerId);

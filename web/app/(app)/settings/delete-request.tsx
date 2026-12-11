@@ -18,11 +18,12 @@ import { Input } from '@/components/ui/input';
 import { FieldError, focusFirstField } from '@/components/ui/field-error';
 import { SectionHead } from '@/components/vn/section-head';
 import { ApiError, apiFetch } from '@/lib/api';
+import { projectUrl } from '@/lib/project-site';
 import { useFmt } from '@/lib/i18n/use-fmt';
 import { useT } from '@/lib/i18n/use-t';
 
 // Deletion requests go to the privacy channel, as in the Privacy Policy (Pasal 5) and the Help page.
-const PRIVACY = 'privacy@voicenow.id';
+const PRIVACY = projectUrl('/privacy');
 const PATH = '/api/account/deletion-request';
 const KEY = ['account-deletion-request'] as const;
 
@@ -173,7 +174,7 @@ export function DeleteRequest() {
             <li>{dl.deleted}</li>
             <li>
               {keptPre}
-              <Link href="/privacy#pasal-6" target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline underline-offset-2">
+              <Link href={projectUrl('/privacy')} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline underline-offset-2">
                 {dl.keptLink}<span className="sr-only"> {dl.newTab}</span>
               </Link>
               {keptPost}

@@ -178,8 +178,8 @@ services:
 
   # -------------------------------------------------------------------------
   # One-shot migration runner: waits for GoTrue so `auth.users` exists, then
-  # applies every file in migrations/ with ON_ERROR_STOP=1. Re-runs are safe
-  # because the baseline is idempotent.
+  # applies each file in migrations/ exactly once, recording it in
+  # public.schema_migrations (a second deploy is a no-op).
   # -------------------------------------------------------------------------
   db-init:
     image: postgres:16-alpine
@@ -191,16 +191,11 @@ services:
         condition: service_healthy
     environment:
       PGPASSWORD: ${SERVICE_PASSWORD_POSTGRES:-postgres}
+      DB_NAME: ${POSTGRES_DB:-postgres}
     volumes:
       - ../../migrations:/migrations:ro
-    entrypoint: ["/bin/sh", "-c"]
-    command:
-      - |
-        set -eu
-        for sql in /migrations/*.sql; do
-          echo "[db-init] applying $$sql"
-          psql -v ON_ERROR_STOP=1 -h db -U postgres -d postgres -f "$$sql"
-        done
+      - ../../docker/db-init.sh:/usr/local/bin/db-init.sh:ro
+    entrypoint: ["/bin/sh", "/usr/local/bin/db-init.sh"]
 
   # -------------------------------------------------------------------------
   # API (FastAPI/uvicorn). The image listens on $PORT when a platform sets it;
@@ -256,8 +251,8 @@ services:
       EMBED_BASE_URL: ${EMBED_BASE_URL:-}
       EMBED_API_KEY: ${EMBED_API_KEY:-}
       EMBED_MODEL: ${EMBED_MODEL:-}
-      AI_CREDIT_QUOTA: ${AI_CREDIT_QUOTA:-100000}
-      AI_QUOTA_CYCLE_DAYS: ${AI_QUOTA_CYCLE_DAYS:-30}
+      AI_USAGE_UNIT_LIMIT: ${AI_USAGE_UNIT_LIMIT:-0}
+      AI_USAGE_CYCLE_DAYS: ${AI_USAGE_CYCLE_DAYS:-30}
       AI_CONCURRENCY_CAP: ${AI_CONCURRENCY_CAP:-2}
       AI_MAX_CONCURRENT_CALLS: ${AI_MAX_CONCURRENT_CALLS:-40}
       PLUGIN_BOOKING_URL: ${PLUGIN_BOOKING_URL:-}
@@ -294,6 +289,7 @@ services:
         # Empty = same-origin: the Next.js server proxies /api and /control.
         NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-}
         API_INTERNAL_URL: http://api:3000
+        SUPABASE_INTERNAL_URL: http://kong:8000
     restart: unless-stopped
     depends_on:
       api:
@@ -304,6 +300,10 @@ services:
       # Coolify magic variables: public dashboard domain, routed to 3001.
       SERVICE_URL_WEB_3001: ${SERVICE_URL_WEB_3001:-}
       SERVICE_FQDN_WEB_3001: ${SERVICE_FQDN_WEB_3001:-}
+      # Runtime browser endpoints; empty SUPABASE URL = same-origin proxy.
+      PUBLIC_SUPABASE_URL: ${PUBLIC_SUPABASE_URL:-}
+      PUBLIC_SUPABASE_ANON_KEY: ${PUBLIC_SUPABASE_ANON_KEY:-${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}}
+      PUBLIC_API_BASE_URL: ${PUBLIC_API_BASE_URL:-}
     expose:
       - "3001"
 

@@ -2,7 +2,9 @@
 
 Satu tempat untuk teks yang dulu tersebar sebagai literal Indonesia + "Kak"
 (fallback kosong, dst.). Bahasa di luar id/en jatuh ke en — penelepon asing
-lebih mungkin paham Inggris daripada Indonesia.
+lebih mungkin paham Inggris daripada Indonesia. Tanpa bahasa eksplisit,
+default-nya kini ``en`` (English-first); teks Indonesia tetap utuh dan dipakai
+saat pemanggil mengirim ``lang="id"``.
 """
 from __future__ import annotations
 
@@ -170,14 +172,14 @@ def s2s_fixed_phrase_texts() -> list[str]:
 def ack_pool(lang: str | None, register: str | None = None) -> tuple[str, ...]:
     """Pool frasa tunggu untuk (register, bahasa) — tanpa acak."""
     reg = _register_or_default(register)
-    lang_key = (lang or "id").strip().lower()[:2]
+    lang_key = (lang or "en").strip().lower()[:2]
     return ACK_PHRASES[reg].get(lang_key, ACK_PHRASES[reg]["en"])
 
 
 def idle_pool(lang: str | None, register: str | None = None) -> tuple[str, ...]:
     """Pool idle prompt untuk (register, bahasa) — tanpa acak."""
     reg = _register_or_default(register)
-    lang_key = (lang or "id").strip().lower()[:2]
+    lang_key = (lang or "en").strip().lower()[:2]
     return IDLE_PROMPTS[reg].get(lang_key, IDLE_PROMPTS[reg]["en"])
 
 
@@ -193,14 +195,14 @@ def idle_phrase(lang: str | None, register: str | None = None) -> str:
     import random
 
     pool = idle_pool(lang, register)
-    return random.choice(pool) if pool else "Halo, masih tersambung?"
+    return random.choice(pool) if pool else "Hello, are you still there?"
 
 
 def phrase(key: str, lang: str | None, register: str | None = None) -> str:
     """Teks runtime utk (key, bahasa). EN `fallback_tool` ikut register panggilan."""
-    if (lang or "id").strip().lower()[:2] == "en" and key == "fallback_tool":
+    if (lang or "en").strip().lower()[:2] == "en" and key == "fallback_tool":
         from src.prompts.templates import address_en
 
         return address_en(register)["unknown"]
     table = PHRASES[key]
-    return table.get((lang or "id").strip().lower()[:2], table["en"])
+    return table.get((lang or "en").strip().lower()[:2], table["en"])

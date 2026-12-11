@@ -10,8 +10,11 @@ from src.channels import registry
 from src.channels.base import ChannelNotEnabled
 
 
-def test_catalog_marks_only_whatsapp_active():
+def test_catalog_marks_webchat_and_whatsapp_active():
     rows = {row["kind"]: row for row in registry.channel_catalog()}
+    assert rows["webchat"]["active"] is True
+    assert rows["webchat"]["coming_soon"] is False
+    assert rows["webchat"]["send_supported"] is True
     assert rows["whatsapp"]["active"] is True
     assert rows["whatsapp"]["coming_soon"] is False
     for kind in ("messenger", "instagram", "tiktok"):
@@ -24,12 +27,16 @@ def test_catalog_marks_only_whatsapp_active():
 def test_catalog_order_starts_with_the_active_channel():
     kinds = [row["kind"] for row in registry.channel_catalog()]
     assert kinds == list(registry.CATALOG_ORDER)
-    assert kinds[0] == "whatsapp"
-    assert len(kinds) == 4
+    # Web chat leads: it is the channel a fresh install can use with no
+    # third-party account.
+    assert kinds[0] == "webchat"
+    assert kinds[1] == "whatsapp"
+    assert len(kinds) == 5
 
 
-def test_active_channels_only_whatsapp():
-    assert [adapter.kind for adapter in registry.active_channels()] == ["whatsapp"]
+def test_active_channels_are_webchat_and_whatsapp():
+    assert [adapter.kind for adapter in registry.active_channels()] == ["webchat", "whatsapp"]
+    assert registry.is_active("webchat") is True
     assert registry.is_active("whatsapp") is True
     assert registry.is_active("instagram") is False
     assert registry.is_active("tidak-ada") is False

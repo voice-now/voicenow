@@ -14,7 +14,7 @@ import logging
 import os
 import re
 import sys
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -33,6 +33,8 @@ from src.unified_server_promise_routes import maintain_promises, router as promi
 from src.ticket_promises import PromiseError
 from src.unified_server_template_routes import router as message_templates_router
 from src.unified_server_inbox_routes import router as inbox_router
+from src.unified_server_webchat_routes import WebchatCorsMiddleware
+from src.unified_server_webchat_routes import router as webchat_router
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
@@ -99,6 +101,15 @@ _EXEMPT = {
     "/api/policy",
     "/api/internal/events",
     "/api/meta/webhook",
+    # Tenant MCP endpoint: authenticated by its own agent token (Bearer vna_…)
+    # inside the route, so a dashboard Supabase JWT is not required or accepted.
+    "/api/mcp",
+    # Public web chat: the visitor is anonymous. Each route verifies the site
+    # key and the request origin against that site's allow-list itself, and the
+    # response never names a tenant.
+    "/api/webchat/message",
+    "/api/webchat/stream",
+    "/api/webchat/config",
 }
 
 
@@ -115,6 +126,17 @@ async def lifespan(app: FastAPI):
     except Exception as e:  # noqa: BLE001 - local store is fail-open at boot
         print(f"[server] local store init skipped: {e}", file=sys.stderr)
 
+    # MCP transport (Streamable HTTP). Entered here so the existing routes and
+    # their auth are untouched; a broken SDK leaves the rest of the app serving
+    # and /api/mcp answers 503 instead of taking the process down.
+    mcp_stack = AsyncExitStack()
+    try:
+        from src.unified_server_mcp_routes import mcp_lifespan
+
+        await mcp_stack.enter_async_context(mcp_lifespan())
+    except Exception as e:  # noqa: BLE001 - the dashboard must keep serving
+        print(f"[server] MCP transport not started: {e}", file=sys.stderr)
+
     tasks: list[asyncio.Task] = [asyncio.create_task(maintain_promises())]
     try:
         from src.meta_runtime import run as run_channel_runtime
@@ -128,6 +150,7 @@ async def lifespan(app: FastAPI):
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
+        await mcp_stack.aclose()
 
 
 app = FastAPI(title="Voice Now Unified Server", version="0.2.0", lifespan=lifespan)
@@ -135,20 +158,25 @@ app = FastAPI(title="Voice Now Unified Server", version="0.2.0", lifespan=lifesp
 # ---------- routers ---------------------------------------------------------
 
 from src.unified_server_booking_routes import router as booking_addon_router  # noqa: E402
+from src.unified_server_install_routes import router as install_router  # noqa: E402
 from src.unified_server_team_routes import router as team_router  # noqa: E402
 from src.unified_server_meta_routes import router as meta_router  # noqa: E402
 from src.unified_server_flow_routes import router as flow_router  # noqa: E402
 from src.unified_server_policy_routes import router as policy_router  # noqa: E402
+from src.unified_server_mcp_routes import MCP_ROUTE as mcp_route  # noqa: E402
+from src.unified_server_mcp_routes import router as mcp_router  # noqa: E402
 from src.control_plane.admin import router as admin_router  # noqa: E402
 from src.control_plane.usage import router as usage_router  # noqa: E402
 
 app.include_router(booking_addon_router)
+app.include_router(install_router)
 app.include_router(meta_router)
 app.include_router(team_router)
 app.include_router(tickets_router)
 app.include_router(promises_router)
 app.include_router(message_templates_router)
 app.include_router(inbox_router)
+app.include_router(webchat_router)
 app.include_router(knowledge_router)
 app.include_router(ops_router)
 app.include_router(rag_router)
@@ -159,6 +187,10 @@ app.include_router(flow_router)
 app.include_router(policy_router)
 app.include_router(admin_router)
 app.include_router(usage_router)
+app.include_router(mcp_router)
+# The MCP transport is a raw ASGI app at exactly /api/mcp; a Starlette Route
+# keeps it out of FastAPI's request/response dependency layer.
+app.router.routes.append(mcp_route)
 
 
 @app.exception_handler(PromiseError)
@@ -222,6 +254,8 @@ async def _authenticate_http_request(request: Request, call_next):
     path = request.url.path
     is_exempt = (
         path in _EXEMPT
+        or (path == "/api/install/state" and request.method == "GET")
+        or (path.startswith("/api/invite/") and request.method == "GET")
         or (path == "/api/meta/webhook" and request.method in ("GET", "POST"))
         or path.startswith("/api/internal/events")
         or path.startswith("/api/internal/ai-inbox/")
@@ -275,6 +309,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+# Outermost: embed sites are configured at runtime, so their preflight cannot
+# be answered by the static CORS list above.
+app.add_middleware(WebchatCorsMiddleware)
 
 
 @app.get("/reservations")

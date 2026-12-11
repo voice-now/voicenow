@@ -11,6 +11,14 @@ from src.providers.base import AudioClip, Usage
 
 TTSFormat = Literal["opus", "mp3", "wav", "pcm"]
 
+TTS_MIME: dict[str, str] = {
+    "opus": "audio/ogg; codecs=opus",
+    "mp3": "audio/mpeg",
+    "wav": "audio/wav",
+    "pcm": "audio/pcm",  # PCM16 mono little-endian; sample rate lives on AudioClip
+}
+"""MIME type of an :class:`AudioClip` per :data:`TTSFormat`, shared by adapters."""
+
 
 class VoiceSpec(BaseModel):
     """``id`` milik provider; ``ref_text/ref_audio`` untuk cloning (opsional)."""
@@ -59,6 +67,7 @@ class TTSProvider(Protocol):
 
 
 __all__ = [
+    "TTS_MIME",
     "TTSFormat",
     "TTSProvider",
     "TTSRequest",

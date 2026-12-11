@@ -14,7 +14,6 @@ export type NavKey =
   | 'analytics'
   | 'integrations'
   | 'settings'
-  | 'billing'
   | 'activity'
   | 'help'
   | 'whatsapp';
@@ -39,21 +38,8 @@ export type CommonDict = {
     noResults: string;
     noBusiness: string;
     createBusiness: string;
-    usageTitle: string;
-    creditRemaining: string;
-    creditLoading: string;
-    creditUnavailable: string;
-    creditFrom: string;
-    creditIncludesTopup: string;
-    creditExhausted: string;
-    trialCreditExhausted: string;
-    trialNotStarted: string;
-    trialQuotaLabel: string;
-    waNotConnectedShort: string;
-    connectShort: string;
-    creditTopUp: string;
-    viewBilling: string;
-    planLabel: string;
+    usageAndLimits: string;
+    usageConfiguredByOperator: string;
     menu: string;
     testAgent: string;
     searchQuick: string;
@@ -225,7 +211,6 @@ export const commonId: CommonDict = {
       analytics: 'Analitik',
       integrations: 'Integrasi',
       settings: 'Pengaturan',
-      billing: 'Tagihan',
       activity: 'Aktivitas',
       help: 'Bantuan',
       whatsapp: 'Kanal & Meta',
@@ -263,21 +248,8 @@ export const commonId: CommonDict = {
     noResults: 'Tidak ada hasil.',
     noBusiness: 'Belum ada bisnis',
     createBusiness: 'Buat bisnis',
-    usageTitle: 'Pemakaian',
-    creditRemaining: 'Sisa kredit',
-    creditLoading: 'Memuat saldo kredit…',
-    creditUnavailable: 'Saldo kredit belum dapat dimuat',
-    creditFrom: 'Dari {credits} kredit',
-    creditIncludesTopup: 'Termasuk {credits} kredit top-up',
-    creditExhausted: 'Kredit habis',
-    trialCreditExhausted: 'Kredit trial habis',
-    trialNotStarted: 'Trial belum dimulai',
-    trialQuotaLabel: 'Kuota trial',
-    waNotConnectedShort: 'WA belum terhubung',
-    connectShort: 'Hubungkan',
-    creditTopUp: 'Tambah kredit',
-    viewBilling: 'Lihat tagihan',
-    planLabel: 'Paket',
+    usageAndLimits: 'Pemakaian & batas',
+    usageConfiguredByOperator: 'Batas ditetapkan operator',
     menu: 'Buka menu',
     testAgent: 'Uji agen',
     searchQuick: 'Cari',

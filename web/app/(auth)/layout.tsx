@@ -10,7 +10,7 @@ import { FloatingCallWidget } from '@/components/marketing/floating-call-widget'
 // tetap memakai wrapper tengah max-w-md lama.
 // LocaleProvider ada di root layout — tidak dipasang ulang di sini.
 const SPLIT_AUTH_PATHS = ['/login', '/signup'];
-const WIDE_AUTH_PATHS = ['/onboarding', '/start', '/start/consent', '/start/template', '/start/voice', '/start/preview'];
+const WIDE_AUTH_PATHS = ['/onboarding', '/start', '/start/consent', '/start/template', '/start/preview'];
 
 // DEMO-V2: agen demo boleh membuka /signup tanpa memutus panggilan — kontrol
 // bisu/tutup tetap ada selama panggilan hidup (widget hanya tampil saat live).

@@ -48,8 +48,8 @@ def render_knowledge_yaml(
     tenant: str,
     vertical: str,
     agent_name: str,
-    language: str,
     verbosity: str,
+    language: str = "en",
     voice_id: str | None = None,
     personality: str | None = None,
     address: str | None = None,
@@ -74,6 +74,14 @@ def render_knowledge_yaml(
     KB-02: `exemplars` (dari agent_config terbit — milik user) MENGGANTIKAN
     exemplar profil bila disediakan; substitusi nama demo tetap dijalankan.
     Shape salah → ValueError (render gagal = halt di tenant itu saat roll-out).
+
+    English-first: `language` (agent default language in identity) now defaults
+    to ``"en"``; pass ``"id"`` for an Indonesian agent. ``identity.language`` is
+    the tenant-language source the KB data renderers read: ``knowledge.
+    render_info_inti`` defaults to it, so a tenant configured as Indonesian keeps
+    Indonesian KB labels without threading a locale through every call.
+    Exemplar keys keep the existing ``id``/``en`` shape and no prompt string is
+    removed here.
     """
     import yaml
 
@@ -83,13 +91,13 @@ def render_knowledge_yaml(
 
     def _normalize_exemplars(ex: dict) -> dict[str, str]:
         if not isinstance(ex, dict):
-            raise ValueError(f"exemplars harus mapping, got {type(ex).__name__}")
+            raise ValueError(f"exemplars must be a mapping, got {type(ex).__name__}")
         out = {k: v for k, v in ex.items() if k in ("id", "en") and isinstance(v, str) and v.strip()}
         if not out:
-            raise ValueError("exemplars butuh minimal satu dari id/en berisi teks")
+            raise ValueError("exemplars need at least one of id/en to contain text")
         for k, v in out.items():
             if len(v) > 8000:
-                raise ValueError(f"exemplars.{k} melebihi 8000 karakter")
+                raise ValueError(f"exemplars.{k} exceeds 8000 characters")
         return out
 
     def _fill_placeholders(ex: dict[str, str]) -> dict[str, str]:

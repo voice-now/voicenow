@@ -23,7 +23,6 @@ export const helpEn = {
       expired: { label: 'Service ended', help: 'Choose a plan on the Billing page to turn the agent back on.' },
     },
     agentLink: 'Open My Agent',
-    billingLink: 'Open Billing',
     readiness: 'A connected WhatsApp does not always mean the agent is ready. Full readiness, including remaining minutes, is shown on the Dashboard.',
     dashboardLink: 'Open Dashboard',
   },
@@ -83,29 +82,13 @@ export const helpEn = {
       },
       notifications: {
         q: 'Which email notifications will I receive?',
-        a: 'We email the owner account when a caller asks to be called back by staff, when your business WhatsApp disconnects, and when 20% of your minutes are left or they run out. All three are on from the start, and you can turn each one off in Settings under Email notifications.',
+        a: 'We email the owner account when a caller asks to be called back by staff, when your business WhatsApp disconnects, and when the usage limit is nearly reached or already reached. All three are on from the start, and you can turn each one off in Settings under Email notifications.',
         link: 'Open Settings',
       },
-      trial: {
-        q: 'When does the trial start, and what happens after it?',
-        a: 'The 7-day trial starts when your business WhatsApp number connects, with 300 credits (up to 15 call minutes or 300 AI chat replies) plus AI Voice + AI Inbox, no credit card needed. After 7 days there is a 3-day grace period in which the agent keeps answering within the remaining trial minutes. There is no automatic invoice: you choose a plan yourself on the Billing page. If no plan is paid by the end of the grace period, the agent is stopped and your data is kept for 30 days so it can be restored if you subscribe within that time.',
-        link: 'Open Billing',
-      },
-      plans: {
-        q: 'Which plans are available?',
-        a: 'Starter, Pro and Business, paid monthly or yearly, plus Enterprise with a custom offer. Minutes are counted per 30-day cycle, and unused minutes do not carry over to the next cycle. The price and minutes of each plan are shown on the Billing page before you pay through DOKU.',
-        link: 'See plans in Billing',
-      },
-      quota: {
-        q: 'What if I run out of minutes before the cycle ends?',
-        a: 'Add minutes by buying a top-up or choosing a plan on the Billing page. Top-up credit is valid for 90 days from purchase and does not expire when the monthly quota resets. Once the quota and its 10% allowance are used up, the agent only greets the caller and ends the call until minutes are added, a new plan starts, or the next cycle begins.',
-        link: 'Open Billing',
-      },
-      cancel: {
-        q: 'How do I stop my subscription or ask for a refund?',
-        a: 'Nothing is debited or renewed automatically: a plan continues only when you pay for the next period, and access stays active until the end of the period you paid for. To stop earlier, contact support@voicenow.id. Refund requests go to the same address within 30 days of the transaction, with the transaction ID from the Billing page. Duplicate charges are refunded; refunds for the rest of a period are reviewed case by case.',
-        link: 'Read the Refund Policy',
-      },
+
+
+
+
       recording: {
         q: 'Are calls recorded?',
         a: "No. For customer calls on WhatsApp, Voice Now does not record audio or keep full transcripts. What is kept: the caller's number or name, the time, the duration, the call result and the request details the caller mentioned. You can export call history as a CSV file from the Calls page.",
@@ -113,7 +96,7 @@ export const helpEn = {
       },
       deletion: {
         q: 'How do I delete my account and data?',
-        a: 'Request it in Settings → Account → Request account deletion (or email privacy@voicenow.id). Deletion is completed within 30 days of receiving the request. Billing records and consent proofs are kept as the law requires.',
+        a: 'Request it in Settings → Account → Request account deletion (or use the contact details on the Privacy Policy page). Deletion is completed within 30 days of receiving the request. Billing records and consent proofs are kept as the law requires.',
         link: 'Read the Privacy Policy',
       },
     },
@@ -121,7 +104,7 @@ export const helpEn = {
   contact: {
     title: 'Contact us',
     sub: 'Email the address that fits your question.',
-    support: 'Service, billing and refunds',
+    support: 'Service and agent usage',
     privacy: 'Privacy, data copies and account deletion',
     tip: 'Include your account email and business name in your message.',
   },
@@ -129,7 +112,6 @@ export const helpEn = {
     title: 'Terms & policies',
     terms: 'Terms & Conditions',
     privacy: 'Privacy Policy',
-    refund: 'Refund Policy',
   },
   version: 'Web version',
 } satisfies HelpDict;
