@@ -1,0 +1,318 @@
+{
+  "timestamp": "2026-12-11T18:37:17.476Z",
+  "url": "http://127.0.0.1:3611",
+  "routes": [
+    "/login",
+    "/signup"
+  ],
+  "staticFindingsCount": 32,
+  "staticFindings": [
+    {
+      "rule": "no-literal-color",
+      "file": "components/Sparkline.tsx",
+      "line": 5
+    },
+    {
+      "rule": "no-literal-color",
+      "file": "components/auth/auth-brand.tsx",
+      "line": 19
+    },
+    {
+      "rule": "no-literal-color",
+      "file": "components/auth/auth-brand.tsx",
+      "line": 20
+    },
+    {
+      "rule": "no-literal-color",
+      "file": "components/auth/auth-brand.tsx",
+      "line": 21
+    },
+    {
+      "rule": "no-literal-color",
+      "file": "components/auth/auth-brand.tsx",
+      "line": 22
+    },
+    {
+      "rule": "no-literal-color",
+      "file": "components/integrations/guided-meta-wizard.tsx",
+      "line": 569
+    },
+    {
+      "rule": "no-100vw",
+      "file": "components/marketing/floating-call-widget.tsx",
+      "line": 200
+    },
+    {
+      "rule": "no-100vw",
+      "file": "components/marketing/floating-call-widget.tsx",
+      "line": 213
+    },
+    {
+      "rule": "no-transition-all",
+      "file": "components/onboarding/select-card.tsx",
+      "line": 28
+    },
+    {
+      "rule": "no-arbitrary-shadow",
+      "file": "components/onboarding/select-card.tsx",
+      "line": 30
+    },
+    {
+      "rule": "no-transition-all",
+      "file": "components/onboarding/select-card.tsx",
+      "line": 49
+    },
+    {
+      "rule": "no-transition-all",
+      "file": "components/realtime/waveform.tsx",
+      "line": 48
+    },
+    {
+      "rule": "no-100vw",
+      "file": "components/support/support-widget.tsx",
+      "line": 184
+    },
+    {
+      "rule": "no-transition-all",
+      "file": "components/ui/accordion.tsx",
+      "line": 31
+    },
+    {
+      "rule": "no-literal-color",
+      "file": "components/ui/kinetic-matrix.tsx",
+      "line": 176
+    },
+    {
+      "rule": "no-literal-color",
+      "file": "components/ui/kinetic-matrix.tsx",
+      "line": 309
+    },
+    {
+      "rule": "no-literal-color",
+      "file": "components/ui/kinetic-matrix.tsx",
+      "line": 328
+    },
+    {
+      "rule": "no-literal-color",
+      "file": "components/ui/kinetic-matrix.tsx",
+      "line": 335
+    },
+    {
+      "rule": "no-literal-color",
+      "file": "components/ui/kinetic-matrix.tsx",
+      "line": 336
+    },
+    {
+      "rule": "no-literal-color",
+      "file": "components/ui/kinetic-matrix.tsx",
+      "line": 346
+    },
+    {
+      "rule": "no-literal-color",
+      "file": "components/ui/kinetic-matrix.tsx",
+      "line": 353
+    },
+    {
+      "rule": "no-literal-color",
+      "file": "components/ui/kinetic-matrix.tsx",
+      "line": 382
+    },
+    {
+      "rule": "no-literal-color",
+      "file": "components/ui/kinetic-matrix.tsx",
+      "line": 383
+    },
+    {
+      "rule": "no-literal-color",
+      "file": "components/ui/kinetic-matrix.tsx",
+      "line": 386
+    },
+    {
+      "rule": "no-literal-color",
+      "file": "components/ui/kinetic-matrix.tsx",
+      "line": 452
+    },
+    {
+      "rule": "no-transition-all",
+      "file": "components/ui/kinetic-matrix.tsx",
+      "line": 466
+    },
+    {
+      "rule": "no-transition-all",
+      "file": "components/ui/kinetic-matrix.tsx",
+      "line": 475
+    },
+    {
+      "rule": "no-transition-all",
+      "file": "components/ui/sidebar.tsx",
+      "line": 73
+    },
+    {
+      "rule": "no-transition-all",
+      "file": "components/ui/tabs.tsx",
+      "line": 32
+    },
+    {
+      "rule": "no-arbitrary-shadow",
+      "file": "components/vn/select-card.tsx",
+      "line": 28
+    },
+    {
+      "rule": "no-arbitrary-shadow",
+      "file": "components/vn/stepper.tsx",
+      "line": 51
+    },
+    {
+      "rule": "no-transition-all",
+      "file": "components/vn/template-card.tsx",
+      "line": 28
+    }
+  ],
+  "checks": [
+    {
+      "route": "/login",
+      "viewport": "390x844",
+      "screenshot": "tests/baselines/ui-gate/login--390.png",
+      "failures": [],
+      "consoleErrorsCount": 1,
+      "overflowPx": 0,
+      "brokenImages": [],
+      "imageCount": 2,
+      "ctaCheck": {
+        "checked": true,
+        "passed": true,
+        "top": 526,
+        "bottom": 570,
+        "viewportHeight": 844
+      },
+      "gridViolations": [],
+      "canvasOverlapFailures": []
+    },
+    {
+      "route": "/login",
+      "viewport": "604x900",
+      "screenshot": "tests/baselines/ui-gate/login--604.png",
+      "failures": [],
+      "consoleErrorsCount": 1,
+      "overflowPx": 0,
+      "brokenImages": [],
+      "imageCount": 2,
+      "ctaCheck": {
+        "checked": true,
+        "passed": true,
+        "top": 554,
+        "bottom": 598,
+        "viewportHeight": 900
+      },
+      "gridViolations": [],
+      "canvasOverlapFailures": []
+    },
+    {
+      "route": "/login",
+      "viewport": "1024x768",
+      "screenshot": "tests/baselines/ui-gate/login--1024.png",
+      "failures": [],
+      "consoleErrorsCount": 1,
+      "overflowPx": 0,
+      "brokenImages": [],
+      "imageCount": 2,
+      "ctaCheck": {
+        "checked": false,
+        "passed": true,
+        "reason": null
+      },
+      "gridViolations": [],
+      "canvasOverlapFailures": []
+    },
+    {
+      "route": "/login",
+      "viewport": "1440x900",
+      "screenshot": "tests/baselines/ui-gate/login--1440.png",
+      "failures": [],
+      "consoleErrorsCount": 1,
+      "overflowPx": 0,
+      "brokenImages": [],
+      "imageCount": 2,
+      "ctaCheck": {
+        "checked": false,
+        "passed": true,
+        "reason": null
+      },
+      "gridViolations": [],
+      "canvasOverlapFailures": []
+    },
+    {
+      "route": "/signup",
+      "viewport": "390x844",
+      "screenshot": "tests/baselines/ui-gate/signup--390.png",
+      "failures": [],
+      "consoleErrorsCount": 3,
+      "overflowPx": 0,
+      "brokenImages": [],
+      "imageCount": 2,
+      "ctaCheck": {
+        "checked": true,
+        "passed": true,
+        "top": 617,
+        "bottom": 661,
+        "viewportHeight": 844
+      },
+      "gridViolations": [],
+      "canvasOverlapFailures": []
+    },
+    {
+      "route": "/signup",
+      "viewport": "604x900",
+      "screenshot": "tests/baselines/ui-gate/signup--604.png",
+      "failures": [],
+      "consoleErrorsCount": 3,
+      "overflowPx": 0,
+      "brokenImages": [],
+      "imageCount": 2,
+      "ctaCheck": {
+        "checked": true,
+        "passed": true,
+        "top": 618,
+        "bottom": 662,
+        "viewportHeight": 900
+      },
+      "gridViolations": [],
+      "canvasOverlapFailures": []
+    },
+    {
+      "route": "/signup",
+      "viewport": "1024x768",
+      "screenshot": "tests/baselines/ui-gate/signup--1024.png",
+      "failures": [],
+      "consoleErrorsCount": 3,
+      "overflowPx": 0,
+      "brokenImages": [],
+      "imageCount": 2,
+      "ctaCheck": {
+        "checked": false,
+        "passed": true,
+        "reason": null
+      },
+      "gridViolations": [],
+      "canvasOverlapFailures": []
+    },
+    {
+      "route": "/signup",
+      "viewport": "1440x900",
+      "screenshot": "tests/baselines/ui-gate/signup--1440.png",
+      "failures": [],
+      "consoleErrorsCount": 3,
+      "overflowPx": 0,
+      "brokenImages": [],
+      "imageCount": 2,
+      "ctaCheck": {
+        "checked": false,
+        "passed": true,
+        "reason": null
+      },
+      "gridViolations": [],
+      "canvasOverlapFailures": []
+    }
+  ],
+  "passed": true
+}
