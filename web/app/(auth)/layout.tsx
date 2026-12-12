@@ -1,6 +1,6 @@
 'use client';
 import { usePathname } from 'next/navigation';
-import { AuthBackdrop } from '@/components/auth/auth-backdrop';
+import { AuthAuroraBackdrop } from '@/components/auth/auth-backdrop';
 import { FloatingCallWidget } from '@/components/marketing/floating-call-widget';
 
 // INT-12: /login & /signup memakai split panel full-bleed (panel hijau + form).
@@ -45,14 +45,14 @@ function AuthFrame({ children }: { children: React.ReactNode }) {
         // yang lebih tinggi dari viewport tidak terpotong di atas saat digulir.
         className="vn-onboard relative min-h-dvh flex items-start justify-center overflow-clip bg-background px-4 py-6 sm:items-center sm:px-6 sm:py-8 lg:py-6"
       >
-        <AuthBackdrop />
+        <AuthAuroraBackdrop />
         <div className="relative z-10 w-full max-w-md sm:max-w-xl lg:max-w-3xl xl:max-w-4xl">{children}</div>
       </div>
     );
   }
   return (
     <div className="vn-onboard relative min-h-screen flex items-center justify-center overflow-hidden bg-background px-4 py-12">
-      <AuthBackdrop />
+      <AuthAuroraBackdrop />
       <div className="relative z-10 w-full max-w-md">{children}</div>
     </div>
   );

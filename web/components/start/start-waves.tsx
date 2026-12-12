@@ -1,3 +1,6 @@
+import type { CSSProperties } from 'react';
+import { cn } from '@/lib/utils';
+
 /**
  * Latar gelombang hijau onboarding (K17/D-D).
  *
@@ -8,9 +11,15 @@
  *
  * Murni dekoratif: `aria-hidden` dan tidak menangkap klik.
  */
-export function StartWaves() {
+export function StartWaves({
+  className,
+  style,
+}: {
+  className?: string;
+  style?: CSSProperties;
+} = {}) {
   return (
-    <div className="start-waves" aria-hidden="true">
+    <div className={cn('start-waves', className)} style={style} aria-hidden="true">
       <svg
         className="start-waves__layer start-waves__layer--back"
         viewBox="0 0 1440 420"

@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { AuthAside, AuthBrand, AuthSocialButtons, GOOGLE_OAUTH_ENABLED } from '@/components/auth/auth-brand';
+import { AuthBackdrop } from '@/components/auth/auth-backdrop';
 import { AuthStepLine } from '@/components/auth/step-line';
 import { shouldShowFirstRun } from '@/components/onboarding/first-run-banner';
 import { focusFirstField, FieldError } from '@/components/ui/field-error';
@@ -168,9 +169,10 @@ function SignupInner() {
 
   if (blockedMessage) {
     return (
-      <div className="grid min-h-dvh lg:grid-cols-2">
+      <div className="relative isolate grid min-h-dvh lg:grid-cols-2">
+        <AuthBackdrop />
         {aside}
-        <main className="flex min-h-dvh bg-background px-4 py-8 sm:px-8 sm:py-12">
+        <main className="relative z-10 flex min-h-dvh bg-transparent px-4 py-8 sm:px-8 sm:py-12">
           <div className="m-auto w-full max-w-none lg:max-w-[460px]">
             <div className="mb-8 lg:hidden">
               <AuthBrand />
@@ -198,13 +200,14 @@ function SignupInner() {
   }
 
   return (
-    <div className="grid min-h-dvh lg:grid-cols-2">
+    <div className="relative isolate grid min-h-dvh lg:grid-cols-2">
+      <AuthBackdrop />
       <a href="#username" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:border focus:border-border focus:bg-card focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground">
         {ts.skipToForm}
       </a>
       {aside}
 
-      <main className="flex min-h-dvh bg-background px-4 py-8 sm:px-8 sm:py-12">
+      <main className="relative z-10 flex min-h-dvh bg-transparent px-4 py-8 sm:px-8 sm:py-12">
         <div className="m-auto w-full max-w-none lg:max-w-[460px]">
           <div className="mb-8 lg:hidden">
             <AuthBrand />
