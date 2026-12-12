@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { AuthAside, AuthBrand, AuthSocialButtons, GOOGLE_OAUTH_ENABLED } from '@/components/auth/auth-brand';
+import { AuthBackdrop } from '@/components/auth/auth-backdrop';
 import { AuthStepLine } from '@/components/auth/step-line';
 import {
   FirstRunBanner,
@@ -127,8 +128,9 @@ function LoginScreen({ install }: { install: InstallFacts }) {
       </a>
 
       {firstRun ? (
-        <div className="min-h-dvh bg-background">
-          <div className="mx-auto flex min-h-dvh w-full max-w-[1120px] flex-col px-5 py-6 sm:px-8 sm:py-8 lg:px-12 lg:py-10">
+        <div className="relative isolate min-h-dvh bg-background">
+          <AuthBackdrop />
+          <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-[1120px] flex-col px-5 py-6 sm:px-8 sm:py-8 lg:px-12 lg:py-10">
             <header className="shrink-0">
               <AuthBrand />
             </header>
@@ -189,7 +191,8 @@ function LoginScreen({ install }: { install: InstallFacts }) {
           </div>
         </div>
       ) : (
-        <div className="grid min-h-dvh lg:grid-cols-2">
+        <div className="relative isolate grid min-h-dvh lg:grid-cols-2">
+          <AuthBackdrop />
           <AuthAside
             ariaLabel={tl.asideLabel}
             tagline={t.auth.brand.tagline}
@@ -198,7 +201,7 @@ function LoginScreen({ install }: { install: InstallFacts }) {
             footnote={tl.trust}
           />
 
-          <main className="flex min-h-dvh bg-background px-4 py-8 sm:px-8 sm:py-12">
+          <main className="relative z-10 flex min-h-dvh bg-transparent px-4 py-8 sm:px-8 sm:py-12">
             <div className="m-auto w-full max-w-none lg:max-w-[460px]">
               <div className="mb-8 lg:hidden">
                 <AuthBrand />

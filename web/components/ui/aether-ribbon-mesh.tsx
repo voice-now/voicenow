@@ -53,8 +53,9 @@ export interface AetherRibbonMeshProps {
  * Aether ribbon mesh — animated trigonometric ribbons reactive to cursor
  * deflection, noise modulation, and click impulse ripples.
  *
- * Adapted for Voice Now: container-sized (not window), light theme with
- * the docs/16 green palette (#16A34A primary, #15803D deep green) on surface #F9FAFB.
+ * Adapted for Voice Now: container-sized (not window), light theme on the zinc
+ * canvas, with the locked VoiceNow teal (#14B8A6 primary, #0F766E deep teal)
+ * instead of the earlier docs/16 green.
  */
 export default function AetherRibbonMesh({ className, children }: AetherRibbonMeshProps) {
     const containerRef = useRef<HTMLDivElement | null>(null);
@@ -93,7 +94,7 @@ export default function AetherRibbonMesh({ className, children }: AetherRibbonMe
         rippleRef.current.y = ly;
         rippleRef.current.radius = 0;
 
-        const pColor = 'rgba(34, 197, 94, 0.85)';
+        const pColor = 'rgba(45, 212, 191, 0.85)';
         for (let i = 0; i < 30; i++) {
             particlesRef.current.push(new Particle(lx, ly, pColor));
         }
@@ -109,10 +110,10 @@ export default function AetherRibbonMesh({ className, children }: AetherRibbonMe
 
         // Warna dasar canvas mengikuti background container (mis. bg-card hero), bukan
         // hardcode #F9FAFB — sejak hero memakai kartu putih, kanvas lama menutupinya
-        // dengan abu-abu. Fallback ke #F9FAFB bila container transparan.
+        // dengan abu-abu. Fallback ke #F4F4F5 (zinc canvas) bila container transparan.
         const computedBg = getComputedStyle(container).backgroundColor;
         const bgColor =
-            computedBg && computedBg !== 'rgba(0, 0, 0, 0)' ? computedBg : '#F9FAFB';
+            computedBg && computedBg !== 'rgba(0, 0, 0, 0)' ? computedBg : '#F4F4F5';
 
         const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
@@ -181,10 +182,10 @@ export default function AetherRibbonMesh({ className, children }: AetherRibbonMe
                 ctx.globalCompositeOperation = 'source-over';
 
                     const gradient = ctx.createLinearGradient(0, 0, width, 0);
-                    // Green palette: deep green edges, primary green center
-                    gradient.addColorStop(0, `rgba(21, 128, 61, ${layer.primary ? 0.18 : 0.05})`);
-                    gradient.addColorStop(0.5, `rgba(22, 163, 74, ${layer.primary ? 0.5 : 0.22})`);
-                    gradient.addColorStop(1, `rgba(21, 128, 61, ${layer.primary ? 0.18 : 0.05})`);
+                    // VoiceNow teal: deep teal edges, primary teal centre
+                    gradient.addColorStop(0, `rgba(15, 118, 110, ${layer.primary ? 0.18 : 0.05})`);
+                    gradient.addColorStop(0.5, `rgba(20, 184, 166, ${layer.primary ? 0.5 : 0.22})`);
+                    gradient.addColorStop(1, `rgba(15, 118, 110, ${layer.primary ? 0.18 : 0.05})`);
 
                 for (let r = 0; r < layer.ribbonCount; r++) {
                     const ribbonProgress = r / layer.ribbonCount;
@@ -240,7 +241,7 @@ export default function AetherRibbonMesh({ className, children }: AetherRibbonMe
 
                         // Small accent node markings
                         if (layer.primary && x % 48 === 0) {
-                            ctx.fillStyle = 'rgba(21, 128, 61, 0.4)';
+                            ctx.fillStyle = 'rgba(15, 118, 110, 0.4)';
                             ctx.fillRect(x - 1, y - 1, 2, 2);
                         }
                     }
