@@ -12,9 +12,10 @@ import { fetchInstallState, type InstallState } from '@/lib/install';
  * D1: first-run install facts on the auth screens.
  *
  * The install is unclaimed only once. When it is, /login shows three honest
- * checks read from this machine: the database and the local model come from
- * `/api/install/state`, the containers from `/healthz`. A failed read falls
- * back to "unreachable" instead of blocking sign-in.
+ * checks read from this machine: the database and the model endpoint (which
+ * may be remote, and is probed server-side) come from `/api/install/state`, the
+ * containers from `/healthz`. A failed read falls back to "unreachable"
+ * instead of blocking sign-in.
  *
  * `FirstRunBannerSlot` owns that read for the whole auth screen (left column
  * and action card need the same facts), and `FirstRunBanner` renders the claim

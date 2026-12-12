@@ -15,7 +15,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 
-from src import install
+from src import install, install_checks
 from src.control_plane import db
 from src.tenant_scope import _sub_from_request
 
@@ -63,9 +63,9 @@ def install_state():
     """Public install facts the signup, invite and first-run pages need.
 
     No secrets. `checks` carries the three first-run status rows (D1): the
-    database answered because this call returned, the local model is
-    configured when a provider resolves, and containers are the caller's own
-    `/healthz` probe.
+    database answered because this call returned, the model endpoint is
+    configured only when it actually listed the model, and containers are the
+    caller's own `/healthz` probe.
     """
     try:
         state = install.install_state()
@@ -80,21 +80,13 @@ def install_state():
 
 
 def _first_run_checks() -> dict[str, object]:
-    """Non-secret readiness facts for the first-run banner."""
-    model: dict[str, object] = {"configured": False, "provider": None}
-    try:
-        from src.providers.registry import get_registry
+    """Non-secret readiness facts for the first-run banner.
 
-        status = get_registry().status()
-        llm = status.get("llm") if isinstance(status, dict) else None
-        if isinstance(llm, dict):
-            model = {
-                "configured": bool(llm.get("configured")),
-                "provider": llm.get("provider"),
-            }
-    except Exception:  # noqa: BLE001 - the banner says "not configured" instead of failing
-        pass
-    return {"database": True, "model": model}
+    The model row is a real probe of the configured endpoint (see
+    :mod:`src.install_checks`), not "an adapter could be constructed": an
+    unreachable endpoint or an unlisted model reads "Not configured".
+    """
+    return {"database": True, "model": install_checks.model_check()}
 
 
 @router.post("/install/claim")
