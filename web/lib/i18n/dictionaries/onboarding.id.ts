@@ -1114,7 +1114,7 @@ export const onboardingId: OnboardingDict = {
       next: 'Next, a short setup collects your business details and connects WhatsApp.',
       checks: {
         database: 'Database',
-        model: 'Local model',
+        model: 'Endpoint model',
         containers: 'Containers',
       },
       ok: 'Ready',

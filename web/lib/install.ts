@@ -27,7 +27,8 @@ export type InstallState = {
   /** Non-secret first-run readiness rows for the /login banner (D1). */
   checks?: {
     database: boolean;
-    model: { configured: boolean; provider: string | null };
+    /** A real probe of the configured endpoint, not just adapter construction. */
+    model: { configured: boolean; provider: string | null; model?: string; reason?: string };
   };
 };
 

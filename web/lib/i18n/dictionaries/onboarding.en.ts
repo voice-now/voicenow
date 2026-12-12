@@ -573,7 +573,7 @@ export const onboardingEn = {
       next: 'Next, a short setup collects your business details and connects WhatsApp.',
       checks: {
         database: 'Database',
-        model: 'Local model',
+        model: 'Model endpoint',
         containers: 'Containers',
       },
       ok: 'Ready',
