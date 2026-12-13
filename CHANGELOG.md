@@ -9,6 +9,21 @@ listed once its work is merged.
 
 ## [Unreleased]
 
+### Added
+
+- Optional in-app AI model setup on first run (`/start/model`): the owner picks a
+  server-defined destination, names the model and, when required, pastes a key
+  that is stored as Fernet ciphertext. Readiness is a real `/models` catalog
+  read, not an inference test, and the operator env, the saved row and the
+  bundled Compose default have one documented precedence
+  ([`docs/setup/model-setup.md`](docs/setup/model-setup.md)). The old
+  `/start/preview` and `/start/voice` URLs redirect so in-flight signups resume.
+- Encrypted multi-role Voice AI credentials (`voice_note`, `voice_call`):
+  `migrations/0013_voice_ai_configs.sql` stores only Fernet ciphertext, and
+  `GET /api/model/voice/status` / `POST /api/model/voice/save` expose
+  server-defined presets, masked key hints and the honest media-bridge blocker
+  (`transport_ready: false`) without ever returning a URL or a key.
+
 ### Changed
 
 - Consent step and `.env.example` describe the shipped product: what stays on

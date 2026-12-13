@@ -52,21 +52,65 @@ begin
 end \$\$;
 "
 
+# A canonical object per migration that postdates the baseline. The legacy
+# upgrade path must never pre-mark one of these files unless the object it
+# creates already exists: an old install can be at 0010 while the ledger is
+# empty, and those later tables/flows are genuinely missing.
+migration_object() {
+  case "$1" in
+    0011_flow_checkpoints) printf '%s' "public.flow_checkpoints" ;;
+    0012_model_provider_config) printf '%s' "public.tenant_model_config" ;;
+    0013_voice_ai_configs) printf '%s' "public.tenant_voice_ai_configs" ;;
+    *) printf '%s' "" ;;
+  esac
+}
+
+# Baseline migrations (through 0010) are safe to mark when public.tenants
+# exists: the legacy install ran the baseline chain before the ledger existed.
+is_baseline_version() {
+  case "$1" in
+    0001_*|0002_*|0003_*|0004_*|0005_*|0006_*|0007_*|0008_*|0009_*|0010_*)
+      return 0
+      ;;
+  esac
+  return 1
+}
+
+legacy_version_applied() {
+  version="$1"
+  if is_baseline_version "$version"; then
+    return 0
+  fi
+  object="$(migration_object "$version")"
+  if [ -z "$object" ]; then
+    # An unknown later migration cannot be assumed applied on a legacy
+    # database: let the normal loop run it.
+    return 1
+  fi
+  present="$(row_count "$(psql_value "select to_regclass('$object') is not null")")"
+  [ "$present" = "t" ]
+}
+
 count="$(row_count "$(psql_value 'select count(*) from public.schema_migrations')")"
 schema_exists="$(row_count "$(psql_value "select to_regclass('public.tenants') is not null")")"
 
 if [ "${count:-0}" = "0" ] && [ "$schema_exists" = "t" ]; then
-  # Upgrade path: this database was migrated before the ledger existed. An
-  # install that has public.tenants ran the baseline at least once, and
-  # replaying 0001 now would fail. Record the shipped files as applied; only
-  # migrations added in later releases will run. Operators with a hand-edited
-  # or half-applied schema can drop the ledger table and re-run.
-  echo "[db-init] existing schema without a ledger — recording the shipped migrations as applied"
+  # Upgrade path: this database was migrated before the ledger existed. The
+  # baseline through 0010 already ran, so replaying 0001 would fail. Mark only
+  # what actually exists: the baseline, plus a later migration when its
+  # canonical object is present. Everything else is applied by the loop below,
+  # which is how a volume from an older release gains the newer tables.
+  echo "[db-init] existing schema without a ledger — recording migrations whose objects already exist"
   for sql in "$MIGRATIONS_DIR"/*.sql; do
     [ -f "$sql" ] || continue
     version="$(basename "$sql" .sql)"
-    checksum="$(sha256sum "$sql" | cut -d' ' -f1)"
-    psql_db -c "insert into public.schema_migrations (version, checksum) values ('$version', '$checksum') on conflict (version) do nothing"
+    if legacy_version_applied "$version"; then
+      checksum="$(sha256sum "$sql" | cut -d' ' -f1)"
+      echo "[db-init] $version already present — recording it as applied"
+      psql_db -c "insert into public.schema_migrations (version, checksum) values ('$version', '$checksum') on conflict (version) do nothing"
+    else
+      echo "[db-init] $version is not present — leaving it for the apply loop"
+    fi
   done
 fi
 

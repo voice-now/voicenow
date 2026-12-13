@@ -58,6 +58,24 @@ async def _process_call(tenant_id: str, event: ChannelInboundEvent) -> EventOutc
     reason = "calling_unproven" if decision.allow else decision.reason
     if not decision.allow and not decision.human_inbox_fallback:
         return EventOutcome(event.event_id, event.kind, "denied", reason, detail=decision.detail)
+    if decision.allow:
+        from src import meta_voice
+
+        local = meta_voice.local_call_status()
+        if local.get("registered"):
+            if local.get("ready"):
+                result = await meta_voice.run_local_call(tenant_id, event)
+                if result.ok:
+                    return EventOutcome(
+                        event.event_id,
+                        event.kind,
+                        "local_call",
+                        "completed",
+                        detail=result.mode,
+                    )
+                reason = result.reason or "local_loopback_failed"
+            else:
+                reason = "local_loopback_unavailable"
     if not await asyncio.to_thread(_facade._handoff_call, tenant_id, event, call_id, reason):
         return EventOutcome(event.event_id, event.kind, "failed", "staff_ticket_unavailable")
     return EventOutcome(event.event_id, event.kind, "staff_ticket", reason, detail=decision.detail)

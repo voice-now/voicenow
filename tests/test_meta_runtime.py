@@ -354,6 +354,178 @@ def test_call_started_does_not_reserve_or_report_connected_without_media(allowed
     assert handoffs == [(TENANT, event, "call-2", expected)] and not adapter.sent
 
 
+def test_call_started_uses_explicit_loopback_transport_before_ticket(pipeline, monkeypatch):
+    from src import meta_runtime, meta_voice
+    from src.media.local_call import LocalCallResult
+    from src.providers.base import AudioClip
+
+    _, adapter = pipeline
+    admissions = []
+
+    def preflight(tenant, call_id, **kwargs):
+        admissions.append((tenant, call_id, kwargs))
+        return GateDecision(True, "ok", _usage(), human_inbox_fallback=True)
+
+    class Loopback:
+        mode = "realtime"
+        ready = True
+        calls = []
+
+        async def run(self, tenant_id, event):
+            self.calls.append((tenant_id, event))
+            return LocalCallResult(
+                True,
+                self.mode,
+                "ok",
+                audio=AudioClip(data=b"out", mime="audio/pcm"),
+            )
+
+    loopback = Loopback()
+    monkeypatch.setattr(meta_runtime.gate, "preflight", preflight)
+    monkeypatch.setattr(meta_runtime, "_binding", lambda *_: {"phone_number_id": "1234567890", "mode": "standard"})
+    monkeypatch.setattr(
+        meta_runtime,
+        "_handoff_call",
+        lambda *args: pytest.fail("a completed loopback call must not write a missed-call ticket"),
+    )
+    meta_voice.register_local_call_transport(loopback)
+    event = ChannelInboundEvent(
+        channel="whatsapp",
+        tenant_id=TENANT,
+        event_id="call-loopback:connect",
+        kind="call_started",
+        sender="628111222333",
+        recipient="1234567890",
+        occurred_at=datetime.now(timezone.utc),
+        raw={"call_id": "call-loopback"},
+    )
+    try:
+        outcome = asyncio.run(meta_runtime.process_event(TENANT, event))
+    finally:
+        meta_voice.reset_seams()
+    assert (outcome.action, outcome.reason, outcome.detail) == (
+        "local_call",
+        "completed",
+        "realtime",
+    )
+    assert loopback.calls == [(TENANT, event)]
+    assert admissions == [(TENANT, "call-loopback", {"channel": "whatsapp", "reserve_call": False})]
+    assert not adapter.sent
+
+
+def test_call_entry_runs_actual_loopback_cascade_transport(pipeline, monkeypatch):
+    from src import meta_runtime, meta_voice
+    from src.media.local_loopback import LoopbackCallTransport
+    from src.providers.base import AudioClip
+    from src.providers.registry import ProviderRegistry
+    from src.providers.stub import StubLLMProvider, StubSTTProvider, StubTTSProvider
+
+    registry = ProviderRegistry(environ={})
+    registry.bind("stt", StubSTTProvider(text="fixture utterance"))
+    registry.bind("llm", StubLLMProvider(echo="fixture reply"))
+    registry.bind("tts", StubTTSProvider())
+    transport = LoopbackCallTransport(
+        mode="cascade",
+        input_audio=AudioClip(data=b"fixture-audio", mime="audio/pcm", sample_rate=16_000),
+        registry=registry,
+        max_buffer_bytes=100_000,
+    )
+    monkeypatch.setattr(
+        meta_runtime.gate,
+        "preflight",
+        lambda *a, **k: GateDecision(True, "ok", _usage(), human_inbox_fallback=True),
+    )
+    monkeypatch.setattr(meta_runtime, "_binding", lambda *_: {"phone_number_id": "1234567890", "mode": "standard"})
+    monkeypatch.setattr(
+        meta_runtime,
+        "_handoff_call",
+        lambda *args: pytest.fail("a completed local cascade must not write a ticket"),
+    )
+    meta_voice.register_local_call_transport(transport)
+    event = ChannelInboundEvent(
+        channel="whatsapp",
+        tenant_id=TENANT,
+        event_id="call-cascade:connect",
+        kind="call_started",
+        sender="628111222333",
+        recipient="1234567890",
+        occurred_at=datetime.now(timezone.utc),
+        raw={"call_id": "call-cascade"},
+    )
+    try:
+        outcome = asyncio.run(meta_runtime.process_event(TENANT, event))
+    finally:
+        meta_voice.reset_seams()
+    assert (outcome.action, outcome.reason, outcome.detail) == (
+        "local_call",
+        "completed",
+        "cascade",
+    )
+
+
+@pytest.mark.parametrize(
+    ("ready", "result", "expected_reason"),
+    [
+        (False, None, "local_loopback_unavailable"),
+        (True, "failed", "realtime_no_audio"),
+    ],
+)
+def test_call_started_falls_back_to_ticket_when_loopback_unavailable_or_fails(
+    pipeline, monkeypatch, ready, result, expected_reason
+):
+    from src import meta_runtime, meta_voice
+    from src.media.local_call import LocalCallResult
+
+    handoffs = []
+
+    class Loopback:
+        mode = "realtime"
+
+        def __init__(self):
+            self.ready = ready
+            self.calls = []
+
+        async def run(self, tenant_id, event):
+            self.calls.append((tenant_id, event))
+            if result == "failed":
+                return LocalCallResult(False, self.mode, "realtime_no_audio")
+            raise AssertionError("unready transport must not run")
+
+    loopback = Loopback()
+    monkeypatch.setattr(
+        meta_runtime.gate,
+        "preflight",
+        lambda *a, **k: GateDecision(True, "ok", _usage(), human_inbox_fallback=True),
+    )
+    monkeypatch.setattr(meta_runtime, "_binding", lambda *_: {"phone_number_id": "1234567890", "mode": "standard"})
+    monkeypatch.setattr(
+        meta_runtime,
+        "_handoff_call",
+        lambda *args: handoffs.append(args) or True,
+    )
+    meta_voice.register_local_call_transport(loopback)
+    event = ChannelInboundEvent(
+        channel="whatsapp",
+        tenant_id=TENANT,
+        event_id=f"call-{expected_reason}:connect",
+        kind="call_started",
+        sender="628111222333",
+        recipient="1234567890",
+        occurred_at=datetime.now(timezone.utc),
+        raw={"call_id": f"call-{expected_reason}"},
+    )
+    try:
+        outcome = asyncio.run(meta_runtime.process_event(TENANT, event))
+    finally:
+        meta_voice.reset_seams()
+    assert (outcome.action, outcome.reason) == ("staff_ticket", expected_reason)
+    assert handoffs and handoffs[0][0:4] == (TENANT, event, event.raw["call_id"], expected_reason)
+    if ready:
+        assert loopback.calls == [(TENANT, event)]
+    else:
+        assert loopback.calls == []
+
+
 @pytest.mark.parametrize(("mode", "phone", "reason"), [
     ("coexistence", "1234567890", "calling_requires_standard"),
     ("standard", "1234567891", "channel_changed"),

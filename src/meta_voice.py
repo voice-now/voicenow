@@ -17,6 +17,11 @@ fallback when the tenant profile cannot be read. An explicit ``pipeline`` (or
 its ``elevenlabs`` alias) keeps the local pipeline, and an explicit
 ``standalone`` forces the orchestrator. The legacy explicit
 ``register_replier`` seam still wins when wired.
+
+Tests and explicit loopback setups may register a private local transport with
+``register_local_call_transport``. That transport is not Meta SDP/WebRTC and
+never changes the live-Meta fields; ``calling_status`` keeps the two readiness
+states separate.
 """
 
 from __future__ import annotations
@@ -29,6 +34,12 @@ from typing import TYPE_CHECKING, Any, Awaitable, Callable, Mapping
 from src.channels.base import ChannelSendResult
 from src.channels.registry import get_adapter
 from src.contracts.d24 import ChannelInboundEvent, ChannelKind
+from src.media.local_call import (
+    local_call_status,
+    register_local_call_transport,
+    reset_local_call_transport,
+    run_local_call,
+)
 from src.providers.base import AgentReply, AudioClip
 
 if TYPE_CHECKING:  # pragma: no cover - hanya untuk anotasi
@@ -97,6 +108,7 @@ def reset_seams() -> None:
     global _starter, _replier
     _starter = None
     _replier = None
+    reset_local_call_transport()
 
 
 def has_registered_replier() -> bool:
@@ -180,12 +192,23 @@ def registry_turn_replier(
 
     async def _reply(tenant_id: str, event: ChannelInboundEvent) -> AgentReply:
         from src.pipeline.turn import run_turn
-        from src.providers.registry import get_registry
+        from src.providers.registry import ProviderRegistry, get_registry
+        from src.voice_model_config import effective_voice_note_env, voice_note_configured
 
+        active = registry or get_registry()
+        # A saved voice-note row supplies tenant STT/TTS (and an optional custom
+        # LLM) for audio messages. Operator-managed env still wins inside the
+        # helper; text-only messages keep the process registry untouched.
+        if (
+            registry is None
+            and (reply_with_voice or not event.has_text)
+            and voice_note_configured(tenant_id)
+        ):
+            active = ProviderRegistry(environ=effective_voice_note_env(tenant_id))
         result = await run_turn(
             tenant_id,
             event,
-            registry=registry or get_registry(),
+            registry=active,
             system_prompt=system_prompt,
             history=history,
             reply_with_voice=reply_with_voice,
@@ -331,14 +354,23 @@ def calls_enabled() -> bool:
 
 def calling_status() -> dict[str, Any]:
     """Status media runtime dan observasi kelayakan Meta terakhir yang tercatat."""
+    enabled = calls_enabled()
     return {
-        "enabled_by_env": calls_enabled(),
+        "enabled_by_env": enabled,
         "proven": False,
         "reason": "media_bridge_unavailable",
         "blocked_error": {"code": 138015, "subcode": 2593145},
         "blocked_error_observed_at": "2026-11-28",
         "media_bridge": "not_implemented",
         "note": "Voice Now belum dapat membuka audio dua arah dari WhatsApp Calling.",
+        "local_loopback": local_call_status(),
+        "live_meta": {
+            "enabled_by_env": enabled,
+            "proven": False,
+            "ready": False,
+            "media_bridge": "not_implemented",
+            "blocker": "webrtc_transport_unavailable",
+        },
     }
 
 
@@ -435,7 +467,11 @@ async def reply_to_message(tenant_id: str, event: ChannelInboundEvent) -> AgentR
 async def start_call_conversation(
     tenant_id: str, event: ChannelInboundEvent
 ) -> ConversationStart:
-    """Khusus ``call_started``: fail-closed sampai Calling API terbukti."""
+    """Khusus ``call_started``: fail-closed sampai Calling API terbukti.
+
+    The actual local-loopback bridge is invoked by the call-event seam; this
+    placeholder never handles live Meta audio.
+    """
     if event.kind != "call_started":
         return ConversationStart(False, reason="not_a_call", detail="event is not an inbound call")
     return ConversationStart(False, reason="calling_unproven", detail=calling_status()["reason"])
@@ -493,12 +529,16 @@ __all__ = [
     "calls_enabled",
     "end_call",
     "has_registered_replier",
+    "local_call_status",
+    "register_local_call_transport",
     "register_replier",
     "register_starter",
+    "reset_local_call_transport",
     "registry_replier",
     "registry_turn_replier",
     "reply_to_message",
     "reset_seams",
+    "run_local_call",
     "seam_status",
     "standalone_replier",
     "start_call_conversation",

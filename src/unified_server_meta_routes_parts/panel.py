@@ -28,6 +28,99 @@ from src.unified_server_meta_routes_parts.common import (
     router,
 )
 
+def _provider_leg(entry: object) -> dict[str, Any]:
+    """One safe, server-resolved provider leg; never a URL, key or raw error."""
+    row = entry if isinstance(entry, dict) else {}
+    configured = row.get("configured") is True
+    capabilities = row.get("capabilities")
+    safe_capabilities = (
+        {
+            str(name): value
+            for name, value in capabilities.items()
+            if isinstance(name, str) and isinstance(value, bool)
+        }
+        if isinstance(capabilities, dict)
+        else {}
+    )
+    adapter = row.get("provider")
+    adapter_text = str(adapter).strip() if configured and adapter else ""
+    if (
+        not adapter_text
+        or "://" in adapter_text
+        or "/" in adapter_text
+        or any(char.isspace() for char in adapter_text)
+    ):
+        adapter_text = ""
+    return {
+        "configured": configured,
+        "adapter": adapter_text[:80] if adapter_text else None,
+        "capabilities": safe_capabilities,
+    }
+
+
+def _provider_inventory(status: dict[str, Any]) -> dict[str, Any]:
+    """Additive inventory facts for chat and both live-call paths.
+
+    This is a read-only projection of the registry and the calling seam. It
+    never probes a provider, never starts a call and never copies a raw error.
+    """
+    legs = {
+        kind: _provider_leg(status.get(kind))
+        for kind in ("llm", "stt", "tts", "realtime")
+    }
+    calling = meta_voice.calling_status()
+    media_bridge = str(calling.get("media_bridge") or "not_implemented")
+    if media_bridge not in ("implemented", "not_implemented"):
+        media_bridge = "not_implemented"
+    proven = calling.get("proven") is True
+    transport_ready = media_bridge == "implemented" and proven
+    blocker = None if transport_ready else "media_bridge_unavailable"
+
+    def path(path_legs: dict[str, dict[str, Any]]) -> dict[str, Any]:
+        adapter_configured = all(leg["configured"] for leg in path_legs.values())
+        missing_legs = [kind for kind, leg in path_legs.items() if not leg["configured"]]
+        calls_supported = bool(transport_ready and adapter_configured)
+        return {
+            "adapter_configured": adapter_configured,
+            "legs": path_legs,
+            "missing_legs": missing_legs,
+            "calls_supported": calls_supported,
+            "available_for_live_calls": calls_supported,
+            "tested": False,
+            "blocker": blocker or ("adapter_not_configured" if missing_legs else None),
+        }
+
+    return {
+        "chat": {
+            "adapter_configured": legs["llm"]["configured"],
+            "legs": {"llm": legs["llm"]},
+            "catalog_state": "not_checked",
+            "inference_state": "not_tested",
+            "tested": False,
+        },
+        "voice_calls": {
+            "transport": {
+                # Actual inbound event path: events.process_event -> _process_call.
+                # The start_call_conversation seam has no runtime caller yet; it is
+                # a placeholder and never handles audio.
+                "dispatcher": "src.meta_runtime_parts.events.process_event",
+                "entry": "src.meta_runtime_parts.calls._process_call",
+                "placeholder": "meta_voice.start_call_conversation",
+                "placeholder_wired": False,
+                "audio_handled": False,
+                "media_bridge": media_bridge,
+                "proven": proven,
+                "ready": transport_ready,
+                "blocker": blocker,
+            },
+            "realtime": path({"realtime": legs["realtime"]}),
+            "cascade": path(
+                {"stt": legs["stt"], "llm": legs["llm"], "tts": legs["tts"]}
+            ),
+        },
+    }
+
+
 @router.get("/providers/status")
 def providers_status(request: Request) -> dict[str, Any]:
     """Non-secret provider availability for self-hosted operators (authenticated)."""
@@ -36,6 +129,7 @@ def providers_status(request: Request) -> dict[str, Any]:
     return {
         **status,
         "env_hints": {kind: list(PROVIDER_ENV_HINTS.get(kind, [])) for kind in status},
+        **_provider_inventory(status),
     }
 
 

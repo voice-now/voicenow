@@ -128,7 +128,12 @@ class AuditMiddleware:
         req_buf, resp_buf = bytearray(), bytearray()
         status = 0
         private_body = scope.get("path") in ("/api/integrations/meta/signup/finish",
-                        "/api/integrations/meta/signup/register", "/api/integrations/automation-webhook")
+                        "/api/integrations/meta/signup/register", "/api/integrations/automation-webhook",
+                        # Owner model setup: the body carries an API key. Never tee it,
+                        # even if a future catalog entry adds these routes.
+                        "/api/model/save", "/api/model/test") or str(
+                            scope.get("path") or ""
+                        ).startswith("/api/model/voice")
         tee_request = not private_body and _is_json(scope.get("headers"))
 
         async def tee_receive():

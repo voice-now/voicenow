@@ -7,6 +7,8 @@ module boundaries, mirroring the production call sites.
 
 from __future__ import annotations
 
+import json
+import socket
 from types import SimpleNamespace
 
 import httpx
@@ -351,6 +353,177 @@ def test_provider_status_returns_safe_summary(monkeypatch):
     assert body["stt"]["configured"] is False
     assert body["env_hints"]["llm"] == ["LLM_BASE_URL", "LLM_API_KEY", "LLM_MODEL"]
     assert "api_key" not in response.text.lower() or "LLM_API_KEY" in response.text
+
+
+def _provider_status(configured: dict[str, bool]) -> dict:
+    names = {
+        "llm": "OpenAICompatProvider",
+        "stt": "LocalWhisperSTT",
+        "tts": "LocalKokoroTTS",
+        "realtime": "QwenRealtimeProvider",
+    }
+    out = {}
+    for kind in ("llm", "stt", "tts", "realtime"):
+        if configured.get(kind):
+            out[kind] = {
+                "configured": True,
+                "provider": names[kind],
+                "capabilities": {"streaming": True},
+            }
+        else:
+            out[kind] = {
+                "configured": False,
+                "reason": "raw provider error https://provider.example/secret",
+            }
+    return out
+
+
+def _provider_inventory(monkeypatch, configured: dict[str, bool]):
+    client, routes = _client(monkeypatch)
+
+    class FakeRegistry:
+        def status(self):
+            return _provider_status(configured)
+
+    monkeypatch.setattr(routes, "get_registry", lambda: FakeRegistry())
+    response = client.get("/api/providers/status")
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_provider_inventory_distinguishes_configured_supported_tested(monkeypatch):
+    body = _provider_inventory(
+        monkeypatch,
+        {"llm": True, "stt": True, "tts": True, "realtime": True},
+    )
+
+    chat = body["chat"]
+    assert chat["adapter_configured"] is True
+    assert chat["catalog_state"] == "not_checked"
+    assert chat["inference_state"] == "not_tested"
+    assert chat["tested"] is False
+    assert chat["legs"]["llm"]["adapter"] == "OpenAICompatProvider"
+
+    voice = body["voice_calls"]
+    assert voice["transport"] == {
+        "dispatcher": "src.meta_runtime_parts.events.process_event",
+        "entry": "src.meta_runtime_parts.calls._process_call",
+        "placeholder": "meta_voice.start_call_conversation",
+        "placeholder_wired": False,
+        "audio_handled": False,
+        "media_bridge": "not_implemented",
+        "proven": False,
+        "ready": False,
+        "blocker": "media_bridge_unavailable",
+    }
+    for path in ("realtime", "cascade"):
+        assert voice[path]["adapter_configured"] is True
+        assert voice[path]["calls_supported"] is False
+        assert voice[path]["available_for_live_calls"] is False
+        assert voice[path]["tested"] is False
+        assert voice[path]["blocker"] == "media_bridge_unavailable"
+        assert voice[path]["missing_legs"] == []
+    assert voice["realtime"]["legs"]["realtime"]["adapter"] == "QwenRealtimeProvider"
+    assert set(voice["cascade"]["legs"]) == {"stt", "llm", "tts"}
+
+    new_payload = json.dumps({"chat": chat, "voice_calls": voice})
+    assert "provider.example" not in new_payload
+    assert "raw provider error" not in new_payload
+
+
+def test_provider_inventory_reports_missing_cascade_legs(monkeypatch):
+    body = _provider_inventory(
+        monkeypatch,
+        {"llm": True, "stt": False, "tts": False, "realtime": False},
+    )
+    voice = body["voice_calls"]
+    assert voice["realtime"]["adapter_configured"] is False
+    assert voice["realtime"]["missing_legs"] == ["realtime"]
+    assert voice["cascade"]["adapter_configured"] is False
+    assert voice["cascade"]["missing_legs"] == ["stt", "tts"]
+    assert voice["cascade"]["calls_supported"] is False
+    assert voice["cascade"]["available_for_live_calls"] is False
+
+
+def test_provider_inventory_realtime_config_without_media_bridge(monkeypatch):
+    body = _provider_inventory(
+        monkeypatch,
+        {"llm": False, "stt": False, "tts": False, "realtime": True},
+    )
+    voice = body["voice_calls"]
+    assert voice["realtime"]["adapter_configured"] is True
+    assert voice["realtime"]["calls_supported"] is False
+    assert voice["realtime"]["available_for_live_calls"] is False
+    assert voice["realtime"]["blocker"] == "media_bridge_unavailable"
+    assert voice["cascade"]["adapter_configured"] is False
+
+
+def test_provider_inventory_makes_zero_network_egress(monkeypatch):
+    client, _routes = _client(monkeypatch)
+
+    class FakeRegistry:
+        def status(self):
+            return _provider_status(
+                {"llm": True, "stt": True, "tts": True, "realtime": True}
+            )
+
+    import src.unified_server_meta_routes as routes
+
+    monkeypatch.setattr(routes, "get_registry", lambda: FakeRegistry())
+
+    def _no_connect(*args, **kwargs):
+        raise AssertionError("provider status must not open a socket")
+
+    monkeypatch.setattr(socket, "create_connection", _no_connect)
+    monkeypatch.setattr(socket.socket, "connect", _no_connect)
+    response = client.get("/api/providers/status")
+    assert response.status_code == 200, response.text
+    assert response.json()["voice_calls"]["transport"]["ready"] is False
+
+
+def test_provider_inventory_does_not_expose_url_adapters(monkeypatch):
+    client, routes = _client(monkeypatch)
+    status = _provider_status(
+        {"llm": True, "stt": True, "tts": True, "realtime": True}
+    )
+    status["llm"]["provider"] = "https://secret.example/provider"
+
+    class FakeRegistry:
+        def status(self):
+            return status
+
+    monkeypatch.setattr(routes, "get_registry", lambda: FakeRegistry())
+    response = client.get("/api/providers/status")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["chat"]["legs"]["llm"]["adapter"] is None
+    assert "secret.example" not in json.dumps(body["voice_calls"])
+    assert "secret.example" not in json.dumps(body["chat"])
+
+
+def test_local_loopback_registration_does_not_claim_live_meta_capability(monkeypatch):
+    from src import meta_voice
+    from src.media.local_call import LocalCallResult
+
+    class Loopback:
+        mode = "realtime"
+        ready = True
+
+        async def run(self, tenant_id, event):
+            return LocalCallResult(True, self.mode, "ok")
+
+    meta_voice.register_local_call_transport(Loopback())
+    try:
+        body = _provider_inventory(
+            monkeypatch,
+            {"llm": True, "stt": True, "tts": True, "realtime": True},
+        )
+    finally:
+        meta_voice.reset_seams()
+    assert body["voice_calls"]["transport"]["audio_handled"] is False
+    assert body["voice_calls"]["transport"]["media_bridge"] == "not_implemented"
+    assert body["voice_calls"]["realtime"]["available_for_live_calls"] is False
+    assert body["voice_calls"]["cascade"]["available_for_live_calls"] is False
 
 
 def test_owner_endpoints_require_authentication(monkeypatch):
