@@ -7,6 +7,7 @@ import { Bell, Building2, CircleHelp, Globe, KeyRound, MessageSquareText, Shield
 import { ErrorState } from '@/components/ui/error-state';
 import { FieldError } from '@/components/ui/field-error';
 import { Switch } from '@/components/ui/switch';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import AddressMapPreview from '@/components/address-map-preview';
 import { useBusinessSettings, usePatchBusinessSettings, type BusinessPatch, type NotifyKind } from '@/lib/queries';
 import { useT } from '@/lib/i18n/use-t';
@@ -25,16 +26,27 @@ type SectionKey = 'business' | 'channels' | 'agents' | 'team' | 'privacy' | 'hel
 
 const SECTION_ORDER: SectionKey[] = ['business', 'channels', 'agents', 'team', 'privacy', 'help'];
 
+/** Tautan langsung lama yang masih dipakai dokumentasi/dukungan. */
+const SECTION_HASH_ALIAS: Record<string, SectionKey> = { integrations: 'channels' };
+
+const SECTION_HEADING = 'text-lg font-semibold leading-[1.35] tracking-[-0.015em]';
+const SECTION_DESC = 'mt-1 mb-4 max-w-[64ch] text-sm leading-[1.6] text-muted-foreground';
 
 /**
  * Pengaturan: hanya workspace dan akun (OPS-24).
  *
- * Pola `.settings-shell`: navigasi kiri 220px dan satu kolom isi yang dipisah
- * garis hairline, tanpa kartu di dalam kartu. Satu tombol "Simpan pengaturan"
- * untuk seluruh halaman; draft lintas bagian tidak dibuang saat berpindah.
+ * Navigasi memakai Clean Underline Tabs (DESIGN.md §5): satu strip transparan
+ * di atas konten dengan garis rambut `border-b` dan indikator aktif teal 2px.
+ * Tidak ada rail kiri, tidak ada pil abu-abu, tidak ada kartu di dalam kartu.
+ * Semua bagian lama tetap ada — `business`, `channels`, `agents`, `team`,
+ * `privacy`, `help` — dan tautan hash `#set-business`, `#set-channels`,
+ * `#set-integrations`, `#set-agents`, `#set-team`, `#set-privacy`, `#set-help`
+ * tetap memilih bagian yang benar saat halaman dibuka langsung.
  *
- * Pengaturan agen (sapaan, suara, alur, pagar, pengetahuan) TIDAK diduplikasi
- * di sini; bagian Kanal & Meta hanya menjembatani ke Agent Studio dan Kanal.
+ * Satu tombol "Simpan pengaturan" untuk seluruh halaman; draft lintas bagian
+ * tidak dibuang saat berpindah. Pengaturan agen (sapaan, suara, alur, pagar,
+ * pengetahuan) TIDAK diduplikasi di sini; bagian Kanal & Meta hanya
+ * menjembatani ke Agent Studio dan Kanal.
  */
 export default function SettingsPage() {
   const biz = useBusinessSettings();
@@ -54,6 +66,14 @@ export default function SettingsPage() {
   const [bizError, setBizError] = useState('');
   const [bizErrorDetail, setBizErrorDetail] = useState('');
   const [bizNameErr, setBizNameErr] = useState('');
+
+  /** Pilih bagian sekaligus menjaga hash URL tetap bisa dibagikan. */
+  function selectSection(next: SectionKey) {
+    setActive(next);
+    if (typeof window === 'undefined') return;
+    const hash = `#set-${next}`;
+    if (window.location.hash !== hash) window.history.replaceState(null, '', hash);
+  }
 
   // LF-011: real owner email notifications stored on the tenant (missing key = on).
   const notifyPrefs = biz.data?.notify_prefs ?? {};
@@ -91,7 +111,7 @@ export default function SettingsPage() {
     if (typeof window === 'undefined') return;
     const resolveHash = () => {
       const normalized = window.location.hash.replace(/^#(?:set-)?/, '');
-      const mapped = normalized === 'integrations' ? 'channels' : normalized;
+      const mapped = SECTION_HASH_ALIAS[normalized] ?? normalized;
       if (SECTION_ORDER.includes(mapped as SectionKey)) {
         setActive(mapped as SectionKey);
       }
@@ -105,7 +125,7 @@ export default function SettingsPage() {
     setBizError(''); setBizErrorDetail('');
     if (!name.trim()) {
       setBizNameErr(s.business.nameRequired);
-      setActive('business');
+      selectSection('business');
       setTimeout(() => document.getElementById('s-biz')?.focus(), 50);
       return;
     }
@@ -122,7 +142,7 @@ export default function SettingsPage() {
     } catch (e) {
       setBizError(apiErrorMessage(e, t.common.httpError));
       setBizErrorDetail(apiErrorDetail(e));
-      setActive('business');
+      selectSection('business');
     }
   }
 
@@ -142,40 +162,30 @@ export default function SettingsPage() {
         <Link href="/agents/config" className="btn btn--sm">{s.sections.openAgentStudio}</Link>
       </div>
 
-      <div className="settings-shell">
-        <nav className="settings-nav" role="tablist" aria-label={s.sections.navLabel}>
+      <Tabs value={active} onValueChange={(value) => selectSection(value as SectionKey)} className="min-w-0">
+        <TabsList className="w-full justify-start overflow-x-auto" aria-label={s.sections.navLabel}>
           {navItems.map((item) => {
             const Icon = item.icon;
-            const isSelected = active === item.key;
             return (
-              <button
-                key={item.key}
-                type="button"
-                role="tab"
-                id={`tab-${item.key}`}
-                aria-selected={isSelected}
-                aria-controls={`set-${item.key}`}
-                className="settings-nav__link"
-                data-active={isSelected ? 'true' : 'false'}
-                onClick={() => setActive(item.key)}
-              >
+              <TabsTrigger key={item.key} value={item.key} className="shrink-0 gap-2">
                 <Icon size={15} aria-hidden />
                 {item.label}
-              </button>
+              </TabsTrigger>
             );
           })}
-        </nav>
+        </TabsList>
 
-        <div className="settings-content">
-          {/* 1. Profil bisnis */}
-          {active === 'business' ? (
-          <section className="settings-section" id="set-business" role="tabpanel" aria-labelledby="tab-business" data-section="business">
-            <h2 className="settings-section__title">{s.sections.business}</h2>
-            <p className="settings-section__desc">
-              {en
-                ? 'Name, category, address, and service hours appear in greetings and follow-up messages.'
-                : 'Nama, kategori, alamat, dan jam layanan dipakai pada sapaan dan pesan tindak lanjut.'}
-            </p>
+        {/* 1. Profil bisnis */}
+        <TabsContent value="business" className="mt-4">
+          <section id="set-business" data-section="business" className="space-y-4">
+            <div>
+              <h2 className={SECTION_HEADING}>{s.sections.business}</h2>
+              <p className={SECTION_DESC}>
+                {en
+                  ? 'Name, category, address, and service hours appear in greetings and follow-up messages.'
+                  : 'Nama, kategori, alamat, dan jam layanan dipakai pada sapaan dan pesan tindak lanjut.'}
+              </p>
+            </div>
             {biz.isPending ? (
               <div className="space-y-2" aria-label={s.business.loadingAria}>
                 <span className="skeleton skeleton--row" style={{ display: 'block' }} />
@@ -271,35 +281,41 @@ export default function SettingsPage() {
               </div>
             )}
           </section>
-          ) : null}
+        </TabsContent>
 
-          {/* 2. Kanal & Meta */}
-          {active === 'channels' ? (
-          <section className="settings-section" id="set-channels" role="tabpanel" aria-labelledby="tab-channels" data-section="channels">
-            <h2 className="settings-section__title">{s.sections.channels}</h2>
-            <p className="settings-section__desc">{s.sections.channelsBody}</p>
+        {/* 2. Kanal & Meta */}
+        <TabsContent value="channels" className="mt-4">
+          <section id="set-channels" data-section="channels" className="space-y-4">
+            <div>
+              <h2 className={SECTION_HEADING}>{s.sections.channels}</h2>
+              <p className={SECTION_DESC}>{s.sections.channelsBody}</p>
+            </div>
             <SettingsChannelsSection layout="settings" />
           </section>
-          ) : null}
+        </TabsContent>
 
-          {/* 3. Agen & API (MCP) */}
-          {active === 'agents' ? (
-          <section className="settings-section" id="set-agents" role="tabpanel" aria-labelledby="tab-agents" data-section="agents">
-            <h2 className="settings-section__title">{en ? 'Agents & API' : 'Agen & API'}</h2>
-            <p className="settings-section__desc">
-              {en
-                ? 'Scoped tokens for your own AI agent. It can read the webhook settings, bind WhatsApp and publish the flow while you keep the WhatsApp access token to yourself.'
-                : 'Token berskope untuk agen AI Anda sendiri. Agen dapat membaca pengaturan webhook, menyambungkan WhatsApp, dan menerbitkan alur, sementara token akses WhatsApp tetap di tangan Anda.'}
-            </p>
+        {/* 3. Agen & API (MCP) */}
+        <TabsContent value="agents" className="mt-4">
+          <section id="set-agents" data-section="agents" className="space-y-4">
+            <div>
+              <h2 className={SECTION_HEADING}>{en ? 'Agents & API' : 'Agen & API'}</h2>
+              <p className={SECTION_DESC}>
+                {en
+                  ? 'Scoped tokens for your own AI agent. It can read the webhook settings, bind WhatsApp and publish the flow while you keep the WhatsApp access token to yourself.'
+                  : 'Token berskope untuk agen AI Anda sendiri. Agen dapat membaca pengaturan webhook, menyambungkan WhatsApp, dan menerbitkan alur, sementara token akses WhatsApp tetap di tangan Anda.'}
+              </p>
+            </div>
             <AgentTokensPanel />
           </section>
-          ) : null}
+        </TabsContent>
 
-          {/* 4. Tim & notifikasi */}
-          {active === 'team' ? (
-          <section className="settings-section" id="set-team" role="tabpanel" aria-labelledby="tab-team" data-section="team">
-            <h2 className="settings-section__title">{s.team.title}</h2>
-            <p className="settings-section__desc">{s.notif.sub}</p>
+        {/* 4. Tim & notifikasi */}
+        <TabsContent value="team" className="mt-4">
+          <section id="set-team" data-section="team" className="space-y-4">
+            <div>
+              <h2 className={SECTION_HEADING}>{s.team.title}</h2>
+              <p className={SECTION_DESC}>{s.notif.sub}</p>
+            </div>
 
             <div className="set-row">
               <div>
@@ -352,17 +368,19 @@ export default function SettingsPage() {
               <div className="field"><MessageTemplates managementOnly onUse={() => {}} /></div>
             </div>
           </section>
-          ) : null}
+        </TabsContent>
 
-          {/* 5. Privasi & data */}
-          {active === 'privacy' ? (
-          <section className="settings-section" id="set-privacy" role="tabpanel" aria-labelledby="tab-privacy" data-section="privacy">
-            <h2 className="settings-section__title">{s.sections.privacy}</h2>
-            <p className="settings-section__desc">
-              {en
-                ? 'Consent, language, account security, and data removal requests.'
-                : 'Persetujuan, bahasa, keamanan akun, dan permintaan penghapusan data.'}
-            </p>
+        {/* 5. Privasi & data */}
+        <TabsContent value="privacy" className="mt-4">
+          <section id="set-privacy" data-section="privacy" className="space-y-4">
+            <div>
+              <h2 className={SECTION_HEADING}>{s.sections.privacy}</h2>
+              <p className={SECTION_DESC}>
+                {en
+                  ? 'Consent, language, account security, and data removal requests.'
+                  : 'Persetujuan, bahasa, keamanan akun, dan permintaan penghapusan data.'}
+              </p>
+            </div>
 
             <div className="set-row">
               <div>
@@ -390,29 +408,30 @@ export default function SettingsPage() {
               <DeleteRequest />
             </div>
           </section>
-          ) : null}
+        </TabsContent>
 
-          {/* 6. Bantuan & FAQ */}
-          {active === 'help' ? (
-          <section className="settings-section" id="set-help" role="tabpanel" aria-labelledby="tab-help" data-section="help">
-            <h2 className="settings-section__title">{s.sections.help}</h2>
-            <p className="settings-section__desc">{t.help.subtitle}</p>
+        {/* 6. Bantuan & FAQ */}
+        <TabsContent value="help" className="mt-4">
+          <section id="set-help" data-section="help" className="space-y-4">
+            <div>
+              <h2 className={SECTION_HEADING}>{s.sections.help}</h2>
+              <p className={SECTION_DESC}>{t.help.subtitle}</p>
+            </div>
             <SettingsHelpSection />
           </section>
-          ) : null}
+        </TabsContent>
+      </Tabs>
 
-          {active === 'business' || active === 'team' || active === 'privacy' ? (
-            <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-[hsl(var(--hairline))] bg-[hsl(var(--card))] pt-4 pr-16">
-              <button type="button" data-testid="settings-save" className="btn btn--primary" onClick={() => void saveAll()} disabled={patch.isPending}>
-                {patch.isPending ? t.common.actions.saving : s.saveAll}
-              </button>
-              <p className="text-xs text-muted-foreground">
-                {en ? 'One save applies to every section.' : 'Satu simpan berlaku untuk semua bagian.'}
-              </p>
-            </div>
-          ) : null}
+      {active === 'business' || active === 'team' || active === 'privacy' ? (
+        <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-[hsl(var(--hairline))] bg-[hsl(var(--card))] pt-4 pr-16">
+          <button type="button" data-testid="settings-save" className="btn btn--primary" onClick={() => void saveAll()} disabled={patch.isPending}>
+            {patch.isPending ? t.common.actions.saving : s.saveAll}
+          </button>
+          <p className="text-xs text-muted-foreground">
+            {en ? 'One save applies to every section.' : 'Satu simpan berlaku untuk semua bagian.'}
+          </p>
         </div>
-      </div>
+      ) : null}
     </div>
   );
 }
