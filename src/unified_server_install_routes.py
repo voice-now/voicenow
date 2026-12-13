@@ -37,9 +37,9 @@ def _actor(request: Request) -> str:
 
 
 def _profile_email(user_id: str) -> str:
-    sql = "select email from public.profiles where id=" + f"'{user_id}'::uuid limit 1"
+    sql = "select email from public.profiles where id=%s::uuid limit 1"
     try:
-        out = db.psql_service(sql)
+        out = db.psql_service(sql, (user_id,))
     except Exception as exc:  # noqa: BLE001 - route boundary
         raise HTTPException(503, "install store unavailable") from exc
     for line in (out or "").splitlines():
@@ -169,35 +169,36 @@ def accept_invite(token: str, request: Request):
         raise HTTPException(403, "sign in with the invited email address")
 
     digest = install.hash_invite_token(token)
-    sql = f"""
+    sql = """
         WITH target AS (
           SELECT m.id, m.tenant_id, t.name AS business
             FROM public.tenant_staff m
             JOIN public.tenants t ON t.id = m.tenant_id
-           WHERE m.invite_token_hash = {db.sql_literal(digest)}
+           WHERE m.invite_token_hash = %s
              AND m.state = 'invited'
              AND t.status <> 'deleted'
              AND (m.invite_expires_at IS NULL OR m.invite_expires_at > now())
            FOR UPDATE OF m
         ), accepted AS (
           UPDATE public.tenant_staff m
-             SET state = 'active', user_id = '{actor}'::uuid, accepted_at = now(),
+             SET state = 'active', user_id = %s::uuid, accepted_at = now(),
                  invite_token_hash = NULL, invite_expires_at = NULL, revoked_at = NULL
             FROM target
            WHERE m.id = target.id
-             AND lower(m.email) = {db.sql_literal(invited_email)}
+             AND lower(m.email) = %s
              AND NOT EXISTS (SELECT 1 FROM public.tenants t
-                              WHERE t.owner_id = '{actor}'::uuid AND t.status <> 'deleted')
+                              WHERE t.owner_id = %s::uuid AND t.status <> 'deleted')
              AND NOT EXISTS (SELECT 1 FROM public.tenant_staff x
-                              WHERE x.user_id = '{actor}'::uuid AND x.state = 'active'
+                              WHERE x.user_id = %s::uuid AND x.state = 'active'
                                 AND x.id <> m.id)
           RETURNING m.tenant_id, target.business
         )
         SELECT coalesce(json_build_object('status','active','tenant_id',tenant_id,
-               'business',business)::text,'{{}}') FROM accepted
+               'business',business)::text,'{}') FROM accepted
     """
+    params = (digest, actor, invited_email, actor, actor)
     try:
-        result = _json(db.psql_service(sql))
+        result = _json(db.psql_service(sql, params))
     except Exception as exc:  # noqa: BLE001 - route boundary
         raise HTTPException(503, "install store unavailable") from exc
     if not result.get("status"):
@@ -224,27 +225,28 @@ def invitation_link(request: Request, invitation_id: UUID):
     if actor.role != "owner":
         raise HTTPException(403, "owner access required")
     token, digest, expires = install.new_invite_token()
-    sql = f"""
+    sql = """
         WITH reissued AS (
           UPDATE public.tenant_staff m
              SET state = 'invited', user_id = NULL, invited_at = now(),
                  accepted_at = NULL, revoked_at = NULL,
-                 invite_token_hash = {db.sql_literal(digest)},
-                 invite_expires_at = to_timestamp({expires.timestamp()})
-           WHERE m.id = {db.sql_literal(str(invitation_id))}::uuid
-             AND m.tenant_id = {db.sql_literal(actor.tenant_id)}::uuid
+                 invite_token_hash = %s,
+                 invite_expires_at = to_timestamp(%s)
+           WHERE m.id = %s::uuid
+             AND m.tenant_id = %s::uuid
              AND m.state <> 'active'
              AND EXISTS (SELECT 1 FROM public.tenants t
                           WHERE t.id = m.tenant_id
-                            AND t.owner_id = {db.sql_literal(actor.user_id)}::uuid
+                            AND t.owner_id = %s::uuid
                             AND t.status <> 'deleted')
           RETURNING m.id, m.email
         )
-        SELECT coalesce(json_build_object('id', id, 'email', email)::text, '{{}}')
+        SELECT coalesce(json_build_object('id', id, 'email', email)::text, '{}')
           FROM reissued
     """
+    params = (digest, expires.timestamp(), str(invitation_id), actor.tenant_id, actor.user_id)
     try:
-        out = db.psql_service(sql)
+        out = db.psql_service(sql, params)
     except Exception as exc:  # noqa: BLE001 - route boundary
         raise HTTPException(503, "install store unavailable") from exc
     row = _json(out)
@@ -254,7 +256,8 @@ def invitation_link(request: Request, invitation_id: UUID):
     business = _json(
         db.psql_service(
             "select coalesce(json_build_object('name',name)::text,'{}') "
-            f"from public.tenants where id={db.sql_literal(actor.tenant_id)}::uuid limit 1"
+            "from public.tenants where id=%s::uuid limit 1",
+            (actor.tenant_id,),
         )
     )
     sent = install.send_invite_email(
