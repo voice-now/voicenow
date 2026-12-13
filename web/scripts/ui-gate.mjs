@@ -1,28 +1,41 @@
 #!/usr/bin/env node
 /**
- * VoiceNow UI Gate (`scripts/ui-gate.mjs`)
+ * VoiceNow UI Gate (`web/scripts/ui-gate.mjs`)
  *
  * Deterministic visual & DOM verification gate across 4 viewports:
  * 390x844, 604x900, 1024x768, 1440x900.
  *
- * Checks:
+ * Runtime checks (default mode):
  *  1. Zero horizontal overflow (`scrollWidth <= innerWidth`)
  *  2. Primary CTA (`[data-hero-cta], a[href="/quickstart"], a[href="/demo"], button[type="submit"]`) visible above fold on 390x844 & 604x900
  *  3. Card grid row height spread <= 2px (for visible multi-card grids)
  *  4. All visible `<img>` elements have `complete && naturalWidth > 0` after full scroll
  *  5. Background `<canvas>` / wave layers stay behind foreground headings & CTAs (z-order probe)
- *  6. Static audit of `components/` for raw `#hex` / `rgb(` / `shadow-[...]` / `transition: all`
- *  7. Saves JSON report + baseline PNG screenshots per route & viewport
+ *  6. Saves JSON report + baseline PNG screenshots per route & viewport
+ *
+ * Static audit of `components/` (always runs, `--static-only` skips the browser):
+ *  - `no-literal-color`: raw `#hex` / `rgb(...)` / `rgba(...)` literals
+ *  - `no-arbitrary-shadow`: `shadow-[...]`
+ *  - `no-transition-all`: `transition-all` / `transition: all`
+ *  - `no-100vw`: `100vw` (use `overflow-x: clip` / `100%`)
+ *  - `no-heavy-shadow`: `shadow-lg` / `shadow-xl` / `shadow-2xl` — reported as
+ *    `warnings` (legacy shadcn primitives shipped these before DESIGN.md locked)
+ *  - `blushAssets`: all 9 canonical Blush Doodle PNGs in `public/images/`
+ *  - `font`: local `public/fonts/instrument-sans-latin.woff2`
+ * Informational (never fails the gate) `appFindings` are reported for
+ * `app/(app)/`, ignoring `globals.css`, `tokens.css`, `aether-ribbon-mesh`, `voice-orb`.
  *
  * Usage:
- *   node scripts/ui-gate.mjs --url http://127.0.0.1:3001 --routes /login,/signup
- *   node scripts/ui-gate.mjs --static-only
+ *   node web/scripts/ui-gate.mjs --url http://127.0.0.1:3001 --routes /login,/signup
+ *   node web/scripts/ui-gate.mjs --static-only
+ *   node web/scripts/ui-gate.mjs --static-only --strict-static
+ *   node web/scripts/ui-gate.mjs --url http://127.0.0.1:3001 --include-app-routes
  */
 
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const VIEWPORTS = [
   { name: '390', width: 390, height: 844, checkFoldCta: true },
@@ -31,27 +44,87 @@ const VIEWPORTS = [
   { name: '1440', width: 1440, height: 900, checkFoldCta: false },
 ];
 
-function parseArgs(argv) {
-  const hasMarketing = fs.existsSync(path.resolve(process.cwd(), 'app/(marketing)/page.tsx'));
-  const hasBookingOnboarding = fs.existsSync(path.resolve(process.cwd(), 'src/app/onboarding/page.tsx'));
+/** Core authenticated routes appended by `--include-app-routes`. */
+const APP_ROUTES = ['/inbox', '/agents/config', '/settings', '/setup'];
+
+/** Canonical Blush Doodle inventory (DESIGN.md §6) that must ship locally. */
+const CANONICAL_BLUSH_ASSETS = [
+  'blush-onboarding.png',
+  'blush-empty.png',
+  'blush-voice.png',
+  'blush-start-unboxing.png',
+  'blush-connect-phone.png',
+  'blush-requests-waiting.png',
+  'blush-requests-coffee.png',
+  'blush-analytics-reading.png',
+  'blush-broadcast-empty.png',
+];
+
+/** Instrument Sans must be self-hosted (offline Docker installs). */
+const REQUIRED_FONT = path.join('public', 'fonts', 'instrument-sans-latin.woff2');
+
+/** Intentional exceptions for decorative WebGL / audio-visual layers. */
+const STATIC_EXCLUDES = ['globals.css', 'tokens.css', 'aether-ribbon-mesh', 'voice-orb'];
+
+const STATIC_RULES = [
+  { rule: 'no-literal-color', pattern: /#(?:[0-9a-fA-F]{3,8})\b|\brgba?\s*\(/ },
+  { rule: 'no-arbitrary-shadow', pattern: /\bshadow-\[/ },
+  { rule: 'no-transition-all', pattern: /\btransition-all\b|transition\s*:\s*all\b/ },
+  { rule: 'no-100vw', pattern: /\b100vw\b/ },
+];
+
+const HEAVY_SHADOW_RULE = { rule: 'no-heavy-shadow', pattern: /\bshadow-(?:lg|xl|2xl)\b/ };
+
+function looksLikeWebRoot(dir) {
+  return (
+    fs.existsSync(path.join(dir, 'components')) ||
+    fs.existsSync(path.join(dir, 'src', 'components')) ||
+    fs.existsSync(path.join(dir, 'app'))
+  );
+}
+
+/**
+ * Resolve the Next.js `web/` root. Keeps working when the CLI is invoked from
+ * the repository root (`node web/scripts/ui-gate.mjs`) as well as from `web/`
+ * (`npm run ui-gate`), without changing where the report is written.
+ */
+function resolveWebRoot(cwd = process.cwd()) {
+  const scriptWebRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const candidates = [cwd, scriptWebRoot, path.join(cwd, 'web')];
+  for (const candidate of candidates) {
+    if (looksLikeWebRoot(candidate)) return path.resolve(candidate);
+  }
+  return path.resolve(cwd);
+}
+
+function parseArgs(argv, cwd = process.cwd()) {
+  const hasMarketing = fs.existsSync(path.resolve(cwd, 'app/(marketing)/page.tsx'));
+  const hasBookingOnboarding = fs.existsSync(path.resolve(cwd, 'src/app/onboarding/page.tsx'));
   const defaultRoutes = hasMarketing ? '/,/demo,/quickstart,/login' : hasBookingOnboarding ? '/login,/onboarding' : '/login,/signup';
   const defaultPort = hasMarketing ? '3000' : hasBookingOnboarding ? '3100' : '3001';
   const opts = {
     url: process.env.UI_GATE_URL || `http://127.0.0.1:${defaultPort}`,
     routes: (process.env.UI_GATE_ROUTES || defaultRoutes).split(',').filter(Boolean),
-    outDir: path.resolve(process.cwd(), 'tests/baselines/ui-gate'),
+    outDir: path.resolve(cwd, 'tests/baselines/ui-gate'),
     staticOnly: false,
     strictStatic: false,
     failOnConsoleError: false,
+    includeAppRoutes: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--url' && argv[i + 1]) opts.url = argv[++i];
     else if (a === '--routes' && argv[i + 1]) opts.routes = argv[++i].split(',').filter(Boolean);
-    else if (a === '--out-dir' && argv[i + 1]) opts.outDir = path.resolve(process.cwd(), argv[++i]);
+    else if (a === '--out-dir' && argv[i + 1]) opts.outDir = path.resolve(cwd, argv[++i]);
     else if (a === '--static-only') opts.staticOnly = true;
     else if (a === '--strict-static') opts.strictStatic = true;
     else if (a === '--fail-console') opts.failOnConsoleError = true;
+    else if (a === '--include-app-routes') opts.includeAppRoutes = true;
+  }
+  if (opts.includeAppRoutes) {
+    for (const route of APP_ROUTES) {
+      if (!opts.routes.includes(route)) opts.routes.push(route);
+    }
   }
   return opts;
 }
@@ -68,30 +141,63 @@ function walkFiles(dir, exts) {
   return results;
 }
 
-function runStaticAudit(webRoot) {
-  const srcComp = path.join(webRoot, 'src', 'components');
-  const compDir = fs.existsSync(srcComp) ? srcComp : path.join(webRoot, 'components');
-  const files = walkFiles(compDir, ['.tsx', '.ts', '.css']);
-  const findings = [];
-  const hexOrRgb = /#(?:[0-9a-fA-F]{3,8})\b|\brgba?\s*\(/;
-  const arbShadow = /\bshadow-\[/;
-  const transAll = /\btransition-all\b|transition\s*:\s*all\b/;
-  const vw100 = /\b100vw\b/;
+function isExcludedStaticPath(relPath) {
+  return STATIC_EXCLUDES.some((needle) => relPath.includes(needle));
+}
 
-  for (const file of files) {
-    const rel = path.relative(webRoot, file);
-    if (rel.includes('aether-ribbon-mesh') || rel.includes('voice-orb')) continue;
+/** Scan a directory for DESIGN.md anti-patterns. Heavy shadows become `warnings`. */
+function auditDirectory(webRoot, dir) {
+  const findings = [];
+  const warnings = [];
+  for (const file of walkFiles(dir, ['.tsx', '.ts', '.css'])) {
+    const rel = path.relative(webRoot, file).split(path.sep).join('/');
+    if (isExcludedStaticPath(rel)) continue;
     const lines = fs.readFileSync(file, 'utf8').split('\n');
     lines.forEach((line, idx) => {
       const trimmed = line.trim();
       if (trimmed.startsWith('//') || trimmed.startsWith('*')) return;
-      if (hexOrRgb.test(line)) findings.push({ rule: 'no-literal-color', file: rel, line: idx + 1 });
-      if (arbShadow.test(line)) findings.push({ rule: 'no-arbitrary-shadow', file: rel, line: idx + 1 });
-      if (transAll.test(line)) findings.push({ rule: 'no-transition-all', file: rel, line: idx + 1 });
-      if (vw100.test(line)) findings.push({ rule: 'no-100vw', file: rel, line: idx + 1 });
+      for (const { rule, pattern } of STATIC_RULES) {
+        if (pattern.test(line)) findings.push({ rule, file: rel, line: idx + 1 });
+      }
+      if (HEAVY_SHADOW_RULE.pattern.test(line)) {
+        warnings.push({ rule: HEAVY_SHADOW_RULE.rule, file: rel, line: idx + 1 });
+      }
     });
   }
-  return findings;
+  return { findings, warnings };
+}
+
+/**
+ * Static audit: strict rules under `components/`, informational findings under
+ * `app/(app)/`, plus canonical Blush PNG + local font presence.
+ *
+ * @param {string} webRoot Next.js web root (resolved defensively).
+ */
+function runStaticAudit(webRoot) {
+  const webDir = resolveWebRoot(webRoot);
+  const srcComponents = path.join(webDir, 'src', 'components');
+  const componentsDir = fs.existsSync(srcComponents) ? srcComponents : path.join(webDir, 'components');
+  const componentsAudit = auditDirectory(webDir, componentsDir);
+  const appAudit = auditDirectory(webDir, path.join(webDir, 'app', '(app)'));
+
+  const blushAssetsMissing = CANONICAL_BLUSH_ASSETS.filter(
+    (asset) => !fs.existsSync(path.join(webDir, 'public', 'images', asset)),
+  );
+  const fontChecked = fs.existsSync(path.join(webDir, REQUIRED_FONT));
+  const assetFailures = [
+    ...blushAssetsMissing.map((asset) => `blush_asset_missing:public/images/${asset}`),
+    ...(fontChecked ? [] : [`font_missing:${REQUIRED_FONT.split(path.sep).join('/')}`]),
+  ];
+
+  return {
+    findings: componentsAudit.findings,
+    warnings: componentsAudit.warnings,
+    appFindings: [...appAudit.findings, ...appAudit.warnings],
+    blushAssetsChecked: CANONICAL_BLUSH_ASSETS.length,
+    blushAssetsMissing,
+    fontChecked,
+    assetFailures,
+  };
 }
 
 async function loadPlaywright() {
@@ -210,20 +316,32 @@ async function inspectPage(page, route, vp) {
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
-  const webRoot = process.cwd();
-  const staticFindings = runStaticAudit(webRoot);
+  const webRoot = resolveWebRoot();
+  const staticAudit = runStaticAudit(webRoot);
 
   const report = {
     timestamp: new Date().toISOString(),
+    webRoot: path.relative(process.cwd(), webRoot) || '.',
     url: opts.url,
     routes: opts.routes,
-    staticFindingsCount: staticFindings.length,
-    staticFindings: staticFindings.slice(0, 50),
+    staticFindingsCount: staticAudit.findings.length,
+    staticFindings: staticAudit.findings.slice(0, 50),
+    warningsCount: staticAudit.warnings.length,
+    warnings: staticAudit.warnings.slice(0, 50),
+    appFindingsCount: staticAudit.appFindings.length,
+    appFindings: staticAudit.appFindings.slice(0, 50),
+    blushAssetsChecked: staticAudit.blushAssetsChecked,
+    blushAssetsMissing: staticAudit.blushAssetsMissing,
+    fontChecked: staticAudit.fontChecked,
+    assetFailures: staticAudit.assetFailures,
     checks: [],
     passed: true,
   };
 
-  if (opts.strictStatic && staticFindings.length > 0) {
+  if (opts.strictStatic && (staticAudit.findings.length > 0 || staticAudit.warnings.length > 0)) {
+    report.passed = false;
+  }
+  if (staticAudit.assetFailures.length > 0) {
     report.passed = false;
   }
 
@@ -296,8 +414,15 @@ async function main() {
   console.log(JSON.stringify({
     passed: report.passed,
     staticFindingsCount: report.staticFindingsCount,
+    warningsCount: report.warningsCount,
+    appFindingsCount: report.appFindingsCount,
+    blushAssetsChecked: report.blushAssetsChecked,
+    blushAssetsMissing: report.blushAssetsMissing,
+    fontChecked: report.fontChecked,
     checksCount: report.checks.length,
-    reportPath: path.relative(webRoot, reportPath),
+    routes: report.routes,
+    reportPath: path.relative(process.cwd(), reportPath),
+    assetFailures: report.assetFailures,
     failures: report.checks.filter((c) => c.failures.length > 0).map((c) => ({
       route: c.route,
       viewport: c.viewport,
@@ -308,7 +433,26 @@ async function main() {
   if (!report.passed) process.exit(1);
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+const isDirectExecution = process.argv[1]
+  ? pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url
+  : false;
+
+if (isDirectExecution) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}
+
+export {
+  VIEWPORTS,
+  APP_ROUTES,
+  CANONICAL_BLUSH_ASSETS,
+  REQUIRED_FONT,
+  STATIC_EXCLUDES,
+  resolveWebRoot,
+  parseArgs,
+  runStaticAudit,
+  auditDirectory,
+  main,
+};
