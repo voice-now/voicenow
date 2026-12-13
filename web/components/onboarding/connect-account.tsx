@@ -126,14 +126,6 @@ export function AccountScreen({
                 </span>
               </label>
             ))}
-            {discovery?.path ? (
-              <p className="text-xs text-muted-foreground">
-                {w.foundVia.replace(
-                  '{path}',
-                  w.paths[discovery.path as keyof typeof w.paths] ?? discovery.path,
-                )}
-              </p>
-            ) : null}
           </fieldset>
         ) : null}
 

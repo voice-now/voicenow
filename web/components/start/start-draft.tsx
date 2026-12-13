@@ -30,7 +30,7 @@ export function useStartDraft(enabled: boolean, { redirectCompleted = false } = 
         const ownerId = data.session.user.id;
         const tenant = await loadMyTenant(ownerId);
         if (!current) return;
-        if (redirectCompleted && tenant && await hasCompletedStart(tenant, ownerId)) {
+        if (redirectCompleted && tenant && hasCompletedStart(tenant)) {
           if (current) router.replace('/dashboard');
           return;
         }

@@ -71,6 +71,13 @@ export type DashboardDict = {
     ctas: Record<'tugas' | 'knowledge' | 'flow' | 'test' | 'publish' | 'connect', string>;
     help: { title: string; chat: string; docs: string; guide: string };
   };
+  finishSetup: {
+    title: string;
+    setupBody: string;
+    connectBody: string;
+    setupCta: string;
+    connectCta: string;
+  };
   automationReview: {
     title: string;
     body: string;
@@ -97,6 +104,13 @@ export type DashboardDict = {
   v3: {
     title: string;
     businessFallback: string;
+    modelTitle: string;
+    modelSub: string;
+    modelManage: string;
+    modelSetUp: string;
+    modelLoading: string;
+    modelError: string;
+    modelNotConfigured: string;
     reviewQueue: string;
     testAgent: string;
     /** §6.2 — pil status dengan nama persona ({name}) dan aksi utama per fase. */
@@ -299,6 +313,13 @@ export const dashboardId: DashboardDict = {
       guide: 'Panduan',
     },
   },
+  finishSetup: {
+    title: 'Selesaikan penyiapan',
+    setupBody: 'Hubungkan WhatsApp dan selesaikan penyiapan agen agar agen bisa menerima pesan.',
+    connectBody: 'Hubungkan WhatsApp agar agen bisa menerima pesan.',
+    setupCta: 'Selesaikan penyiapan',
+    connectCta: 'Hubungkan WhatsApp',
+  },
   automationReview: {
     title: 'Otomasi menunggu ditinjau',
     body: 'Ada otomasi yang belum aktif. Periksa sekali, lalu aktifkan bila sudah cocok.',
@@ -322,6 +343,13 @@ export const dashboardId: DashboardDict = {
   v3: {
     title: 'Dashboard',
     businessFallback: 'Bisnis Anda',
+    modelTitle: 'Model AI',
+    modelSub: 'Model yang dipakai instalasi ini untuk balasan AI',
+    modelManage: 'Kelola',
+    modelSetUp: 'Atur model',
+    modelLoading: 'Memeriksa model…',
+    modelError: 'Status model belum tersedia.',
+    modelNotConfigured: 'Belum ada model. Balasan AI nonaktif sampai model disimpan.',
     reviewQueue: 'Tinjau {n} permintaan',
     testAgent: 'Uji agen',
     pillDraft: '{name} belum terbit',

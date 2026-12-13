@@ -2,17 +2,12 @@
 
 import { Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { ConnectWizard } from '@/components/onboarding/connect-wizard';
-import { usePrelaunch } from '@/components/prelaunch-state';
-import { ComingSoon } from '@/components/marketing/prelaunch';
+import { ConnectFlow } from '@/components/onboarding/connect-flow';
 import { useT } from '@/lib/i18n/use-t';
 
 /**
- * /connect is the stepper from D3. It replaces the previous manual form: one
- * question, the three values, then the account, link, webhook, number and the
- * inbound proof, each with the current state shown in words.
- *
- * `?from=start` adds the "Later" action D2 asks for after the business wizard.
+ * `/connect` is the console entry to the shared WhatsApp gate and stepper.
+ * `?from=start` adds the "Later" action after the business wizard.
  */
 export default function ConnectPage() {
   const { t } = useT();
@@ -24,10 +19,6 @@ export default function ConnectPage() {
 }
 
 function ConnectInner() {
-  const prelaunch = usePrelaunch();
   const params = useSearchParams();
-  const fromStart = params?.get('from') === 'start';
-
-  if (prelaunch) return <ComingSoon resume />;
-  return <ConnectWizard fromStart={fromStart} />;
+  return <ConnectFlow fromStart={params?.get('from') === 'start'} />;
 }

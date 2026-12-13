@@ -258,6 +258,13 @@ test('/connect adds the Later action only when it comes from /start', () => {
   assert.ok(wizardMarkup({ initial: idleState, fromStart: true }).includes(wizard.later));
 });
 
+test('the embedded wizard leaves the onboarding shell heading in charge', () => {
+  const html = wizardMarkup({ initial: idleState, fromStart: true, embedded: true });
+  assert.equal(html.includes('<h1'), false);
+  assert.ok(html.includes(wizard.later));
+  assert.ok(html.includes(wizard.intro.title));
+});
+
 // ---------------------------------------------------------------------------
 // /login banner (D1)
 // ---------------------------------------------------------------------------

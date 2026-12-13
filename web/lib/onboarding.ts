@@ -179,25 +179,6 @@ export const skipStep = (scope: 'whatsapp' | 'public_url') =>
 export const disconnectChannel = () =>
   call<OnboardingState>('/api/meta/onboarding/disconnect', { method: 'POST', body: {} });
 
-/**
- * Where "Agree and continue" on /start/consent should land (D2).
- *
- * The first time, the person goes to /connect once. After they press Later (or
- * after the channel is connected) the stored skip keeps them out of the
- * wizard. A failure falls back to the dashboard so a broken API never traps
- * someone in an onboarding loop.
- */
-export async function resolveAfterStartDestination(): Promise<string> {
-  try {
-    const status = await fetchOnboardingStatus();
-    if (status.skips?.whatsapp) return '/dashboard';
-    if (status.connected) return '/dashboard';
-    return '/connect?from=start';
-  } catch {
-    return '/dashboard';
-  }
-}
-
 /** Replace `{name}` placeholders in dictionary copy. */
 export function fill(template: string, values: Record<string, string | number>): string {
   return template.replace(/\{(\w+)\}/g, (match, key: string) =>

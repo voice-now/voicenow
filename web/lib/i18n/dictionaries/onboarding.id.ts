@@ -20,18 +20,15 @@ export type OnboardingWizardDict = {
   loadFailed: string;
   retry: string;
   later: string;
-  laterHint: string;
   back: string;
   intro: {
     title: string;
-    lead: string;
     yes: string;
     no: string;
     oneThing: string;
   };
   checklist: {
     title: string;
-    lead: string;
     items: {
             title: string;
             body: string;
@@ -67,13 +64,6 @@ export type OnboardingWizardDict = {
     lead: string;
     loading: string;
     foundTitle: string;
-    foundVia: string;
-    paths: {
-      me_businesses: string;
-      me_assigned: string;
-      phone_match: string;
-      manual: string;
-    };
     emptyTitle: string;
     emptyBody: string;
     manualLabel: string;
@@ -176,8 +166,6 @@ export type OnboardingWizardDict = {
   banner: {
     title: string;
     action: string;
-    checksLabel: string;
-    next: string;
     checks: {
       database: string;
       model: string;
@@ -186,9 +174,6 @@ export type OnboardingWizardDict = {
     ok: string;
     missing: string;
     unknown: string;
-    providerLabels: {
-      openaiCompat: string;
-    };
     /** Fakta mesin di balik strip kesiapan: dibuka hanya saat diminta. */
     technical: {
       summary: string;
@@ -208,6 +193,7 @@ export type OnboardingDict = {
     leadMeta: string;
     leadConnected: string;
     loading: string;
+    gateError: string;
     noTenant: string;
     startSetup: string;
     statusUnavailable: string;
@@ -230,13 +216,11 @@ export type OnboardingDict = {
     stepConsent: string;
     stepTemplate: string;
     businessTitle: string;
-    businessLead: string;
     changeLater: string;
     next: string;
     saving: string;
     error: string;
     consentTitle: string;
-    consentLead: string;
     consentBack: string;
     consentAgree: string;
     consentAgreeTest: string;
@@ -263,9 +247,149 @@ export type OnboardingDict = {
     previewCallPublish: string;
     previewCallPublishError: string;
     previewCallUnavailable: string;
+    stepModel: string;
+    redirectTitle: string;
+    redirectLead: string;
+    modelTitle: string;
+    modelProviderLabel: string;
+    modelProviders: {
+      bundled: { name: string; desc: string };
+      openai: { name: string; desc: string };
+      anthropic: { name: string; desc: string };
+    };
+    modelLabel: string;
+    modelNotSet: string;
+    modelHelp: string;
+    modelKeyLabel: string;
+    modelKeyHelp: string;
+    modelKeySaved: string;
+    modelSave: string;
+    modelSaving: string;
+    modelSkip: string;
+    modelSkipNote: string;
+    modelChecked: string;
+    modelLoading: string;
+    modelLoadFailed: string;
+    modelRetry: string;
+    modelNoProviders: string;
+    modelManagedTitle: string;
+    modelManagedLead: string;
+    modelManagedSettingsLead: string;
+    modelManagedContinue: string;
+    modelContinue: string;
+    modelChange: string;
+    modelCancel: string;
+    modelReadyLead: string;
+    modelTest: string;
+    modelTesting: string;
+    modelTestOk: string;
+    modelTestFailed: string;
+    modelSaveSettings: string;
+    modelSaved: string;
+    modelSources: string;
+    modelRemoteDisclosure: string;
+    modelSourceLabel: string;
+    modelSourceOperator: string;
+    modelSourceSaved: string;
+    modelSourceBundled: string;
+    modelSourceNone: string;
+    modelStateVerified: string;
+    modelStateNotConfigured: string;
+    modelStateUnreachable: string;
+    modelStateLoading: string;
+    modelStateInvalidKey: string;
+    modelStateModelMissing: string;
+    modelReadOnly: string;
+    modelError: string;
+    modelErrorInvalidKey: string;
+    modelErrorKeyRequired: string;
+    modelErrorModel: string;
+    modelErrorUnreachable: string;
+    modelErrorOperator: string;
+    modelErrorStorage: string;
+    modelErrorRateLimited: string;
+    /** MCP client setup: one VoiceNow server plus the two Meta-hosted servers. */
+    mcp: {
+      title: string;
+      loading: string;
+      endpointLabel: string;
+      copy: string;
+      copied: string;
+      copyFailed: string;
+      createReadOnly: string;
+      createSetup: string;
+      creating: string;
+      readOnlyExpiry: string;
+      tokenOnce: string;
+      copyToken: string;
+      revoke: string;
+      openSettings: string;
+      unavailable: string;
+      ownerOnly: string;
+      loadFailed: string;
+      createFailed: string;
+      retry: string;
+      tokenName: string;
+      setupTokenName: string;
+      scopeTitle: string;
+      scopeRead: string;
+      scopeReadDesc: string;
+      scopeSetup: string;
+      scopeSetupDesc: string;
+      scopeUnavailable: string;
+      snippetsTitle: string;
+      clientClaudeCode: string;
+      clientClaudeDesktop: string;
+      clientCodex: string;
+      clientCursor: string;
+      copySnippet: string;
+      promptTitle: string;
+      promptLead: string;
+      copyPrompt: string;
+      prompt: string;
+      publicWebhookNote: string;
+    };
+    /** Multi-role voice credentials, saved through /api/model/voice/save. */
+    voice: {
+      title: string;
+      loading: string;
+      loadFailed: string;
+      retry: string;
+      storageMissing: string;
+      notesTitle: string;
+      callsTitle: string;
+      active: string;
+      ready: string;
+      off: string;
+      notesToggle: string;
+      whatsappCall: string;
+      webCall: string;
+      architecture: string;
+      cascade: string;
+      speechToSpeech: string;
+      provider: string;
+      model: string;
+      voiceLabel: string;
+      apiKey: string;
+      keySaved: string;
+      chatModel: string;
+      custom: string;
+      stt: string;
+      tts: string;
+      llm: string;
+      saveNotes: string;
+      saveCalls: string;
+      saving: string;
+      saved: string;
+      saveFailed: string;
+      select: string;
+      transportPending: string;
+      transportReady: string;
+      transportOff: string;
+    };
+    whatsappTitle: string;
     setupTitle: string;
     setupFeatures: string[];
-    setupNote: string;
     loadingDraft: string;
     draftUnavailable: string;
     draftMissing: string;
@@ -274,10 +398,7 @@ export type OnboardingDict = {
     loadingTemplates: string;
     templatesUnavailable: string;
     templatesEmpty: string;
-    templateIncludes: string;
-    templateNeedLabels: Record<string, string>;
     templatePhone: string;
-    templatePhoneHelp: string;
     templatePhoneRequired: string;
     templatePhoneInvalid: string;
     templateSavedWithNotes: string;
@@ -549,6 +670,7 @@ export const onboardingId: OnboardingDict = {
     leadMeta: 'Lanjutkan pendaftaran resmi Meta di bawah. Setelah tersambung, agen langsung menerima panggilan dan chat.',
     leadConnected: 'Nomor WhatsApp Anda sudah terhubung. Agen siap menerima panggilan.',
     loading: 'Memeriksa status koneksi…',
+    gateError: 'Akses ruang kerja belum bisa diperiksa. Tidak ada yang berubah; coba lagi.',
     noTenant: 'Belum ada bisnis untuk dihubungkan.',
     startSetup: 'Mulai dari nama bisnis',
     statusUnavailable: 'Tautan WhatsApp belum dapat diperiksa.',
@@ -568,7 +690,6 @@ export const onboardingId: OnboardingDict = {
   start: {
     setupTitle: 'Panggilan pelanggan, selalu ada yang menjawab.',
     setupFeatures: ['Self-hosted, kunci API milik Anda sendiri', 'Lisensi Apache-2.0, tanpa vendor lock-in', 'Berjalan di infrastruktur Anda'],
-    setupNote: 'Akses dibuat di instalasi Anda sendiri; tanpa kartu dan tanpa tagihan.',
     loadingDraft: 'Memuat pengaturan Anda…',
     draftUnavailable: 'Pengaturan Anda belum dapat dimuat.',
     draftMissing: 'Isi informasi bisnis untuk melanjutkan.',
@@ -577,14 +698,11 @@ export const onboardingId: OnboardingDict = {
     loadingTemplates: 'Memuat template…',
     templatesUnavailable: 'Template belum dapat dimuat.',
     templatesEmpty: 'Belum ada template yang tersedia.',
-    templateIncludes: 'Isi draf ini',
-    templateNeedLabels: {}, // Nama asli pada katalog alur berbahasa Indonesia.
     templatePhone: 'Nomor WhatsApp untuk notifikasi tim (wajib)',
-    templatePhoneHelp: 'Pengiriman lewat WhatsApp memerlukan verifikasi dan izin terpisah. Nomor WhatsApp bisnis dihubungkan nanti lewat Meta.',
     templatePhoneRequired: 'Isi nomor WhatsApp tim untuk melanjutkan.',
     templatePhoneInvalid: 'Periksa nomor WhatsApp tim. Gunakan 08… untuk nomor Indonesia atau +kode negara untuk nomor internasional.',
     templateSavedWithNotes: 'Template tersimpan. Tinjau rincian otomasi ini.',
-    templateContinue: 'Lanjut ke pilihan suara',
+    templateContinue: 'Lanjut ke pengaturan AI',
     voicesUnavailable: 'Pilihan suara belum dapat dimuat.',
     voicesEmpty: 'Katalog suara belum tersedia. Penyiapan bisnis tetap bisa dilanjutkan.',
     voiceLater: 'Atur suara nanti',
@@ -600,17 +718,15 @@ export const onboardingId: OnboardingDict = {
       sales: { name: 'Penjualan', desc: 'Melayani calon pembeli dan mencatat minat.' },
       blank: { name: 'Mulai dari nol', desc: 'Atur sendiri tugas agen nanti.' },
     },
-    step1: 'Langkah 1 dari 4',
+    step1: 'Langkah 1',
     stepConsent: 'Langkah 4 dari 4',
-    stepTemplate: 'Langkah 2 dari 4',
+    stepTemplate: 'Langkah 2',
     businessTitle: 'Profil bisnis',
-    businessLead: 'Agen memakai nama ini saat menyapa dan jenis bisnis untuk memilih alur awal.',
     changeLater: 'Bisa diubah kapan saja di Pengaturan.',
     next: 'Lanjut',
     saving: 'Menyimpan…',
     error: 'Belum bisa menyimpan. Periksa koneksi lalu coba lagi — draf Anda tidak hilang.',
     consentTitle: 'Consent and data',
-    consentLead: 'This installation runs on your server. Nothing leaves it by default.',
     consentBack: 'Kembali',
     consentAgree: 'Setuju dan lanjut',
     consentAgreeTest: 'Setuju dan buka Uji Agen',
@@ -637,6 +753,151 @@ export const onboardingId: OnboardingDict = {
     previewCallPublish: 'Terbitkan agen untuk uji',
     previewCallPublishError: 'Agen belum berhasil diterbitkan. Periksa pilihan suara, lalu coba lagi.',
     previewCallUnavailable: 'Uji panggilan belum tersedia. Coba lagi atau gunakan uji teks.',
+    stepModel: 'Langkah 3',
+    redirectTitle: 'Mengantar ke langkah berikutnya',
+    redirectLead: 'Tautan persetujuan ini sekarang membuka langkah berikutnya dari penyiapan Anda. Tidak ada yang disimpan di halaman ini.',
+    modelTitle: 'Model chat & Inbox',
+    modelProviderLabel: 'Penyedia',
+    modelProviders: {
+      bundled: { name: 'Lokal (Ollama)', desc: 'Berjalan di server ini. Tanpa kunci.' },
+      openai: { name: 'OpenAI', desc: 'Memakai kunci OpenAI Anda.' },
+      anthropic: { name: 'Anthropic', desc: 'Memakai kunci Anthropic Anda.' },
+    },
+    modelLabel: 'Nama model',
+    modelNotSet: 'Belum ada model',
+    modelHelp: 'Pakai nama model persis dari penyedia.',
+    modelKeyLabel: 'Kunci API {provider}',
+    modelKeyHelp: 'Terenkripsi dan tidak ditampilkan lagi.',
+    modelKeySaved: 'Kunci sudah tersimpan. Kosongkan untuk mempertahankannya.',
+    modelSave: 'Simpan dan lanjut',
+    modelSaving: 'Memeriksa…',
+    modelSkip: 'Lewati dulu',
+    modelSkipNote: 'Opsional. Balasan teks nonaktif sampai model diatur.',
+    modelChecked: 'Saat menyimpan, server memeriksa endpoint menjawab dan mencantumkan model ini. Tidak ada pesan yang dikirim.',
+    modelLoading: 'Memeriksa model chat…',
+    modelLoadFailed: 'Status model tidak bisa dibaca. Coba lagi, atau lewati dulu.',
+    modelRetry: 'Coba lagi',
+    modelNoProviders: 'Tidak ada penyedia model untuk instalasi ini. Hubungi operator server, atau lewati dulu.',
+    modelManagedTitle: 'Dikelola operator server',
+    modelManagedLead: 'Model ini dikelola operator server.',
+    modelManagedSettingsLead: 'Model ini dikelola operator server. Hubungi mereka untuk mengubahnya.',
+    modelManagedContinue: 'Lanjut',
+    modelContinue: 'Lanjut',
+    modelChange: 'Ganti',
+    modelCancel: 'Batal',
+    modelReadyLead: 'Siap untuk balasan teks.',
+    modelTest: 'Tes',
+    modelTesting: 'Menguji…',
+    modelTestOk: 'Endpoint menjawab dan mencantumkan model ini. Tidak ada pesan yang dikirim.',
+    modelTestFailed: 'Tes gagal. Tidak ada yang disimpan.',
+    modelSaveSettings: 'Simpan perubahan',
+    modelSaved: 'Pengaturan model tersimpan.',
+    modelSources: 'Lokal (Ollama) berjalan di server ini. OpenAI memakai kunci Anda. Endpoint khusus dari operator server bersifat hanya-baca.',
+    modelRemoteDisclosure: '{provider} menerima prompt dan balasan untuk model ini melalui akun Anda.',
+    modelSourceLabel: 'Sumber',
+    modelSourceOperator: 'Dikelola operator server',
+    modelSourceSaved: 'Tersimpan di instalasi ini',
+    modelSourceBundled: 'Terpasang lokal (Ollama)',
+    modelSourceNone: 'Belum diatur',
+    modelStateVerified: 'Terverifikasi',
+    modelStateNotConfigured: 'Belum diatur',
+    modelStateUnreachable: 'Tidak terjangkau',
+    modelStateLoading: 'Memuat',
+    modelStateInvalidKey: 'Kunci ditolak',
+    modelStateModelMissing: 'Model tidak terdaftar',
+    modelReadOnly: 'Hanya-baca',
+    modelError: 'Model tidak tersimpan. Periksa isian lalu coba lagi.',
+    modelErrorInvalidKey: 'Penyedia menolak kunci ini. Tempel kunci baru lalu tes lagi.',
+    modelErrorKeyRequired: 'Masukkan kunci API untuk penyedia ini.',
+    modelErrorModel: 'Endpoint ini tidak mencantumkan model itu. Salin nama model persis lalu tes lagi.',
+    modelErrorUnreachable: 'Endpoint tidak menjawab. Pastikan model berjalan, lalu tes lagi.',
+    modelErrorOperator: 'Model ini dikelola operator server. Hubungi mereka untuk mengubahnya.',
+    modelErrorStorage: 'Server tidak bisa menyimpan kunci. Coba lagi, atau hubungi operator.',
+    modelErrorRateLimited: 'Terlalu banyak percobaan. Tunggu satu menit lalu coba lagi.',
+    mcp: {
+      title: 'VoiceNow & Meta MCP',
+      loading: 'Memuat penyiapan MCP…',
+      endpointLabel: 'Endpoint MCP',
+      copy: 'Salin',
+      copied: 'Tersalin',
+      copyFailed: 'Gagal menyalin. Pilih nilai dan salin manual.',
+      createReadOnly: 'Buat token hanya-baca',
+      createSetup: 'Buat token penyiapan agen',
+      creating: 'Membuat token…',
+      readOnlyExpiry: 'Token berlaku 7 hari.',
+      tokenOnce: 'Salin token ini sekarang. Hanya ditampilkan sekali dan tidak disimpan.',
+      copyToken: 'Salin token',
+      revoke: 'Cabut di Pengaturan',
+      openSettings: 'Buka Pengaturan',
+      unavailable: 'Penyiapan MCP membutuhkan origin HTTPS publik. Buka Pengaturan > Agen & API setelah penyiapan.',
+      ownerOnly: 'Hanya owner bisnis yang bisa menghubungkan agen.',
+      loadFailed: 'Penyiapan MCP tidak bisa dimuat.',
+      createFailed: 'Token tidak dibuat. Coba lagi.',
+      retry: 'Coba lagi',
+      tokenName: 'MCP onboarding (hanya-baca)',
+      setupTokenName: 'MCP onboarding (penyiapan agen)',
+      scopeTitle: 'Cakupan token',
+      scopeRead: 'Hanya-baca',
+      scopeReadDesc: 'Membaca ruang kerja. Token berlaku 7 hari.',
+      scopeSetup: 'Baca + channels:write + flows:publish',
+      scopeSetupDesc: 'Agar agen bisa menghubungkan WhatsApp dan menerbitkan alur dari Claude atau Codex.',
+      scopeUnavailable: 'Instalasi ini hanya menyediakan cakupan hanya-baca.',
+      snippetsTitle: 'Konfigurasi klien (tiga server)',
+      clientClaudeCode: 'Claude Code',
+      clientClaudeDesktop: 'Claude Desktop',
+      clientCodex: 'Codex CLI',
+      clientCursor: 'Cursor JSON',
+      copySnippet: 'Salin konfigurasi',
+      promptTitle: 'Prompt penyiapan sekali jalan',
+      promptLead: 'Tempel setelah ketiga server tersambung. Agen memeriksa Meta, mendaftarkan webhook, lalu mengikat WABA dan menerbitkan alur.',
+      copyPrompt: 'Salin prompt',
+      prompt: [
+        'Hubungkan penyiapan WhatsApp Business ini lewat tiga server MCP, berurutan.',
+        '1. Dengan meta_social_technologies, periksa konfigurasi aplikasi Meta: produk WhatsApp, App ID, App secret, dan URL callback webhook {endpoint}/api/meta/webhook beserta verify token dari Pengaturan.',
+        '2. Dengan whatsapp_business_tools, daftarkan URL callback itu dan langganan field messages untuk WABA.',
+        '3. Dengan voicenow ({endpoint}), ikat WABA ID dan phone number ID, lalu terbitkan alur yang aktif.',
+        'Pakai Authorization: Bearer {token} untuk server voicenow. Laporkan hasil setiap langkah dari tool, dan jangan menyatakan langkah berhasil kecuali tool mengembalikan sukses.',
+      ].join('\n'),
+      publicWebhookNote: 'Meta memanggil instalasi ini dari internet publik. Endpoint di atas harus tetap di origin https; origin localhost tidak bisa menerima webhook Meta.',
+    },
+    voice: {
+      title: 'Kredensial suara',
+      loading: 'Memuat pengaturan suara…',
+      loadFailed: 'Pengaturan suara belum dapat dimuat. Coba lagi.',
+      retry: 'Coba lagi',
+      storageMissing: 'Penyimpanan aman belum siap di server ini, jadi kunci suara belum bisa disimpan.',
+      notesTitle: 'Voice note WhatsApp',
+      callsTitle: 'Panggilan suara',
+      active: 'Aktif',
+      ready: 'Siap',
+      off: 'Belum diatur',
+      notesToggle: 'Jawab voice note',
+      whatsappCall: 'Panggilan WhatsApp',
+      webCall: 'Panggilan browser dan SIP',
+      architecture: 'Arsitektur panggilan',
+      cascade: 'STT → LLM → TTS',
+      speechToSpeech: 'Suara ke suara real-time',
+      provider: 'Penyedia',
+      model: 'Model',
+      voiceLabel: 'Suara',
+      apiKey: 'Kunci API',
+      keySaved: 'Kunci tersimpan. Kosongkan untuk mempertahankannya.',
+      chatModel: 'Pakai model chat',
+      custom: 'Penyedia khusus',
+      stt: 'Transkripsi (STT)',
+      tts: 'Suara keluaran (TTS)',
+      llm: 'Model balasan',
+      saveNotes: 'Simpan voice note',
+      saveCalls: 'Simpan panggilan',
+      saving: 'Menyimpan…',
+      saved: 'Tersimpan.',
+      saveFailed: 'Pengaturan suara belum tersimpan. Periksa isian lalu coba lagi.',
+      select: 'Pilih',
+      transportPending: 'Kredensial tersimpan — transport media panggilan langsung (media_bridge) belum aktif',
+      transportReady: 'Panggilan langsung aktif.',
+      transportOff: 'Panggilan langsung tetap mati sampai transport media tersedia.',
+    },
+    whatsappTitle: 'Hubungkan WhatsApp',
   },
   nav: {
     saveNext: 'Simpan & Lanjut',
@@ -934,18 +1195,15 @@ export const onboardingId: OnboardingDict = {
     loadFailed: 'The saved progress could not be read. Check the API, then reload this page.',
     retry: 'Try again',
     later: 'Later',
-    laterHint: 'Your progress stays saved. Finish any time from Integrations.',
     back: 'Back',
     intro: {
       title: 'Do you already have a Meta app for WhatsApp?',
-      lead: 'The Meta app holds the App ID and the App secret, and it sends message events to this install.',
       yes: 'Yes, I have one',
       no: 'No, show me the steps',
       oneThing: 'One question first',
     },
     checklist: {
       title: 'Create the Meta app in four steps',
-      lead: 'Open each page in Meta, then come back here. You paste the values on the next screen.',
       items: [
         {
           title: 'Create a business app',
@@ -1001,13 +1259,6 @@ export const onboardingId: OnboardingDict = {
       lead: 'The server asked Meta which accounts this token can reach.',
       loading: 'Asking Meta…',
       foundTitle: 'Accounts found',
-      foundVia: 'Found through {path}.',
-      paths: {
-        me_businesses: 'your business portfolio',
-        me_assigned: 'assigned accounts',
-        phone_match: 'the phone number',
-        manual: 'manual entry',
-      },
       emptyTitle: 'No account was found',
       emptyBody: 'Copy the WhatsApp Business Account ID from WhatsApp Manager and paste it below.',
       manualLabel: 'WhatsApp Business Account ID',
@@ -1110,8 +1361,6 @@ export const onboardingId: OnboardingDict = {
     banner: {
       title: 'Create the owner account',
       action: 'Start the setup',
-      checksLabel: 'Install checks, read from this machine',
-      next: 'Next, a short setup collects your business details and connects WhatsApp.',
       checks: {
         database: 'Database',
         model: 'Endpoint model',
@@ -1120,9 +1369,6 @@ export const onboardingId: OnboardingDict = {
       ok: 'Ready',
       missing: 'Not configured',
       unknown: 'Unreachable',
-      providerLabels: {
-        openaiCompat: 'OpenAI-compatible endpoint',
-      },
       technical: {
         summary: 'Technical details',
         provider: 'Provider',

@@ -13,12 +13,13 @@ import { StartShell } from '@/components/start/start-shell';
 import { ApiError } from '@/lib/api';
 import { applyOnboardingTemplate, fetchFlow } from '@/lib/flow/api';
 import { useT } from '@/lib/i18n/use-t';
+import { randomUuid } from '@/lib/uuid';
 import { cn } from '@/lib/utils';
 
 const icons = { receptionist: Phone, support: Headphones, sales: ShoppingBag, blank: SquareDashed };
 
 export default function StartTemplatePage() {
-  const { t, locale } = useT();
+  const { t } = useT();
   const router = useRouter();
   const prelaunch = usePrelaunch();
   const draft = useStartDraft(!prelaunch);
@@ -38,12 +39,6 @@ export default function StartTemplatePage() {
   const selected = templates.some(entry => entry.id === choice) ? choice : '';
   const savedPhone = draft.tenant?.draft_admin_phone ?? draft.tenant?.agent_config?.admin_phone;
   const phone = editedPhone ?? (typeof savedPhone === 'string' ? savedPhone : '');
-  const needs = Object.entries(flow?.catalog.needLibrary ?? {});
-  const needLabels: Record<string, string> = copy.templateNeedLabels;
-  const included = (flow?.template_libs?.[selected] ?? []).map(name => {
-    const key = needs.find(([, need]) => need.name === name)?.[0];
-    return (key && needLabels[key]) || name;
-  });
 
   useEffect(() => {
     if (!tenantId || prelaunch) return;
@@ -72,6 +67,15 @@ export default function StartTemplatePage() {
     document.getElementById('start-phone')?.focus();
   }
 
+  /**
+   * Step 3 is the optional AI model. It always opens, even when a bundled model
+   * is already verified, so the active choice stays visible and changeable.
+   * Business and template edits were already saved by the request above.
+   */
+  function continueToModelStep() {
+    router.push('/start/model');
+  }
+
   async function handleNext() {
     const business = draft.tenant;
     if (saving || !selected || !business || catalogStatus !== 'ready') return;
@@ -84,7 +88,7 @@ export default function StartTemplatePage() {
     setSaving(true);
     try {
       const spec = JSON.stringify([business.id, selected, phone.trim()]);
-      if (request.current?.choice !== spec) request.current = { choice: spec, id: crypto.randomUUID() };
+      if (request.current?.choice !== spec) request.current = { choice: spec, id: randomUuid() };
       const result = await applyOnboardingTemplate({
         template: selected,
         tenant_id: business.id,
@@ -96,7 +100,7 @@ export default function StartTemplatePage() {
         request.current = null;
         return;
       }
-      router.push('/start/preview');
+      continueToModelStep();
     } catch (err) {
       if (err instanceof ApiError && err.status === 422 && err.detail.includes('invalid_notification_phone')) {
         showPhoneError('invalid');
@@ -147,34 +151,27 @@ export default function StartTemplatePage() {
                   <input type="radio" name="start-template" className="sr-only" checked={selected === entry.id}
                     onChange={() => { setChoice(entry.id); setNotes([]); setError(''); }} />
                   <Icon size={18} aria-hidden className="mt-0.5 shrink-0 text-primary" />
-                  <span className="min-w-0">
-                    <span className="block text-sm font-medium">{label.name}</span>
-                    <span className="block text-xs text-muted-foreground">{label.desc}</span>
-                  </span>
+                  <span className="min-w-0 text-sm font-medium">{label.name}</span>
                 </label>
               );
             })}
           </fieldset>
-          {included.length > 0 && <section aria-labelledby="start-draft-contents" className="space-y-0.5 text-sm">
-            <h2 id="start-draft-contents" className="font-medium">{copy.templateIncludes}</h2>
-            <p className="leading-relaxed text-muted-foreground">{new Intl.ListFormat(locale).format(included)}</p>
-          </section>}
           <div className="space-y-1.5 border-t border-border pt-4">
             <label htmlFor="start-phone" className="block text-sm font-medium">{copy.templatePhone}</label>
             <Input id="start-phone" className="h-11" type="tel" inputMode="tel" autoComplete="tel" required
               maxLength={32} value={phone} readOnly={saving}
-              aria-invalid={Boolean(phoneError)} aria-describedby={phoneError ? 'start-phone-error start-phone-help' : 'start-phone-help'}
+              aria-invalid={Boolean(phoneError)} aria-describedby={phoneError ? 'start-phone-error' : undefined}
               onChange={event => { setEditedPhone(event.target.value); setPhoneError(null); setNotes([]); setError(''); }}
             />
             {phoneError && <p id="start-phone-error" role="alert" className="text-sm text-destructive">
               {phoneError === 'required' ? copy.templatePhoneRequired : copy.templatePhoneInvalid}
             </p>}
-            <p id="start-phone-help" className="text-xs leading-relaxed text-muted-foreground">{copy.templatePhoneHelp}</p>
           </div>
           {notes.length > 0 && <div role="status" className="space-y-2 rounded-[var(--radius-card)] border border-border p-3 text-sm">
             <p className="font-medium">{copy.templateSavedWithNotes}</p>
             <ul className="list-disc space-y-1 pl-5" lang="id">{notes.map(note => <li key={note}>{note}</li>)}</ul>
-            <Button type="button" variant="outline" disabled={saving} onClick={() => router.push('/start/preview')}>{copy.templateContinue}</Button>
+            <Button type="button" variant="outline" disabled={saving || !draft.tenant}
+              onClick={() => { if (draft.tenant) void continueToModelStep(); }}>{copy.templateContinue}</Button>
           </div>}
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         </form>

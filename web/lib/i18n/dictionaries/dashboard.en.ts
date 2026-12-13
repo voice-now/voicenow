@@ -93,6 +93,13 @@ export const dashboardEn = {
       guide: 'Guide',
     },
   },
+  finishSetup: {
+    title: 'Finish setup',
+    setupBody: 'Connect WhatsApp and finish agent setup so the agent can receive messages.',
+    connectBody: 'Connect WhatsApp so the agent can receive messages.',
+    setupCta: 'Finish setup',
+    connectCta: 'Connect WhatsApp',
+  },
   automationReview: {
     title: 'Automations waiting for review',
     body: 'Some automations are not active yet. Review once, then switch them on.',
@@ -116,6 +123,13 @@ export const dashboardEn = {
   v3: {
     title: 'Dashboard',
     businessFallback: 'Your business',
+    modelTitle: 'AI model',
+    modelSub: 'The model this install uses for AI replies',
+    modelManage: 'Manage',
+    modelSetUp: 'Set up model',
+    modelLoading: 'Checking the model…',
+    modelError: 'Model status is unavailable.',
+    modelNotConfigured: 'No model is set up. AI replies stay off until one is saved.',
     reviewQueue: 'Review {n} requests',
     testAgent: 'Test agent',
     pillDraft: '{name} is not published',

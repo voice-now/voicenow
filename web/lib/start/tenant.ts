@@ -55,21 +55,23 @@ export async function loadMyTenant(ownerId: string): Promise<StartTenant | null>
   return (data?.[0] as StartTenant | undefined) ?? null;
 }
 
-/** Completion here controls navigation only. Channel and provider gates check their own consent. */
-export async function hasCompletedStart(tenant: StartTenant, ownerId: string): Promise<boolean> {
+/**
+ * Completion is derived from setup progress, not from a written consent row.
+ *
+ * The last `/start` step (the optional AI model choice) records
+ * `onboarding_step: 5`; anything published is complete by definition. Channel
+ * and provider gates keep their own scoped consent checks at the point of use.
+ *
+ * Known limitation (no behaviour change here): stored `5` is shared with the
+ * legacy `/onboarding` wizard, where it means "on the Publish screen". See
+ * `docs/setup/model-setup.md` for the exact impact and why a no-migration flow
+ * distinction is not safe enough to gate routing on yet.
+ */
+export function hasCompletedStart(tenant: StartTenant): boolean {
   if (tenant.status !== 'draft' || tenant.config_published_at) return true;
 
   const step = Number(tenant.agent_config?.onboarding_step);
-  if (step !== 5 && step !== 6) return false;
-
-  const { data, error } = await getSupabase().from('consents').select('id')
-    .eq('tenant_id', tenant.id)
-    .eq('user_id', ownerId)
-    .eq('kind', 'whatsapp_link')
-    .eq('scrolled_to_end', true)
-    .limit(1);
-  if (error) throw error;
-  return Boolean(data?.length);
+  return step >= 5;
 }
 
 /**

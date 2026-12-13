@@ -141,7 +141,7 @@ export function StepFrame({
   step: number;
   total: number;
   title: string;
-  lead: string;
+  lead?: string;
   children: ReactNode;
   footer?: ReactNode;
   illustration?: ReactNode;
@@ -155,7 +155,7 @@ export function StepFrame({
         <div className="min-w-0">
           <p className="text-xs text-muted-foreground">{stepLabel}</p>
           <h2 className="panel-title mt-1 text-balance">{title}</h2>
-          <p className="mt-2 max-w-prose text-sm leading-relaxed text-muted-foreground">{lead}</p>
+          {lead ? <p className="mt-2 max-w-prose text-sm leading-relaxed text-muted-foreground">{lead}</p> : null}
         </div>
         {illustration ? <div className="shrink-0">{illustration}</div> : null}
       </div>

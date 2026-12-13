@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ChevronDown, CircleAlert } from 'lucide-react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -171,7 +171,6 @@ function LoginScreen({ install }: { install: InstallFacts }) {
                             />
                           </button>
                           <div id="sign-in-panel" hidden={!signInOpen} className="pb-1">
-                            <p className="mb-4 text-sm leading-relaxed text-muted-foreground">{firstRunCopy.signInLead}</p>
                             {GOOGLE_OAUTH_ENABLED && (
                               <div className="mb-5">
                                 <AuthSocialButtons mode="login" />
@@ -186,8 +185,6 @@ function LoginScreen({ install }: { install: InstallFacts }) {
                 </main>
               </div>
             </div>
-
-            <p className="shrink-0 text-xs text-muted-foreground">{firstRunCopy.footnote}</p>
           </div>
         </div>
       ) : (
@@ -198,7 +195,6 @@ function LoginScreen({ install }: { install: InstallFacts }) {
             tagline={t.auth.brand.tagline}
             headline={tl.asideHeadline}
             features={tl.features}
-            footnote={tl.trust}
           />
 
           <main className="relative z-10 flex min-h-dvh bg-transparent px-4 py-8 sm:px-8 sm:py-12">
@@ -211,7 +207,6 @@ function LoginScreen({ install }: { install: InstallFacts }) {
                   <CardTitle role="heading" aria-level={1} className="break-words text-pretty text-2xl font-medium leading-tight tracking-tight">
                     {tl.title}
                   </CardTitle>
-                  <CardDescription className="pt-2 leading-relaxed">{tl.subtitle}</CardDescription>
                 </CardHeader>
                 <CardContent className="p-6 pt-5 sm:p-8 sm:pt-5">
                   {GOOGLE_OAUTH_ENABLED && (

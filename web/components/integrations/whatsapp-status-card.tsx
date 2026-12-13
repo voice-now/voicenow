@@ -25,10 +25,13 @@ import { InlineProblem } from '@/components/onboarding/wizard-parts';
 export function WhatsappStatusCard({
   testId = 'whatsapp-status-card',
   initialStatus = null,
+  showAction = true,
 }: {
   testId?: string;
   /** Test seam: renders a known state without waiting for the fetch. */
   initialStatus?: OnboardingStatus | null;
+  /** The dashboard reminder can own the primary connect link; keep the status detail. */
+  showAction?: boolean;
 }) {
   const { t } = useT();
   const fmt = useFmt();
@@ -72,7 +75,7 @@ export function WhatsappStatusCard({
     return (
       <div className="space-y-2">
         <InlineProblem problem={problem} />
-        <Button type="button" variant="outline" className="min-h-11" onClick={() => void load()}>
+        <Button type="button" variant="outline" className="min-h-11 active:opacity-80 disabled:opacity-50" onClick={() => void load()}>
           {s.retry}
         </Button>
       </div>
@@ -114,21 +117,23 @@ export function WhatsappStatusCard({
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Link href="/connect" className="btn btn--primary min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[hsl(var(--ring))]">
-            {status.connected ? s.connect : s.open}
-          </Link>
+          {showAction ? (
+            <Link href="/connect" className="btn btn--primary min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[hsl(var(--ring))] active:opacity-80">
+              {status.connected ? s.connect : s.open}
+            </Link>
+          ) : null}
           {status.connected ? (
             confirming ? (
               <>
-                <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => void disconnect()}>
+                <Button type="button" variant="outline" className="min-h-11 active:opacity-80 disabled:opacity-50" disabled={busy} onClick={() => void disconnect()}>
                   {s.disconnectYes}
                 </Button>
-                <Button type="button" variant="ghost" className="min-h-11" onClick={() => setConfirming(false)}>
+                <Button type="button" variant="ghost" className="min-h-11 active:opacity-80 disabled:opacity-50" onClick={() => setConfirming(false)}>
                   {s.disconnectNo}
                 </Button>
               </>
             ) : (
-              <Button type="button" variant="outline" className="min-h-11" onClick={() => setConfirming(true)}>
+              <Button type="button" variant="outline" className="min-h-11 active:opacity-80 disabled:opacity-50" onClick={() => setConfirming(true)}>
                 {s.disconnect}
               </Button>
             )
