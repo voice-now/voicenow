@@ -371,7 +371,7 @@ src/                 FastAPI API, agents, inbox, automations, providers, plugins
 src/providers/       LLM / STT / TTS / realtime contracts + adapters
 src/plugins/         manifest, HMAC signing, HTTP client, registry
 web/                 Next.js 16 dashboard (App Router, shadcn/ui) — the whole UI
-migrations/          Migration files (0001 baseline → 0006), applied once by docker/db-init.sh
+migrations/          Migration files (0001 baseline → 0011: 0001_init.sql through 0010_meta_onboarding.sql, plus the 0011_flow_checkpoints.sql flow-checkpoints migration), applied once by docker/db-init.sh
 docker/              Kong config, the migration ledger runner and the API entrypoint
 Dockerfile           API image (python:3.13-slim, uv, non-root)
 web/Dockerfile       Dashboard image (node:22-alpine, standalone)
