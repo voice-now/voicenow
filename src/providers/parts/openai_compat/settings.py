@@ -1,6 +1,7 @@
 """Adapter settings: env, defaults, transient retry and config.
 
-Part of ``src/providers/openai_compat.py``; see ``src/_source_parts.py``.
+Imported by ``src.providers.openai_compat``; see the package docstring of
+``src.providers.parts.openai_compat``.
 """
 from __future__ import annotations
 

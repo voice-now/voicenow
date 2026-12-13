@@ -1,6 +1,7 @@
 """Calling events: the missed-call ticket and the usage lease check.
 
-Part of ``src/meta_runtime``; see ``src/_source_parts.py``.
+Imported by ``src.meta_runtime``; see the package docstring of
+``src.meta_runtime_parts``.
 """
 from __future__ import annotations
 
@@ -9,10 +10,11 @@ import hashlib
 import json
 import re
 
+import src.meta_runtime as _facade  # late-bound patch seam
 from src.channels import gate
 from src.contracts.d24 import ChannelInboundEvent
 
-from src.meta_runtime import EventOutcome, _binding, _binding_issue, log
+from src.meta_runtime_parts.contracts import EventOutcome, log
 
 def _handoff_call(tenant_id: str, event: ChannelInboundEvent, call_id: str, reason: str) -> bool:
     """Catat panggilan terlewat tanpa membuat pesan atau membuka jendela kirim WA."""
@@ -42,8 +44,8 @@ async def _process_call(tenant_id: str, event: ChannelInboundEvent) -> EventOutc
         await asyncio.to_thread(gate.release_call, tenant_id, call_id)
         return EventOutcome(event.event_id, event.kind, "call_ended", "release_requested")
 
-    binding = await asyncio.to_thread(_binding, tenant_id, event.channel)
-    binding_issue = _binding_issue(binding, event.recipient)
+    binding = await asyncio.to_thread(_facade._binding, tenant_id, event.channel)
+    binding_issue = _facade._binding_issue(binding, event.recipient)
     if binding_issue:
         return EventOutcome(event.event_id, event.kind, "denied", binding_issue)
     if binding.get("mode") != "standard":
@@ -56,6 +58,6 @@ async def _process_call(tenant_id: str, event: ChannelInboundEvent) -> EventOutc
     reason = "calling_unproven" if decision.allow else decision.reason
     if not decision.allow and not decision.human_inbox_fallback:
         return EventOutcome(event.event_id, event.kind, "denied", reason, detail=decision.detail)
-    if not await asyncio.to_thread(_handoff_call, tenant_id, event, call_id, reason):
+    if not await asyncio.to_thread(_facade._handoff_call, tenant_id, event, call_id, reason):
         return EventOutcome(event.event_id, event.kind, "failed", "staff_ticket_unavailable")
     return EventOutcome(event.event_id, event.kind, "staff_ticket", reason, detail=decision.detail)

@@ -1,6 +1,7 @@
 """Published Flow step lookup and its deterministic ask/link/capture/handoff answers.
 
-Part of ``src/orchestrator/whatsapp.py``; see ``src/_source_parts.py``.
+Imported by ``src.orchestrator.whatsapp``; see the package docstring of
+``src.orchestrator.parts.whatsapp``.
 """
 from __future__ import annotations
 
@@ -8,7 +9,8 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 
-from src.orchestrator.whatsapp import TenantProfile, VoiceAgentReply, _CAPTURE_KEYS, log
+from src.orchestrator.parts.whatsapp.contracts import TenantProfile, VoiceAgentReply
+from src.orchestrator.parts.whatsapp.settings import _CAPTURE_KEYS, log
 
 
 def _flow_step(

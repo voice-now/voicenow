@@ -1,6 +1,7 @@
 """WhatsApp Cloud API — webhook verification and ingress parsing.
 
-Part of ``src/channels/whatsapp_meta.py``; see ``src/_source_parts.py``.
+Imported by ``src.channels.whatsapp_meta``; see the package docstring of
+``src.channels.parts.whatsapp_meta``.
 """
 from __future__ import annotations
 
@@ -28,11 +29,8 @@ from src.channels.whatsapp_meta import (
     HISTORY_DECLINED_CODE,
     MAX_BODY_CHARS,
     PENDING_COEXISTENCE_FIELDS,
-    _epoch,
-    _media_of,
-    _rows,
-    _text,
 )
+from src.channels.parts.whatsapp_meta.helpers import _epoch, _media_of, _rows, _text
 
 
 class _IngressMixin:

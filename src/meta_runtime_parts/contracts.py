@@ -1,6 +1,7 @@
 """The event outcome contract and the logger.
 
-Part of ``src/meta_runtime``; see ``src/_source_parts.py``.
+Imported by ``src.meta_runtime``; see the package docstring of
+``src.meta_runtime_parts``.
 """
 from __future__ import annotations
 

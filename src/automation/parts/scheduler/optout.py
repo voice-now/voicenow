@@ -1,6 +1,7 @@
 """Inbound BERHENTI/STOP and MULAI/START handling.
 
-Part of ``src/automation/scheduler.py``; see ``src/_source_parts.py``.
+Imported by ``src.automation.scheduler``; see the package docstring of
+``src.automation.parts.scheduler``.
 """
 from __future__ import annotations
 
@@ -9,7 +10,8 @@ from typing import Any
 from src.automation import guards
 from src.automation import runtime_config as config_mod
 
-from src.automation.scheduler import ReportFn, _default_report, _now
+import src.automation.scheduler as _facade  # late-bound patch seam
+from src.automation.parts.scheduler.settings import ReportFn
 
 
 def handle_inbound_stop(
@@ -38,11 +40,11 @@ def handle_inbound_stop(
     if decision["action"] == "answer":
         return decision
 
-    report = report or _default_report()
+    report = report or _facade._default_report()
     payload: dict[str, Any] = {
         "tenant_id": tenant_id,
         "trigger_type": "inbound_stop",
-        "trigger_ref": f"stop:{key}:{int(_now().timestamp())}",
+        "trigger_ref": f"stop:{key}:{int(_facade._now().timestamp())}",
         "status": "done",
         "steps": [],
         "sends": [],

@@ -1,6 +1,7 @@
 """Orchestrator settings: logger, budgets, modes and the chat prompt rules.
 
-Part of ``src/orchestrator/whatsapp.py``; see ``src/_source_parts.py``.
+Imported by ``src.orchestrator.whatsapp``; see the package docstring of
+``src.orchestrator.parts.whatsapp``.
 """
 from __future__ import annotations
 

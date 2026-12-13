@@ -1,6 +1,7 @@
 """WhatsApp Cloud API — tenant/credential resolution, sending and Graph transport.
 
-Part of ``src/channels/whatsapp_meta.py``; see ``src/_source_parts.py``.
+Imported by ``src.channels.whatsapp_meta``; see the package docstring of
+``src.channels.parts.whatsapp_meta``.
 """
 from __future__ import annotations
 
@@ -10,8 +11,19 @@ import re
 from datetime import datetime
 from typing import Any, Mapping
 
+import src.channels.whatsapp_meta as _facade  # late-bound patch seam
 from src.channels.base import ChannelSendError, ChannelSendResult
-
+from src.channels.parts.whatsapp_meta.helpers import (
+    _audio_mime,
+    _callback_of,
+    _error_of,
+    _media_url_allowed,
+    _text,
+    calls_enabled,
+    graph_version,
+    normalize_recipient,
+    service_window_open,
+)
 from src.channels.whatsapp_meta import (
     AUDIO_MIME_TYPES,
     GRAPH_BASE,
@@ -20,18 +32,6 @@ from src.channels.whatsapp_meta import (
     RETRYABLE_CODES,
     TEMPLATE_REQUIRED_CODES,
     _AUDIO_EXTENSIONS,
-    _audio_mime,
-    _callback_of,
-    _error_of,
-    _get_bytes,
-    _media_url_allowed,
-    _post_json,
-    _post_multipart,
-    _text,
-    calls_enabled,
-    graph_version,
-    normalize_recipient,
-    service_window_open,
 )
 
 
@@ -196,7 +196,7 @@ class _EgressMixin:
         base = f"{GRAPH_BASE}/{graph_version()}/{phone_id}"
         filename = f"voice.{_AUDIO_EXTENSIONS.get(media_type, 'ogg')}"
         try:
-            status, body = _post_multipart(
+            status, body = _facade._post_multipart(
                 f"{base}/media",
                 token,
                 files={"file": (filename, bytes(audio), media_type)},
@@ -255,7 +255,7 @@ class _EgressMixin:
         token = self._resolve_token(binding, phone_id)
         try:
             status, _ctype, raw = await asyncio.to_thread(
-                _get_bytes, f"{GRAPH_BASE}/{graph_version()}/{media}", token, max_bytes=64_000
+                _facade._get_bytes, f"{GRAPH_BASE}/{graph_version()}/{media}", token, max_bytes=64_000
             )
         except Exception as exc:
             raise ChannelSendError("media info could not be read", code="media_lookup_failed") from exc
@@ -270,7 +270,7 @@ class _EgressMixin:
             raise ChannelSendError("media URL is not allowed", code="media_url_invalid")
         try:
             status, ctype, data = await asyncio.to_thread(
-                _get_bytes, url, token, max_bytes=max_bytes
+                _facade._get_bytes, url, token, max_bytes=max_bytes
             )
         except ValueError as exc:
             raise ChannelSendError("media too large", code="media_too_large") from exc
@@ -337,7 +337,7 @@ class _EgressMixin:
         Log hanya kode error — body/token tidak pernah ditulis ke log/exception.
         """
         try:
-            status, body = _post_json(url, token, payload)
+            status, body = _facade._post_json(url, token, payload)
         except Exception as exc:  # noqa: BLE001 — jaringan tidak boleh melempar ke webhook
             return ChannelSendResult.failed(
                 f"permintaan Graph gagal: {type(exc).__name__}", error_code="network", retryable=True

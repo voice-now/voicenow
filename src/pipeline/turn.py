@@ -12,6 +12,11 @@ Satu fungsi :func:`run_turn` menyatukan potongan yang dulu tersebar:
 
 Semua kegagalan wajar adalah ``TurnResult(ok=False, reason=...)``; hanya bug
 pemrograman yang melempar. Tidak ada bytes audio/token yang masuk log.
+
+Sejak Decision 3A, :func:`run_turn` juga menjadi **fallback netral** dari
+orchestrator default (mode ``auto``): bila profil tenant tidak terbaca
+(minimal/zero-DB install atau tenant baru), giliran tetap dijawab dengan prompt
+netral alih-alih gagal tertutup.
 """
 
 from __future__ import annotations

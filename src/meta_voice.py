@@ -9,10 +9,14 @@ ImportError in the middle of a webhook.
 Two-way WhatsApp Calling audio is not implemented yet: ``calling_status()``
 reports the typed "unavailable" reason and call sessions fail closed.
 
-Since Step 1B the default replier is the local turn pipeline
-(:func:`src.pipeline.turn.run_turn`): voice notes are transcribed, answered by
-the LLM provider, and optionally synthesized back to an Opus voice note. The
-legacy explicit ``register_replier`` seam still wins when wired.
+Decision 3A makes the standalone orchestrator
+(:mod:`src.orchestrator.whatsapp`) the unified default replier whenever an LLM
+provider is configured (``AGENT_ORCHESTRATOR`` unset, i.e. ``auto``), with the
+local turn pipeline (:func:`src.pipeline.turn.run_turn`) as the neutral
+fallback when the tenant profile cannot be read. An explicit ``pipeline`` (or
+its ``elevenlabs`` alias) keeps the local pipeline, and an explicit
+``standalone`` forces the orchestrator. The legacy explicit
+``register_replier`` seam still wins when wired.
 """
 
 from __future__ import annotations
@@ -201,9 +205,12 @@ def registry_turn_replier(
 def standalone_replier() -> MessageReplier:
     """``MessageReplier`` backed by the standalone orchestrator (``src.orchestrator.whatsapp``).
 
-    Used automatically by :func:`reply_to_message` when ``AGENT_ORCHESTRATOR``
-    selects standalone mode; boot may also register it through
-    :func:`register_replier`. Its result can carry ``audio`` (a voice note).
+    Used automatically by :func:`reply_to_message` in the default ``auto`` mode
+    whenever an LLM provider is configured (and by explicit ``standalone``);
+    boot may also register it through :func:`register_replier`. Its result can
+    carry ``audio`` (a voice note). When the tenant profile cannot be read the
+    orchestrator falls back to the neutral turn pipeline in ``auto`` mode, so a
+    minimal/zero-DB install keeps answering.
     """
 
     async def _reply(tenant_id: str, event: ChannelInboundEvent) -> AgentReply:
@@ -242,7 +249,12 @@ def _resolve_starter() -> ConversationStarter | None:
 
 
 def _resolve_replier() -> MessageReplier | None:
-    """Registered replier → standalone mode → the turn pipeline when an LLM is bound."""
+    """Registered replier → orchestrator (auto/standalone) → the turn pipeline.
+
+    With ``AGENT_ORCHESTRATOR`` unset (``auto``) an LLM provider selects the
+    orchestrator; an explicit ``pipeline`` keeps :func:`registry_turn_replier`,
+    and without any LLM provider there is no replier (typed handoff).
+    """
     if _replier is not None:
         return _replier
     from src.orchestrator.whatsapp import standalone_active

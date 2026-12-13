@@ -20,8 +20,7 @@ Keamanan: token akses tidak pernah dicetak/log. Dekripsi kredensial memakai jalu
 tunggal :mod:`src.meta_channel` (Fernet dengan ``META_TOKEN_ENCRYPTION_KEY``) —
 modul ini tidak membuka jalur kripto kedua.
 
-Split layout (``src/channels/parts/whatsapp_meta/``), loaded in this order by
-``src/_source_parts.py``:
+Split layout (``src/channels/parts/whatsapp_meta/``), imported in this order:
 
   helpers  pure parse/format helpers and the three network primitives
   ingress  signature verification, ``parse`` and the per-envelope parsers
@@ -30,25 +29,47 @@ Split layout (``src/channels/parts/whatsapp_meta/``), loaded in this order by
 
 The adapter methods split cleanly by direction, so ``exposed`` composes two
 non-exported mixins (``_IngressMixin``/``_EgressMixin``) into the same
-:class:`WhatsAppMetaAdapter`; their names are deleted again so ``dir()`` and the
-public surface are unchanged.
+:class:`WhatsAppMetaAdapter`.
 
 This module is a monkeypatch seam: ``ADAPTER`` and the module-level helpers are
 read and patched on this path (``src.parts.ticket_wa.sender`` resolves
-``src.channels.whatsapp_meta.send_text`` at call time). The parts are executed
-into this module's namespace, not imported as submodules, so every call site
-keeps reading the patched name and ``from src.channels.whatsapp_meta import ...``
-stays unchanged. It also stays the one file under ``src/channels/`` that names
-the Graph host, which ``tests/test_inbox_boundary.py`` guards.
+``src.channels.whatsapp_meta.send_text`` at call time). The parts are ordinary
+modules; this module imports them in order and re-exports every name. A call
+site that must honour a patch made here reads the name from this module at call
+time (``import src.channels.whatsapp_meta as _facade``), which keeps the seams
+working while the code itself lives in a real module. It also stays the one file
+under ``src/channels/`` that names the Graph host, which
+``tests/test_inbox_boundary.py`` guards.
 """
 
 from __future__ import annotations
 
+import asyncio  # noqa: F401 - re-exported namespace
+import hashlib  # noqa: F401 - re-exported namespace
+import hmac  # noqa: F401 - re-exported namespace
+import json  # noqa: F401 - re-exported namespace
+import os  # noqa: F401 - re-exported namespace
 import re
-from datetime import timedelta
-from typing import Mapping
+from datetime import datetime, timedelta, timezone  # noqa: F401 - re-exported namespace
+from typing import Any, Mapping  # noqa: F401 - re-exported namespace
+from urllib.parse import urlsplit  # noqa: F401 - re-exported namespace
 
-from src._source_parts import load_parts
+from src.channels.base import (  # noqa: F401 - re-exported namespace
+    ChannelAdapter,
+    ChannelSendError,
+    ChannelSendResult,
+    ContactRef,
+    InboundParse,
+    PendingField,
+    header_value,
+    media_kind_of,
+)
+from src.contracts.d24 import (  # noqa: F401 - re-exported namespace
+    CHANNEL_CAPABILITIES,
+    ChannelCapability,
+    ChannelInboundEvent,
+    MediaRef,
+)
 
 GRAPH_BASE = "https://graph.facebook.com"
 DEFAULT_GRAPH_VERSION = "v27.0"
@@ -99,11 +120,60 @@ _AUDIO_EXTENSIONS: Mapping[str, str] = {
 """MIME audio yang didukung Meta → ekstensi berkas unggahan."""
 
 
-load_parts(
-    globals(),
-    __file__,
-    "parts/whatsapp_meta",
-    ("helpers", "ingress", "egress", "exposed"),
+# One responsibility per module; every name below is re-exported unchanged.
+from src.channels.parts.whatsapp_meta.helpers import (  # noqa: F401,E402
+    _audio_mime,
+    _callback_of,
+    _epoch,
+    _error_of,
+    _get_bytes,
+    _media_of,
+    _media_url_allowed,
+    _post_json,
+    _post_multipart,
+    _rows,
+    _text,
+    calls_enabled,
+    graph_version,
+    normalize_recipient,
+    service_window_open,
+    window_expires_at,
+)
+from src.channels.parts.whatsapp_meta.ingress import _IngressMixin  # noqa: F401,E402
+from src.channels.parts.whatsapp_meta.egress import _EgressMixin  # noqa: F401,E402
+from src.channels.parts.whatsapp_meta.exposed import (  # noqa: F401,E402
+    ADAPTER,
+    WhatsAppMetaAdapter,
+    adapter,
+    parse_webhook,
+    send_audio,
+    send_text,
+    sort_key,
+    verify_webhook,
 )
 
-del load_parts
+# The ingress/egress mixins are composed by ``exposed``; the facade never
+# exported them.
+del _IngressMixin, _EgressMixin
+
+__all__ = [
+    "ADAPTER",
+    "AUDIO_MIME_TYPES",
+    "DEFAULT_GRAPH_VERSION",
+    "GRAPH_BASE",
+    "MAX_AUDIO_BYTES",
+    "PENDING_COEXISTENCE_FIELDS",
+    "SERVICE_WINDOW",
+    "WhatsAppMetaAdapter",
+    "adapter",
+    "calls_enabled",
+    "graph_version",
+    "normalize_recipient",
+    "parse_webhook",
+    "send_audio",
+    "send_text",
+    "service_window_open",
+    "sort_key",
+    "verify_webhook",
+    "window_expires_at",
+]

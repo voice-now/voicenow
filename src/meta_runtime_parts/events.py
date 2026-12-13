@@ -1,31 +1,22 @@
 """One inbound event: store → gate → AI/call → record usage.
 
-Part of ``src/meta_runtime``; see ``src/_source_parts.py``.
+Imported by ``src.meta_runtime``; see the package docstring of
+``src.meta_runtime_parts``.
 """
 from __future__ import annotations
 
 import asyncio
 
+import src.meta_runtime as _facade  # late-bound patch seam
 from src.channels import gate
-from src.channels.registry import get_adapter
 from src.contracts.d24 import ChannelInboundEvent, MediaRef
 from src import inbox_wa, meta_voice
-from src.orchestrator.whatsapp import orchestrator_handles_audio
 
-from src.meta_runtime import (
-    EventOutcome,
-    LEDGER_HANDOFF,
-    _binding,
-    _binding_issue,
-    _chat_access_denial,
-    _dispatch_reply,
-    _handoff,
-    _last_inbound,
-    _process_call,
-    _store_inbound,
-    conversation_for,
-    log,
-)
+from src.meta_runtime_parts.calls import _process_call
+from src.meta_runtime_parts.contracts import EventOutcome, log
+from src.meta_runtime_parts.dispatch import _dispatch_reply, _last_inbound
+from src.meta_runtime_parts.identity import LEDGER_HANDOFF, conversation_for
+from src.meta_runtime_parts.inbox import _handoff, _store_inbound
 
 async def process_event(tenant_id: str, event: ChannelInboundEvent) -> EventOutcome:
     """Proses satu event kanal: simpan → gate → AI/panggilan → catat usage."""
@@ -101,13 +92,13 @@ async def process_event(tenant_id: str, event: ChannelInboundEvent) -> EventOutc
     except Exception:
         _handoff(tenant_id, event, "inbox_unreadable")
         return EventOutcome(event.event_id, event.kind, "human_inbox", "inbox_unreadable")
-    denial = await asyncio.to_thread(_chat_access_denial, tenant_id, event.channel)
+    denial = await asyncio.to_thread(_facade._chat_access_denial, tenant_id, event.channel)
     if denial:
         _handoff(tenant_id, event, denial)
         return EventOutcome(event.event_id, event.kind, "human_inbox", denial)
 
-    initial_binding = await asyncio.to_thread(_binding, tenant_id, event.channel)
-    binding_issue = _binding_issue(initial_binding, event.recipient)
+    initial_binding = await asyncio.to_thread(_facade._binding, tenant_id, event.channel)
+    binding_issue = _facade._binding_issue(initial_binding, event.recipient)
     if binding_issue:
         _handoff(tenant_id, event, binding_issue)
         return EventOutcome(event.event_id, event.kind, "human_inbox", binding_issue)
@@ -140,13 +131,13 @@ async def process_event(tenant_id: str, event: ChannelInboundEvent) -> EventOutc
         return EventOutcome(event.event_id, event.kind, "stored", "inbox_unreadable")
     if not dispatch["allowed"]:
         return EventOutcome(event.event_id, event.kind, "stored", str(dispatch["reason"]))
-    denial = await asyncio.to_thread(_chat_access_denial, tenant_id, event.channel)
+    denial = await asyncio.to_thread(_facade._chat_access_denial, tenant_id, event.channel)
     if denial:
         _handoff(tenant_id, event, denial)
         return EventOutcome(event.event_id, event.kind, "human_inbox", denial)
 
-    binding = await asyncio.to_thread(_binding, tenant_id, event.channel)
-    binding_issue = _binding_issue(binding, event.recipient)
+    binding = await asyncio.to_thread(_facade._binding, tenant_id, event.channel)
+    binding_issue = _facade._binding_issue(binding, event.recipient)
     if binding_issue:
         _handoff(tenant_id, event, binding_issue)
         return EventOutcome(event.event_id, event.kind, "human_inbox", binding_issue)
@@ -165,7 +156,7 @@ async def process_event(tenant_id: str, event: ChannelInboundEvent) -> EventOutc
         _handoff(tenant_id, event, LEDGER_HANDOFF)
         return EventOutcome(event.event_id, event.kind, "human_inbox", LEDGER_HANDOFF)
 
-    adapter = get_adapter(event.channel)
+    adapter = _facade.get_adapter(event.channel)
     inbound_at = _last_inbound(tenant_id, conversation, channel=event.channel)
     result = await _dispatch_reply(
         adapter,
@@ -224,6 +215,6 @@ def _can_process_audio(event: ChannelInboundEvent) -> bool:
     """A voice note can be processed when STT or a wired replier is available."""
     if _audio_ref(event) is None:
         return False
-    if _stt_available() or meta_voice.has_registered_replier():
+    if _facade._stt_available() or meta_voice.has_registered_replier():
         return True
-    return orchestrator_handles_audio()
+    return _facade.orchestrator_handles_audio()

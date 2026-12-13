@@ -1,30 +1,26 @@
 """WhatsApp Cloud API — the concrete adapter instance and router helpers.
 
-Part of ``src/channels/whatsapp_meta.py``; see ``src/_source_parts.py``.
+Imported by ``src.channels.whatsapp_meta``; see the package docstring of
+``src.channels.parts.whatsapp_meta``.
 """
 from __future__ import annotations
 
 from datetime import datetime
 from typing import Any, Mapping
 
+import src.channels.whatsapp_meta as _facade  # late-bound patch seam
 from src.channels.base import ChannelAdapter, ChannelSendResult, InboundParse
 from src.contracts.d24 import ChannelInboundEvent
 
-from src.channels.whatsapp_meta import (
-    AUDIO_MIME_TYPES,
-    DEFAULT_GRAPH_VERSION,
-    GRAPH_BASE,
-    MAX_AUDIO_BYTES,
-    PENDING_COEXISTENCE_FIELDS,
-    SERVICE_WINDOW,
-    _EgressMixin,
-    _IngressMixin,
+from src.channels.parts.whatsapp_meta.egress import _EgressMixin
+from src.channels.parts.whatsapp_meta.helpers import (  # noqa: F401 - re-exported
     calls_enabled,
     graph_version,
     normalize_recipient,
     service_window_open,
     window_expires_at,
 )
+from src.channels.parts.whatsapp_meta.ingress import _IngressMixin
 
 
 class WhatsAppMetaAdapter(_IngressMixin, _EgressMixin, ChannelAdapter):
@@ -50,12 +46,12 @@ def adapter() -> WhatsAppMetaAdapter:
 
 def verify_webhook(headers: Mapping[str, str], raw_body: bytes) -> bool:
     """Helper router: verifikasi tanda tangan webhook WhatsApp."""
-    return ADAPTER.verify_signature(headers, raw_body)
+    return _facade.ADAPTER.verify_signature(headers, raw_body)
 
 
 def parse_webhook(payload: Mapping[str, Any], *, tenant_id: str) -> InboundParse:
     """Helper router: normalisasi webhook WhatsApp untuk satu tenant."""
-    return ADAPTER.parse(payload, tenant_id=tenant_id)
+    return _facade.ADAPTER.parse(payload, tenant_id=tenant_id)
 
 
 async def send_text(
@@ -67,7 +63,7 @@ async def send_text(
     idempotency_key: str | None = None,
 ) -> ChannelSendResult:
     """Kirim teks lewat adapter aktif (dipakai Human Inbox dan notifikasi staff)."""
-    return await ADAPTER.send_text(
+    return await _facade.ADAPTER.send_text(
         binding, to, text, last_inbound_at=last_inbound_at, idempotency_key=idempotency_key
     )
 
@@ -83,7 +79,7 @@ async def send_audio(
     idempotency_key: str | None = None,
 ) -> ChannelSendResult:
     """Kirim voice note lewat adapter aktif (dipakai pipeline giliran)."""
-    return await ADAPTER.send_audio(
+    return await _facade.ADAPTER.send_audio(
         binding,
         to,
         audio,
@@ -97,26 +93,3 @@ async def send_audio(
 def sort_key(event: ChannelInboundEvent) -> tuple[int, datetime]:
     """Urutan proses: panggilan (dering) dulu, lalu pesan; waktu sebagai tie-break."""
     return (0 if event.kind in ("call_started", "call_ended") else 1, event.occurred_at)
-
-
-__all__ = [
-    "ADAPTER",
-    "AUDIO_MIME_TYPES",
-    "DEFAULT_GRAPH_VERSION",
-    "GRAPH_BASE",
-    "MAX_AUDIO_BYTES",
-    "PENDING_COEXISTENCE_FIELDS",
-    "SERVICE_WINDOW",
-    "WhatsAppMetaAdapter",
-    "adapter",
-    "calls_enabled",
-    "graph_version",
-    "normalize_recipient",
-    "parse_webhook",
-    "send_audio",
-    "send_text",
-    "service_window_open",
-    "sort_key",
-    "verify_webhook",
-    "window_expires_at",
-]

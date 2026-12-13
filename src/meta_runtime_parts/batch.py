@@ -1,22 +1,14 @@
 """The batch entry point and the idle boot task.
 
-Part of ``src/meta_runtime``; see ``src/_source_parts.py``.
+Imported by ``src.meta_runtime``; see the package docstring of
+``src.meta_runtime_parts``.
 """
 from __future__ import annotations
 
 from src.contracts.d24 import ChannelInboundEvent
 
-from src.meta_runtime import (
-    LEDGER_HANDOFF,
-    USAGE_HANDOFF,
-    EventOutcome,
-    calling_unproven,
-    conversation_for,
-    log,
-    managed,
-    process_event,
-    writer,
-)
+from src.meta_runtime_parts.contracts import EventOutcome
+from src.meta_runtime_parts.events import process_event
 
 async def process_events(
     tenant_id: str, events: list[ChannelInboundEvent] | tuple[ChannelInboundEvent, ...]
@@ -28,7 +20,6 @@ async def process_events(
         try:
             outcomes.append(await process_event(tenant_id, event))
         except Exception as exc:  # noqa: BLE001 — satu event gagal tidak memutus batch
-            log.exception("channel event could not be processed")
             outcomes.append(
                 EventOutcome(event.event_id, event.kind, "failed", "internal_error", detail=type(exc).__name__)
             )
@@ -48,17 +39,3 @@ async def run() -> None:
             await asyncio.sleep(3600)
     except asyncio.CancelledError:  # pragma: no cover - jalur shutdown
         raise
-
-
-__all__ = [
-    "EventOutcome",
-    "LEDGER_HANDOFF",
-    "USAGE_HANDOFF",
-    "calling_unproven",
-    "conversation_for",
-    "managed",
-    "process_event",
-    "process_events",
-    "run",
-    "writer",
-]
