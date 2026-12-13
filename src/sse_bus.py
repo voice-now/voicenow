@@ -8,6 +8,17 @@ SSE consumers use the bus; t_audio_out stays immediate (not buffered here).
 
 Uses queue.Queue (thread-safe, sync callers like webrtc_bridge worker).
 Explicit queues and ContextVar are retained for existing fixture callers.
+
+Multi-worker seam
+-----------------
+Local delivery is always the first step, exactly as before. After it,
+``push_event`` hands the event to a pluggable bus transport: the default
+``MemoryBusBackend`` is a no-op (one process is the whole bus), while
+``SSE_BUS_BACKEND=postgres`` selects the shared
+``src.webchat.broker.PostgresNotifyBackend`` which broadcasts
+``LISTEN``/``NOTIFY`` on ``SSE_BUS_CHANNEL`` (default ``voicenow_sse_events``).
+Remote events re-enter :func:`_fanout` only; they are never re-published, and a
+transport failure is logged and ignored so local streaming keeps working.
 """
 from __future__ import annotations
 
@@ -26,6 +37,17 @@ from fastapi import Request
 from fastapi.responses import StreamingResponse
 
 logger = logging.getLogger(__name__)
+
+#: Selects the cross-worker transport: ``memory`` (default) or ``postgres``.
+SSE_BUS_BACKEND_ENV_VAR = "SSE_BUS_BACKEND"
+
+#: PostgreSQL DSN for the cross-worker transport.
+SSE_BUS_DSN_ENV_VAR = "SSE_BUS_DSN"
+
+#: Optional notify-channel override for this bus.
+SSE_BUS_CHANNEL_ENV_VAR = "SSE_BUS_CHANNEL"
+
+DEFAULT_SSE_BUS_CHANNEL = "voicenow_sse_events"
 
 # CORS origins — centralized env handling per task 24 (unified_server imports from here)
 def get_cors_origins() -> list[str]:
@@ -47,6 +69,10 @@ _subscriptions_lock = threading.Lock()
 _queue_ctx: contextvars.ContextVar[queue.Queue[Any] | None] = contextvars.ContextVar(
     "_sse_queue_ctx", default=None
 )
+
+# Cross-worker transport (lazy: a default single-worker process never imports it).
+_backend: Any = None
+_backend_lock = threading.Lock()
 
 
 def _get_queue() -> queue.Queue[Any]:
@@ -73,6 +99,75 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
+# ---------------------------------------------------------------------------
+# Cross-worker transport seam
+# ---------------------------------------------------------------------------
+
+
+def sse_bus_channel() -> str:
+    """The notify channel this process should LISTEN on."""
+    raw = os.environ.get(SSE_BUS_CHANNEL_ENV_VAR, "").strip().lower()
+    return raw or DEFAULT_SSE_BUS_CHANNEL
+
+
+def get_bus_backend(*, channel: str | None = None, autostart: bool = True) -> Any:
+    """Build the transport selected by ``SSE_BUS_BACKEND``.
+
+    Imported lazily (inside the call) so a default single-worker process never
+    imports the web-chat package just to stream an event, and so tests can patch
+    ``psycopg.connect`` before the backend is constructed.
+    """
+    from src.webchat.broker import get_bus_backend as _build_backend
+
+    return _build_backend(
+        channel=channel or sse_bus_channel(),
+        autostart=autostart,
+    )
+
+
+def _event_backend() -> Any:
+    """The process-wide transport, created on first use and subscribed once."""
+    global _backend
+    with _backend_lock:
+        if _backend is None:
+            backend = get_bus_backend()
+            backend.subscribe(_ingest_remote_event)
+            _backend = backend
+        return _backend
+
+
+def reset_bus_backend() -> None:
+    """Close and forget the transport; tests and shutdown only."""
+    global _backend
+    with _backend_lock:
+        backend, _backend = _backend, None
+    if backend is not None:
+        try:
+            backend.close()
+        except Exception:  # noqa: BLE001 - a dead transport must not break shutdown
+            logger.warning("sse_bus: closing the event bus backend failed")
+
+
+def _publish_to_backend(evt: dict[str, Any]) -> None:
+    """Best-effort cross-worker publish; local fan-out already happened."""
+    try:
+        _event_backend().publish(evt)
+    except Exception as exc:  # noqa: BLE001 - fail open, streaming is local first
+        logger.warning(
+            "sse_bus: backend publish failed (fail-open) for %r: %s",
+            evt.get("type"),
+            exc,
+        )
+
+
+def _ingest_remote_event(evt: dict[str, Any]) -> None:
+    """Local fan-out for an event another worker published; never re-publish."""
+    if not isinstance(evt, dict):
+        return
+    evt.setdefault("ts", _now_iso())
+    _fanout(evt)
+
+
 def enrich_event(
     evt: dict[str, Any],
     *,
@@ -96,12 +191,8 @@ def enrich_event(
     return evt
 
 
-def push_event(evt: dict[str, Any]) -> None:
-    """Push event to SSE bus. Logs warning if queue unavailable (no silent drop).
-
-    Safe from sync context (worker thread, FastAPI threadpool, tests).
-    """
-    evt.setdefault("ts", _now_iso())
+def _fanout(evt: dict[str, Any]) -> None:
+    """Deliver one event to the legacy global queue and every live subscriber."""
     try:
         q = _get_queue()
         try:
@@ -137,6 +228,18 @@ def push_event(evt: dict[str, Any]) -> None:
                 except (queue.Empty, queue.Full):
                     pass
                 logger.warning("sse_bus: subscriber queue full; oldest event dropped")
+
+
+def push_event(evt: dict[str, Any]) -> None:
+    """Push event to SSE bus. Logs warning if queue unavailable (no silent drop).
+
+    Safe from sync context (worker thread, FastAPI threadpool, tests). Local
+    delivery happens before the cross-worker publish, so a transport failure
+    can never delay or drop a local stream.
+    """
+    evt.setdefault("ts", _now_iso())
+    _fanout(evt)
+    _publish_to_backend(evt)
 
 
 def set_queue_for_context(q: queue.Queue[Any] | None) -> contextvars.Token[queue.Queue[Any] | None]:
@@ -237,3 +340,18 @@ def sse_response(request: Request, q: queue.Queue[Any] | None = None, allowed_te
     """Create StreamingResponse for SSE from the bus."""
     stream = _event_stream(request, q, allowed_tenant=allowed_tenant) if q is not None else _subscription_stream(request, allowed_tenant)
     return StreamingResponse(stream, media_type="text/event-stream")
+
+
+def __getattr__(name: str) -> Any:
+    """Lazily re-export the shared transport classes without importing them upfront."""
+    if name in {
+        "BusBackend",
+        "MemoryBusBackend",
+        "PostgresNotifyBackend",
+        "decode_notify_payload",
+        "encode_notify_payload",
+    }:
+        from src.webchat import broker as _broker
+
+        return getattr(_broker, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
