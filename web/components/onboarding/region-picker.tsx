@@ -163,7 +163,7 @@ export default function RegionPicker({
             role="dialog"
             aria-modal="false"
             aria-label={open === 'province' ? tr.pickProvince : tr.pickCity}
-            className="rounded-xl border bg-card p-3 shadow-lg"
+            className="rounded-xl border bg-card p-3 shadow-md"
           >
             <div className="flex items-center gap-2">
               <div className="relative flex-1">

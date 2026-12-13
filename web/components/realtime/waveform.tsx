@@ -45,7 +45,11 @@ export function Waveform({
         <div className="mt-2 flex items-center gap-2">
           <span className="text-xs text-muted-foreground">mic</span>
           <div className="flex-1 h-2 bg-muted rounded overflow-hidden">
-            <div className="h-full bg-primary rounded transition-all duration-75" style={{ width: `${isMuted ? 0 : audioLevel * 100}%` }} />
+            {/* DESIGN.md §1: animate transform, never width. */}
+            <div
+              className="h-full w-full origin-left bg-primary transition-transform duration-75 motion-reduce:transition-none"
+              style={{ transform: `scaleX(${isMuted ? 0 : Math.min(1, Math.max(0, audioLevel))})` }}
+            />
           </div>
           <span className="text-xs text-muted-foreground tabular-nums">{isMuted ? 'muted' : `${Math.round(audioLevel * 100)}%`}</span>
         </div>

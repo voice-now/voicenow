@@ -566,7 +566,7 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
 
           <TabsContent value="verify" className="space-y-4 pt-4">
             <p className="text-sm text-muted-foreground">
-              Voice Now subscribes this app to your WABA (<code>POST /&#123;waba_id&#125;/subscribed_apps</code>),
+              Voice Now subscribes this app to your WABA (<code>{'POST /{waba_id}/subscribed_apps'}</code>),
               confirms the number is <code>CONNECTED</code>, and shows the two values Meta needs. Running it
               again is safe. Subscription is the real blocker: without it Meta delivers nothing, even when
               the callback verifies.

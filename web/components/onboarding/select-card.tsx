@@ -25,9 +25,9 @@ export default function SelectCard({ selected, onSelect, testId, icon, title, de
       aria-pressed={selected}
       onClick={onSelect}
       disabled={disabled}
-      className={`relative rounded-xl border p-4 text-left transition-all flex flex-row items-center gap-4 sm:flex-col sm:items-stretch sm:gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none ${
+      className={`relative rounded-xl border p-4 text-left transition-transform flex flex-row items-center gap-4 sm:flex-col sm:items-stretch sm:gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none ${
         selected
-          ? 'border-primary ring-1 ring-primary bg-primary/5 shadow-[0_6px_18px_-8px_rgba(22,163,74,0.35)]'
+          ? 'border-primary ring-1 ring-primary bg-primary/5 shadow-sm'
           : 'border-input hover:border-primary/40 hover:bg-accent/60 hover:-translate-y-0.5 hover:shadow-sm active:translate-y-0 active:scale-[0.99]'
       }`}
     >
@@ -46,7 +46,7 @@ export default function SelectCard({ selected, onSelect, testId, icon, title, de
       </span>
       <span
         aria-hidden
-        className={`absolute right-3 top-3 flex h-5 w-5 items-center justify-center rounded-full border transition-all ${
+        className={`absolute right-3 top-3 flex h-5 w-5 items-center justify-center rounded-full border transition-colors ${
           selected
             ? 'bg-primary text-primary-foreground border-primary opacity-100 scale-100'
             : 'bg-background border-input text-transparent opacity-100 scale-100'

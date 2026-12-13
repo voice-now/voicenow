@@ -1,8 +1,10 @@
+import { CONSOLE_PALETTE } from '@/lib/design/tokens';
+
 export function Sparkline({
   values,
   width = 120,
   height = 32,
-  color = '#60a5fa',
+  color = CONSOLE_PALETTE.primary,
 }: {
   values: number[];
   width?: number;
