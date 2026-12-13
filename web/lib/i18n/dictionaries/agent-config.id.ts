@@ -8,6 +8,43 @@
 export type AgentConfigDict = {
   header: { dirty: string; publish: string; publishing: string; discard: string; discardConfirm: string };
   empty: { noTenant: string; loadError: string };
+  providers: {
+    title: string;
+    description: string;
+    chatTitle: string;
+    chatDescription: string;
+    liveCallsTitle: string;
+    liveCallsDescription: string;
+    callEntryFailClosed: string;
+    voiceNotesSeparate: string;
+    realtimePath: string;
+    realtimeDescription: string;
+    cascadePath: string;
+    cascadeDescription: string;
+    llm: string;
+    stt: string;
+    tts: string;
+    realtime: string;
+    configured: string;
+    notConfigured: string;
+    adaptersConfigured: string;
+    adaptersMissing: string;
+    callsSupported: string;
+    callsUnsupported: string;
+    tested: string;
+    notTested: string;
+    availableForCalls: string;
+    unavailableForCalls: string;
+    catalogNotChecked: string;
+    inferenceNotTested: string;
+    blocker: string;
+    mediaBridgeUnavailable: string;
+    adapterMissing: string;
+    missingLegs: string;
+    setHint: string;
+    statusUnavailable: string;
+    liveCallsUnavailable: string;
+  };
   prompt: {
     systemPrompt: string;
     systemPromptHint: string;
@@ -64,6 +101,46 @@ export const agentConfigId: AgentConfigDict = {
   empty: {
     noTenant: 'Belum ada bisnis di akun ini. Buat bisnis lewat onboarding sebelum mengatur agen.',
     loadError: 'Konfigurasi agen tidak tersedia. Periksa koneksi API lalu muat ulang halaman.',
+  },
+  providers: {
+    title: 'Penyedia model',
+    description: 'Inventaris dari server. Konfigurasi bukan uji panggilan langsung atau inferensi.',
+    chatTitle: 'Chat',
+    chatDescription: 'Balasan teks memakai model bahasa yang terpasang.',
+    liveCallsTitle: 'Panggilan langsung',
+    liveCallsDescription:
+      'Panggilan langsung membutuhkan media bridge. Adaptor yang terpasang belum berarti panggilan tersedia.',
+    callEntryFailClosed:
+      'Panggilan masuk disimpan sebagai tiket panggilan terlewat. Penangan audio belum terpasang.',
+    voiceNotesSeparate:
+      'Catatan suara memakai jalur STT → LLM → TTS terpisah dan tidak menangani panggilan langsung.',
+    realtimePath: 'Realtime · suara ke suara',
+    realtimeDescription: 'Satu penyedia realtime menangani audio masuk dan keluar.',
+    cascadePath: 'STT → LLM → TTS',
+    cascadeDescription: 'Tiga leg terpisah berjalan berurutan.',
+    llm: 'Model bahasa',
+    stt: 'Suara ke teks',
+    tts: 'Teks ke suara',
+    realtime: 'Penyedia realtime',
+    configured: 'Terpasang',
+    notConfigured: 'Belum terpasang',
+    adaptersConfigured: 'Adaptor terpasang',
+    adaptersMissing: 'Adaptor belum lengkap',
+    callsSupported: 'Panggilan didukung',
+    callsUnsupported: 'Panggilan belum didukung',
+    tested: 'Sudah diuji',
+    notTested: 'Belum diuji',
+    availableForCalls: 'Tersedia untuk panggilan langsung',
+    unavailableForCalls: 'Belum tersedia untuk panggilan langsung',
+    catalogNotChecked: 'Katalog belum diperiksa',
+    inferenceNotTested: 'Inferensi belum diuji',
+    blocker: 'Penghambat',
+    mediaBridgeUnavailable: 'Media bridge belum diimplementasikan',
+    adapterMissing: 'Konfigurasi adaptor belum lengkap',
+    missingLegs: 'Leg yang hilang',
+    setHint: 'Atur',
+    statusUnavailable: 'Status penyedia tidak tersedia. Periksa koneksi API dan sesi masuk Anda.',
+    liveCallsUnavailable: 'Diagnostik panggilan langsung tidak tersedia.',
   },
   prompt: {
     systemPrompt: 'System prompt',

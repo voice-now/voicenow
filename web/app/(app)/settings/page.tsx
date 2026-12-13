@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { TeamSettings } from '@/components/team-settings';
-import { Bell, Building2, CircleHelp, Globe, KeyRound, MessageSquareText, ShieldCheck, UserRound, Users } from 'lucide-react';
+import { Bot, Building2, CircleHelp, KeyRound, MessageSquareText, ShieldCheck, Users } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import { ErrorState } from '@/components/ui/error-state';
 import { FieldError } from '@/components/ui/field-error';
 import { Switch } from '@/components/ui/switch';
@@ -21,10 +22,13 @@ import { DeleteRequest } from './delete-request';
 import { SettingsChannelsSection } from '@/components/settings/channels-integrations-section';
 import { SettingsHelpSection } from '@/components/settings/help-section';
 import { AgentTokensPanel } from '@/components/settings/agent-tokens-panel';
+import { ModelSettingsForm } from '@/components/model/model-settings-form';
+import { VoiceSetup } from '@/components/start/voice-setup';
+import { fetchTeamSelf } from '@/lib/team';
 
-type SectionKey = 'business' | 'channels' | 'agents' | 'team' | 'privacy' | 'help';
+type SectionKey = 'business' | 'channels' | 'agents' | 'model' | 'team' | 'privacy' | 'help';
 
-const SECTION_ORDER: SectionKey[] = ['business', 'channels', 'agents', 'team', 'privacy', 'help'];
+const SECTION_ORDER: SectionKey[] = ['business', 'channels', 'agents', 'model', 'team', 'privacy', 'help'];
 
 /** Tautan langsung lama yang masih dipakai dokumentasi/dukungan. */
 const SECTION_HASH_ALIAS: Record<string, SectionKey> = { integrations: 'channels' };
@@ -41,7 +45,9 @@ const SECTION_DESC = 'mt-1 mb-4 max-w-[64ch] text-sm leading-[1.6] text-muted-fo
  * Semua bagian lama tetap ada — `business`, `channels`, `agents`, `team`,
  * `privacy`, `help` — dan tautan hash `#set-business`, `#set-channels`,
  * `#set-integrations`, `#set-agents`, `#set-team`, `#set-privacy`, `#set-help`
- * tetap memilih bagian yang benar saat halaman dibuka langsung.
+ * tetap memilih bagian yang benar saat halaman dibuka langsung. Bagian `model`
+ * hanya muncul untuk pemilik dan memakai satu form bersama dengan onboarding;
+ * `#set-model` jatuh kembali ke Profil bisnis sampai peran pemilik terkonfirmasi.
  *
  * Satu tombol "Simpan pengaturan" untuk seluruh halaman; draft lintas bagian
  * tidak dibuang saat berpindah. Pengaturan agen (sapaan, suara, alur, pagar,
@@ -57,6 +63,9 @@ export default function SettingsPage() {
   const [email, setEmail] = useState('');
   const [active, setActive] = useState<SectionKey>('business');
   const [showMap, setShowMap] = useState(false);
+  const team = useQuery({ queryKey: ['team-self'], queryFn: fetchTeamSelf, retry: false });
+  // The model API is owner-only: show the section only after the owner role is confirmed.
+  const canManageModel = team.data?.actor?.role === 'owner';
 
   const [name, setName] = useState('');
   const [vertical, setVertical] = useState('');
@@ -154,6 +163,13 @@ export default function SettingsPage() {
     { key: 'privacy', label: s.sections.privacy, icon: ShieldCheck },
     { key: 'help', label: s.sections.help, icon: CircleHelp },
   ];
+  if (canManageModel) {
+    navItems.splice(3, 0, { key: 'model', label: s.sections.model, icon: Bot });
+  }
+  // Owner-only model tab without a setState-in-effect: a stored or hashed
+  // `model` selection resolves to Business until the owner role is confirmed.
+  // The API still refuses a non-owner, so this only decides what renders.
+  const section = active === 'model' && !canManageModel ? 'business' : active;
 
   return (
     <div className="min-w-0 space-y-4">
@@ -162,7 +178,7 @@ export default function SettingsPage() {
         <Link href="/agents/config" className="btn btn--sm">{s.sections.openAgentStudio}</Link>
       </div>
 
-      <Tabs value={active} onValueChange={(value) => selectSection(value as SectionKey)} className="min-w-0">
+      <Tabs value={section} onValueChange={(value) => selectSection(value as SectionKey)} className="min-w-0">
         <TabsList className="w-full justify-start overflow-x-auto" aria-label={s.sections.navLabel}>
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -309,7 +325,19 @@ export default function SettingsPage() {
           </section>
         </TabsContent>
 
-        {/* 4. Tim & notifikasi */}
+        {/* 4. Model AI (owner-only) */}
+        <TabsContent value="model" className="mt-4">
+          <section id="set-model" data-section="model" className="space-y-4">
+            <div>
+              <h2 className={SECTION_HEADING}>{s.sections.model}</h2>
+              <p className={SECTION_DESC}>{s.sections.modelBody}</p>
+            </div>
+            <ModelSettingsForm variant="settings" />
+            <VoiceSetup />
+          </section>
+        </TabsContent>
+
+        {/* 5. Tim & notifikasi */}
         <TabsContent value="team" className="mt-4">
           <section id="set-team" data-section="team" className="space-y-4">
             <div>
@@ -320,7 +348,6 @@ export default function SettingsPage() {
             <div className="set-row">
               <div>
                 <p className="set-row__label">{s.profile.email}</p>
-                <p className="set-row__desc">{s.profile.emailHelper}</p>
               </div>
               <div className="field">
                 <input className="input" type="email" value={email} readOnly placeholder={t.common.state.loading} aria-label={s.profile.email} />
@@ -370,7 +397,7 @@ export default function SettingsPage() {
           </section>
         </TabsContent>
 
-        {/* 5. Privasi & data */}
+        {/* 6. Privasi & data */}
         <TabsContent value="privacy" className="mt-4">
           <section id="set-privacy" data-section="privacy" className="space-y-4">
             <div>
@@ -385,7 +412,6 @@ export default function SettingsPage() {
             <div className="set-row">
               <div>
                 <p className="set-row__label">{t.common.language.label}</p>
-                <p className="set-row__desc">{en ? 'Applies immediately across the console.' : 'Berlaku seketika di seluruh console.'}</p>
               </div>
               <div className="field">
                 <select
@@ -410,7 +436,7 @@ export default function SettingsPage() {
           </section>
         </TabsContent>
 
-        {/* 6. Bantuan & FAQ */}
+        {/* 7. Bantuan & FAQ */}
         <TabsContent value="help" className="mt-4">
           <section id="set-help" data-section="help" className="space-y-4">
             <div>
@@ -422,14 +448,11 @@ export default function SettingsPage() {
         </TabsContent>
       </Tabs>
 
-      {active === 'business' || active === 'team' || active === 'privacy' ? (
+      {section === 'business' || section === 'team' || section === 'privacy' ? (
         <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-[hsl(var(--hairline))] bg-[hsl(var(--card))] pt-4 pr-16">
           <button type="button" data-testid="settings-save" className="btn btn--primary" onClick={() => void saveAll()} disabled={patch.isPending}>
             {patch.isPending ? t.common.actions.saving : s.saveAll}
           </button>
-          <p className="text-xs text-muted-foreground">
-            {en ? 'One save applies to every section.' : 'Satu simpan berlaku untuk semua bagian.'}
-          </p>
         </div>
       ) : null}
     </div>

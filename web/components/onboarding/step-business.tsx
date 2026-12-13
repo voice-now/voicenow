@@ -236,7 +236,7 @@ export default function StepBusiness({
 
         <div className="space-y-2">
           <span className="text-sm font-medium">{tb.verticalLabel} <span className="text-destructive" aria-hidden>*</span></span>
-          <div id="biz-vertical" role="group" aria-label={tb.verticalLabel} aria-describedby="biz-vertical-err" aria-invalid={!!verticalErr} tabIndex={-1} className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <div id="biz-vertical" role="group" aria-label={tb.verticalLabel} aria-describedby={verticalErr ? 'biz-vertical-err' : undefined} aria-invalid={!!verticalErr} tabIndex={-1} className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {VERTICALS.map(({ id, Icon }) => (
               <SelectCard
                 key={id}
@@ -245,12 +245,10 @@ export default function StepBusiness({
                 onSelect={() => { setVertical(id); setVerticalErr(''); }}
                 icon={<Icon className="h-5 w-5" aria-hidden />}
                 title={tb.verticals[id].label}
-                desc={tb.verticals[id].desc}
               />
             ))}
           </div>
-          {(!hasVertical || verticalErr) && <p id="biz-vertical-err" data-testid="biz-vertical-err" role={verticalErr ? 'alert' : 'status'} className={verticalErr ? 'text-sm text-destructive' : 'text-xs text-muted-foreground'}>{verticalErr || tb.verticalRequired}</p>}
-          <p className="text-xs text-muted-foreground">{tb.flowNote}</p>
+          {verticalErr ? <p id="biz-vertical-err" data-testid="biz-vertical-err" role="alert" className="text-sm text-destructive">{verticalErr}</p> : null}
         </div>
 
         <RegionPicker value={region} onChange={handleRegion} />
@@ -272,7 +270,6 @@ export default function StepBusiness({
                 </button>
               ))}
             </div>
-            <p className="text-xs text-muted-foreground">{tb.zoneHint}</p>
           </div>
         </div>
 

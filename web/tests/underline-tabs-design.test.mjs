@@ -89,11 +89,15 @@ test('settings: Clean Underline Tabs di atas, tanpa rail kiri lama', () => {
 });
 
 test('settings mempertahankan seluruh bagian dan tautan hash-nya', () => {
-  // Enam bagian lama tidak boleh hilang saat navigasi diganti.
-  for (const key of ['business', 'channels', 'agents', 'team', 'privacy', 'help']) {
+  // Enam bagian lama tidak boleh hilang saat navigasi diganti; `model` adalah
+  // bagian ketujuh yang hanya tampil untuk pemilik.
+  for (const key of ['business', 'channels', 'agents', 'model', 'team', 'privacy', 'help']) {
     assert.match(SETTINGS, new RegExp(`id="set-${key}"`), `Bagian #set-${key} hilang`);
     assert.match(SETTINGS, new RegExp(`data-section="${key}"`), `Section key "${key}" hilang`);
   }
+  // Tab Model AI tetap dijaga peran pemilik, bukan dipaksakan ke staf.
+  assert.match(SETTINGS, /actor\?\.role === 'owner'/, 'Tab model harus memeriksa peran pemilik');
+  assert.match(SETTINGS, /<TabsContent value="model"/, 'Tab model harus memakai TabsContent shadcn');
   // Tautan langsung lama tetap memilih bagian yang benar.
   assert.match(SETTINGS, /#set-\$\{next\}/, 'Tab harus menulis hash #set-<bagian>');
   assert.match(SETTINGS, /integrations: 'channels'/, '#set-integrations harus tetap memilih bagian channels');

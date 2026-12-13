@@ -365,7 +365,6 @@ export default function StepKnowledge({ tenant, onNext, onBack }: { tenant?: any
           </div>
           <div id="kb-section-1" tabIndex={-1} hidden={section !== 1} className="space-y-2 focus:outline-none">
             <h3 className="font-medium text-sm">{tk.guideServicesTitle}</h3>
-            <p className="text-xs text-muted-foreground">{tk.guideServicesNote}</p>
             <div className="flex flex-wrap gap-2" role="group" aria-label={tk.guideServicesTitle}>
               {serviceOptions.map((label) => (
                 <button
@@ -418,7 +417,6 @@ export default function StepKnowledge({ tenant, onNext, onBack }: { tenant?: any
           <div hidden={section !== 2} className="mt-4 space-y-2">
             <Label htmlFor="kb-desc">{tk.descLabel} <span className="font-normal text-muted-foreground">({tk.optional})</span></Label>
             <Textarea id="kb-desc" data-testid="kb-desc" value={desc} onChange={(e) => setDesc(e.target.value)} rows={2} placeholder={tk.descPlaceholder} />
-            <p className="text-xs text-muted-foreground">{tk.descHint}</p>
           </div>
           {errBasic && <p className="text-sm text-destructive">{errBasic}</p>}
         </div>

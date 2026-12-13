@@ -770,7 +770,6 @@ export default function AlurAgenPage() {
                   {openEdit === 3 ? 'Close detail editor' : 'Edit requested details'}
                 </Button>
                 {openEdit === 3 ? <StageEditor stage={3} need={selectedNeed} catalogue={catalogue} onChange={(updater) => updateNeed(selectedNeed.id, updater)} onMoveField={(index, delta) => moveField(selectedNeed.id, index, delta)} /> : null}
-                <p className="text-xs leading-relaxed text-muted-foreground">Details already mentioned are reused. The agent asks one at a time.</p>
               </div>
             ) : null}
 
