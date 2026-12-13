@@ -5,12 +5,26 @@ import { useRouter } from 'next/navigation';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useTickets } from '@/lib/queries';
-import { Search } from 'lucide-react';
+import { Bot, Search } from 'lucide-react';
 import Fuse from 'fuse.js';
-import { navConfig } from '@/lib/nav-config';
+import { AGENT_STUDIO_TABS } from '@/lib/agent-features';
+import { homeNavItem, navItemLabel, navItems } from '@/lib/nav-config';
 import { useT } from '@/lib/i18n/use-t';
 
-const NAV_ITEMS = navConfig.flatMap((g) => g.items);
+/**
+ * Command palette `⌘K` / `Ctrl+K`.
+ *
+ * Tujuan yang ditawarkan = `navConfig` kanonik + `/dashboard` (monogram rail),
+ * ditambah tab Agent Studio sebagai tujuan sekunder saat dicari. Route lama
+ * seperti panggilan suara, broadcast, atau realtime tidak pernah diiklankan di
+ * sini — `navConfig` sudah tidak memuatnya, dan pencarian halaman hanya membaca
+ * daftar ini.
+ */
+const DEEP_PAGES = AGENT_STUDIO_TABS.map((tab) => ({
+  href: tab.href,
+  label: tab.label,
+  icon: Bot,
+}));
 
 function safeName(slotsJson: string): string {
   try { const o = JSON.parse(slotsJson || '{}'); return String(o.nama || o.name || ''); } catch { return ''; }
@@ -18,10 +32,15 @@ function safeName(slotsJson: string): string {
 
 export function CommandPalette() {
   const { t } = useT();
+  const nav = t.common.nav;
   const statusLabel = (s: string) => t.common.ticketStatus[s as keyof typeof t.common.ticketStatus] || s;
   const PAGES = useMemo(
-    () => NAV_ITEMS.map((i) => ({ ...i, label: t.common.nav.items[i.key] })),
-    [t],
+    () => [homeNavItem, ...navItems].map((item) => ({
+      href: item.href,
+      label: navItemLabel(item, nav),
+      icon: item.icon,
+    })),
+    [nav],
   );
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
@@ -33,10 +52,6 @@ export function CommandPalette() {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setOpen((v) => !v);
-      }
-      if (e.key === '/' && (e.target as HTMLElement)?.tagName !== 'INPUT' && (e.target as HTMLElement)?.tagName !== 'TEXTAREA') {
-        // optional: '/' also opens
-        // e.preventDefault(); setOpen(true);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -57,9 +72,16 @@ export function CommandPalette() {
   }, [q, fuse]);
 
   const pageResults = useMemo(() => {
-    if (!q) return PAGES.slice(0, 5);
+    if (!q) return PAGES;
     const low = q.toLowerCase();
-    return PAGES.filter(p => p.label.toLowerCase().includes(low)).slice(0, 5);
+    const seen = new Set<string>();
+    return [...PAGES, ...DEEP_PAGES]
+      .filter((p) => {
+        if (seen.has(p.href)) return false;
+        seen.add(p.href);
+        return p.label.toLowerCase().includes(low) || p.href.includes(low);
+      })
+      .slice(0, 8);
   }, [q, PAGES]);
 
   const go = (href: string) => {
@@ -124,6 +146,7 @@ export function CommandPalette() {
                     {pageResults.map((p) => (
                       <button key={p.href} onClick={() => go(p.href)} className="w-full flex items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-secondary text-left">
                         <p.icon size={14} /> {p.label}
+                        <span className="ml-auto text-xs text-muted-foreground">{p.href}</span>
                       </button>
                     ))}
                   </div>

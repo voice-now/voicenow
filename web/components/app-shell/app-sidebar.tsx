@@ -3,34 +3,29 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { ChevronsLeft, ChevronsRight, Gauge, LogOut } from 'lucide-react';
-import { Logo } from '@/components/brand/logo';
-import { useAgentMe, useBusinessSettings, useInboxQueue, useOpsState } from '@/lib/queries';
+import { LogOut } from 'lucide-react';
+
+import { useAgentMe, useInboxQueue } from '@/lib/queries';
 import { getSupabase } from '@/lib/supabase';
-import { useRole } from '@/lib/use-role';
-import { navConfig, isNavActive } from '@/lib/nav-config';
+import { navConfig, navItemLabel, navItems, isNavActive } from '@/lib/nav-config';
 import { useT } from '@/lib/i18n/use-t';
 import type { CommonDict } from '@/lib/i18n/dictionaries/common.id';
-import { ApiError } from '@/lib/api';
+import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { cn } from '@/lib/utils';
 
 /**
- * Rail navigasi console Operational.
+ * Navigasi console — 58px slim icon rail (DESIGN.md §4) dan drawer mobile.
  *
- * Struktur: header workspace 52 (sejajar topbar) berisi logo, nama bisnis, dan
- * kategori tenant nyata; nav dua grup berlabel (Operasional, Konfigurasi)
- * dengan hitungan antrean nyata; footer berisi satu baris tautan batas
- * pemakaian dan baris profil akun.
+ * Rail hanya memuat enam tujuan kanonik (`navConfig`) sebagai ikon 38px di
+ * atas `bg-muted`, dengan shadcn `Tooltip` sebagai label hover. Route lama
+ * tidak pernah dirender di sini; lihat `lib/nav-config.ts` untuk aliasnya.
  *
- * A self-hosted install has no plan, credit balance or trial: the operator
- * configures hard usage limits with environment variables, so the rail only
- * points at the usage screen instead of drawing a balance.
+ * `variant="drawer"` dipakai di dalam shadcn `Sheet` ≤900px: baris penuh
+ * ikon + label agar target sentuh tetap nyaman, bukan ikon sempit.
  *
- * Sumber data kontrak produk: `useAgentMe` (identitas + status tenant),
- * `useBusinessSettings` (kategori), `useOpsState` (permintaan menunggu
- * konfirmasi), `useInboxQueue` (percakapan menunggu staf).
- *
- * Tombol Keluar hanya ada di baris profil supaya topbar tidak punya aksi akun
- * ganda. Hitungan badge dibulatkan ke "100+" ketika daftar server terpotong.
+ * Badge Inbox adalah jumlah antrean nyata (`useInboxQueue`) dan memakai
+ * `tabular-nums` supaya angka tidak menggeser tata letak.
  */
 const MAX_LISTED = 100;
 
@@ -39,55 +34,45 @@ function countLabel(count: number): string | undefined {
   return count >= MAX_LISTED ? `${MAX_LISTED}+` : String(count);
 }
 
-function SidebarUsage({ onNavigate }: { onNavigate?: () => void }) {
-  const { t } = useT();
-  const shell = t.common.shell;
-  const usageHref = '/dashboard#usage';
+const RAIL_ITEM_BASE =
+  'relative inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[8px] border ' +
+  'transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2';
+
+const RAIL_ITEM_ACTIVE =
+  'border-[hsl(var(--accent-border,var(--vn-accent-line)))] bg-accent text-primary';
+
+const RAIL_ITEM_IDLE =
+  'border-transparent text-muted-foreground hover:bg-accent hover:text-foreground';
+
+function QueueBadge({ count }: { count?: string }) {
+  if (!count) return null;
   return (
-    <Link
-      href={usageHref}
-      className="vn-credit"
-      data-testid="sidebar-usage-card"
-      onClick={onNavigate}
+    <span
+      aria-hidden
+      className="pointer-events-none absolute -right-1 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none tabular-nums text-primary-foreground"
     >
-      <span className="vn-credit-top">
-        <span className="inline-flex items-center gap-1.5">
-          <Gauge size={13} aria-hidden />
-          {shell.usageAndLimits}
-        </span>
-      </span>
-      <span className="vn-credit-foot">
-        <span>{shell.usageConfiguredByOperator}</span>
-      </span>
-    </Link>
+      {count}
+    </span>
   );
 }
 
 export function AppSidebar({
-  collapsed = false,
+  variant = 'rail',
   onNavigate,
-  onToggleCollapse,
-  showCollapseToggle = true,
 }: {
-  collapsed?: boolean;
+  variant?: 'rail' | 'drawer';
   onNavigate?: () => void;
-  onToggleCollapse?: () => void;
-  showCollapseToggle?: boolean;
 }) {
   const { t, locale } = useT();
   const pathname = usePathname() || '/dashboard';
   const router = useRouter();
-  const { data: ops } = useOpsState();
-  const { data: inboxQueue } = useInboxQueue();
   const nav = t.common.nav;
   const shell = t.common.shell;
-
-  const openCount = ops?.open_tickets?.length ?? 0;
-  const escalatedCount = ops?.escalated?.length ?? 0;
-  const needConfirm = countLabel(openCount + escalatedCount);
+  const { data: inboxQueue } = useInboxQueue();
   const inboxBadge = countLabel(inboxQueue ?? 0);
 
-  const { role } = useRole();
+  const { data: business, isPending: businessLoading, error: businessError } = useAgentMe();
+  const businessName = business?.name ?? (businessLoading ? shell.loading : shell.noBusiness);
   const [email, setEmail] = useState<string | null>(null);
 
   useEffect(() => {
@@ -97,17 +82,8 @@ export function AppSidebar({
       .catch(() => setEmail(null));
   }, []);
 
-  // LF-029 — satu pemilik = satu bisnis; tanpa pemilih bisnis.
-  const { data: business, isPending: businessLoading, error: businessError } = useAgentMe();
-  const settings = useBusinessSettings();
-  const noBusiness = businessError instanceof ApiError && businessError.status === 403;
-  const businessName = business?.name ?? (businessLoading ? shell.loading : shell.noBusiness);
-  const vertical = settings.data?.vertical ?? null;
-  const categoryLabel = vertical ? (t.common.vertical as Record<string, string>)[vertical] ?? vertical : null;
-
   const initials = (email ?? '').slice(0, 2).toUpperCase() || 'VN';
-  const roleLabel = role === 'owner' ? shell.roleOwner : role === 'staff' ? shell.roleStaff : null;
-  const profileName = email ? email.split('@')[0] : shell.switchWorkspace;
+  const accountLabel = email ?? (locale === 'en' ? 'Account' : 'Akun');
 
   async function handleLogout() {
     try {
@@ -118,106 +94,170 @@ export function AppSidebar({
     }
   }
 
-  const badgeFor = (key: string): string | undefined =>
-    key === 'inbox' ? inboxBadge : key === 'reservations' ? needConfirm : undefined;
-
-  return (
-    <aside
-      data-testid="app-sidebar"
-      className="vn-side"
-      data-collapsed={collapsed ? 'true' : 'false'}
-      aria-label={nav.bottomNav.label}
-    >
-      {/* Header workspace 52: logo VoiceNow bersih + tombol ciutkan. */}
-      <div className="vn-side-head">
-        <Link href="/dashboard" className="vn-brand" aria-label={nav.fallback} onClick={onNavigate}>
-          {collapsed ? (
-            <Logo variant="symbol" tone="white" className="h-7 w-7 shrink-0 object-contain" />
-          ) : (
-            <Logo tone="white" className="h-6 w-auto max-w-[132px] shrink-0 object-contain" />
-          )}
-        </Link>
-        <div className="vn-side-head-actions">
-          {showCollapseToggle && onToggleCollapse && (
-            <button
-              type="button"
-              className="vn-icon-btn vn-icon-btn--sm"
-              aria-label={collapsed ? shell.expandSidebar : shell.collapseSidebar}
-              aria-expanded={!collapsed}
-              onClick={onToggleCollapse}
-            >
-              {collapsed ? <ChevronsRight size={15} aria-hidden /> : <ChevronsLeft size={15} aria-hidden />}
-            </button>
-          )}
-        </div>
-      </div>
-
-      {!collapsed && (
-        <div className="vn-ws-strip">
-          <span className="vn-ws-name" title={businessName}>{businessName}</span>
-          <span className="vn-ws-meta">
-            <span className="vn-ws-cat">{noBusiness ? shell.createBusiness : categoryLabel ?? shell.statusDraft}</span>
+  if (variant === 'drawer') {
+    return (
+      <aside
+        data-testid="app-sidebar-drawer"
+        aria-label={nav.bottomNav.label}
+        className="vn-console flex h-full w-full flex-col bg-card text-foreground"
+      >
+        <div className="flex items-center gap-3 border-b border-border py-3 pl-4 pr-12">
+          <span
+            aria-hidden
+            className="inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[8px] bg-primary text-[13px] font-semibold tracking-[-0.02em] text-primary-foreground"
+          >
+            VN
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-semibold" title={businessName}>{businessName}</span>
+            <span className="block truncate text-xs text-muted-foreground">
+              {businessError ? shell.createBusiness : nav.fallback}
+            </span>
           </span>
         </div>
-      )}
 
-      <nav className="vn-nav" aria-label={nav.bottomNav.label}>
-        {navConfig.map((group) => (
-          <div className="vn-nav-group" key={group.key}>
-            {!collapsed && (
-              <span className="vn-nav-group-label">
-                {(nav as unknown as Record<string, string>)[group.key]}
-              </span>
-            )}
-            {group.items.map((item) => {
-              const Icon = item.icon;
-              const active = isNavActive(item.href, pathname);
-              const badge = badgeFor(item.key);
-              const label = nav.items[item.key];
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className="vn-nav-link"
-                  aria-current={active ? 'page' : undefined}
-                  title={collapsed ? label : undefined}
-                  onClick={onNavigate}
-                >
-                  <Icon size={17} aria-hidden className="vn-nav-ico" />
-                  {!collapsed && <span className="vn-nav-label">{label}</span>}
-                  {!collapsed && badge && <span className="vn-nav-badge">{badge}</span>}
-                </Link>
-              );
-            })}
-          </div>
-        ))}
-      </nav>
+        <nav className="flex-1 overflow-y-auto p-2" aria-label={nav.bottomNav.label}>
+          {navConfig.map((group) => (
+            <div key={group.key} className="mb-3 flex flex-col gap-0.5 last:mb-0">
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const active = isNavActive(item.href, pathname);
+                const label = navItemLabel(item, nav);
+                const badge = item.id === 'inbox' ? inboxBadge : undefined;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={onNavigate}
+                    aria-current={active ? 'page' : undefined}
+                    className={cn(
+                      'flex min-h-10 items-center gap-3 rounded-[8px] border border-transparent px-3 text-sm font-medium',
+                      'transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+                      active
+                        ? 'border-[hsl(var(--accent-border,var(--vn-accent-line)))] bg-accent text-primary'
+                        : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                    )}
+                  >
+                    <Icon size={17} aria-hidden className="shrink-0" />
+                    <span className="truncate">{label}</span>
+                    {badge && (
+                      <span className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-semibold tabular-nums text-primary-foreground">
+                        {badge}
+                      </span>
+                    )}
+                  </Link>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
 
-      <div className="vn-side-foot">
-        {!collapsed && (
-          <SidebarUsage onNavigate={onNavigate} />
-        )}
-
-        <div className="vn-profile">
-          <span className="vn-avatar" aria-hidden>{initials}</span>
-          {!collapsed && (
-            <span className="vn-profile-body">
-              <span className="vn-profile-name" title={email ?? undefined}>{profileName}</span>
-              <span className="vn-profile-role">{roleLabel ?? (locale === 'en' ? 'Account' : 'Akun')}</span>
-            </span>
-          )}
-          <button
+        <div className="flex items-center gap-2 border-t border-border p-2">
+          <span
+            aria-hidden
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-muted text-[11px] font-semibold text-foreground"
+          >
+            {initials}
+          </span>
+          <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground" title={accountLabel}>
+            {accountLabel}
+          </span>
+          <Button
             type="button"
-            className="vn-icon-btn"
-            style={{ marginInlineStart: 'auto' }}
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9 shrink-0 text-muted-foreground"
             aria-label={shell.logout}
             onClick={handleLogout}
           >
             <LogOut size={15} aria-hidden />
-          </button>
+          </Button>
         </div>
-      </div>
-    </aside>
+      </aside>
+    );
+  }
+
+  return (
+    <TooltipProvider delayDuration={200}>
+      <aside
+        data-testid="app-sidebar"
+        aria-label={nav.bottomNav.label}
+        className="hidden w-[58px] shrink-0 flex-col items-center border-r border-border bg-muted py-3 min-[901px]:flex print:hidden"
+      >
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Link
+              href="/dashboard"
+              onClick={onNavigate}
+              className="mb-2 inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[8px] bg-primary text-[13px] font-semibold tracking-[-0.02em] text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            >
+              VN
+              <span className="sr-only"> — {nav.fallback}</span>
+            </Link>
+          </TooltipTrigger>
+          <TooltipContent side="right">{nav.items.dashboard}</TooltipContent>
+        </Tooltip>
+
+        <nav className="flex w-full flex-1 flex-col items-center gap-1" aria-label={nav.bottomNav.label}>
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = isNavActive(item.href, pathname);
+            const label = navItemLabel(item, nav);
+            const badge = item.id === 'inbox' ? inboxBadge : undefined;
+            return (
+              <Tooltip key={item.href}>
+                <TooltipTrigger asChild>
+                  <Link
+                    href={item.href}
+                    onClick={onNavigate}
+                    aria-current={active ? 'page' : undefined}
+                    aria-label={badge ? `${label}, ${badge}` : label}
+                    className={cn(RAIL_ITEM_BASE, active ? RAIL_ITEM_ACTIVE : RAIL_ITEM_IDLE)}
+                  >
+                    <Icon size={17} aria-hidden />
+                    <QueueBadge count={badge} />
+                  </Link>
+                </TooltipTrigger>
+                <TooltipContent side="right" sideOffset={8}>
+                  {label}
+                </TooltipContent>
+              </Tooltip>
+            );
+          })}
+        </nav>
+
+        <div className="mt-2 flex w-full flex-col items-center gap-1 border-t border-border pt-2">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Link
+                href="/settings"
+                onClick={onNavigate}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-[11px] font-semibold text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              >
+                {initials}
+                <span className="sr-only"> {accountLabel}</span>
+              </Link>
+            </TooltipTrigger>
+            <TooltipContent side="right" sideOffset={8}>{accountLabel}</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 text-muted-foreground"
+                aria-label={shell.logout}
+                onClick={handleLogout}
+              >
+                <LogOut size={15} aria-hidden />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="right" sideOffset={8}>{shell.logout}</TooltipContent>
+          </Tooltip>
+        </div>
+      </aside>
+    </TooltipProvider>
   );
 }
 
