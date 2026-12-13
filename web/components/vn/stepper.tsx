@@ -48,7 +48,7 @@ export function Stepper({ steps, onStepClick, className }: StepperProps) {
                 className={cn(
                   'flex size-8 shrink-0 items-center justify-center rounded-full border-2 text-[13px] font-semibold transition-colors',
                   isDone && 'border-primary bg-primary text-primary-foreground',
-                  isCurrent && 'border-primary bg-card text-primary shadow-[0_0_0_4px] shadow-primary/15',
+                  isCurrent && 'border-primary bg-card text-primary ring-4 ring-primary/15',
                   !isDone && !isCurrent && 'border-border bg-card text-muted-foreground',
                   clickable && isDone && 'cursor-pointer hover:bg-primary/90'
                 )}

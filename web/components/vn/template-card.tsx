@@ -25,7 +25,7 @@ export function TemplateCard({ id, name, desc, icon: Icon, selected, tag, onSele
       disabled={disabled}
       data-testid={`template-${id}`}
       className={cn(
-        'group relative overflow-hidden rounded-xl border-2 bg-card p-0 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50',
+        'group relative overflow-hidden rounded-xl border-2 bg-card p-0 text-left transition-[border-color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50',
         selected ? 'border-brand' : 'border-border hover:border-brand/40 hover:shadow-md',
         className
       )}

@@ -25,7 +25,7 @@ export function SelectCard({ selected, onSelect, title, description, icon, disab
       className={cn(
         'relative flex min-h-[44px] w-full items-start gap-2.5 rounded-lg border border-input bg-card p-3 text-left transition-colors',
         'hover:border-primary/60 hover:bg-accent/40',
-        selected && 'border-primary bg-accent text-accent-foreground shadow-[inset_0_0_0_1px_hsl(var(--primary))]',
+        selected && 'border-primary bg-accent text-accent-foreground ring-1 ring-inset ring-primary',
         className
       )}
     >
