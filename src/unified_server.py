@@ -19,6 +19,8 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
@@ -159,6 +161,7 @@ app = FastAPI(title="Voice Now Unified Server", version="0.2.0", lifespan=lifesp
 
 from src.unified_server_booking_routes import router as booking_addon_router  # noqa: E402
 from src.unified_server_install_routes import router as install_router  # noqa: E402
+from src.unified_server_model_routes import router as model_router  # noqa: E402
 from src.unified_server_team_routes import router as team_router  # noqa: E402
 from src.unified_server_meta_routes import router as meta_router  # noqa: E402
 from src.unified_server_onboarding_routes import router as onboarding_router  # noqa: E402
@@ -172,6 +175,7 @@ from src.control_plane.usage import router as usage_router  # noqa: E402
 
 app.include_router(booking_addon_router)
 app.include_router(install_router)
+app.include_router(model_router)
 app.include_router(meta_router)
 app.include_router(onboarding_router)
 app.include_router(team_router)
@@ -201,6 +205,29 @@ app.router.routes.append(mcp_route)
 @app.exception_handler(PromiseError)
 async def promise_error(request: Request, exc: PromiseError):
     return JSONResponse({"detail": {"code": str(exc)}}, status_code=exc.status)
+
+
+@app.exception_handler(RequestValidationError)
+async def redacted_request_validation(request: Request, exc: RequestValidationError):
+    """Keep FastAPI's 422 body from echoing a submitted API key.
+
+    The framework default includes ``input`` per field, which would echo the
+    owner's key (and the whole body) back on an invalid model form. For the
+    model routes the answer is a bounded code instead; every other route keeps
+    FastAPI's behaviour.
+    """
+    if request.url.path.startswith("/api/model/"):
+        return JSONResponse(
+            {
+                "detail": {
+                    "code": "invalid_request",
+                    "message": "Check the form values and try again.",
+                    "retryable": False,
+                }
+            },
+            status_code=422,
+        )
+    return await request_validation_exception_handler(request, exc)
 
 
 # task-20/task-19 compat: expose RAG/knowledge helpers on this module for tests

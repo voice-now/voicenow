@@ -1,9 +1,12 @@
 # Finish WhatsApp setup from your own agent (VoiceNow MCP)
 
 VoiceNow runs its own **MCP server** at `/api/mcp`. Your AI agent can connect to
-it and to Meta's beta WhatsApp Business Tools server at the same time: Meta gets
-the webhook configured and the WABA subscribed, and VoiceNow finishes the
-binding and publishes the flow — one prompt, one conversation.
+it, Meta's beta **WhatsApp Business Tools** server
+(`https://mcp.facebook.com/whatsapp_business_tools`) and Meta's
+**Social Technologies** developer server (`https://mcp.facebook.com/devtools`)
+at the same time: Meta gets the webhook configured and the WABA subscribed, and
+VoiceNow finishes the binding and publishes the flow — one prompt, one
+conversation.
 
 This is an optional path. The manual wizard on `/setup` and `/connect` keeps
 working exactly as before.
@@ -104,7 +107,7 @@ Claude Desktop shape above.
 
 ### Meta's WhatsApp Business Tools server
 
-Keep both servers connected. Meta's server is the one that changes Meta's own
+Keep the servers connected. Meta's server is the one that changes Meta's own
 configuration:
 
 ```bash
@@ -113,6 +116,25 @@ claude mcp add --transport http whatsapp_business_tools \
 ```
 
 Approve the OAuth prompt in the browser; the agent then acts as you on Meta.
+
+### Meta's Social Technologies server
+
+Meta also ships a broader developer-tools MCP server. It is useful for reading
+your app and business configuration while you set WhatsApp up, but it does not
+replace the WhatsApp Business Tools server: only that one subscribes the WABA
+and confirms the phone number.
+
+```bash
+claude mcp add --transport http social_technologies \
+  https://mcp.facebook.com/devtools
+```
+
+Approve the OAuth prompt as you did for the other two. All three servers stay
+independent: VoiceNow never receives your Meta login, and VoiceNow's own tools
+never call Meta's MCP servers. Use the Social Technologies server only when you
+want to inspect or manage Meta developer configuration in the same conversation;
+the VoiceNow setup below needs the WhatsApp Business Tools server (OAuth) and
+VoiceNow's `/api/mcp` (a VoiceNow agent token, never a Meta login).
 
 ## 3. One prompt for the whole setup
 

@@ -9,6 +9,7 @@ import pytest
 
 from src.contracts.d24 import ChannelInboundEvent
 from src import meta_voice
+from src.media.local_call import LocalCallResult
 
 TENANT = "11111111-1111-1111-1111-111111111111"
 
@@ -123,6 +124,95 @@ def test_calling_status_never_claims_proof(monkeypatch):
     assert status["blocked_error"] == {"code": 138015, "subcode": 2593145}
     assert status["blocked_error_observed_at"] == "2026-11-28"
     assert status["reason"] == "media_bridge_unavailable"
+
+
+def test_calling_status_separates_loopback_from_live_meta(monkeypatch):
+    monkeypatch.delenv("META_CALLING_ENABLED", raising=False)
+
+    class Loopback:
+        mode = "cascade"
+        ready = True
+
+        async def run(self, tenant_id, event):
+            return LocalCallResult(True, self.mode, "ok")
+
+    meta_voice.register_local_call_transport(Loopback())
+    status = meta_voice.calling_status()
+    assert status["proven"] is False
+    assert status["media_bridge"] == "not_implemented"
+    assert status["local_loopback"] == {
+        "registered": True,
+        "ready": True,
+        "mode": "cascade",
+    }
+    assert status["live_meta"] == {
+        "enabled_by_env": False,
+        "proven": False,
+        "ready": False,
+        "media_bridge": "not_implemented",
+        "blocker": "webrtc_transport_unavailable",
+    }
+
+    meta_voice.reset_local_call_transport()
+    assert meta_voice.calling_status()["local_loopback"] == {
+        "registered": False,
+        "ready": False,
+        "mode": None,
+    }
+
+
+def test_local_loopback_never_enables_live_meta_accept(monkeypatch):
+    class Loopback:
+        mode = "realtime"
+        ready = True
+
+        async def run(self, tenant_id, event):
+            return LocalCallResult(True, self.mode, "ok")
+
+    monkeypatch.setenv("META_CALLING_ENABLED", "1")
+    meta_voice.register_local_call_transport(Loopback())
+    monkeypatch.setattr(meta_voice, "get_adapter", lambda _: pytest.fail("unexpected provider transport"))
+    result = asyncio.run(meta_voice.answer_call(TENANT, "call-1", sdp_answer="v=0"))
+    assert result.status == "not_enabled"
+    start = asyncio.run(meta_voice.start_call_conversation(TENANT, _event("call_started")))
+    assert start.ok is False and start.reason == "calling_unproven"
+    status = meta_voice.calling_status()
+    assert status["local_loopback"] == {
+        "registered": True,
+        "ready": True,
+        "mode": "realtime",
+    }
+    assert status["live_meta"]["ready"] is False
+    assert status["live_meta"]["proven"] is False
+
+
+def test_local_loopback_result_cannot_silently_switch_mode():
+    class WrongMode:
+        mode = "realtime"
+        ready = True
+
+        async def run(self, tenant_id, event):
+            return LocalCallResult(True, "cascade", "ok")
+
+    meta_voice.register_local_call_transport(WrongMode())
+    result = asyncio.run(meta_voice.run_local_call(TENANT, _event("call_started")))
+    assert result.ok is False
+    assert result.mode == "realtime"
+    assert result.reason == "local_mode_mismatch"
+
+
+def test_local_loopback_success_requires_audio():
+    class NoAudio:
+        mode = "realtime"
+        ready = True
+
+        async def run(self, tenant_id, event):
+            return LocalCallResult(True, self.mode, "ok")
+
+    meta_voice.register_local_call_transport(NoAudio())
+    result = asyncio.run(meta_voice.run_local_call(TENANT, _event("call_started")))
+    assert result.ok is False
+    assert result.reason == "local_no_audio"
 
 
 def test_call_conversation_fails_closed_until_calling_enabled(monkeypatch):

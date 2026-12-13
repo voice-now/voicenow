@@ -6,6 +6,10 @@ Callers never import a vendor adapter. They ask for a provider kind
 
 Resolution order per kind: :meth:`ProviderRegistry.bind` →
 :meth:`ProviderRegistry.configure` → env ``<KIND>_PROVIDER`` → built-in default.
+The ``llm`` adapter's *environment* comes from the single effective model
+configuration (:mod:`src.model_config`): an explicit operator ``LLM_*`` wins,
+then the owner-saved destination, then the bundled Compose default. An injected
+``environ`` is always used verbatim, so tests never read the saved store.
 The built-in defaults keep a configuration-free install working exactly as
 before (``llm`` = OpenAI-compatible, ``stt`` = local Whisper HTTP, ``tts`` =
 local Kokoro HTTP); each still degrades to :class:`ProviderNotConfigured` when
@@ -14,7 +18,8 @@ only when chosen explicitly, so a demo API key cannot silently turn it on.
 
 Known adapter names:
 
-* ``LLM_PROVIDER``: ``openai_compat`` (model ``LLM_MODEL``)
+* ``LLM_PROVIDER``: ``openai_compat`` (model ``LLM_MODEL``) or opt-in
+  ``anthropic_messages`` (same ``LLM_*`` transport, native Messages wire)
 * ``STT_PROVIDER``: ``local_whisper`` (``STT_BASE_URL``)
 * ``TTS_PROVIDER``: ``qwen_tts`` (model ``QWEN_TTS_MODEL``), ``local_kokoro`` (``TTS_BASE_URL``)
 * ``REALTIME_PROVIDER``: ``qwen_realtime`` (model ``QWEN_REALTIME_MODEL``)
@@ -59,7 +64,13 @@ def _adapter(module: str, provider: str, config: str) -> AdapterFactory:
 
 
 _ADAPTERS: dict[ProviderKind, dict[str, AdapterFactory]] = {
-    "llm": {"openai_compat": _adapter("openai_compat", "OpenAICompatProvider", "OpenAICompatConfig")},
+    "llm": {
+        "openai_compat": _adapter("openai_compat", "OpenAICompatProvider", "OpenAICompatConfig"),
+        # Native Anthropic Messages; opt-in via LLM_PROVIDER=anthropic_messages.
+        "anthropic_messages": _adapter(
+            "anthropic_messages", "AnthropicMessagesProvider", "AnthropicMessagesConfig"
+        ),
+    },
     "stt": {"local_whisper": _adapter("local_whisper", "LocalWhisperSTT", "LocalWhisperConfig")},
     "tts": {
         "qwen_tts": _adapter("qwen_tts", "QwenTTSProvider", "QwenTTSConfig"),
@@ -140,9 +151,12 @@ class ProviderRegistry:
     def selected(self, kind: ProviderKind) -> str:
         """Selected adapter name: ``configure()`` → env ``<KIND>_PROVIDER`` → default."""
         self._check(kind)
+        # The process LLM selection lives in the effective configuration (the
+        # saved row can select Anthropic), not only in raw ``os.environ``.
+        source = self._factory_environ(kind)
         return (
             self._selected.get(kind)
-            or self.env(f"{kind.upper()}_PROVIDER").strip().lower()
+            or str(source.get(f"{kind.upper()}_PROVIDER", "") or "").strip().lower()
             or _DEFAULT_ADAPTER.get(kind, "")
         )
 
@@ -160,9 +174,27 @@ class ProviderRegistry:
         if factory is None:
             # Env typo = typed degradation, not a boot crash.
             raise ProviderNotConfigured(f"provider {kind} '{name}' is not known")
-        provider = factory(self.environ)
+        provider = factory(self._factory_environ(kind))
         model = self._models.get(kind)
         return provider.with_model(model) if model else provider
+
+    def _factory_environ(self, kind: ProviderKind) -> Mapping[str, str]:
+        """Environment the adapter reads.
+
+        The process registry resolves the LLM through the single effective
+        configuration (operator, then saved, then bundled). An injected
+        ``environ`` is an explicit configuration and is always used verbatim, so
+        tests and alternate resolvers never touch the saved store. A resolver
+        failure degrades to this environment, exactly as before.
+        """
+        if kind != "llm" or self._environ is not None:
+            return self.environ
+        try:
+            from src.model_config import effective_llm_env
+
+            return effective_llm_env()
+        except Exception:  # noqa: BLE001 - a broken store must not break every turn
+            return self.environ
 
     def with_model(self, kind: ProviderKind, model: str) -> Any:
         """Provider ``kind`` with another model, one shot (does not change the selection)."""

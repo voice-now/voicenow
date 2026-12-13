@@ -267,6 +267,17 @@ services:
       LLM_MODEL: ${LLM_MODEL:-llama3.2}
       LLM_MAX_TOKENS: ${LLM_MAX_TOKENS:-240}
       LLM_READ_TIMEOUT_S: ${LLM_READ_TIMEOUT_S:-120}
+      # Optional marker for the in-app model form: `operator` pins this env as
+      # operator-managed, `bundled` keeps it a fallback the owner may override.
+      # Empty keeps the documented heuristic.
+      LLM_CONFIG_ORIGIN: ${LLM_CONFIG_ORIGIN:-}
+      # Fernet key for owner-saved API keys. Empty derives one from JWT_SECRET
+      # so the default path needs no extra secret (see docs/setup/model-setup.md).
+      MODEL_CONFIG_ENCRYPTION_KEY: ${MODEL_CONFIG_ENCRYPTION_KEY:-}
+      # Advanced destinations are off unless explicitly enabled; MODEL_PROFILES
+      # is a JSON list interpreted by the server only (never a browser URL).
+      MODEL_ADVANCED_PROFILES: ${MODEL_ADVANCED_PROFILES:-0}
+      MODEL_PROFILES: ${MODEL_PROFILES:-}
       STT_BASE_URL: ${STT_BASE_URL:-http://stt:8080/v1}
       STT_API_KEY: ${STT_API_KEY:-}
       STT_MODEL: ${STT_MODEL:-whisper-1}
