@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import uuid
 from datetime import datetime, timezone
@@ -22,6 +23,7 @@ def client(monkeypatch):
 
 _SUB = "55555555-5555-5555-8555-555555555555"
 _TOKEN = "t" * 40
+_TOKEN_HASH = hashlib.sha256(_TOKEN.encode("utf-8")).hexdigest()
 
 
 def test_install_state_is_public(monkeypatch, client):
@@ -116,12 +118,20 @@ def test_invite_accept_binds_session_and_tenant(monkeypatch, client):
     monkeypatch.setattr(routes.install, "verify_invite_token", lambda token: {
         "status": "pending", "email": "staff@example.com", "business": "Acme", "tenant_id": "t-1",
     })
-    monkeypatch.setattr(routes.db, "psql_service", lambda sql: json.dumps({
-        "status": "active", "tenant_id": "t-1", "business": "Acme",
-    }))
+    statements: list[tuple[str, tuple | None]] = []
+
+    def fake_service(sql, params=None):
+        statements.append((sql, params))
+        return json.dumps({"status": "active", "tenant_id": "t-1", "business": "Acme"})
+
+    monkeypatch.setattr(routes.db, "psql_service", fake_service)
     response = client.post(f"/api/invite/{_TOKEN}/accept", headers={"Authorization": "Bearer x"})
     assert response.status_code == 200, response.text
     assert response.json()["role"] == "staff"
+    # The token digest, actor id and invited address are bound, not interpolated.
+    sql, params = statements[0]
+    assert "%s" in sql and _TOKEN_HASH not in sql
+    assert params == (_TOKEN_HASH, _SUB, "staff@example.com", _SUB, _SUB)
 
 
 def test_invite_accept_rejects_a_different_account(monkeypatch, client):
@@ -149,10 +159,10 @@ def test_invite_accept_rejects_a_used_or_unknown_token(monkeypatch, client):
 def test_team_invite_returns_copyable_link_without_smtp(monkeypatch, client):
     import src.unified_server_team_routes as team
 
-    calls: list[str] = []
+    calls: list[tuple[str, tuple | None]] = []
 
-    def fake_db(sql: str) -> str:
-        calls.append(sql)
+    def fake_db(sql: str, params=None) -> str:
+        calls.append((sql, params))
         if "state='active'" in sql:
             return ""
         if "INSERT INTO public.tenant_staff" in sql:
@@ -179,4 +189,9 @@ def test_team_invite_returns_copyable_link_without_smtp(monkeypatch, client):
     assert body["invite_url"] == "http://localhost:3001/invite/raw-token"
     assert body["email_sent"] is False
     assert body["email_configured"] is False
-    assert any("invite_token_hash" in sql for sql in calls)
+    inserted = [(sql, params) for sql, params in calls if "INSERT INTO public.tenant_staff" in sql]
+    assert inserted, "the invitation insert must run"
+    sql, params = inserted[0]
+    assert "%s" in sql and "convert_from" not in sql
+    assert "staff@example.com" not in sql and "'hash'" not in sql
+    assert params == ("staff@example.com", "hash", params[2], "t-1", _SUB)

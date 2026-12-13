@@ -58,7 +58,10 @@ def _uuid(value) -> str | None:
 
 
 def _literal(value: str) -> str:
-    """SQL string literal, escaped as ai_inbox_consent._literal; NUL cannot travel in a psql argument."""
+    """SQL string literal, escaped as ai_inbox_consent._literal; NUL cannot travel in a psql argument.
+
+    Kept for callers that still render literals; new SQL binds ``%s`` params.
+    """
     return "'" + value.replace("\x00", "").replace("'", "''") + "'"
 
 
@@ -97,19 +100,20 @@ def _insert(tenant_id: str, actor_id: str, actor_email: str | None, action: str,
     tenant, actor = _uuid(tenant_id), _uuid(actor_id)
     if not tenant or not actor or category not in CATEGORIES or not _ACTION.fullmatch(action):
         raise ValueError("invalid audit event")
-    email = _literal(actor_email) if actor_email else "NULL"
-    ref = _literal(target) if target else "NULL"
-    body = _literal(json.dumps(detail or {}, ensure_ascii=True, separators=(",", ":")))
-    authority = f"t.owner_id = '{actor}'::uuid"
+    body = json.dumps(detail or {}, ensure_ascii=True, separators=(",", ":"))
     if staff:
-        authority = (f"EXISTS(SELECT 1 FROM public.tenant_staff m WHERE m.tenant_id=t.id "
-                     f"AND m.user_id='{actor}'::uuid AND m.state='active')")
+        authority = ("EXISTS(SELECT 1 FROM public.tenant_staff m WHERE m.tenant_id=t.id "
+                     "AND m.user_id=%s::uuid AND m.state='active')")
+    else:
+        authority = "t.owner_id = %s::uuid"
     sql = ("WITH ins AS (INSERT INTO public.audit_events "
            "(tenant_id, actor_id, actor_email, action, category, target, detail) "
-           f"SELECT t.id, '{actor}'::uuid, {email}, {_literal(action)}, {_literal(category)}, {ref}, {body}::jsonb "
-           f"FROM public.tenants t WHERE t.id = '{tenant}'::uuid AND {authority} "
+           "SELECT t.id, %s::uuid, %s, %s, %s, %s, %s::jsonb "
+           f"FROM public.tenants t WHERE t.id = %s::uuid AND {authority} "
            "RETURNING 1) SELECT count(*) FROM ins")
-    return db.psql_service(sql).strip() == "1"
+    params = (actor, actor_email, action, category, target, body, tenant, actor)
+    row = db.query_service_one(sql, params)
+    return bool(row and int(row[0]) == 1)
 
 
 def record(tenant_id: str, actor_id: str, actor_email: str | None, action: str, category: str,

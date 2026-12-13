@@ -45,13 +45,14 @@ def _actor(request: Request) -> str:
     return actor
 
 
-def _email_sql(email: str) -> str:
+def _email(email: str) -> str:
+    """Validated, normalized address; SQL binds it as a ``%s`` parameter."""
     normalized = email.strip().lower()
     if len(normalized) > 254 or not re.fullmatch(
         r"[^\s@]+@[^\s@]+\.[^\s@]+", normalized
     ):
         raise HTTPException(422, "invalid email")
-    return f"convert_from(decode('{normalized.encode().hex()}','hex'),'UTF8')"
+    return normalized
 
 
 def verified_email(request: Request, actor: str) -> str:
@@ -87,13 +88,13 @@ def verified_email(request: Request, actor: str) -> str:
 
 
 def _verified_email(request: Request, actor: str) -> str:
-    """Verified address as a SQL literal (existing call sites)."""
-    return _email_sql(verified_email(request, actor))
+    """Verified, validated address ready to bind as a ``%s`` parameter."""
+    return _email(verified_email(request, actor))
 
 
-def _db(sql: str) -> str:
+def _db(sql: str, params: tuple | None = None) -> str:
     try:
-        return db.psql_service(sql)
+        return db.psql_service(sql, params)
     except RuntimeError as exc:
         raise HTTPException(503, "team store unavailable") from exc
 
@@ -125,9 +126,10 @@ def self_and_invites(request: Request):
     if current:
         return {"actor": asdict(current), "invitations": []}
     email = _verified_email(request, actor)
-    rows = _db(f"""SELECT coalesce(json_agg(json_build_object('id', m.id, 'business', t.name)
+    rows = _db("""SELECT coalesce(json_agg(json_build_object('id', m.id, 'business', t.name)
         ORDER BY m.invited_at), '[]'::json) FROM public.tenant_staff m JOIN public.tenants t
-        ON t.id=m.tenant_id WHERE m.email={email} AND m.state='invited' AND t.status <> 'deleted'""")
+        ON t.id=m.tenant_id WHERE m.email=%s AND m.state='invited' AND t.status <> 'deleted'""",
+               (email,))
     return {"actor": None, "invitations": json.loads(rows)}
 
 
@@ -135,13 +137,15 @@ def self_and_invites(request: Request):
 def members(request: Request):
     _host_only()
     actor = resolve_staff_access(request)
-    rows = _db(f"""SELECT json_agg(row_to_json(roster) ORDER BY role,label) FROM (
+    rows = _db("""SELECT json_agg(row_to_json(roster) ORDER BY role,label) FROM (
       SELECT t.owner_id AS user_id, 'owner' AS role, p.email AS label FROM public.tenants t
-      JOIN public.profiles p ON p.id=t.owner_id WHERE t.id='{actor.tenant_id}'
+      JOIN public.profiles p ON p.id=t.owner_id WHERE t.id=%s::uuid
       UNION ALL SELECT user_id,'staff',email FROM public.tenant_staff
-      WHERE tenant_id='{actor.tenant_id}' AND state='active') roster""")
+      WHERE tenant_id=%s::uuid AND state='active') roster""",
+               (actor.tenant_id, actor.tenant_id))
     business = _db(
-        f"SELECT name FROM public.tenants WHERE id='{actor.tenant_id}' AND status <> 'deleted' LIMIT 1"
+        "SELECT name FROM public.tenants WHERE id=%s::uuid AND status <> 'deleted' LIMIT 1",
+        (actor.tenant_id,),
     )
     result = {
         "members": json.loads(rows) or [],
@@ -150,11 +154,12 @@ def members(request: Request):
         "business": (business or "").strip() or None,
     }
     if actor.role == "owner":
-        invites = _db(f"""SELECT coalesce(json_agg(json_build_object('id',id,'email',email,'state',state,
+        invites = _db("""SELECT coalesce(json_agg(json_build_object('id',id,'email',email,'state',state,
             'has_link', invite_token_hash IS NOT NULL,
             'expires_at', invite_expires_at)
             ORDER BY email),'[]'::json) FROM public.tenant_staff
-            WHERE tenant_id='{actor.tenant_id}' AND state <> 'revoked'""")
+            WHERE tenant_id=%s::uuid AND state <> 'revoked'""",
+                      (actor.tenant_id,))
         result["invitations"] = json.loads(invites)
     return result
 
@@ -162,34 +167,36 @@ def members(request: Request):
 @router.post("/team/invitations")
 def invite(request: Request, body: Invite):
     actor = _owner(request)
-    email = _email_sql(body.email)
-    normalized = body.email.strip().lower()
-    active = _db(f"""SELECT id FROM public.tenant_staff WHERE tenant_id='{actor.tenant_id}'
-        AND email={email} AND state='active' LIMIT 1""")
+    email = _email(body.email)
+    active = _db("""SELECT id FROM public.tenant_staff WHERE tenant_id=%s::uuid
+        AND email=%s AND state='active' LIMIT 1""",
+                 (actor.tenant_id, email))
     if (active or "").strip():
         raise HTTPException(409, "that account is already an active member")
     token, digest, expires = install.new_invite_token()
-    invitation = _db(f"""INSERT INTO public.tenant_staff AS m
+    invitation = _db("""INSERT INTO public.tenant_staff AS m
         (tenant_id,email,invited_by,state,invite_token_hash,invite_expires_at)
-      SELECT id,{email},owner_id,'invited',{db.sql_literal(digest)},to_timestamp({expires.timestamp()})
-        FROM public.tenants WHERE id='{actor.tenant_id}'
-          AND owner_id='{actor.user_id}' AND status <> 'deleted'
+      SELECT id,%s,owner_id,'invited',%s,to_timestamp(%s)
+        FROM public.tenants WHERE id=%s::uuid
+          AND owner_id=%s::uuid AND status <> 'deleted'
       ON CONFLICT (tenant_id,email) DO UPDATE SET state='invited',user_id=NULL,
         invited_at=now(),accepted_at=NULL,revoked_at=NULL,invited_by=EXCLUDED.invited_by,
         invite_token_hash=EXCLUDED.invite_token_hash,
         invite_expires_at=EXCLUDED.invite_expires_at
       WHERE m.state <> 'active'
-      RETURNING m.id""")
+      RETURNING m.id""",
+                      (email, digest, expires.timestamp(), actor.tenant_id, actor.user_id))
     if not (invitation or "").strip():
         raise HTTPException(409, "invitation unavailable for this business")
     link = install.invite_link(token)
     business = _db(
-        f"SELECT name FROM public.tenants WHERE id='{actor.tenant_id}' AND status <> 'deleted' LIMIT 1"
+        "SELECT name FROM public.tenants WHERE id=%s::uuid AND status <> 'deleted' LIMIT 1",
+        (actor.tenant_id,),
     )
-    sent = install.send_invite_email(normalized, (business or "").strip() or install.business_name(), link)
+    sent = install.send_invite_email(email, (business or "").strip() or install.business_name(), link)
     return {
         "ok": True,
-        "email": normalized,
+        "email": email,
         "email_sent": sent,
         "email_configured": install.email_delivery_configured(),
         "invite_url": link,
@@ -201,15 +208,15 @@ def invite(request: Request, body: Invite):
 def accept(request: Request, invitation_id: UUID):
     user_id = _actor(request)
     email = _verified_email(request, user_id)
-    sql = f"""WITH accepted AS (UPDATE public.tenant_staff m SET state='active',user_id='{user_id}',
+    sql = """WITH accepted AS (UPDATE public.tenant_staff m SET state='active',user_id=%s::uuid,
         accepted_at=coalesce(m.accepted_at,now()) FROM public.tenants t
-        WHERE m.id='{invitation_id}' AND m.tenant_id=t.id AND t.status <> 'deleted' AND m.email={email}
-        AND (m.state='invited' OR (m.state='active' AND m.user_id='{user_id}'))
-        AND NOT EXISTS (SELECT 1 FROM public.tenants WHERE owner_id='{user_id}' AND status <> 'deleted')
-        AND NOT EXISTS (SELECT 1 FROM public.tenant_staff x WHERE x.user_id='{user_id}'
+        WHERE m.id=%s::uuid AND m.tenant_id=t.id AND t.status <> 'deleted' AND m.email=%s
+        AND (m.state='invited' OR (m.state='active' AND m.user_id=%s::uuid))
+        AND NOT EXISTS (SELECT 1 FROM public.tenants WHERE owner_id=%s::uuid AND status <> 'deleted')
+        AND NOT EXISTS (SELECT 1 FROM public.tenant_staff x WHERE x.user_id=%s::uuid
           AND x.state='active' AND x.id<>m.id) RETURNING m.tenant_id) SELECT tenant_id FROM accepted"""
     try:
-        tenant = _db(sql)
+        tenant = _db(sql, (user_id, str(invitation_id), email, user_id, user_id, user_id))
     except HTTPException:
         if actor_for(user_id):
             raise HTTPException(409, "account already has business access") from None
@@ -223,10 +230,11 @@ def accept(request: Request, invitation_id: UUID):
 @router.delete("/team/invitations/{invitation_id}")
 def revoke(request: Request, invitation_id: UUID):
     actor = _owner(request)
-    result = _db(f"""WITH revoked AS (UPDATE public.tenant_staff m SET state='revoked',revoked_at=coalesce(m.revoked_at,now()),
+    result = _db("""WITH revoked AS (UPDATE public.tenant_staff m SET state='revoked',revoked_at=coalesce(m.revoked_at,now()),
       invite_token_hash=NULL, invite_expires_at=NULL
-      FROM public.tenants t WHERE t.id=m.tenant_id AND t.owner_id='{actor.user_id}'
-      AND t.id='{actor.tenant_id}' AND m.id='{invitation_id}' RETURNING m.id) SELECT id FROM revoked""")
+      FROM public.tenants t WHERE t.id=m.tenant_id AND t.owner_id=%s::uuid
+      AND t.id=%s::uuid AND m.id=%s::uuid RETURNING m.id) SELECT id FROM revoked""",
+                 (actor.user_id, actor.tenant_id, str(invitation_id)))
     if not result:
         raise HTTPException(404, "invitation unavailable")
     return {"ok": True}

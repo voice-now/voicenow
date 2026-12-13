@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from unittest.mock import patch
 
 import httpx
@@ -133,9 +134,11 @@ def test_notification_claim_reads_only_the_returned_tuple(monkeypatch):
     from src import booking_notifications
 
     available = True
+    seen: list[tuple[str, tuple | None]] = []
 
-    def clean_service_output(statement):
+    def clean_service_output(statement, params=None):
         nonlocal available
+        seen.append((statement, params))
         # The psycopg transport already strips transaction/command tags: only the
         # tuple payload is returned, and DML without RETURNING is an empty string.
         value = "1" if available and "RETURNING" in statement.upper() else ""
@@ -146,3 +149,46 @@ def test_notification_claim_reads_only_the_returned_tuple(monkeypatch):
     tenant = "11111111-1111-4111-8111-111111111111"
     assert booking_notifications.claim(tenant, "qa-notification") is True
     assert booking_notifications.claim(tenant, "qa-notification") is False
+    # The claim is parameterized: values travel as bind params, never as SQL text.
+    statement, params = seen[0]
+    assert "%s" in statement
+    assert tenant not in statement and "qa-notification" not in statement
+    assert params == (
+        tenant,
+        "qa-notification",
+        hashlib.sha256(b"qa-notification").hexdigest(),
+    )
+
+
+def test_booking_notification_updates_are_parameterized(monkeypatch):
+    from src import booking_notifications
+
+    seen: list[tuple[str, tuple | None]] = []
+
+    def fake_service(statement, params=None):
+        seen.append((statement, params))
+        return ""
+
+    monkeypatch.setattr("src.control_plane.db.psql_service", fake_service)
+    tenant = "11111111-1111-4111-8111-111111111111"
+
+    booking_notifications.finish(tenant, "reminder:res-1:2026-12-01T19:00", "delivered", "wamid.1")
+    booking_notifications.receipt(tenant, "wamid.1", "callback-key", "sent")
+
+    finish_sql, finish_params = seen[0]
+    assert "%s" in finish_sql and "convert_from" not in finish_sql
+    assert "delivered" not in finish_sql and "wamid.1" not in finish_sql
+    assert finish_params == ("delivered", "wamid.1", tenant, "reminder:res-1:2026-12-01T19:00")
+
+    receipt_sql, receipt_params = seen[2]
+    assert "%s" in receipt_sql and "convert_from" not in receipt_sql
+    assert "wamid.1" not in receipt_sql and "callback-key" not in receipt_sql
+    assert receipt_params == (
+        "wamid.1",
+        "accepted",
+        "accepted",
+        "accepted",
+        tenant,
+        "wamid.1",
+        "callback-key",
+    )

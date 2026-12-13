@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool
 from starlette.concurrency import run_in_threadpool
 
 from src.parts.audit.catalog import CATEGORIES, CLIENT_ACTIONS, DELETION_ACTION
-from src.parts.audit.writer import _identity, _insert, _literal, _uuid
+from src.parts.audit.writer import _identity, _insert, _uuid
 from src.control_plane import db
 
 
@@ -46,9 +46,10 @@ def _not_owner() -> JSONResponse:
     return JSONResponse({"detail": "business not owned by this account"}, status_code=403)
 
 
-def _owned(tenant: str, actor: str) -> str:
-    return (f"SELECT t.id FROM public.tenants t WHERE t.id = '{tenant}'::uuid "
-            f"AND t.owner_id = '{actor}'::uuid AND t.status <> 'deleted'")
+def _owned() -> str:
+    """SQL selecting the caller's business; binds tenant then actor."""
+    return ("SELECT t.id FROM public.tenants t WHERE t.id = %s::uuid "
+            "AND t.owner_id = %s::uuid AND t.status <> 'deleted'")
 
 
 def _cursor(value: str) -> str | None:
@@ -63,20 +64,28 @@ def _cursor(value: str) -> str | None:
 
 def _page(tenant: str, actor: str, limit: int, before: str | None, category: str | None) -> dict | None:
     where = ""
+    params: list = [tenant, actor]
     if category:
-        where += f" AND e.category = {_literal(category)}"
+        where += " AND e.category = %s"
+        params.append(category)
     if before:
-        where += f" AND e.created_at < '{before}'::timestamptz"
+        where += " AND e.created_at < %s::timestamptz"
+        params.append(before)
+    params.append(limit + 1)
     # ponytail: created_at alone is the cursor; now() differs per transaction (µs),
     # so two events of one business sharing a page boundary is not a real case.
-    out = db.psql_service(
-        f"WITH owned AS ({_owned(tenant, actor)}), "
+    out = db.query_service_json(
+        f"WITH owned AS ({_owned()}), "
         "page AS (SELECT e.id, e.created_at, e.actor_email, e.action, e.target, e.detail "
         f"FROM public.audit_events e JOIN owned o ON o.id = e.tenant_id WHERE true{where} "
-        f"ORDER BY e.created_at DESC, e.id DESC LIMIT {limit + 1}) "
+        "ORDER BY e.created_at DESC, e.id DESC LIMIT %s) "
         "SELECT json_build_object('owned', EXISTS (SELECT 1 FROM owned), 'events', "
-        "coalesce((SELECT json_agg(p ORDER BY p.created_at DESC, p.id DESC) FROM page p), '[]'::json))::text")
-    data = json.loads(out)
+        "coalesce((SELECT json_agg(p ORDER BY p.created_at DESC, p.id DESC) FROM page p), '[]'::json))::text",
+        params,
+    )
+    data = json.loads(out) if isinstance(out, str) else out
+    if not data or not isinstance(data, dict):
+        return None
     if not data.get("owned"):
         return None
     events = data["events"][:limit]
@@ -133,25 +142,33 @@ class DeletionRequest(BaseModel):
 def _deletion(tenant: str, actor: str, email: str | None, create: bool) -> dict | None:
     """Earliest deletion request of an owned business (inserting one when asked and absent)."""
     prior = ("SELECT min(e.created_at) AS at FROM public.audit_events e "
-             f"WHERE e.tenant_id = '{tenant}'::uuid AND e.action = '{DELETION_ACTION}'")
+             "WHERE e.tenant_id = %s::uuid AND e.action = %s")
     result = ("'requested_at', r.at, 'deadline_at', r.at + interval '30 days')::text")
     if create:
-        who = _literal(email) if email else "NULL"
-        # The advisory lock is its own statement: the CTE below then reads a snapshot
-        # taken after a concurrent request committed, so a double submit inserts once.
-        sql = (f"SELECT pg_advisory_xact_lock(hashtext('audit.deletion_request'), hashtext('{tenant}')); "
-               f"WITH owned AS ({_owned(tenant, actor)}), prior AS ({prior}), "
+        sql = (f"WITH owned AS ({_owned()}), prior AS ({prior}), "
                "ins AS (INSERT INTO public.audit_events (tenant_id, actor_id, actor_email, action, category) "
-               f"SELECT o.id, '{actor}'::uuid, {who}, '{DELETION_ACTION}', 'account' "
+               "SELECT o.id, %s::uuid, %s, %s, 'account' "
                "FROM owned o, prior p WHERE p.at IS NULL RETURNING created_at) "
                "SELECT json_build_object('owned', EXISTS (SELECT 1 FROM owned), "
                "'created', EXISTS (SELECT 1 FROM ins), " + result + " "
                "FROM (SELECT coalesce((SELECT created_at FROM ins), (SELECT at FROM prior)) AS at) r")
+        params = (tenant, actor, tenant, DELETION_ACTION, actor, email, DELETION_ACTION)
+        # The advisory lock is its own statement: the CTE then reads a snapshot
+        # taken after a concurrent request committed, so a double submit inserts once.
+        with db.service_session() as session:
+            session.one(
+                "SELECT pg_advisory_xact_lock(hashtext('audit.deletion_request'), hashtext(%s))",
+                (tenant,),
+            )
+            out = session.json(sql, params)
     else:
-        sql = (f"WITH owned AS ({_owned(tenant, actor)}), prior AS ({prior}) "
+        sql = (f"WITH owned AS ({_owned()}), prior AS ({prior}) "
                "SELECT json_build_object('owned', EXISTS (SELECT 1 FROM owned), 'created', false, "
                + result + " FROM prior r")
-    data = json.loads(db.psql_service(sql))
+        out = db.query_service_json(sql, (tenant, actor, tenant, DELETION_ACTION))
+    data = json.loads(out) if isinstance(out, str) else out
+    if not data or not isinstance(data, dict):
+        return None
     if not data.get("owned"):
         return None
     if create and not data.get("requested_at"):
