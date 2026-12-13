@@ -1,23 +1,14 @@
 """MCP write tools: WhatsApp binding, token link and flow publish.
 
-Part of ``src/mcp_tools.py``; see ``src/_source_parts.py``.
+Imported by :mod:`src.mcp_tools`; see the package docstring of
+:mod:`src.mcp_tools_parts` for the split layout.
 """
 from __future__ import annotations
 
+import src.mcp_tools as _facade  # late-bound patch seam
 from src import meta_channel, whatsapp_token_links
-from src.mcp_tools import (
-    Refusal,
-    _guarded,
-    _json,
-    _promote_draft,
-    _stored_token,
-    _tenant_row,
-    current_call,
-    mcp,
-)
-from src.prompts.compose import build_tenant_system_prompt
-
-from src.mcp_tools import log
+from src.mcp_tools_parts.context import Refusal, _guarded, _json, current_call, log, mcp
+from src.mcp_tools_parts.data import _stored_token
 
 
 # ---------------------------------------------------------------------------
@@ -146,7 +137,7 @@ def token_link() -> str:
 @_guarded("voicenow_publish_flow", "flows:publish")
 def publish_flow() -> str:
     tenant = current_call().identity.tenant_id
-    row = _tenant_row(tenant)
+    row = _facade._tenant_row(tenant)
     if row is None:
         raise Refusal("This business could not be read, so there is nothing to publish.")
     draft = row.get("agent_config_draft") if isinstance(row.get("agent_config_draft"), dict) else {}
@@ -158,7 +149,7 @@ def publish_flow() -> str:
         )
     locale = str(draft.get("language") or "en")
     try:
-        prompt = build_tenant_system_prompt(
+        prompt = _facade.build_tenant_system_prompt(
             draft,
             str(row.get("name") or ""),
             workflow,
@@ -171,7 +162,7 @@ def publish_flow() -> str:
             "The agent flow draft could not be rendered, so nothing was published. "
             "Open Agent Studio and fix the flow, then retry."
         ) from None
-    published_at = _promote_draft(tenant)
+    published_at = _facade._promote_draft(tenant)
     if published_at is None:
         raise Refusal(
             "The draft was not published: the business is not allowed to publish "

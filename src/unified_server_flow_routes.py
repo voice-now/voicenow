@@ -20,8 +20,7 @@ Kontrak:
   DELETE /api/automations/{id}            buang
   POST   /api/automations/{id}/dry-run    uji interaktif tanpa kirim apa pun
 
-Split layout (``src/routes/flow/``), loaded in this order by
-``src/_source_parts.py``:
+Split layout (``src/routes/flow/``), imported in this order:
 
   common       transport, tenant context, automation-webhook settings
   views        flow/automation views and the shared checks
@@ -29,20 +28,123 @@ Split layout (``src/routes/flow/``), loaded in this order by
   flow         /api/agents/me/flow*, /api/onboarding/template
   automations  /api/automations*
 
-The parts are executed into this module's namespace, not imported as
-submodules, so ``from src.unified_server_flow_routes import ...`` and every
-monkeypatched name on this path keep working unchanged.
+The parts are ordinary modules; this module imports them in registration order
+and re-exports every name, so it stays the single public namespace.  Handlers
+that must honour a monkeypatch made here read the name from this module at call
+time (``import src.unified_server_flow_routes as _facade``), which keeps the
+patch seams working while the code itself lives in a real module.
 """
 
 from __future__ import annotations
 
-from src._source_parts import load_parts
-
-load_parts(
-    globals(),
-    __file__,
-    "routes/flow",
-    ("common", "views", "schemas", "flow", "automations"),
+# Imported in registration order: each module attaches its routes to the shared
+# ``router`` at import time, so route order is the order below.
+from src.routes.flow.common import (  # noqa: F401 - re-exported namespace
+    APIRouter,
+    BaseModel,
+    HTTPException,
+    Request,
+    SecretStr,
+    WebhookSigningKey,
+    _AUTOMATION_COLS,
+    _TENANT_COLS,
+    _delete,
+    _headers,
+    _hours_ready,
+    _insert,
+    _patch_tenant,
+    _rest,
+    _select,
+    _tenant_context,
+    _tenant_row,
+    _tid,
+    _update,
+    _webhook_configured,
+    _webhook_owner,
+    httpx,
+    os,
+    router,
+    save_webhook_settings,
+    webhook_settings,
+)
+from src.routes.flow.views import (  # noqa: F401 - re-exported namespace
+    Any,
+    _automation_view,
+    _automations,
+    _draft_flow,
+    _flow_checks,
+    _published_flow,
+    _run_counts,
+    datetime,
+    flow_schema,
+    timedelta,
+    timezone,
+)
+from src.routes.flow.schemas import (  # noqa: F401 - re-exported namespace
+    ApplyTemplateRequest,
+    AutomationCreate,
+    AutomationPatch,
+    ConfigDict,
+    DryRunRequest,
+    Field,
+    FlowMigrate,
+    FlowPatch,
+    FlowPreview,
+    FlowTest,
+    OnboardingTemplateRequest,
+    UUID,
+)
+from src.routes.flow.flow import (  # noqa: F401 - re-exported namespace
+    JSONResponse,
+    MigrationError,
+    MigrationResult,
+    _apply_template,
+    _config,
+    _convert_flow,
+    _edit_flow,
+    _GRAPH_KEYS,
+    _graph_view,
+    _hours_from_kb,
+    _install_agent_template,
+    _migration_preview,
+    _save_flow_graph,
+    _save_flow_without_presets,
+    _services_from_kb,
+    _stored_graph,
+    _vertical_label,
+    apply_onboarding_template,
+    apply_template,
+    flow_render,
+    flow_trace,
+    get_catalog,
+    get_flow,
+    graph_error_paths,
+    json,
+    migrate_document,
+    migrate_flow,
+    number_digits,
+    patch_flow,
+    preview_flow,
+    re,
+    test_flow,
+    uuid4,
+    validate_graph,
+)
+from src.routes.flow.automations import (  # noqa: F401 - re-exported namespace
+    _hours_open,
+    _sample_variables,
+    activate_automation,
+    create_automation,
+    deactivate_automation,
+    delete_automation,
+    dry_run_automation,
+    get_automation,
+    list_automations,
+    list_templates,
+    patch_automation,
 )
 
-del load_parts
+from src.tenant_scope import (  # noqa: F401 - re-exported namespace
+    TenantResolutionError,
+    resolve_tenant_strict,
+)

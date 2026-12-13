@@ -1,6 +1,7 @@
 """Ticket routes — tenant/locale helpers, ops events and staff proxy seams.
 
-Part of the module above; see src/_source_parts.py.
+Imported by :mod:`src.unified_server_tickets_routes`; see the package docstring
+of :mod:`src.routes.tickets` for the split layout.
 """
 from __future__ import annotations
 
@@ -9,10 +10,10 @@ import sys
 
 from fastapi import APIRouter, HTTPException, Request
 
+import src.unified_server_tickets_routes as _facade  # late-bound patch seam
 from src import storage
 from src.prompts.locales import normalize_locale
 from src.storage import ticket_wa as twa
-from src.tenant_scope import resolve_tenant
 
 
 router = APIRouter(prefix="/api/tickets", tags=["tickets"])
@@ -153,7 +154,7 @@ async def _proxy_tenant_wa(request: Request, method: str, path: str, payload: di
 
 
 def _ticket_for_staff_or_404(request: Request, ticket_id: int) -> tuple[str, dict]:
-    tid = resolve_tenant(request)
+    tid = _facade.resolve_tenant(request)
     if tid is None:
         raise HTTPException(status_code=403, detail="no tenant")
     t = storage.get_ticket_by_id(ticket_id)

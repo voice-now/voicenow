@@ -1,17 +1,17 @@
 """Inbox routes — consent notice, acceptance and revocation.
 
-Part of the module above; see src/_source_parts.py.
+Imported by :mod:`src.unified_server_inbox_routes`; see the package docstring of
+:mod:`src.routes.inbox` for the split layout.
 """
 from __future__ import annotations
 
 from fastapi import HTTPException, Request
 from pydantic import BaseModel, Field, StrictBool
 
+import src.unified_server_inbox_routes as _facade  # late-bound patch seam
 from src.control_plane import ai_inbox_consent
 
-from src.unified_server_inbox_routes import (  # shared namespace: bound before this part
-    _consent_activation, _owner, _tenant, router,
-)
+from src.routes.inbox.common import _consent_activation, router
 
 
 # ---------------------------------------------------------------------------
@@ -37,8 +37,8 @@ class ConsentRevocation(BaseModel):
 
 @router.get("/consent")
 def consent_notice(request: Request, locale: str = "en"):
-    owner = _owner(request)
-    tenant = _tenant(request)
+    owner = _facade._owner(request)
+    tenant = _facade._tenant(request)
     try:
         notice = ai_inbox_consent._current_notice(locale=locale)
         accepted, revision = ai_inbox_consent.snapshot(tenant_id=tenant, owner_id=owner)
@@ -57,8 +57,8 @@ def consent_notice(request: Request, locale: str = "en"):
 
 @router.post("/consent")
 def accept_consent(request: Request, body: ConsentAcceptance):
-    owner = _owner(request)
-    tenant = _tenant(request)
+    owner = _facade._owner(request)
+    tenant = _facade._tenant(request)
     try:
         receipt = ai_inbox_consent.compare_write(
             tenant_id=tenant,
@@ -79,8 +79,8 @@ def accept_consent(request: Request, body: ConsentAcceptance):
 
 @router.post("/consent/revoke")
 def revoke_consent(request: Request, body: ConsentRevocation):
-    owner = _owner(request)
-    tenant = _tenant(request)
+    owner = _facade._owner(request)
+    tenant = _facade._tenant(request)
     try:
         receipt = ai_inbox_consent.compare_write(
             tenant_id=tenant, owner_id=owner, expected_revision=body.expected_revision, action="revoke"
@@ -94,8 +94,8 @@ def revoke_consent(request: Request, body: ConsentRevocation):
 
 @router.get("/consent/revocation-state")
 def revocation_state(request: Request):
-    owner = _owner(request)
-    tenant = _tenant(request)
+    owner = _facade._owner(request)
+    tenant = _facade._tenant(request)
     try:
         revision = ai_inbox_consent.revocation_revision(tenant_id=tenant, owner_id=owner)
     except ai_inbox_consent.ConsentUnavailable as exc:

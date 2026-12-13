@@ -13,8 +13,7 @@ read when the calling token does not carry it. Every call writes one audit row
 (tenant, tool, actor token id, outcome). ``tools/list`` is static: it never
 reads tenant data.
 
-Split layout (``src/mcp_tools_parts/``), loaded in this order by
-``src/_source_parts.py``:
+Split layout (``src/mcp_tools_parts/``), imported in this order:
 
   context      call context, refusal/guard machinery and the MCP server
   data         SQL helpers (timestamps, tenant row, draft promotion, token)
@@ -24,45 +23,71 @@ Split layout (``src/mcp_tools_parts/``), loaded in this order by
 
 This module is a monkeypatch seam: tests and route code patch ``_tenant_row``,
 ``_promote_draft``, ``_channel_timestamps`` and ``build_tenant_system_prompt``
-on this path. The parts are executed into this module's namespace, not imported
-as submodules, so every call site keeps reading the patched name,
-``from src.mcp_tools import ...``, the tool registration order and ``dir()``
-stay unchanged.
+on this path.  The parts are ordinary modules; this module imports them in
+registration order and re-exports every name.  A call site that must honour a
+patch made here reads the name from this module at call time
+(``import src.mcp_tools as _facade``), which keeps the seams working while the
+code itself lives in a real module.
 """
 
 from __future__ import annotations
 
-from src._source_parts import load_parts
-
-load_parts(
-    globals(),
-    __file__,
-    "mcp_tools_parts",
-    (
-        "context",
-        "data",
-        "read_tools",
-        "write_tools",
-        "scopes",
-    ),
+# Imported in registration order: each module adds its tools to the shared
+# ``mcp`` server at import time, so tool order is the order below.
+from src.mcp_tools_parts.context import (  # noqa: F401 - re-exported namespace
+    Any,
+    Callable,
+    CallContext,
+    ContextVar,
+    HTTPException,
+    MCPServer,
+    Refusal,
+    SERVER_INSTRUCTIONS,
+    SERVER_NAME,
+    ToolError,
+    _CALL,
+    _guarded,
+    _json,
+    _scope_error,
+    agent_tokens,
+    bind_call,
+    current_call,
+    dataclass,
+    functools,
+    json,
+    log,
+    logging,
+    mcp,
+    reset_call,
+    run_in_threadpool,
 )
-
-del load_parts
-
-# Explicit self-imports keep the facade statically checkable: these names are
-# executed into this namespace by ``load_parts`` above.
-from src.mcp_tools import (  # noqa: E402
-    CallContext as CallContext,
-    Refusal as Refusal,
-    SERVER_INSTRUCTIONS as SERVER_INSTRUCTIONS,
-    SERVER_NAME as SERVER_NAME,
-    TOOL_SCOPES as TOOL_SCOPES,
-    bind_call as bind_call,
-    current_call as current_call,
-    mcp as mcp,
-    public_origin as public_origin,
-    reset_call as reset_call,
+from src.mcp_tools_parts.data import (  # noqa: F401 - re-exported namespace
+    _channel_timestamps,
+    _preview,
+    _promote_draft,
+    _stored_token,
+    _tenant_row,
+    meta_channel,
+    whatsapp_token_links,
 )
+from src.mcp_tools_parts.read_tools import (  # noqa: F401 - re-exported namespace
+    channel_status,
+    inbox_wa,
+    list_conversations,
+    meta_webhook_tokens,
+    webhook_settings,
+)
+from src.mcp_tools_parts.write_tools import (  # noqa: F401 - re-exported namespace
+    bind_whatsapp,
+    publish_flow,
+    token_link,
+)
+from src.mcp_tools_parts.scopes import (  # noqa: F401 - re-exported namespace
+    TOOL_SCOPES,
+    os,
+    public_origin,
+)
+from src.prompts.compose import build_tenant_system_prompt  # noqa: F401 - re-exported namespace
 
 __all__ = [
     "CallContext",

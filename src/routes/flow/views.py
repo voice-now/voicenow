@@ -1,17 +1,17 @@
 """Flow routes — flow/automation views and the shared readiness checks.
 
-Part of the module above; see src/_source_parts.py.
+Imported by :mod:`src.unified_server_flow_routes`; see the package docstring of
+:mod:`src.routes.flow` for the split layout.
 """
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+import src.unified_server_flow_routes as _facade  # late-bound patch seam
 from src.flow import schema as flow_schema
 
-from src.unified_server_flow_routes import (  # shared namespace: bound before this part
-    _AUTOMATION_COLS, _select,
-)
+from src.routes.flow.common import _AUTOMATION_COLS
 
 
 def _published_flow(row: dict[str, Any]) -> tuple[dict[str, Any], bool]:
@@ -81,7 +81,7 @@ def _flow_checks(flow: dict[str, Any], ctx: dict[str, Any],
 
 
 def _automations(tenant_id: str) -> list[dict[str, Any]]:
-    rows = _select("automations", {
+    rows = _facade._select("automations", {
         "select": _AUTOMATION_COLS, "tenant_id": f"eq.{tenant_id}",
         "order": "created_at.asc", "limit": "200",
     })
@@ -90,7 +90,7 @@ def _automations(tenant_id: str) -> list[dict[str, Any]]:
 
 def _run_counts(tenant_id: str) -> dict[str, int]:
     since = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
-    rows = _select("automation_runs", {
+    rows = _facade._select("automation_runs", {
         "select": "automation_id", "tenant_id": f"eq.{tenant_id}",
         "started_at": f"gte.{since}", "limit": "2000",
     }) or []

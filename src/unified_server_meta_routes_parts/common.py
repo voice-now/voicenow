@@ -1,6 +1,7 @@
 """Meta routes — transport, auth helpers and the shared Meta config seams.
 
-Part of the module above; see src/_source_parts.py.
+Imported by :mod:`src.unified_server_meta_routes`; see the package docstring of
+:mod:`src.unified_server_meta_routes_parts` for the split layout.
 """
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 
+import src.unified_server_meta_routes as _facade  # late-bound patch seam
 from src import meta_channel, meta_webhook_tokens
 from src.meta_onboarding import service as onboarding
 from src.tenant_staff_access import resolve_staff_access
@@ -44,7 +46,7 @@ def _actor(request: Request):
 
 def _owner(request: Request):
     """Hanya pemilik tenant yang boleh membaca/mengubah status kanal resmi."""
-    actor = _actor(request)
+    actor = _facade._actor(request)
     if actor.role != "owner":
         raise HTTPException(403, "owner access required")
     return actor

@@ -1,6 +1,7 @@
 """Agent routes — call history and analytics (INT-06).
 
-Part of the module above; see src/_source_parts.py.
+Imported by :mod:`src.unified_server_agent_routes`; see the package docstring of
+:mod:`src.routes.agent` for the split layout.
 """
 from __future__ import annotations
 
@@ -11,9 +12,7 @@ from uuid import UUID
 
 from fastapi import HTTPException, Request
 
-from src.unified_server_agent_routes import (  # shared namespace: bound before this part
-    _tid_or_http, router,
-)
+from src.routes.agent.shared import _tid_or_http, router
 
 
 # ---------- call history (INT-06) ---------------------------------------------

@@ -1,6 +1,7 @@
 """Agent routes — voice catalogue (INT-05).
 
-Part of the module above; see src/_source_parts.py.
+Imported by :mod:`src.unified_server_agent_routes`; see the package docstring of
+:mod:`src.routes.agent` for the split layout.
 """
 from __future__ import annotations
 
@@ -9,9 +10,7 @@ from typing import Any
 
 from fastapi import Request
 
-from src.unified_server_agent_routes import (  # shared namespace: bound before this part
-    DEFAULT_AGENT_MODEL, router,
-)
+from src.routes.agent.shared import DEFAULT_AGENT_MODEL, router
 
 
 # ---------- voices catalog (INT-05) -------------------------------------------

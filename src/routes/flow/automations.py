@@ -1,6 +1,7 @@
 """Flow routes — /api/automations* (list, create, activate, dry-run).
 
-Part of the module above; see src/_source_parts.py.
+Imported by :mod:`src.unified_server_flow_routes`; see the package docstring of
+:mod:`src.routes.flow` for the split layout.
 """
 from __future__ import annotations
 
@@ -9,13 +10,19 @@ from typing import Any
 
 from fastapi import HTTPException, Request
 
+import src.unified_server_flow_routes as _facade  # late-bound patch seam
 from src.flow import schema as flow_schema
 
-from src.unified_server_flow_routes import (  # shared namespace: bound before this part
-    AutomationCreate, AutomationPatch, DryRunRequest, _AUTOMATION_COLS, _automation_view,
-    _automations, _delete, _insert, _run_counts, _select, _tenant_context, _tenant_row, _tid,
-    _update, _webhook_configured, router,
+from src.routes.flow.common import (
+    _AUTOMATION_COLS,
+    _delete,
+    _tenant_context,
+    _tid,
+    _webhook_configured,
+    router,
 )
+from src.routes.flow.schemas import AutomationCreate, AutomationPatch, DryRunRequest
+from src.routes.flow.views import _automation_view
 
 
 # --------------------------------------------------------------- otomasi ---
@@ -24,11 +31,11 @@ from src.unified_server_flow_routes import (  # shared namespace: bound before t
 @router.get("/automations")
 def list_automations(request: Request) -> dict[str, Any]:
     tenant_id = _tid(request)
-    rows = _automations(tenant_id)
-    if not rows and _select("automations", {"select": "id", "tenant_id": f"eq.{tenant_id}",
+    rows = _facade._automations(tenant_id)
+    if not rows and _facade._select("automations", {"select": "id", "tenant_id": f"eq.{tenant_id}",
                                             "limit": "1"}) is None:
         raise HTTPException(status_code=503, detail="automation could not be read — reload the page")
-    counts = _run_counts(tenant_id)
+    counts = _facade._run_counts(tenant_id)
     return {
         "items": [_automation_view(row, counts) for row in rows],
         "categories": flow_schema.CATALOG["wfCats"] if "wfCats" in flow_schema.CATALOG else [],
@@ -70,7 +77,7 @@ def create_automation(request: Request, body: AutomationCreate) -> dict[str, Any
     from src.automation import version as automation_version
 
     tenant_id = _tid(request)
-    row = _tenant_row(tenant_id)
+    row = _facade._tenant_row(tenant_id)
     if row is None:
         raise HTTPException(status_code=503, detail="tenant could not be read — reload the page")
     version = (automation_version.from_template(body.template_id)
@@ -79,7 +86,7 @@ def create_automation(request: Request, body: AutomationCreate) -> dict[str, Any
     status = body.status if body.status in ("draft", "active", "off") else "draft"
     if not automation_version.require_draft_first(audience, status, None):
         raise HTTPException(status_code=409, detail="otomasi ke pelanggan selalu mulai sebagai draf")
-    created = _insert("automations", {
+    created = _facade._insert("automations", {
         "tenant_id": tenant_id,
         "template_id": body.template_id or None,
         "status": "draft",
@@ -95,28 +102,28 @@ def create_automation(request: Request, body: AutomationCreate) -> dict[str, Any
 @router.get("/automations/{automation_id}")
 def get_automation(request: Request, automation_id: str) -> dict[str, Any]:
     tenant_id = _tid(request)
-    rows = _select("automations", {"select": _AUTOMATION_COLS, "id": f"eq.{automation_id}",
+    rows = _facade._select("automations", {"select": _AUTOMATION_COLS, "id": f"eq.{automation_id}",
                                    "tenant_id": f"eq.{tenant_id}", "limit": "1"})
     if not rows:
         raise HTTPException(status_code=404, detail="automation not found")
     row = rows[0]
-    ctx = _tenant_context(_tenant_row(tenant_id) or {})
+    ctx = _tenant_context(_facade._tenant_row(tenant_id) or {})
     from src.automation import version as automation_version
 
     draft = row.get("draft") if isinstance(row.get("draft"), dict) else {}
     if any(s.get('type') == 'webhook' for s in automation_version.walk(draft.get('steps') or [])):
         ctx['webhook_ready'] = _webhook_configured(tenant_id)
     others = [{"id": a.get("id"), "name": (a.get("live") or a.get("draft") or {}).get("name", ""),
-               "status": a.get("status")} for a in _automations(tenant_id) if a.get("id") != automation_id]
-    counts = _run_counts(tenant_id)
-    recent = _select('automation_runs', {'select':'skipped_reason,status', 'tenant_id':f'eq.{tenant_id}',
+               "status": a.get("status")} for a in _facade._automations(tenant_id) if a.get("id") != automation_id]
+    counts = _facade._run_counts(tenant_id)
+    recent = _facade._select('automation_runs', {'select':'skipped_reason,status', 'tenant_id':f'eq.{tenant_id}',
                       'automation_id':f'eq.{automation_id}', 'order':'started_at.desc', 'limit':'1'}) if counts.get(automation_id) else []
     last = (recent or [{}])[0]
     channel_hold = last.get('skipped_reason') if last.get('status') == 'skipped' else None
     return {
         **_automation_view(row, counts),
         'last_channel_hold': channel_hold if channel_hold in ('channel_transition','official_customer_workflow_not_enabled') else None,
-        'recent_effects': _select('automation_effects', {
+        'recent_effects': _facade._select('automation_effects', {
             'select': 'kind,status,created_at', 'tenant_id': f'eq.{tenant_id}', 'automation_id': f'eq.{automation_id}',
             'order': 'created_at.desc', 'limit': '5'}),
         "issues": automation_version.issues(
@@ -133,7 +140,7 @@ def patch_automation(request: Request, automation_id: str, body: AutomationPatch
     from src.automation import version as automation_version
 
     tenant_id = _tid(request)
-    rows = _select("automations", {"select": _AUTOMATION_COLS, "id": f"eq.{automation_id}",
+    rows = _facade._select("automations", {"select": _AUTOMATION_COLS, "id": f"eq.{automation_id}",
                                    "tenant_id": f"eq.{tenant_id}", "limit": "1"})
     if not rows:
         raise HTTPException(status_code=404, detail="automation not found")
@@ -153,10 +160,10 @@ def patch_automation(request: Request, automation_id: str, body: AutomationPatch
         payload["status"] = body.status
     if not payload:
         raise HTTPException(status_code=422, detail="no changes")
-    updated = _update("automations", automation_id, payload)
+    updated = _facade._update("automations", automation_id, payload)
     if updated is None:
         raise HTTPException(status_code=502, detail="could not save the automation")
-    return _automation_view(updated, _run_counts(tenant_id))
+    return _automation_view(updated, _facade._run_counts(tenant_id))
 
 
 @router.post("/automations/{automation_id}/activate")
@@ -164,17 +171,17 @@ def activate_automation(request: Request, automation_id: str) -> dict[str, Any]:
     from src.automation import version as automation_version
 
     tenant_id = _tid(request)
-    rows = _select("automations", {"select": _AUTOMATION_COLS, "id": f"eq.{automation_id}",
+    rows = _facade._select("automations", {"select": _AUTOMATION_COLS, "id": f"eq.{automation_id}",
                                    "tenant_id": f"eq.{tenant_id}", "limit": "1"})
     if not rows:
         raise HTTPException(status_code=404, detail="automation not found")
     row = rows[0]
     draft = row.get("draft") if isinstance(row.get("draft"), dict) else {}
-    ctx = _tenant_context(_tenant_row(tenant_id) or {})
+    ctx = _tenant_context(_facade._tenant_row(tenant_id) or {})
     if any(s.get('type') == 'webhook' for s in automation_version.walk(draft.get('steps') or [])):
         ctx['webhook_ready'] = _webhook_configured(tenant_id)
     others = [{"id": a.get("id"), "name": (a.get("live") or a.get("draft") or {}).get("name", ""),
-               "status": a.get("status")} for a in _automations(tenant_id) if a.get("id") != automation_id]
+               "status": a.get("status")} for a in _facade._automations(tenant_id) if a.get("id") != automation_id]
     try:
         automation_version.assert_activatable(
             {k: v for k, v in draft.items() if k in ("name", "trigger", "steps")},
@@ -186,7 +193,7 @@ def activate_automation(request: Request, automation_id: str) -> dict[str, Any]:
             "errors": exc.errors,
             "issues": exc.issues_map,
         })
-    updated = _update("automations", automation_id, {
+    updated = _facade._update("automations", automation_id, {
         "live": draft,
         "status": "active",
         "audience": automation_version.audience_of(draft.get("steps") or []),
@@ -194,26 +201,26 @@ def activate_automation(request: Request, automation_id: str) -> dict[str, Any]:
     })
     if updated is None:
         raise HTTPException(status_code=502, detail="could not enable the automation")
-    return _automation_view(updated, _run_counts(tenant_id))
+    return _automation_view(updated, _facade._run_counts(tenant_id))
 
 
 @router.post("/automations/{automation_id}/off")
 def deactivate_automation(request: Request, automation_id: str) -> dict[str, Any]:
     tenant_id = _tid(request)
-    rows = _select("automations", {"select": "id", "id": f"eq.{automation_id}",
+    rows = _facade._select("automations", {"select": "id", "id": f"eq.{automation_id}",
                                    "tenant_id": f"eq.{tenant_id}", "limit": "1"})
     if not rows:
         raise HTTPException(status_code=404, detail="automation not found")
-    updated = _update("automations", automation_id, {"status": "off"})
+    updated = _facade._update("automations", automation_id, {"status": "off"})
     if updated is None:
         raise HTTPException(status_code=502, detail="could not disable the automation")
-    return _automation_view(updated, _run_counts(tenant_id))
+    return _automation_view(updated, _facade._run_counts(tenant_id))
 
 
 @router.delete("/automations/{automation_id}")
 def delete_automation(request: Request, automation_id: str) -> dict[str, Any]:
     tenant_id = _tid(request)
-    rows = _select("automations", {"select": "id", "id": f"eq.{automation_id}",
+    rows = _facade._select("automations", {"select": "id", "id": f"eq.{automation_id}",
                                    "tenant_id": f"eq.{tenant_id}", "limit": "1"})
     if not rows:
         raise HTTPException(status_code=404, detail="automation not found")
@@ -228,23 +235,23 @@ def dry_run_automation(request: Request, automation_id: str, body: DryRunRequest
     from src.automation import engine as automation_engine
 
     tenant_id = _tid(request)
-    rows = _select("automations", {"select": _AUTOMATION_COLS, "id": f"eq.{automation_id}",
+    rows = _facade._select("automations", {"select": _AUTOMATION_COLS, "id": f"eq.{automation_id}",
                                    "tenant_id": f"eq.{tenant_id}", "limit": "1"})
     if not rows:
         raise HTTPException(status_code=404, detail="automation not found")
     row = rows[0]
     version = row.get("draft") if isinstance(row.get("draft"), dict) else {}
-    ctx = _tenant_context(_tenant_row(tenant_id) or {})
+    ctx = _tenant_context(_facade._tenant_row(tenant_id) or {})
     now = datetime.now(timezone.utc)
     variables = _sample_variables(body.sample, ctx)
     context = automation_engine.Context(
         variables=variables,
         recipient=str(body.sample.get("nomor") or "628000000000"),
-        hours_open=_hours_open(_tenant_row(tenant_id) or {}),
+        hours_open=_hours_open(_facade._tenant_row(tenant_id) or {}),
     )
     result, transport = automation_engine.dry_run(
         version, now=now, context=context, answers=body.answers,
-        automations=_automations(tenant_id),
+        automations=_facade._automations(tenant_id),
     )
     return {
         "result": result.as_dict(),

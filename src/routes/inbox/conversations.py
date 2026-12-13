@@ -1,6 +1,7 @@
 """Inbox routes — conversation list and message history.
 
-Part of the module above; see src/_source_parts.py.
+Imported by :mod:`src.unified_server_inbox_routes`; see the package docstring of
+:mod:`src.routes.inbox` for the split layout.
 """
 from __future__ import annotations
 
@@ -8,13 +9,12 @@ from typing import Any, Mapping
 
 from fastapi import HTTPException, Request
 
+import src.unified_server_inbox_routes as _facade  # late-bound patch seam
 from src import inbox_lifecycle as lifecycle
 from src import inbox_wa
 from src.contracts.d24 import normalize_handoff_reason
 
-from src.unified_server_inbox_routes import (  # shared namespace: bound before this part
-    _channel, _inbox_ready, _tenant_scope, router,
-)
+from src.routes.inbox.common import _channel, router
 
 
 # ---------------------------------------------------------------------------
@@ -85,9 +85,9 @@ def _conversation_item(
 @router.get("/conversations")
 def conversations(request: Request, channel: str | None = None):
     """Every conversation across every bound channel, newest first."""
-    tenant = _tenant_scope(request)
+    tenant = _facade._tenant_scope(request)
     kind = _channel(channel)
-    _inbox_ready(tenant, kind)
+    _facade._inbox_ready(tenant, kind)
     try:
         data = inbox_wa.list_threads(tenant, channel=kind)
     except inbox_wa.InboxStoreUnavailable:
@@ -118,7 +118,7 @@ def messages(
     include_team: str = "",
     channel: str | None = None,
 ):
-    tenant = _tenant_scope(request)
+    tenant = _facade._tenant_scope(request)
     kind = _channel(channel)
     if kind is None:
         try:
@@ -128,7 +128,7 @@ def messages(
         if not found:
             raise HTTPException(status_code=404, detail="conversation not found")
         kind = str(found.get("channel") or inbox_wa.CHANNEL)
-    _inbox_ready(tenant, kind)
+    _facade._inbox_ready(tenant, kind)
     try:
         data = inbox_wa.list_messages(tenant, conversation_id, channel=kind)
     except inbox_wa.InboxStoreUnavailable:

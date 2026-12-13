@@ -1,6 +1,7 @@
 """Flow routes — transport, tenant context and automation-webhook settings.
 
-Part of the module above; see src/_source_parts.py.
+Imported by :mod:`src.unified_server_flow_routes`; see the package docstring of
+:mod:`src.routes.flow` for the split layout.
 """
 from __future__ import annotations
 
@@ -11,7 +12,8 @@ import httpx
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, SecretStr
 
-from src.tenant_scope import TenantResolutionError, resolve_tenant_strict
+import src.unified_server_flow_routes as _facade  # late-bound patch seam
+from src.tenant_scope import TenantResolutionError
 
 
 router = APIRouter(prefix="/api", tags=["flow"])
@@ -28,7 +30,7 @@ _AUTOMATION_COLS = "id,tenant_id,template_id,status,live,draft,audience,created_
 
 def _tid(request: Request) -> str:
     try:
-        return resolve_tenant_strict(request)
+        return _facade.resolve_tenant_strict(request)
     except TenantResolutionError as exc:
         if exc.kind == "infra":
             raise HTTPException(status_code=503, detail="tenant store unreachable — reload the page")
@@ -127,7 +129,7 @@ def _tenant_context(row: dict[str, Any]) -> dict[str, Any]:
 
 
 def _webhook_configured(tenant: str) -> bool:
-    rows = _select('automation_webhook_credentials', {'select': 'tenant_id', 'tenant_id': f'eq.{tenant}', 'limit': '1'})
+    rows = _facade._select('automation_webhook_credentials', {'select': 'tenant_id', 'tenant_id': f'eq.{tenant}', 'limit': '1'})
     if rows is None:
         raise HTTPException(503, detail='webhook_settings_unavailable')
     return bool(rows)
@@ -140,7 +142,7 @@ def _webhook_owner(request: Request) -> str:
     if not actor:
         raise HTTPException(401, detail='authenticated_owner_required')
     tenant = _tid(request)
-    rows = _select('tenants', {'select': 'id', 'id': f'eq.{tenant}', 'owner_id': f'eq.{actor}', 'limit': '1'})
+    rows = _facade._select('tenants', {'select': 'id', 'id': f'eq.{tenant}', 'owner_id': f'eq.{actor}', 'limit': '1'})
     if rows is None:
         raise HTTPException(503, detail='webhook_settings_unavailable')
     if not rows:

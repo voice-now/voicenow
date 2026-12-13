@@ -1,6 +1,7 @@
 """Agent routes — request models for the draft/publish config endpoints.
 
-Part of the module above; see src/_source_parts.py.
+Imported by :mod:`src.unified_server_agent_routes`; see the package docstring of
+:mod:`src.routes.agent` for the split layout.
 """
 from __future__ import annotations
 
@@ -8,9 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from src.unified_server_agent_routes import (  # shared namespace: bound before this part
-    DEFAULT_AGENT_MODEL,
-)
+from src.routes.agent.shared import DEFAULT_AGENT_MODEL
 
 
 # ---------- pydantic models (extra=forbid → field asing ditolak 422) ----------

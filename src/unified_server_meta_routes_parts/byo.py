@@ -1,6 +1,7 @@
 """Meta routes — the BYO credential save/verify flow and the setup report.
 
-Part of the module above; see src/_source_parts.py.
+Imported by :mod:`src.unified_server_meta_routes`; see the package docstring of
+:mod:`src.unified_server_meta_routes_parts` for the split layout.
 """
 from __future__ import annotations
 
@@ -11,15 +12,13 @@ import httpx
 from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 
+import src.unified_server_meta_routes as _facade  # late-bound patch seam
 from src import meta_channel, meta_graph_setup, meta_webhook_tokens
 
-from src.unified_server_meta_routes import (
+from src.unified_server_meta_routes_parts.common import (
     _app_secret_configured,
     _configured_public_base_url,
-    _fetch_phone_profile,
-    _graph_transport,
     _json_object,
-    _owner,
     _verify_token,
     _verify_token_check,
     _webhook_env_ready,
@@ -30,7 +29,7 @@ from src.unified_server_meta_routes import (
 @router.post("/integrations/meta/byo/save")
 async def byo_save(request: Request) -> dict[str, Any]:
     """Save self-hosted BYO Meta credentials for the owner (never echoes tokens)."""
-    actor = _owner(request)
+    actor = _facade._owner(request)
     data = await _json_object(request)
     app_id = data.get("app_id")
     waba_id = data.get("waba_id")
@@ -71,7 +70,7 @@ async def byo_save(request: Request) -> dict[str, Any]:
 @router.post("/integrations/meta/byo/verify")
 def byo_verify(request: Request) -> dict[str, Any]:
     """Verify the bound phone with Meta Graph API and report webhook readiness."""
-    actor = _owner(request)
+    actor = _facade._owner(request)
     metadata = meta_channel.byo_metadata(actor.tenant_id)
     if not metadata:
         raise HTTPException(404, "no Meta binding to verify")
@@ -83,7 +82,7 @@ def byo_verify(request: Request) -> dict[str, Any]:
     quality_rating: str | None = None
     detail = ""
     try:
-        profile = _fetch_phone_profile(phone_number_id, token)
+        profile = _facade._fetch_phone_profile(phone_number_id, token)
     except httpx.HTTPStatusError as exc:
         detail = f"Meta Graph API rejected the credentials (HTTP {exc.response.status_code})"
     except (httpx.HTTPError, ValueError):
@@ -184,14 +183,14 @@ def verify_meta_setup(request: Request) -> JSONResponse:
     Owner-only, idempotent: re-running it is the Re-check action and always
     returns the same report shape (only ``checked_at`` moves).
     """
-    actor = _owner(request)
-    report = _setup_report(actor.tenant_id, subscribe=True, transport=_graph_transport())
+    actor = _facade._owner(request)
+    report = _setup_report(actor.tenant_id, subscribe=True, transport=_facade._graph_transport())
     return _setup_response(request, report, actor.tenant_id, provision=True)
 
 
 @router.get("/integrations/meta/graph-status")
 def meta_graph_status(request: Request) -> JSONResponse:
     """Read-only Graph status for the panel to poll (no subscribe, no writes)."""
-    actor = _owner(request)
-    report = _setup_report(actor.tenant_id, subscribe=False, transport=_graph_transport())
+    actor = _facade._owner(request)
+    report = _setup_report(actor.tenant_id, subscribe=False, transport=_facade._graph_transport())
     return _setup_response(request, report, actor.tenant_id, provision=False)

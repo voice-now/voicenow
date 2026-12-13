@@ -1,6 +1,7 @@
 """Ticket routes — list, create, detail, replay, delete and call follow-ups.
 
-Part of the module above; see src/_source_parts.py.
+Imported by :mod:`src.unified_server_tickets_routes`; see the package docstring
+of :mod:`src.routes.tickets` for the split layout.
 """
 from __future__ import annotations
 
@@ -9,22 +10,31 @@ import sys
 
 from fastapi import HTTPException, Request
 
+import src.unified_server_tickets_routes as _facade  # late-bound patch seam
 from src import storage
 from src.booking import load_profile
-from src.tenant_scope import resolve_tenant
 from src.ticket import create_ticket as _create, update_ticket as _update
 
-from src.unified_server_tickets_routes import (  # shared namespace: bound before this part
-    CreateTicketBody, ManualCallFollowupBody, UpdateTicketBody, _emit_ops_event,
-    _local_fallback_allowed, _proxied_response, _proxy_tenant_wa, _ticket_for_staff_or_404,
-    _ticket_source, router,
+from src.routes.tickets.common import (
+    _emit_ops_event,
+    _local_fallback_allowed,
+    _proxied_response,
+    _proxy_tenant_wa,
+    _ticket_for_staff_or_404,
+    _ticket_source,
+    router,
+)
+from src.routes.tickets.schemas import (
+    CreateTicketBody,
+    ManualCallFollowupBody,
+    UpdateTicketBody,
 )
 
 
 @router.get("")
 def list_tickets(request: Request, vertical: str | None = None, status: str | None = None,
                  nama: str | None = None, limit: int = 50) -> list[dict]:
-    tid = resolve_tenant(request)
+    tid = _facade.resolve_tenant(request)
     if tid is None:
         return []
     filters = {}
@@ -39,7 +49,7 @@ def list_tickets(request: Request, vertical: str | None = None, status: str | No
 
 @router.post("")
 def create(request: Request, body: CreateTicketBody) -> dict:
-    tid = resolve_tenant(request)
+    tid = _facade.resolve_tenant(request)
     if tid is None:
         raise HTTPException(status_code=403, detail="no tenant")
     profile = load_profile(body.vertical)
@@ -64,7 +74,7 @@ def create(request: Request, body: CreateTicketBody) -> dict:
 
 @router.get("/{ticket_id}")
 def get_one(request: Request, ticket_id: int) -> dict:
-    tid = resolve_tenant(request)
+    tid = _facade.resolve_tenant(request)
     t = storage.get_ticket_by_id(ticket_id)
     if not t:
         raise HTTPException(status_code=404, detail={"error": "not found"})
@@ -74,7 +84,7 @@ def get_one(request: Request, ticket_id: int) -> dict:
 
 
 def _update_local(request: Request, ticket_id: int, body: UpdateTicketBody) -> dict:
-    tid = resolve_tenant(request)
+    tid = _facade.resolve_tenant(request)
     if tid is None:
         raise HTTPException(status_code=403, detail="no tenant")
     t = storage.get_ticket_by_id(ticket_id)
@@ -143,7 +153,7 @@ def replay(request: Request, ticket_id: int) -> dict:
 
     DATA-PRIV: transkrip tidak dipersist (privacy Pasal 9) — `transcript`
     selalu kosong; field dipertahankan agar kontrak UI tidak berubah."""
-    tid = resolve_tenant(request)
+    tid = _facade.resolve_tenant(request)
     t = storage.get_ticket_by_id(ticket_id)
     if not t:
         raise HTTPException(status_code=404, detail={"error": "not found"})
@@ -170,7 +180,7 @@ async def delete(request: Request, ticket_id: int) -> dict:
     from contextlib import nullcontext
     from src import retention
     from src.storage import delete_ticket as _storage_delete
-    tid = resolve_tenant(request)
+    tid = _facade.resolve_tenant(request)
     if tid is None:
         raise HTTPException(status_code=403, detail="no tenant")
     t = storage.get_ticket_by_id(ticket_id)
@@ -214,7 +224,7 @@ def _manual_followup_payload(row: dict) -> dict:
 
 @router.get("/{ticket_id}/manual-call-followups")
 def list_manual_call_followups(request: Request, ticket_id: int) -> list[dict]:
-    tenant = resolve_tenant(request)
+    tenant = _facade.resolve_tenant(request)
     if not tenant:
         raise HTTPException(status_code=403, detail="no tenant")
     try:
@@ -228,7 +238,7 @@ def record_manual_call_followup(request: Request, ticket_id: int, body: ManualCa
     from fastapi.responses import JSONResponse
     from src.tenant_scope import _sub_from_request
 
-    tenant = resolve_tenant(request)
+    tenant = _facade.resolve_tenant(request)
     if not tenant:
         raise HTTPException(status_code=403, detail="no tenant")
     actor = _sub_from_request(request)
