@@ -181,7 +181,7 @@ export function SupportWidget() {
           role="dialog"
           aria-label={team ? s.teamTitle : s.title}
           data-testid="support-widget"
-          className="fixed bottom-20 right-4 z-50 flex h-[min(560px,calc(100dvh-112px))] w-[min(380px,calc(100vw-32px))] flex-col overflow-hidden rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-lg print:hidden"
+          className="fixed bottom-20 right-4 z-50 flex h-[min(560px,calc(100dvh-112px))] w-[min(380px,calc(100%_-_2rem))] flex-col overflow-hidden rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-md print:hidden"
         >
           <header className="flex items-center justify-between border-b border-[hsl(var(--border))] px-4 py-3">
             <p className="text-sm font-semibold">{team ? s.teamTitle : s.title}</p>
@@ -296,7 +296,7 @@ export function SupportWidget() {
         aria-label={unread ? `${s.open}. ${s.unread}` : open ? s.close : s.open}
         aria-expanded={open}
         data-testid="support-bubble"
-        className="vn-support-fab fixed bottom-4 right-4 z-50 grid h-12 w-12 place-items-center rounded-full bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))] shadow-lg hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[hsl(var(--ring))] print:hidden"
+        className="vn-support-fab fixed bottom-4 right-4 z-50 grid h-12 w-12 place-items-center rounded-full border border-[hsl(var(--primary))] bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))] shadow-sm hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[hsl(var(--ring))] print:hidden"
       >
         {open ? <X size={20} aria-hidden /> : <MessagesSquare size={20} aria-hidden />}
         {unread && !open ? (

@@ -226,7 +226,7 @@ export function TranscriptTimeline({ events }: { events: RealtimeEvent[] }) {
         )}
         {hasNew > 0 && !isAtBottom && (
           <div className="sticky bottom-2 flex justify-center pointer-events-none">
-            <Button size="sm" className="pointer-events-auto shadow-lg" onClick={jumpLatest}>
+            <Button size="sm" className="pointer-events-auto border border-border shadow-sm" onClick={jumpLatest}>
               <ArrowDown size={12} /> {d.newCount.replace('{n}', String(hasNew))}
             </Button>
           </div>

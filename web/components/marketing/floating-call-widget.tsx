@@ -197,7 +197,7 @@ export function FloatingCallWidget({ liveOnly = false }: { liveOnly?: boolean } 
           data-testid="widget-trial"
           data-cta-section="post_call_pill"
           // marketing-scope: widget dirender di luar .marketing-scope; tanpa ini bg-primary = ink, bukan hijau CTA.
-          className={`marketing-scope ${pillPosition} inline-flex max-w-[calc(100vw-2rem)] items-center gap-2 bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2`}
+          className={`marketing-scope ${pillPosition} inline-flex max-w-[calc(100%_-_2rem)] items-center gap-2 bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2`}
         >
           <span className="truncate">{signup.label}</span>
           <ArrowRight size={16} aria-hidden="true" className="shrink-0" />
@@ -210,7 +210,7 @@ export function FloatingCallWidget({ liveOnly = false }: { liveOnly?: boolean } 
           data-testid="widget-pill"
           aria-label={launcherLabel}
           onClick={handleStart}
-          className={`${pillPosition} ${pillSurface} inline-flex max-w-[calc(100vw-2rem)] items-center gap-2 py-1 pl-1 pr-5 text-sm font-medium transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2`}
+          className={`${pillPosition} ${pillSurface} inline-flex max-w-[calc(100%_-_2rem)] items-center gap-2 py-1 pl-1 pr-5 text-sm font-medium transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2`}
         >
           <VoiceOrb state={cs.state} levelsRef={cs.levelsRef} size={48} className="shrink-0" />
           <span className="truncate">{launcherLabel}</span>
