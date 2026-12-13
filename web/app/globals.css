@@ -1393,6 +1393,7 @@
 }
 .vn-console .vn-top-title {
   min-width: 0;
+  flex: 1 1 auto;
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -1412,6 +1413,8 @@
   align-items: center;
   gap: var(--space-2);
   margin-inline-start: auto;
+  min-width: 0;
+  flex: 0 1 auto;
 }
 .vn-console .vn-search-trigger {
   display: inline-flex;
@@ -1475,7 +1478,10 @@
 .vn-console .vn-shell-toggle-mobile { display: none; }
 /* Aksi sekunder topbar: di layar sempit pertahankan teks ringkas agar mudah dikenali. */
 @media (max-width: 600px) {
-  .vn-console .vn-top-secondary { width: auto; min-height: 32px; padding: 0 var(--space-2); font-size: var(--text-xs); white-space: nowrap; }
+  .vn-console .vn-top-actions [data-testid='wa-status-chip'] { max-width: 144px; min-width: 0; }
+  .vn-console .vn-top-actions .vn-status-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vn-console .vn-search-trigger { flex: 0 0 auto; }
+  .vn-console .vn-top-secondary { flex: 0 0 auto; width: auto; min-height: 32px; padding: 0 var(--space-2); font-size: var(--text-xs); white-space: nowrap; }
   .vn-console .vn-top-secondary svg { display: none; }
 }
 /* Drawer navigasi memakai token console + chrome Light Zinc walau dirender

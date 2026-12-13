@@ -94,16 +94,17 @@ export function SettingsChannelsSection({ layout = 'settings' }: { layout?: 'set
     return <ErrorState message={i.loadError} onRetry={() => void refetch()} />;
   }
 
+  const waInfo = data.whatsapp ?? { status: undefined, connected: false };
   const channelList = (
     <div>
       <ChannelRow
         icon={MessageCircle}
         name={i.wa.name}
-        desc={reconnect ? metaLabel('connectReconnect') : data.whatsapp.connected ? i.wa.connected : i.wa.disconnected}
+        desc={reconnect ? metaLabel('connectReconnect') : waInfo.connected ? i.wa.connected : i.wa.disconnected}
         badge={
           reconnect
             ? { variant: 'amber', label: metaLabel('connectReconnectAction') }
-            : waBadge(data.whatsapp.status, data.whatsapp.connected, w)
+            : waBadge(waInfo.status, waInfo.connected, w)
         }
         modeBadge={
           activeMode
