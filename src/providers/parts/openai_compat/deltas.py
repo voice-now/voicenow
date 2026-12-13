@@ -1,6 +1,7 @@
 """Stream chunks to ``LLMDelta`` and transport failures to typed provider errors.
 
-Part of ``src/providers/openai_compat.py``; see ``src/_source_parts.py``.
+Imported by ``src.providers.openai_compat``; see the package docstring of
+``src.providers.parts.openai_compat``.
 """
 from __future__ import annotations
 
@@ -11,7 +12,7 @@ import httpx
 from src.providers.base import ProviderError, ProviderTimeout, ProviderUnavailable
 from src.providers.llm import LLMDelta, LLMToolCall
 
-from src.providers.openai_compat import _parse_tool_arguments
+from src.providers.parts.openai_compat.wire import _parse_tool_arguments
 
 
 def _delta_of(chunk: str | dict[str, Any]) -> LLMDelta:

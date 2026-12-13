@@ -1,6 +1,7 @@
 """Turn pieces: ticket key, history, tool specs/execution and the system prompt.
 
-Part of ``src/orchestrator/whatsapp.py``; see ``src/_source_parts.py``.
+Imported by ``src.orchestrator.whatsapp``; see the package docstring of
+``src.orchestrator.parts.whatsapp``.
 """
 from __future__ import annotations
 
@@ -11,12 +12,11 @@ from typing import Any
 
 from src.providers.llm import LLMToolSpec
 
-from src.orchestrator.whatsapp import (
+from src.orchestrator.parts.whatsapp.contracts import TenantProfile, ToolExecutor
+from src.orchestrator.parts.whatsapp.settings import (
     CHAT_RULES,
     CHAT_RULES_ID,
     TOOL_NAMES,
-    TenantProfile,
-    ToolExecutor,
     _DELIVERED,
     log,
 )

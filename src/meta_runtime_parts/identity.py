@@ -1,12 +1,14 @@
 """Conversation identity and the read-only compatibility helpers.
 
-Part of ``src/meta_runtime``; see ``src/_source_parts.py``.
+Imported by ``src.meta_runtime``; see the package docstring of
+``src.meta_runtime_parts``.
 """
 from __future__ import annotations
 
 import re
 from typing import Any
 
+import src.meta_runtime as _facade  # late-bound patch seam
 from src.contracts.d24 import PAUSED_USAGE_LIMIT
 from src import meta_voice
 
@@ -61,7 +63,7 @@ def managed(tenant: str | None) -> bool:
 
 def writer(tenant: str | None) -> str | None:
     """Transport aktif tenant. Tidak ada lagi ``qr``/``validation``/``paused``."""
-    return "official" if managed(tenant) else None
+    return "official" if _facade.managed(tenant) else None
 
 
 def calling_unproven() -> bool:

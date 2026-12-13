@@ -1,6 +1,7 @@
 """Wire format: SSE chunks, message/tool payloads, HTTP status mapping and timeouts.
 
-Part of ``src/providers/openai_compat.py``; see ``src/_source_parts.py``.
+Imported by ``src.providers.openai_compat``; see the package docstring of
+``src.providers.parts.openai_compat``.
 """
 from __future__ import annotations
 
@@ -19,7 +20,7 @@ from src.providers.base import (
 )
 from src.providers.llm import LLMMessage, LLMRequest, LLMToolSpec
 
-from src.providers.openai_compat import OpenAICompatConfig
+from src.providers.parts.openai_compat.settings import OpenAICompatConfig
 
 
 def _parse_sse_line(

@@ -5,12 +5,17 @@ tenant-scoped tools (max :data:`MAX_TOOL_ROUNDS` rounds) → (optional TTS).
 All vendor AI I/O goes through :mod:`src.providers.registry`; Graph traffic goes
 through :mod:`src.channels.whatsapp_meta`.
 
-Mode is read per call from ``AGENT_ORCHESTRATOR``:
+Mode is read per call from ``AGENT_ORCHESTRATOR`` (Decision 3A):
 
-* ``pipeline`` (default, and for unknown values): the deployment's default
-  seam — in this repository that is the local turn pipeline.
-* ``standalone``: this orchestrator is always used.
-* ``auto``: this orchestrator is used only when an LLM provider is configured.
+* ``auto`` (default, and when the variable is unset): this orchestrator is the
+  unified default turn engine whenever an LLM provider is configured. When the
+  tenant profile cannot be read (minimal/zero-DB install or a fresh tenant),
+  the turn degrades cleanly to :func:`src.pipeline.turn.run_turn` — the neutral
+  STT → LLM → TTS pipeline — instead of failing closed.
+* ``standalone``: this orchestrator is used unconditionally, and an unreadable
+  tenant profile is a typed ``profile_unavailable`` fail-closed handoff.
+* ``pipeline`` (explicit): the local turn pipeline handles chat; this
+  orchestrator is not selected automatically.
 
 ``elevenlabs`` is still accepted as an alias for ``pipeline`` so an existing
 ``.env`` keeps working; it is not the canonical value name any more.
@@ -18,8 +23,7 @@ Mode is read per call from ``AGENT_ORCHESTRATOR``:
 Failures are always typed ``AgentReply(ok=False, reason=...)``; ``meta_runtime``
 hands the conversation to the Human Inbox.
 
-Split layout (``src/orchestrator/parts/whatsapp/``), loaded in this order by
-``src/_source_parts.py``:
+Split layout (``src/orchestrator/parts/whatsapp/``), imported in this order:
 
   settings   logger, budgets, mode aliases and the chat prompt rules
   contracts  injectable callables, ``VoiceAgentReply`` and ``TenantProfile``
@@ -31,59 +35,114 @@ Split layout (``src/orchestrator/parts/whatsapp/``), loaded in this order by
   voice      STT, fail-soft TTS and the reply upgrade
   stages     inbound guards, turn assembly and the ``reply`` entry point
 
-This module is a monkeypatch seam: callers and tests swap ``load_profile`` and
-the stage functions on this path. The parts are executed into this module's
-namespace, not imported as submodules, so every call site keeps reading the
-patched name, ``from src.orchestrator.whatsapp import ...`` and ``dir()`` stay
-unchanged.
+This module is a monkeypatch seam: callers and tests swap ``load_profile``,
+``read_history``, ``fetch_media``, ``run_tool``, the reply stages and
+``TEXT_BUDGET_S`` on this path. The parts are ordinary modules; this module
+imports them in order and re-exports every name. A call site that must honour a
+patch made here reads the name from this module at call time
+(``import src.orchestrator.whatsapp as _facade``), which keeps the seams working
+while the code itself lives in a real module.
 """
 
 from __future__ import annotations
 
-from src._source_parts import load_parts
+import asyncio  # noqa: F401 - re-exported namespace
+import copy  # noqa: F401 - re-exported namespace
+import dataclasses  # noqa: F401 - re-exported namespace
+import hashlib  # noqa: F401 - re-exported namespace
+import json  # noqa: F401 - re-exported namespace
+import logging  # noqa: F401 - re-exported namespace
+import os  # noqa: F401 - re-exported namespace
+import re  # noqa: F401 - re-exported namespace
+from collections.abc import Awaitable, Callable, Mapping, Sequence  # noqa: F401
+from dataclasses import dataclass, field  # noqa: F401 - re-exported namespace
+from typing import Any, Final, Literal  # noqa: F401 - re-exported namespace
 
-load_parts(
-    globals(),
-    __file__,
-    "parts/whatsapp",
-    (
-        "settings",
-        "contracts",
-        "mode",
-        "sources",
-        "turn",
-        "flow_step",
-        "llm",
-        "voice",
-        "stages",
-    ),
+from src.contracts.d24 import ChannelInboundEvent, MediaRef  # noqa: F401
+from src.providers.base import (  # noqa: F401 - re-exported namespace
+    AgentReply,
+    AudioClip,
+    ProviderError,
+    ProviderNotConfigured,
 )
+from src.providers.llm import (  # noqa: F401 - re-exported namespace
+    LLMMessage,
+    LLMRequest,
+    LLMToolSpec,
+)
+from src.providers.registry import ProviderRegistry, get_registry  # noqa: F401
+from src.providers.stt import STTRequest  # noqa: F401 - re-exported namespace
+from src.providers.tts import TTSRequest, VoiceSpec  # noqa: F401 - re-exported namespace
 
-del load_parts
-
-# Explicit self-imports keep the facade statically checkable: these names are
-# executed into this namespace by ``load_parts`` above.
-from src.orchestrator.whatsapp import (  # noqa: E402
-    CHAT_RULES as CHAT_RULES,
-    MAX_TOOL_ROUNDS as MAX_TOOL_ROUNDS,
-    TEXT_BUDGET_S as TEXT_BUDGET_S,
-    TOOL_NAMES as TOOL_NAMES,
-    VOICE_BUDGET_S as VOICE_BUDGET_S,
-    TenantProfile as TenantProfile,
-    VoiceAgentReply as VoiceAgentReply,
-    as_voice_reply as as_voice_reply,
-    chat_call_id as chat_call_id,
-    fetch_media as fetch_media,
-    history_turns as history_turns,
-    load_profile as load_profile,
-    orchestrator_handles_audio as orchestrator_handles_audio,
-    orchestrator_mode as orchestrator_mode,
-    read_history as read_history,
-    reply as reply,
-    run_tool as run_tool,
-    standalone_active as standalone_active,
-    system_prompt as system_prompt,
-    tool_specs as tool_specs,
+# One responsibility per module; every name below is re-exported unchanged.
+from src.orchestrator.parts.whatsapp.contracts import (  # noqa: F401
+    BookingHook,
+    HistoryReader,
+    MediaFetcher,
+    ProfileLoader,
+    TenantProfile,
+    ToolExecutor,
+    VoiceAgentReply,
+    as_voice_reply,
+)
+from src.orchestrator.parts.whatsapp.flow_step import _apply_flow, _flow_step  # noqa: F401
+from src.orchestrator.parts.whatsapp.llm import (  # noqa: F401 - re-exported namespace
+    _complete,
+    _model_answer,
+    _model_answer_reply,
+)
+from src.orchestrator.parts.whatsapp.mode import (  # noqa: F401 - re-exported namespace
+    orchestrator_handles_audio,
+    orchestrator_mode,
+    standalone_active,
+)
+from src.orchestrator.parts.whatsapp.settings import (  # noqa: F401 - re-exported namespace
+    CHAT_RULES,
+    CHAT_RULES_ID,
+    FLOW_TURNS,
+    LLM_TURNS,
+    MAX_REPLY_CHARS,
+    MAX_TOOL_RESULT_CHARS,
+    MAX_TOOL_ROUNDS,
+    TEXT_BUDGET_S,
+    TOOL_NAMES,
+    VOICE_BUDGET_S,
+    OrchestratorMode,
+    _CAPTURE_KEYS,
+    _DELIVERED,
+    _MODE_ALIASES,
+    _TENANT_UUID,
+    _URL,
+    log,
+)
+from src.orchestrator.parts.whatsapp.sources import (  # noqa: F401 - re-exported namespace
+    booking_lookup,
+    execute_tool,
+    fetch_media,
+    load_profile,
+    read_history,
+)
+from src.orchestrator.parts.whatsapp.stages import (  # noqa: F401 - re-exported namespace
+    _booking_offer,
+    _conversation_turns,
+    _inbound_message,
+    _pipeline_fallback,
+    _tenant_profile,
+    _turn_tool,
+    reply,
+)
+from src.orchestrator.parts.whatsapp.turn import (  # noqa: F401 - re-exported namespace
+    _tool_params,
+    chat_call_id,
+    history_turns,
+    run_tool,
+    system_prompt,
+    tool_specs,
+)
+from src.orchestrator.parts.whatsapp.voice import (  # noqa: F401 - re-exported namespace
+    _finish,
+    _speak,
+    _transcribe,
 )
 
 __all__ = [

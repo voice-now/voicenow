@@ -1,6 +1,7 @@
 """Bounded tool-calling loop and the typed model answer.
 
-Part of ``src/orchestrator/whatsapp.py``; see ``src/_source_parts.py``.
+Imported by ``src.orchestrator.whatsapp``; see the package docstring of
+``src.orchestrator.parts.whatsapp``.
 """
 from __future__ import annotations
 
@@ -8,20 +9,18 @@ import json
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+import src.orchestrator.whatsapp as _facade  # late-bound patch seam
 from src.providers.base import AgentReply, ProviderError, ProviderNotConfigured
 from src.providers.llm import LLMMessage, LLMRequest
 from src.providers.registry import ProviderRegistry
 
-from src.orchestrator.whatsapp import (
+from src.orchestrator.parts.whatsapp.contracts import TenantProfile, VoiceAgentReply
+from src.orchestrator.parts.whatsapp.settings import (
     LLM_TURNS,
     MAX_REPLY_CHARS,
     MAX_TOOL_RESULT_CHARS,
     MAX_TOOL_ROUNDS,
-    TenantProfile,
-    VoiceAgentReply,
     log,
-    system_prompt,
-    tool_specs,
 )
 
 
@@ -32,7 +31,7 @@ async def _complete(
     messages = [LLMMessage(role="system", content=prompt)] + [
         LLMMessage(role=turn["role"], content=turn["content"]) for turn in turns[-LLM_TURNS:]  # type: ignore[arg-type]
     ]
-    specs = tool_specs()
+    specs = _facade.tool_specs()
     wrote: list[str] = []
     for round_no in range(MAX_TOOL_ROUNDS + 1):
         last = round_no == MAX_TOOL_ROUNDS
@@ -70,8 +69,8 @@ async def _model_answer(
     except ProviderNotConfigured as exc:
         return AgentReply(False, reason="provider_not_configured", detail=str(exc)[:200])
     try:
-        answer, wrote = await _complete(
-            llm, system_prompt(profile, node_prompt=node_prompt), turns, tool
+        answer, wrote = await _facade._complete(
+            llm, _facade.system_prompt(profile, node_prompt=node_prompt), turns, tool
         )
     except ProviderError as exc:
         log.warning("chat completion failed (%s)", type(exc).__name__)

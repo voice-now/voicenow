@@ -137,7 +137,7 @@ class Harness:
 @pytest.mark.parametrize(
     ("value", "expected"),
     [
-        (None, "pipeline"),
+        (None, "auto"),
         ("", "pipeline"),
         ("bogus", "pipeline"),
         ("pipeline", "pipeline"),
@@ -146,12 +146,28 @@ class Harness:
         (" auto ", "auto"),
     ],
 )
-def test_orchestrator_mode_reads_env_and_defaults_to_pipeline(monkeypatch, value, expected):
+def test_orchestrator_mode_reads_env_and_defaults_to_auto(monkeypatch, value, expected):
     if value is None:
         monkeypatch.delenv("AGENT_ORCHESTRATOR", raising=False)
     else:
         monkeypatch.setenv("AGENT_ORCHESTRATOR", value)
     assert orch.orchestrator_mode() == expected
+
+
+def test_default_mode_is_auto_and_uses_the_orchestrator_with_an_llm(monkeypatch):
+    """Decision 3A: unset AGENT_ORCHESTRATOR selects the unified turn engine."""
+    monkeypatch.delenv("AGENT_ORCHESTRATOR", raising=False)
+    assert orch.orchestrator_mode() == "auto"
+    assert orch.standalone_active(_registry()) is False
+    assert orch.standalone_active(_registry(llm=StubLLMProvider())) is True
+
+
+def test_explicit_pipeline_mode_keeps_the_local_turn_pipeline(monkeypatch):
+    """The old default stays available when it is written down explicitly."""
+    for value in ("pipeline", "elevenlabs"):
+        monkeypatch.setenv("AGENT_ORCHESTRATOR", value)
+        assert orch.orchestrator_mode() == "pipeline"
+        assert orch.standalone_active(_registry(llm=StubLLMProvider())) is False
 
 
 def test_auto_mode_is_standalone_only_when_llm_is_configured(monkeypatch):
@@ -348,7 +364,9 @@ def test_llm_error_and_empty_reply_are_typed():
     assert Harness().run(_event("halo"), _registry(llm=ScriptedLLM(_text("  ")))).reason == "empty_reply"
 
 
-def test_unreadable_profile_hands_off_instead_of_generic_answer():
+def test_strict_standalone_unreadable_profile_hands_off_instead_of_generic_answer(monkeypatch):
+    """Explicit ``standalone`` keeps the typed fail-closed handoff."""
+    monkeypatch.setenv("AGENT_ORCHESTRATOR", "standalone")
     llm = ScriptedLLM(_text("jawaban generik"))
 
     def broken(tenant):
@@ -358,6 +376,23 @@ def test_unreadable_profile_hands_off_instead_of_generic_answer():
 
     assert not result.ok and result.reason == "profile_unavailable"
     assert llm.requests == []
+
+
+def test_auto_mode_without_a_profile_falls_back_to_neutral_turn_pipeline(monkeypatch):
+    """Decision 3A: default ``auto`` degrades to run_turn instead of failing closed."""
+    monkeypatch.delenv("AGENT_ORCHESTRATOR", raising=False)
+    llm = ScriptedLLM(_text("jawaban netral dari pipeline"))
+
+    def broken(tenant):
+        raise LookupError("tenant not found")
+
+    result = Harness().run(_event("halo"), _registry(llm=llm), profile_loader=broken)
+
+    assert result.ok and result.text == "jawaban netral dari pipeline"
+    # The fallback uses the neutral pipeline prompt, not a tenant persona.
+    from src.pipeline.turn import DEFAULT_SYSTEM_PROMPT
+
+    assert llm.requests[0].messages[0].content == DEFAULT_SYSTEM_PROMPT
 
 
 def test_event_for_other_tenant_or_without_content_is_rejected():

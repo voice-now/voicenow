@@ -1,13 +1,15 @@
 """Human Inbox writes: store the inbound message, record a handoff.
 
-Part of ``src/meta_runtime``; see ``src/_source_parts.py``.
+Imported by ``src.meta_runtime``; see the package docstring of
+``src.meta_runtime_parts``.
 """
 from __future__ import annotations
 
 from src.contracts.d24 import ChannelInboundEvent
 from src import inbox_wa
 
-from src.meta_runtime import conversation_for, log
+from src.meta_runtime_parts.contracts import log
+from src.meta_runtime_parts.identity import conversation_for
 
 def _store_inbound(event: ChannelInboundEvent) -> inbox_wa.InboundRecord:
     conversation = conversation_for(event.sender, channel=event.channel)

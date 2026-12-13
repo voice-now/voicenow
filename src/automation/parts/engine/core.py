@@ -1,4 +1,8 @@
-"""The executor: one automation version, one event, step by step; part of ``src/automation/engine.py``."""
+"""The executor: one automation version, one event, step by step.
+
+Imported by ``src.automation.engine``; see the package docstring of
+``src.automation.parts.engine``.
+"""
 from __future__ import annotations
 
 from datetime import datetime, timedelta
@@ -7,9 +11,14 @@ from typing import Any
 from src.automation import guards
 from src.automation.version import compare, fill
 
-from src.automation.engine import (
-    MAX_RUN_DEPTH, Context, RunResult, StepResult, Transport, _ask_timeout, _continuation,
+from src.automation.parts.engine.models import (
+    Context,
+    RunResult,
+    StepResult,
+    Transport,
+    _continuation,
 )
+from src.automation.parts.engine.settings import MAX_RUN_DEPTH, _ask_timeout
 
 
 class AutomationEngine:

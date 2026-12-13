@@ -1,6 +1,7 @@
 """WhatsApp Cloud API — pure parse/format helpers and the network primitives.
 
-Part of ``src/channels/whatsapp_meta.py``; see ``src/_source_parts.py``.
+Imported by ``src.channels.whatsapp_meta``; see the package docstring of
+``src.channels.parts.whatsapp_meta``.
 """
 from __future__ import annotations
 

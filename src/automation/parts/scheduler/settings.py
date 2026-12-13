@@ -1,6 +1,7 @@
 """Scheduler state, clock, trigger payload, idempotency and the operator switch.
 
-Part of ``src/automation/scheduler.py``; see ``src/_source_parts.py``.
+Imported by ``src.automation.scheduler``; see the package docstring of
+``src.automation.parts.scheduler``.
 """
 from __future__ import annotations
 

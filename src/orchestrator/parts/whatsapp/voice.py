@@ -1,23 +1,23 @@
 """Voice-note stages: STT, fail-soft TTS and the reply upgrade.
 
-Part of ``src/orchestrator/whatsapp.py``; see ``src/_source_parts.py``.
+Imported by ``src.orchestrator.whatsapp``; see the package docstring of
+``src.orchestrator.parts.whatsapp``.
 """
 from __future__ import annotations
 
+import src.orchestrator.whatsapp as _facade  # late-bound patch seam
 from src.contracts.d24 import MediaRef
 from src.providers.base import AgentReply, AudioClip, ProviderNotConfigured
 from src.providers.registry import ProviderRegistry
 from src.providers.stt import STTRequest
 from src.providers.tts import TTSRequest, VoiceSpec
 
-from src.orchestrator.whatsapp import (
-    MAX_REPLY_CHARS,
+from src.orchestrator.parts.whatsapp.contracts import (
     MediaFetcher,
     TenantProfile,
-    _URL,
     as_voice_reply,
-    log,
 )
+from src.orchestrator.parts.whatsapp.settings import MAX_REPLY_CHARS, _URL, log
 
 
 async def _transcribe(
@@ -62,4 +62,4 @@ async def _speak(registry: ProviderRegistry, text: str, profile: TenantProfile) 
 async def _finish(registry: ProviderRegistry, reply: AgentReply, profile: TenantProfile, voice_in: bool) -> AgentReply:
     if not reply.ok or not voice_in or not reply.text:
         return reply
-    return as_voice_reply(reply, audio=await _speak(registry, reply.text, profile))
+    return as_voice_reply(reply, audio=await _facade._speak(registry, reply.text, profile))

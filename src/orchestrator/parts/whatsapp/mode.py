@@ -1,6 +1,7 @@
 """Orchestrator mode: which deployment seam handles chat and voice notes.
 
-Part of ``src/orchestrator/whatsapp.py``; see ``src/_source_parts.py``.
+Imported by ``src.orchestrator.whatsapp``; see the package docstring of
+``src.orchestrator.parts.whatsapp``.
 """
 from __future__ import annotations
 
@@ -8,7 +9,7 @@ import os
 
 from src.providers.registry import ProviderRegistry, get_registry
 
-from src.orchestrator.whatsapp import OrchestratorMode, _MODE_ALIASES
+from src.orchestrator.parts.whatsapp.settings import OrchestratorMode, _MODE_ALIASES
 
 # ---------------------------------------------------------------------------
 # Mode
@@ -16,7 +17,14 @@ from src.orchestrator.whatsapp import OrchestratorMode, _MODE_ALIASES
 
 
 def orchestrator_mode() -> OrchestratorMode:
-    value = os.environ.get("AGENT_ORCHESTRATOR", "pipeline").strip().lower()
+    """Resolve ``AGENT_ORCHESTRATOR`` for this call.
+
+    Unset means ``auto`` (Decision 3A, the unified default turn engine): the
+    orchestrator handles chat whenever an LLM provider is configured. An
+    explicitly set value always wins, including the legacy ``pipeline`` /
+    ``elevenlabs`` spellings that keep the local turn pipeline.
+    """
+    value = os.environ.get("AGENT_ORCHESTRATOR", "auto").strip().lower()
     value = _MODE_ALIASES.get(value, value)
     return value if value in ("standalone", "auto") else "pipeline"  # type: ignore[return-value]
 

@@ -1,6 +1,7 @@
 """Engine limits and the ask timeout policy.
 
-Part of ``src/automation/engine.py``; see ``src/_source_parts.py``.
+Imported by ``src.automation.engine``; see the package docstring of
+``src.automation.parts.engine``.
 """
 from __future__ import annotations
 

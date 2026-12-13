@@ -304,10 +304,31 @@ def test_registered_replier_wins_over_mode(seams, monkeypatch):
     assert seams._resolve_replier() is custom
 
 
-def test_default_mode_keeps_the_local_turn_pipeline(seams, monkeypatch):
-    # In this repository the `pipeline` default (and its `elevenlabs` alias)
-    # maps to the existing local turn pipeline: no LLM bound means no replier,
-    # never the orchestrator.
+class _RecordingLLM(StubLLMProvider):
+    """Stub LLM that keeps every request so the turn prompt/tools can be asserted."""
+
+    def __init__(self, echo: str) -> None:
+        super().__init__(echo=echo)
+        self.requests: list = []
+
+    async def complete(self, req):  # noqa: ANN001 - mirrors the provider seam
+        self.requests.append(req)
+        return await super().complete(req)
+
+
+def test_default_auto_mode_resolves_the_orchestrator_when_an_llm_is_configured(seams, monkeypatch):
+    # Decision 3A: an unset mode means `auto`; a configured LLM selects the
+    # unified orchestrator, and no LLM means the local pipeline stays in charge.
+    monkeypatch.delenv("AGENT_ORCHESTRATOR", raising=False)
+    assert seams._resolve_replier() is None
+    register("llm", StubLLMProvider(echo="Halo dari orchestrator"))
+    replier = seams._resolve_replier()
+    assert replier is not None and replier.__qualname__.startswith("standalone_replier")
+
+
+def test_explicit_pipeline_mode_keeps_the_local_turn_pipeline(seams, monkeypatch):
+    # The old default stays available when written down explicitly: explicit
+    # `pipeline` (and its `elevenlabs` alias) maps to the local turn pipeline.
     monkeypatch.setenv("AGENT_ORCHESTRATOR", "pipeline")
     assert seams._resolve_replier() is None
     monkeypatch.setenv("AGENT_ORCHESTRATOR", "elevenlabs")
@@ -319,11 +340,83 @@ def test_default_mode_keeps_the_local_turn_pipeline(seams, monkeypatch):
     assert "standalone" not in replier.__qualname__
 
 
+def test_explicit_pipeline_mode_routes_directly_to_run_turn(seams, monkeypatch):
+    monkeypatch.setenv("AGENT_ORCHESTRATOR", "pipeline")
+    monkeypatch.setattr(orch, "reply", lambda *a, **k: pytest.fail("orchestrator must not run"))
+    register("llm", StubLLMProvider(echo="Halo pipeline"))
+    result = asyncio.run(seams.reply_to_message(TENANT, _event("halo")))
+    assert result.ok and result.text == "Halo pipeline"
+
+
 def test_auto_mode_without_llm_keeps_the_local_pipeline(seams, monkeypatch):
     monkeypatch.setenv("AGENT_ORCHESTRATOR", "auto")
     monkeypatch.delenv("LLM_BASE_URL", raising=False)
     monkeypatch.delenv("QWEN_BASE_URL", raising=False)
     assert seams._resolve_replier() is None
+
+
+def test_default_auto_mode_uses_the_unified_orchestrator_with_a_tenant_profile(seams, monkeypatch):
+    """Default reply_to_message runs the orchestrator turn: Flow, prompt and tools."""
+    from src.flow.schema import default_flow_for_vertical
+
+    monkeypatch.delenv("AGENT_ORCHESTRATOR", raising=False)
+    calls: list[str] = []
+    original = orch.reply
+
+    async def spy(tenant_id, event, **kwargs):
+        calls.append(tenant_id)
+        return await original(tenant_id, event, **kwargs)
+
+    monkeypatch.setattr(orch, "reply", spy)
+    llm = _RecordingLLM("Halo dari orchestrator")
+    register("llm", llm)
+    profile = orch.TenantProfile(
+        tenant_id=TENANT,
+        name="Warung Senja",
+        vertical="restaurant",
+        agent_config={"flow": default_flow_for_vertical("restaurant")},
+        voice_id="v-1",
+    )
+    monkeypatch.setattr(orch, "load_profile", lambda tenant: profile)
+    monkeypatch.setattr(orch, "read_history", lambda tenant, conversation: ([], 0))
+
+    # The published Flow answers deterministically: the neutral pipeline would
+    # have called the model instead.
+    flow = asyncio.run(seams.reply_to_message(TENANT, _event("mau reservasi meja")))
+    assert flow.ok and flow.text == "Untuk berapa orang?"
+    assert llm.requests == [] and calls == [TENANT]
+
+    # A non-Flow question goes to the model with the tenant prompt and tools.
+    answer = asyncio.run(seams.reply_to_message(TENANT, _event("jam buka?")))
+    assert answer.ok and answer.text == "Halo dari orchestrator"
+    request = llm.requests[0]
+    assert "Warung Senja" in request.messages[0].content
+    assert {tool.name for tool in request.tools} == set(orch.TOOL_NAMES)
+
+
+def test_auto_mode_without_a_profile_falls_back_to_the_neutral_turn(seams, monkeypatch):
+    """Decision 3A: an unreadable profile degrades to run_turn in default mode."""
+    monkeypatch.delenv("AGENT_ORCHESTRATOR", raising=False)
+
+    def missing(tenant):
+        raise LookupError("tenant not found")
+
+    monkeypatch.setattr(orch, "load_profile", missing)
+    register("llm", StubLLMProvider(echo="Halo netral"))
+    result = asyncio.run(seams.reply_to_message(TENANT, _event("halo")))
+    assert result.ok and result.text == "Halo netral"
+
+
+def test_strict_standalone_without_a_profile_keeps_the_typed_failure(seams, monkeypatch):
+    monkeypatch.setenv("AGENT_ORCHESTRATOR", "standalone")
+
+    def missing(tenant):
+        raise LookupError("tenant not found")
+
+    monkeypatch.setattr(orch, "load_profile", missing)
+    register("llm", StubLLMProvider(echo="Halo netral"))
+    result = asyncio.run(seams.reply_to_message(TENANT, _event("halo")))
+    assert not result.ok and result.reason == "profile_unavailable"
 
 
 def test_reply_normalization_keeps_audio_offer_and_handoff(seams):

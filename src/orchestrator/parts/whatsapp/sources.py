@@ -1,6 +1,7 @@
 """Default data sources (DB/Graph) — every one of them is injectable in tests.
 
-Part of ``src/orchestrator/whatsapp.py``; see ``src/_source_parts.py``.
+Imported by ``src.orchestrator.whatsapp``; see the package docstring of
+``src.orchestrator.parts.whatsapp``.
 """
 from __future__ import annotations
 
@@ -12,7 +13,8 @@ from typing import Any
 from src.contracts.d24 import ChannelInboundEvent, MediaRef
 from src.providers.base import AgentReply, AudioClip
 
-from src.orchestrator.whatsapp import FLOW_TURNS, TenantProfile, _TENANT_UUID, log
+from src.orchestrator.parts.whatsapp.contracts import TenantProfile
+from src.orchestrator.parts.whatsapp.settings import FLOW_TURNS, _TENANT_UUID, log
 
 
 # ---------------------------------------------------------------------------

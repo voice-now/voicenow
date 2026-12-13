@@ -1,6 +1,7 @@
 """The OpenAI-compatible adapter: legacy raw stream and the async LLMProvider contract.
 
-Part of ``src/providers/openai_compat.py``; see ``src/_source_parts.py``.
+Imported by ``src.providers.openai_compat``; see the package docstring of
+``src.providers.parts.openai_compat``.
 """
 from __future__ import annotations
 
@@ -20,17 +21,18 @@ from src.providers.llm import (
     LLMToolCall,
 )
 
-from src.providers.openai_compat import (
+import src.providers.openai_compat as _facade  # late-bound patch seam
+from src.providers.parts.openai_compat.deltas import _delta_of, as_provider_error
+from src.providers.parts.openai_compat.settings import (
     OpenAICompatConfig,
-    _delta_of,
+    is_transient_llm_error,
+)
+from src.providers.parts.openai_compat.wire import (
+    _message_payload,
     _parse_sse_line,
     _parse_tool_arguments,
-    _message_payload,
     _tool_payload,
-    as_provider_error,
-    is_transient_llm_error,
     raise_for_status,
-    request_timeout,
 )
 
 
@@ -166,7 +168,7 @@ class OpenAICompatProvider(LLMProvider):
     async def complete(self, req: LLMRequest) -> LLMResponse:
         cfg = self.config()
         payload = self._payload_for(req, cfg, stream=False)
-        timeout, timeout_s = request_timeout(req, cfg)
+        timeout, timeout_s = _facade.request_timeout(req, cfg)
         try:
             resp = await self._async_http().post(
                 cfg.chat_url(), headers=cfg.headers(), json=payload, timeout=timeout
@@ -213,7 +215,7 @@ class OpenAICompatProvider(LLMProvider):
         """
         cfg = self.config()
         payload = self._payload_for(req, cfg, stream=True)
-        timeout, _timeout_s = request_timeout(req, cfg)
+        timeout, _timeout_s = _facade.request_timeout(req, cfg)
 
         yielded_any = False
         for attempt in (0, 1):
