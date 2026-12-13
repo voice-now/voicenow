@@ -1,11 +1,13 @@
 /* Hallmark · shape: app screen · genre: modern-minimal · theme: Voice Now (brand) · redesign: full
- * paper: hsl(120 14% 96%) · accent: hsl(150 74% 29%) · display: Rubik · body: Rubik
- * nav: kept (sidebar) · signature: papan tiket · states: loading, empty, error, disconnected, escalated
- * axes: light/grotesk-sans/cool · posture: compact console · contrast: pass · v2.0.0
+ * paper: Crisp Light Zinc (#F4F4F5) · accent: VoiceNow Teal (#0F766E) · display: Instrument Sans · body: Instrument Sans
+ * nav: slim 58px icon rail + contextual pane · signature: papan tiket · states: loading, empty, error, disconnected, escalated
+ * axes: light/grotesk-sans/cool · posture: compact console · contrast: pass · v2.1.0
  *
  * OPS-01 (21 November 2026): tema Operational menggantikan token forest/Compact V3
- * HANYA di scope .vn-console dan .vn-onboard (cool gray + teal, Instrument Sans,
- * kartu 16/kontrol 10). :root, .dark, .marketing-scope, dan .vn-admin tidak ikut.
+ * HANYA di scope .vn-console dan .vn-onboard (Instrument Sans).
+ * FE-1 (14 Desember 2026): `.vn-console` sekarang Crisp Light Zinc + VoiceNow Teal
+ * (DESIGN.md): rail ikon 58, topbar 48, kartu 12/kontrol 8. :root, .dark,
+ * .marketing-scope, dan .vn-admin tidak ikut.
  * Nilai v2 di atas tetap menjadi dasar admin/marketing dan disimpan sebagai riwayat. */
 /* Hallmark · pre-emit critique: P1 hierarki H2 papan tiket E3 state S4 shell R5 kepadatan V6 kejujuran
  * weakest: motion — satu reveal saja, dan semuanya berhenti di prefers-reduced-motion */
@@ -537,8 +539,8 @@
 
 /* ===== UI-P01 — token visual dua konteks (docs/16 §3) =====
    Scope opt-in: .vn-onboard (registrasi/onboarding/auth) dan .vn-console
-   (console). Sejak OPS-01 (21 November 2026) keduanya memakai tema
-   Operational: cool gray + teal, Instrument Sans, kartu 16/kontrol 10.
+   (console). `.vn-console` memakai Crisp Light Zinc + VoiceNow Teal
+   (DESIGN.md): Instrument Sans, kartu 12/kontrol 8, rail 58, topbar 48.
    Nilai forest/Compact V3 di dokumen tetap sebagai riwayat, bukan acuan aktif.
    :root/.dark di atas TIDAK diubah — admin, marketing, dan halaman existing
    tidak terpengaruh. Jangan membuat override universal yang menyamakan
@@ -639,86 +641,93 @@
   .vn-onboard input, .vn-onboard select, .vn-onboard textarea { font-size: 16px; }
 }
 
-/* --- Konteks 2: console — tema Operational (OPS-24, Desember 2026).
-   Palet netral bertint teal halus: kanvas #F5F7F7, permukaan #FFFFFF, well
-   #F1F4F5, hover #EAEFEF, garis #E1E7E9 / #EDF1F2 / input #CBD4D7, tinta
-   #131B1F / #3B474D / #58666D. Aksen #0F766E dibatasi untuk CTA utama, item
-   nav/tab aktif, ring fokus, dan seri grafik utama — bukan hiasan.
+/* --- Konteks 2: console — Crisp Light Zinc + VoiceNow Teal (DESIGN.md,
+   12 Desember 2026). Kanvas Zinc 100 (#F4F4F5), permukaan Zinc 50
+   (#FAFAFA), kartu putih (#FFFFFF), tinta Zinc 950 (#09090B), garis Zinc 200
+   (#E4E4E7), input Zinc 300 (#D4D4D8), dan satu aksen VoiceNow Teal
+   (#0F766E) dengan tint #ECFDF9 / garis #99F6E4. Aksen dibatasi untuk CTA
+   utama, item nav/tab aktif, ring fokus, dan seri grafik utama — bukan hiasan.
    Semua nilai ditulis sebagai kanal HSL, bukan literal hex: satu sumber nilai
    dipakai bersama Tailwind (hsl(var(--x))), tokens.ts, dan CSS.
-   Blok ini juga membawa geometri shell (236 sidebar, topbar 52, pane 52/196/
-   296/276) dan skala huruf Operational, jadi komponen tidak menulis angka
-   lepas. --- */
+   Blok ini juga membawa geometri shell (rail ikon 58, topbar 48, kepala pane
+   48, filter 196/list 296/inspector 276) dan skala huruf Operational, jadi
+   komponen tidak menulis angka lepas. --- */
 .vn-console {
-  /* Permukaan & kanvas — selaras Open Design (1 Des 2026) */
-  --background: 192.0 22.7% 91.4%;
-  --foreground: 200.0 24.0% 9.8%;
-  --card: 0.0 0.0% 100.0%;
-  --card-foreground: 200.0 24.0% 9.8%;
+  /* Permukaan & kanvas — Crisp Light Zinc (DESIGN.md §2) */
+  --background: 240.0 4.8% 95.9%;       /* #F4F4F5 — Zinc 100 */
+  --surface: 0.0 0.0% 98.0%;            /* #FAFAFA — Zinc 50 */
+  --foreground: 240.0 10.0% 3.9%;       /* #09090B — Zinc 950 */
+  --card: 0.0 0.0% 100.0%;              /* #FFFFFF */
+  --card-foreground: 240.0 10.0% 3.9%;
   --popover: 0.0 0.0% 100.0%;
-  --popover-foreground: 200.0 24.0% 9.8%;
+  --popover-foreground: 240.0 10.0% 3.9%;
   /* Aksen: satu hue untuk CTA, nav/tab aktif, ring fokus, seri grafik utama */
-  --primary: 175.3 77.4% 26.1%;
-  --primary-foreground: 0 0% 100%;
-  --secondary: 195.0 23.5% 93.3%;
-  --secondary-foreground: 201.0 15.6% 25.1%;
-  --muted: 197.1 24.1% 94.3%;
-  --muted-foreground: 200.9 12.2% 37.1%;
-  --accent: 165.9 81.0% 95.9%;
-  --accent-foreground: 174.9 77.6% 21.0%;
-  /* Garis & kontrol */
-  --border: 196.0 18.5% 84.1%;
-  --input: 197.6 15.3% 78.2%;
-  --ring: 175.3 77.4% 26.1%;
-  --hairline: 192.0 20.8% 90.6%;
-  /* Peran permukaan terpadu Open Design */
-  --vn-hover: 192.9 28.0% 90.2%;
-  --vn-topbar: 190.0 23.1% 94.9%;
-  --vn-pane-alt: 197.1 24.1% 94.3%;
-  --vn-chat-canvas: 193.3 23.1% 92.4%;
-  --vn-accent-hover: 175.1 78.2% 21.6%;
-  --vn-accent-active: 174.9 79.5% 17.3%;
-  --vn-accent-line: 170.0 60.0% 78.4%;
-  --vn-bubble-out: 175.1 67.0% 17.8%;
-  --vn-note: 47.6 94.4% 92.9%;
-  --vn-note-line: 45.0 80.0% 70.6%;
-  --chart-1: 175.3 77.4% 26.1%;
-  --chart-2: 172.3 57.3% 67.8%;
+  --primary: 175.3 77.4% 26.1%;         /* #0F766E — VoiceNow Teal */
+  --primary-hover: 175.1 76.8% 22.0%;   /* #0D635C — Deep Teal */
+  --primary-foreground: 0.0 0.0% 100.0%;/* #FFFFFF */
+  --secondary: 240.0 4.8% 95.9%;        /* #F4F4F5 — hover netral */
+  --secondary-foreground: 240.0 5.2% 33.9%; /* #52525B — Zinc 600 */
+  --muted: 0.0 0.0% 98.0%;              /* #FAFAFA — Zinc 50 */
+  --muted-foreground: 240.0 5.2% 33.9%; /* #52525B — Zinc 600 */
+  --accent: 165.9 81.0% 95.9%;          /* #ECFDF9 — Teal Tint */
+  --accent-border: 168.4 83.8% 78.2%;   /* #99F6E4 — Teal 200 */
+  --accent-foreground: 175.3 77.4% 26.1%; /* #0F766E */
+  /* Garis & kontrol — Zinc 200 / Zinc 300 */
+  --border: 240.0 5.9% 90.0%;           /* #E4E4E7 */
+  --input: 240.0 4.9% 83.9%;            /* #D4D4D8 */
+  --ring: 175.3 77.4% 26.1%;            /* #0F766E */
+  --hairline: 240.0 5.9% 90.0%;         /* #E4E4E7 */
+  /* Peran permukaan terpadu Light Zinc */
+  --vn-hover: 240.0 4.8% 95.9%;         /* #F4F4F5 */
+  --vn-topbar: 0.0 0.0% 100.0%;         /* #FFFFFF */
+  --vn-pane-alt: 0.0 0.0% 98.0%;        /* #FAFAFA */
+  --vn-chat-canvas: 0.0 0.0% 98.0%;     /* #FAFAFA */
+  --vn-accent-hover: 175.1 76.8% 22.0%; /* #0D635C */
+  --vn-accent-active: 174.9 76.1% 18.0%;/* #0B514B */
+  --vn-accent-line: 168.4 83.8% 78.2%;  /* #99F6E4 */
+  --vn-bubble-out: 175.3 77.4% 26.1%;   /* #0F766E */
+  --vn-note: 48.0 96.5% 88.8%;          /* #FEF3C7 */
+  --vn-note-line: 48.0 96.6% 76.7%;     /* #FDE68A */
+  --chart-1: 175.3 77.4% 26.1%;         /* #0F766E */
+  --chart-2: 168.4 83.8% 78.2%;         /* #99F6E4 */
   /* Status: teks, latar lembut, dan garis dalam satu keluarga */
-  --success: 162.9 93.5% 24.3%;
-  --success-soft: 151.8 81% 95.9%;
-  --success-border: 152.4 76% 80.4%;
-  --warning: 35.5 91.7% 32.9%;
-  --warning-solid: 35.5 91.7% 32.9%;
-  --warning-soft: 45 92.3% 94.9%;
-  --warning-border: 44.7 84.1% 75.3%;
-  --destructive: 0.0 73.7% 41.8%;
-  --danger: 0.0 73.7% 41.8%;
-  --danger-soft: 0 85.7% 97.3%;
-  --danger-border: 0 96.3% 89.4%;
-  --danger-fg: 0 62.8% 30.6%;
-  --info: 224.3 76.3% 48%;
-  --info-soft: 213.8 100% 96.9%;
+  --success: 175.3 77.4% 26.1%;         /* #0F766E */
+  --success-soft: 165.9 81.0% 95.9%;    /* #ECFDF9 */
+  --success-border: 168.4 83.8% 78.2%;  /* #99F6E4 */
+  --warning: 26.0 90.5% 37.1%;          /* #B45309 */
+  --warning-solid: 32.1 94.6% 43.7%;    /* #D97706 */
+  --warning-soft: 48.0 96.5% 88.8%;     /* #FEF3C7 */
+  --warning-border: 48.0 96.6% 76.7%;   /* #FDE68A */
+  --destructive: 345.3 82.7% 40.8%;     /* #BE123C */
+  --destructive-soft: 355.6 100.0% 94.7%; /* #FFE4E6 */
+  --danger: 345.3 82.7% 40.8%;
+  --danger-soft: 355.6 100.0% 94.7%;
+  --danger-border: 352.7 96.1% 90.0%;   /* #FECDD3 */
+  --danger-fg: 341.5 75.5% 30.4%;       /* #881337 */
+  --info: 224.3 76.3% 48.0%;
+  --info-soft: 213.8 100.0% 96.9%;
   --info-border: 213.3 96.9% 87.3%;
-  --neutral-fg: 202.1 11.2% 33.1%;
-  --neutral-soft: 192 17.2% 94.3%;
-  --neutral-border: 200 14.8% 88%;
+  --neutral-fg: 240.0 5.2% 33.9%;       /* #52525B */
+  --neutral-soft: 240.0 4.8% 95.9%;     /* #F4F4F5 */
+  --neutral-border: 240.0 5.9% 90.0%;   /* #E4E4E7 */
   /* Identitas kanal (hanya kanal yang benar-benar terhubung ditampilkan) */
-  --channel-wa: 142.4 71.8% 29.2%;
-  --channel-voice: 175.3 77.4% 26.1%;
-  --channel-ig: 335.1 77.6% 42%;
-  --channel-web: 224.3 76.3% 48%;
+  --channel-wa: 142.4 71.8% 29.2%;      /* #15803D */
+  --channel-voice: 175.3 77.4% 26.1%;   /* #0F766E */
+  --channel-ig: 333.3 71.4% 50.6%;      /* #DB2777 */
+  --channel-web: 221.2 83.2% 53.3%;     /* #2563EB */
   /* Radius: panel 12, kontrol 8, well 10 */
   --radius: 12px;
   --radius-card: 12px;
   --radius-control: 8px;
   --radius-inner: 10px;
   --rule: 1px;
-  /* Geometri shell & pane */
-  --vn-side-w: 236px;
-  --vn-side-collapsed: 68px;
-  --vn-top-h: 52px;
-  --vn-pane-head: 52px;
+  /* Geometri shell: rail ikon ramping 58, topbar 48, kepala pane 48 */
+  --vn-rail-w: 58px;
+  --vn-side-w: 58px;
+  --vn-side-collapsed: 58px;
+  --vn-top-h: 48px;
+  --vn-pane-head: 48px;
+  --vn-control-h: 38px;
   --vn-filter-w: 196px;
   --vn-list-w: 296px;
   --vn-inspector-w: 276px;
@@ -742,22 +751,22 @@
   --text-xl: 20px;
   --text-2xl: 24px;
   --text-kpi: 24px;
-  --brand: 175.3 77.4% 26.1%;
-  --brand-strong: 174.9 77.6% 21%;
+  --brand: 175.3 77.4% 26.1%;           /* #0F766E */
+  --brand-strong: 175.1 76.8% 22.0%;    /* #0D635C */
   /* Snapshot-only: */
-  --vn-cta-hover: 175.1 78.2% 21.6%;
-  /* Chrome sidebar gelap Slate-Teal (#0F1F24) selaras Open Design */
-  --sidebar: 194.3 41.2% 10.0%;
-  --sidebar-surface: 195.0 38.9% 14.1%;
-  --sidebar-border: 195.4 36.1% 19.0%;
-  --sidebar-hover: 194.5 38.8% 16.7%;
-  --sidebar-foreground: 196.0 23.1% 87.3%;
-  --sidebar-muted: 195.0 15.5% 59.6%;
-  --sidebar-primary: 170.6 76.9% 64.3%;
-  --sidebar-primary-foreground: 194.3 41.2% 10.0%;
-  --sidebar-accent: 170.6 76.9% 64.3%;
-  --sidebar-accent-foreground: 170.6 76.9% 64.3%;
-  --sidebar-ring: 170.6 76.9% 64.3%;
+  --vn-cta-hover: 175.1 76.8% 22.0%;    /* #0D635C */
+  /* Chrome rail terang — Light Zinc (DESIGN.md §4) */
+  --sidebar: 0.0 0.0% 98.0%;            /* #FAFAFA */
+  --sidebar-surface: 240.0 4.8% 95.9%;  /* #F4F4F5 */
+  --sidebar-border: 240.0 5.9% 90.0%;   /* #E4E4E7 */
+  --sidebar-hover: 240.0 4.8% 95.9%;    /* #F4F4F5 */
+  --sidebar-foreground: 240.0 10.0% 3.9%; /* #09090B */
+  --sidebar-muted: 240.0 5.2% 33.9%;    /* #52525B */
+  --sidebar-primary: 175.3 77.4% 26.1%; /* #0F766E */
+  --sidebar-primary-foreground: 0.0 0.0% 100.0%; /* #FFFFFF */
+  --sidebar-accent: 165.9 81.0% 95.9%;  /* #ECFDF9 */
+  --sidebar-accent-foreground: 175.3 77.4% 26.1%; /* #0F766E */
+  --sidebar-ring: 175.3 77.4% 26.1%;    /* #0F766E */
   background-color: hsl(var(--background));
   color: hsl(var(--foreground));
   /* Instrument Sans hanya di scope ini (lihat catatan .vn-onboard). */
@@ -768,6 +777,10 @@
   -webkit-font-smoothing: antialiased;
   caret-color: hsl(var(--primary));
   scrollbar-color: hsl(var(--input)) transparent;
+  /* Tidak pernah 100vw / overflow-x: hidden — clip menjaga kanvas tanpa
+     membuat scroll container horizontal baru. */
+  max-width: 100%;
+  overflow-x: clip;
 }
 .vn-console :focus-visible {
   outline: 2px solid hsl(var(--ring));
@@ -817,11 +830,12 @@
 }
 
 /* ==========================================================================
-   OPS-24 — shell console Operational (Desember 2026)
-   Sidebar putih 236 (ciut 68) dengan header workspace 52 yang sejajar topbar,
-   grup nav berlabel, dan footer kredit + profil. Topbar 52: judul halaman,
-   satu pil status koneksi, pencarian cepat, aksi sekunder. Navigasi bawah
-   lima tab pada ≤900px.
+   Console shell — Crisp Light Zinc + rail ikon ramping (DESIGN.md §4)
+   Rail ikon 58 (#FAFAFA, hairline #E4E4E7) dengan header workspace 48 yang
+   sejajar topbar 48; target ikon 38×38 radius 8, item aktif #ECFDF9 dengan
+   garis #99F6E4. Drawer ≤900px tetap lebar dengan label. Topbar 48: judul
+   halaman, satu pil status koneksi, pencarian cepat, aksi sekunder. Navigasi
+   bawah lima tab pada ≤900px.
 
    Model gulir: kolom utama yang menggulir (`.vn-main`), bukan dokumen, jadi
    sidebar dan topbar tidak perlu dua `sticky` pada tepi atas yang sama. Pada
@@ -835,7 +849,7 @@
   color: hsl(var(--foreground));
 }
 
-/* --- Sidebar (Dark Slate-Teal Chrome #0F1F24 selaras Open Design) --------- */
+/* --- Rail ikon 58px (desktop) ------------------------------------------- */
 .vn-console .vn-side,
 .vn-drawer-side .vn-side {
   display: flex;
@@ -848,7 +862,101 @@
   border-inline-end: var(--rule) solid hsl(var(--sidebar-border));
   min-width: 0;
 }
-/* Ciut: lebar berganti seketika (lebar tidak dianimasikan). */
+
+.vn-console > .vn-side {
+  width: var(--vn-rail-w);
+  align-items: center;
+  overflow: hidden;
+}
+/* Rail selalu ramping 58: label, grup, badge, dan strip workspace pindah ke
+   drawer. Label & badge tetap terbaca pembaca layar (visually hidden), jadi
+   tautan ikon tidak kehilangan nama aksesibel. `data-collapsed` tetap
+   dihormati supaya markup lama tidak pecah. */
+.vn-console > .vn-side .vn-nav-group-label,
+.vn-console > .vn-side .vn-ws-strip,
+.vn-console > .vn-side .vn-credit,
+.vn-console > .vn-side .vn-profile-body {
+  display: none;
+}
+.vn-console > .vn-side .vn-nav-label,
+.vn-console > .vn-side .vn-nav-badge {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.vn-console > .vn-side .vn-side-head {
+  width: 100%;
+  justify-content: center;
+  padding: 0;
+}
+.vn-console > .vn-side .vn-side-head-actions { display: none; }
+/* Wordmark lebar diganti monogram resmi navy supaya terbaca di rail terang. */
+.vn-console > .vn-side .vn-brand {
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  justify-content: center;
+  background: url('/brand/symbol-navy.png') center / 30px auto no-repeat;
+}
+.vn-console > .vn-side .vn-brand > img { display: none; }
+.vn-console > .vn-side .vn-nav {
+  width: 100%;
+  align-items: center;
+  padding: var(--space-2) 0;
+  gap: var(--space-2);
+}
+.vn-console > .vn-side .vn-nav-group {
+  width: 100%;
+  align-items: center;
+  gap: var(--space-1);
+}
+.vn-console > .vn-side .vn-nav-link {
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  min-height: 38px;
+  padding: 0;
+  gap: 0;
+  border: var(--rule) solid transparent;
+  border-radius: var(--radius-control);
+  color: hsl(var(--sidebar-muted));
+}
+.vn-console > .vn-side .vn-nav-link:hover {
+  background: hsl(var(--sidebar-hover));
+  color: hsl(var(--foreground));
+}
+.vn-console > .vn-side .vn-nav-link:hover .vn-nav-ico {
+  color: hsl(var(--foreground));
+}
+.vn-console > .vn-side .vn-nav-link[aria-current='page'] {
+  background: hsl(var(--sidebar-accent));
+  border-color: hsl(var(--accent-border));
+  color: hsl(var(--sidebar-accent-foreground));
+}
+.vn-console > .vn-side .vn-nav-link[aria-current='page'] .vn-nav-ico {
+  color: hsl(var(--sidebar-accent-foreground));
+}
+.vn-console > .vn-side .vn-nav-ico { width: 18px; height: 18px; }
+.vn-console > .vn-side .vn-side-foot {
+  width: 100%;
+  align-items: center;
+  padding: var(--space-2) 0;
+}
+.vn-console > .vn-side .vn-profile {
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-1);
+  padding: 0;
+}
+/* Tombol keluar membawa margin inline dari markup; di rail vertikal ia
+   kembali terpusat. */
+.vn-console > .vn-side .vn-profile > .vn-icon-btn { margin-inline: auto !important; }
 .vn-console .vn-side[data-collapsed='true'] {
   width: var(--vn-side-collapsed);
 }
@@ -881,7 +989,7 @@
   align-items: center;
   min-width: 0;
   min-height: 44px;
-  color: hsl(var(--primary-foreground));
+  color: hsl(var(--sidebar-foreground));
   text-decoration: none;
   border-radius: var(--radius-control);
 }
@@ -907,7 +1015,7 @@
 .vn-drawer-side .vn-ws-name {
   font-size: var(--text-sm);
   font-weight: 600;
-  color: hsl(var(--primary-foreground));
+  color: hsl(var(--sidebar-foreground));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -992,7 +1100,7 @@
 .vn-console .vn-nav-link:hover,
 .vn-drawer-side .vn-nav-link:hover {
   background: hsl(var(--sidebar-hover));
-  color: hsl(var(--primary-foreground));
+  color: hsl(var(--foreground));
 }
 .vn-console .vn-nav-link:active,
 .vn-drawer-side .vn-nav-link:active {
@@ -1000,7 +1108,7 @@
 }
 .vn-console .vn-nav-link[aria-current='page'],
 .vn-drawer-side .vn-nav-link[aria-current='page'] {
-  background: hsl(var(--sidebar-accent) / 0.16);
+  background: hsl(var(--sidebar-accent));
   color: hsl(var(--sidebar-accent-foreground));
   font-weight: 600;
 }
@@ -1017,7 +1125,7 @@
 }
 .vn-console .vn-nav-link:hover .vn-nav-ico,
 .vn-drawer-side .vn-nav-link:hover .vn-nav-ico {
-  color: hsl(var(--primary-foreground));
+  color: hsl(var(--foreground));
 }
 .vn-console .vn-nav-label,
 .vn-drawer-side .vn-nav-label {
@@ -1103,7 +1211,7 @@
 .vn-drawer-side .vn-credit-value {
   font-size: var(--text-xs);
   font-weight: 600;
-  color: hsl(var(--primary-foreground));
+  color: hsl(var(--sidebar-foreground));
   font-variant-numeric: tabular-nums;
 }
 .vn-console .vn-credit-heading,
@@ -1116,7 +1224,7 @@
 .vn-console .vn-credit-heading,
 .vn-drawer-side .vn-credit-heading {
   font-weight: 600;
-  color: hsl(var(--primary-foreground));
+  color: hsl(var(--sidebar-foreground));
 }
 .vn-console .vn-credit-caption,
 .vn-drawer-side .vn-credit-caption {
@@ -1193,7 +1301,7 @@
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  background: hsl(var(--sidebar-accent) / 0.18);
+  background: hsl(var(--sidebar-accent));
   color: hsl(var(--sidebar-accent-foreground));
   font-size: var(--text-2xs);
   font-weight: 650;
@@ -1209,7 +1317,7 @@
 .vn-drawer-side .vn-profile-name {
   font-size: var(--text-xs);
   font-weight: 600;
-  color: hsl(var(--primary-foreground));
+  color: hsl(var(--sidebar-foreground));
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1229,7 +1337,7 @@
 .vn-console .vn-side .vn-icon-btn:hover,
 .vn-drawer-side .vn-side .vn-icon-btn:hover {
   background: hsl(var(--sidebar-hover));
-  color: hsl(var(--primary-foreground));
+  color: hsl(var(--foreground));
 }
 .vn-console .vn-icon-btn,
 .vn-drawer-side .vn-icon-btn {
@@ -1264,7 +1372,7 @@
   background: transparent;
 }
 
-/* --- Kolom utama & topbar (#EFF4F5 selaras Open Design) ---------------- */
+/* --- Kolom utama & topbar 48 (#FFFFFF + hairline Zinc 200) ------------- */
 .vn-console .vn-shell-main {
   display: flex;
   flex: 1 1 auto;
@@ -1370,31 +1478,40 @@
   .vn-console .vn-top-secondary { width: auto; min-height: 32px; padding: 0 var(--space-2); font-size: var(--text-xs); white-space: nowrap; }
   .vn-console .vn-top-secondary svg { display: none; }
 }
-/* Drawer navigasi memakai token console + chrome gelap sidebar walau dirender lewat portal. */
-.ant-drawer.vn-drawer-side {
+/* Drawer navigasi memakai token console + chrome Light Zinc walau dirender
+   lewat portal (di luar scope `.vn-console`). */
+.vn-drawer-side {
   --font-rubik: var(--font-instrument);
   font-family: var(--font-instrument), system-ui, sans-serif;
-  --sidebar: 194.3 41.2% 10.0%;
-  --sidebar-surface: 195.0 38.9% 14.1%;
-  --sidebar-border: 195.4 36.1% 19.0%;
-  --sidebar-hover: 194.5 38.8% 16.7%;
-  --sidebar-foreground: 196.0 23.1% 87.3%;
-  --sidebar-muted: 195.0 15.5% 59.6%;
-  --sidebar-accent: 170.6 76.9% 64.3%;
-  --sidebar-accent-foreground: 170.6 76.9% 64.3%;
-  --primary-foreground: 0 0% 100%;
-  --warning: 35.5 91.7% 32.9%;
+  --sidebar: 0.0 0.0% 98.0%;
+  --sidebar-surface: 240.0 4.8% 95.9%;
+  --sidebar-border: 240.0 5.9% 90.0%;
+  --sidebar-hover: 240.0 4.8% 95.9%;
+  --sidebar-foreground: 240.0 10.0% 3.9%;
+  --sidebar-muted: 240.0 5.2% 33.9%;
+  --sidebar-accent: 165.9 81.0% 95.9%;
+  --sidebar-accent-foreground: 175.3 77.4% 26.1%;
+  --primary-foreground: 0.0 0.0% 100.0%;
+  --warning: 26.0 90.5% 37.1%;
+  --vn-top-h: 48px;
 }
 .ant-drawer.vn-drawer-side .ant-drawer-content {
   background: hsl(var(--sidebar));
 }
-.ant-drawer.vn-drawer-side .vn-side {
+.vn-drawer-side .vn-side {
   display: flex;
   width: 100%;
   height: 100%;
   border-inline-end: 0;
 }
-.ant-drawer.vn-drawer-side .vn-side-head { padding-inline: var(--space-4); }
+.vn-drawer-side .vn-side-head { padding-inline: var(--space-4); }
+/* Wordmark putih diganti versi navy di permukaan terang. */
+.vn-drawer-side .vn-brand {
+  width: 132px;
+  height: 44px;
+  background: url('/brand/logo-horizontal-navy.png') left center / contain no-repeat;
+}
+.vn-drawer-side .vn-brand > img { display: none; }
 
 /* --- Navigasi bawah (≤900px): lima tab, target 44, safe area ------------ */
 .vn-console .vn-mobile-tabbar { display: none; }
@@ -1491,6 +1608,7 @@
   .vn-console .vn-credit,
   .vn-console .vn-icon-btn,
   .vn-console .vn-search-trigger,
+  .vn-console .tab,
   .vn-console .vn-mobile-tabbar__link { transition: none; }
 }
 @media print {
@@ -1790,7 +1908,7 @@
 
 .vn-console .vn-select {
   appearance: none;
-  min-height: 34px;
+  min-height: var(--vn-control-h);
   padding: var(--space-xs) var(--space-xl) var(--space-xs) var(--space-xs);
   border-radius: var(--radius-control);
   border: 1px solid hsl(var(--input));
@@ -1872,15 +1990,15 @@
    bagian ini hanya memetakan kelas utilitas komponen bersama ke token itu.
    ========================================================================== */
 
-/* Kartu 16px. Kartu shadcn memakai `rounded-xl`; komponen custom yang memakai
-   `rounded-[var(--radius-card)]` sudah ikut lewat token 16px. Override ini
+/* Kartu 12px. Kartu shadcn memakai `rounded-xl`; komponen custom yang memakai
+   `rounded-[var(--radius-card)]` sudah ikut lewat token 12px. Override ini
    ter-scope, jadi kartu marketing/admin tetap 12px. */
 .vn-console .rounded-xl,
 .vn-onboard .rounded-xl {
   border-radius: var(--radius-card);
 }
 
-/* Kontrol 10px. Tombol/Input/Select/Textarea shadcn memakai `rounded-md`.
+/* Kontrol 8px. Tombol/Input/Select/Textarea shadcn memakai `rounded-md`.
    Catatan: aturan ini mengenai semua elemen `rounded-md` di dalam scope,
    termasuk beberapa panel kecil; `rounded-lg`/`rounded-2xl` dibiarkan apa
    adanya supaya komposit khusus (badge, ring, drawer) tidak ikut berubah. */
@@ -2075,7 +2193,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  min-height: 34px;
+  min-height: var(--vn-control-h);
   padding: 0 var(--space-3);
   border: var(--rule) solid hsl(var(--border));
   border-radius: var(--radius-control);
@@ -2546,25 +2664,30 @@
   color: hsl(var(--muted-foreground));
 }
 
-/* --- Tabs agen (sembilan tab, role=tablist) ---------------------------- */
+/* --- Clean Underline Tabs (DESIGN.md §5) --------------------------------
+   Bar transparan dengan hairline 1px Zinc 200 di bawah dan indikator aktif
+   2px VoiceNow Teal. Tidak ada track pil abu-abu berbingkai. */
 .vn-console .tabs {
   display: flex;
-  gap: var(--space-1);
+  align-items: stretch;
+  gap: var(--space-4);
   overflow-x: auto;
-  border-bottom: var(--rule) solid hsl(var(--border));
+  overflow-y: hidden;
+  background: transparent;
+  border-bottom: 1px solid hsl(var(--border));
   scrollbar-width: thin;
 }
 .vn-console .tab {
   display: inline-flex;
   align-items: center;
   flex: 0 0 auto;
-  min-height: 44px;
-  padding: 0 var(--space-3);
+  min-height: 40px;
+  padding: 0 var(--space-1);
   border: 0;
   border-bottom: 2px solid transparent;
   background: transparent;
   color: hsl(var(--muted-foreground));
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
@@ -2572,11 +2695,12 @@
   transition: color 120ms var(--ease-out), border-color 120ms var(--ease-out);
 }
 .vn-console .tab:hover {
+  background: transparent;
   color: hsl(var(--foreground));
-  background: hsl(var(--secondary));
+  border-bottom-color: hsl(var(--border));
 }
 .vn-console .tab[aria-selected='true'] {
-  color: hsl(var(--accent-foreground));
+  color: hsl(var(--primary));
   border-bottom-color: hsl(var(--primary));
   font-weight: 600;
 }
@@ -2609,16 +2733,16 @@
 .vn-console .select,
 .vn-console .textarea {
   width: 100%;
-  min-height: 34px;
-  padding: var(--space-1) var(--space-3);
+  min-height: var(--vn-control-h);
+  padding: var(--space-2) var(--space-3);
   border: var(--rule) solid hsl(var(--input));
   border-radius: var(--radius-control);
   background: hsl(var(--card));
   color: hsl(var(--foreground));
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
   line-height: 1.4;
 }
-.vn-console .textarea { min-height: 72px; padding: var(--space-2) var(--space-3); resize: vertical; }
+.vn-console .textarea { min-height: 82px; padding: 10px var(--space-3); resize: vertical; }
 .vn-console .input:hover,
 .vn-console .select:hover,
 .vn-console .textarea:hover { border-color: hsl(var(--muted-foreground)); }
@@ -2645,7 +2769,7 @@
   flex: 1 1 220px;
   max-width: 360px;
   padding: 0 var(--space-3);
-  min-height: 34px;
+  min-height: var(--vn-control-h);
   border: var(--rule) solid hsl(var(--hairline));
   border-radius: var(--radius-control);
   background: hsl(var(--secondary));
@@ -3091,7 +3215,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* Workspace Inbox: tinggi mengikuti viewport (topbar 52 + padding .vn-main + strip status opsional). */
+/* Workspace Inbox: tinggi mengikuti viewport (topbar tipis + padding .vn-main + strip status opsional). */
 .vn-console .inbox-workspace {
   height: calc(100dvh - 128px);
   min-height: 520px;

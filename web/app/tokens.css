@@ -1,12 +1,17 @@
 /* Hallmark · shape: app screen · genre: modern-minimal · theme: Voice Now (brand) · redesign: full
- * paper: hsl(120 14% 96%) · accent: hsl(150 74% 29%) · display: Rubik · body: Rubik
- * nav: kept (sidebar) · signature: papan tiket · states: loading, empty, error, disconnected, escalated
- * axes: light/grotesk-sans/cool · posture: compact console · contrast: pass · v2.0.0
+ * paper: Crisp Light Zinc (#F4F4F5) · accent: VoiceNow Teal (#0F766E) · display: Instrument Sans · body: Instrument Sans
+ * nav: slim 58px icon rail + contextual pane · signature: papan tiket · states: loading, empty, error, disconnected, escalated
+ * axes: light/grotesk-sans/cool · posture: compact console · contrast: pass · v2.1.0
  *
  * OPS-01 (21 November 2026): peran console/auth di bawah tidak lagi Rubik.
  * .vn-console/.vn-onboard memetakan --font-rubik → var(--font-instrument) di
  * globals.css, jadi kelas `font-sans` di dalam scope ikut Instrument Sans.
- * Nilai root di berkas ini tetap milik admin/marketing dan tidak diubah. */
+ * Nilai root di berkas ini tetap milik admin/marketing dan tidak diubah.
+ *
+ * FE-1 (14 Desember 2026): token peran di bawah tetap menurunkan diri dari
+ * triplet di globals.css; `.vn-console` sekarang Light Zinc + VoiceNow Teal,
+ * jadi `--color-paper`, `--color-rule`, dan kawan-kawan otomatis ikut palet
+ * kanonik DESIGN.md tanpa salinan nilai kedua. */
 /* Hallmark · pre-emit critique: P1 hierarki H2 papan tiket E3 state S4 shell R5 kepadatan V6 kejujuran
  * weakest: motion — satu reveal saja, dan semuanya berhenti di prefers-reduced-motion */
 
@@ -50,6 +55,7 @@
   --color-paper:    hsl(var(--background));
   --color-paper-2:  hsl(var(--card));
   --color-paper-3:  hsl(var(--secondary));
+  --color-surface:  hsl(var(--surface, var(--background)));
   --color-ink:      hsl(var(--foreground));
   --color-ink-2:    hsl(var(--secondary-foreground, var(--foreground)));
   --color-muted:    hsl(var(--muted-foreground));
@@ -65,10 +71,11 @@
   --font-body: var(--font-rubik);
 
   /* Radius kartu root (admin/marketing): 12px. .vn-console/.vn-onboard
-     mendeklarasikan ulang --radius-card 16px dan --radius-control 10px. */
+     mendeklarasikan ulang --radius-card 12px dan --radius-control 8px. */
   --radius-card: var(--radius);
-  /* Radius kontrol Operational (10px) — dipakai scope console/auth. */
-  --radius-control: 10px;
+  /* Radius kontrol kanonik DESIGN.md §5 — kontrol 8px. Scope console/auth
+     mendeklarasikan nilai yang sama; admin tetap memakai fallback ini. */
+  --radius-control: 8px;
   --radius-pill: 999px;
   --rule-hair: 1px;
   --shadow-card: 0 1px 2px hsl(var(--foreground) / 0.04);
