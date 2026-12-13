@@ -1,8 +1,10 @@
 # WhatsApp orchestrator
 
-The standalone orchestrator (`src/orchestrator/whatsapp.py`) answers WhatsApp
-chat and voice notes without a third-party voice-agent platform. It is opt-in;
-the default reply path for a fresh self-hosted install is unchanged.
+The unified WhatsApp orchestrator (`src/orchestrator/whatsapp.py`) answers
+WhatsApp chat and voice notes without a third-party voice-agent platform. Since
+Decision 3A, `auto` is the default mode: it handles replies whenever an LLM
+provider is configured and falls back cleanly to `src/pipeline/turn.py` when a
+tenant profile is unavailable.
 
 ## Choosing the reply path
 
@@ -10,9 +12,9 @@ the default reply path for a fresh self-hosted install is unchanged.
 
 | Value | Behaviour |
 | --- | --- |
-| `pipeline` (default, also for unknown values) | This repository's existing local turn pipeline (`src/pipeline/turn.py`) |
-| `standalone` | Always use `src/orchestrator/whatsapp.py` |
-| `auto` | Use the orchestrator only when an LLM provider is configured |
+| `auto` (default) | Use `src/orchestrator/whatsapp.py` when an LLM provider is configured, with fallback to `src/pipeline/turn.py` if the tenant profile is unavailable |
+| `standalone` | Always use `src/orchestrator/whatsapp.py` (fails closed on missing tenant profile) |
+| `pipeline` (also for unknown values) | This repository's legacy minimal turn pipeline (`src/pipeline/turn.py`) |
 | `elevenlabs` | Alias for `pipeline`, kept so an existing `.env` keeps working |
 
 A replier registered explicitly through `src.meta_voice.register_replier` always
