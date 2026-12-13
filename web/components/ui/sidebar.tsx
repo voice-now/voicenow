@@ -70,7 +70,7 @@ export function Sidebar({ children, className, testId }: { children: React.React
       data-collapsed={collapsed}
       data-testid={testId}
       className={cn(
-        'hidden md:flex shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-all duration-300',
+        'hidden md:flex shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-300',
         collapsed ? 'w-[68px]' : 'w-[268px]',
         className
       )}

@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { Sparkles, Play, Pause } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { CONSOLE_PALETTE } from '@/lib/design/tokens';
 
 interface MatrixNode {
     x: number;
@@ -32,6 +33,49 @@ interface GravitationalShockwave {
     radius: number;
     maxRadius: number;
     power: number;
+}
+
+/** Warna kanvas diturunkan dari token Light Zinc (DESIGN.md §2) — berkas ini
+ *  tidak menyimpan literal warna sendiri. */
+const MATRIX_PALETTE = {
+    light: {
+        canvas: CONSOLE_PALETTE.background,
+        node: CONSOLE_PALETTE.foreground,
+        glow: CONSOLE_PALETTE.foreground,
+    },
+    dark: {
+        canvas: CONSOLE_PALETTE.foreground,
+        node: CONSOLE_PALETTE.card,
+        glow: CONSOLE_PALETTE.card,
+    },
+} as const;
+
+/** Ubah token heksadesimal menjadi kanal HSL agar kanvas bisa memakai alpha. */
+function tokenToHsl(hex: string): { h: number; s: number; l: number } {
+    const value = hex.replace('#', '');
+    const r = parseInt(value.slice(0, 2), 16) / 255;
+    const g = parseInt(value.slice(2, 4), 16) / 255;
+    const b = parseInt(value.slice(4, 6), 16) / 255;
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const l = (max + min) / 2;
+    const delta = max - min;
+    const s = delta === 0 ? 0 : delta / (1 - Math.abs(2 * l - 1));
+    let h = 0;
+    if (delta !== 0) {
+        if (max === r) h = ((g - b) / delta) % 6;
+        else if (max === g) h = (b - r) / delta + 2;
+        else h = (r - g) / delta + 4;
+        h *= 60;
+        if (h < 0) h += 360;
+    }
+    return { h: Math.round(h), s: Math.round(s * 100), l: Math.round(l * 100) };
+}
+
+/** Token + alpha menjadi string kanvas `hsla(...)`. */
+function withAlpha(hex: string, alpha: number): string {
+    const { h, s, l } = tokenToHsl(hex);
+    return `hsla(${h}, ${s}%, ${l}%, ${alpha})`;
 }
 
 export interface KineticMatrixProps {
@@ -173,9 +217,10 @@ export function KineticMatrix({
             const mouseSpeed = Math.sqrt(pointer.vx * pointer.vx + pointer.vy * pointer.vy);
 
             const isDark = document.documentElement.classList.contains('dark') || isDarkMode;
-            const bgColor = isDark ? '#06070a' : '#f9fafb';
-            const nodeColor = isDark ? '255, 255, 255' : '17, 24, 39';
-            const accentGlow = isDark ? '255, 255, 255' : '0, 0, 0';
+            const palette = isDark ? MATRIX_PALETTE.dark : MATRIX_PALETTE.light;
+            const bgColor = palette.canvas;
+            const nodeColor = palette.node;
+            const accentGlow = palette.glow;
 
             ctx.fillStyle = bgColor;
             ctx.fillRect(0, 0, width, height);
@@ -306,7 +351,7 @@ export function KineticMatrix({
                 const px = n1.x + (n2.x - n1.x) * pulse.progress;
                 const py = n1.y + (n2.y - n1.y) * pulse.progress;
 
-                ctx.fillStyle = isDark ? '#ffffff' : '#000000';
+                ctx.fillStyle = accentGlow;
                 ctx.beginPath();
                 ctx.arc(px, py, 2.0, 0, Math.PI * 2);
                 ctx.fill();
@@ -325,15 +370,15 @@ export function KineticMatrix({
                     : n.radius + Math.sin(n.pulsePhase) * 0.25;
 
                 if (isNear || n.tension > 0.1) {
-                    ctx.fillStyle = `rgba(${accentGlow}, ${Math.min(1, 0.25 + n.tension * 0.65)})`;
+                    ctx.fillStyle = withAlpha(accentGlow, Math.min(1, 0.25 + n.tension * 0.65));
                     ctx.beginPath();
                     ctx.arc(n.x, n.y, currentRadius * 2.2, 0, Math.PI * 2);
                     ctx.fill();
                 }
 
                 ctx.fillStyle = isNear || n.tension > 0.1
-                    ? (isDark ? '#ffffff' : '#000000')
-                    : `rgba(${nodeColor}, ${isDark ? 0.28 : 0.2})`;
+                    ? accentGlow
+                    : withAlpha(nodeColor, isDark ? 0.28 : 0.2);
 
                 ctx.beginPath();
                 ctx.arc(n.x, n.y, Math.max(0.8, currentRadius), 0, Math.PI * 2);
@@ -343,14 +388,14 @@ export function KineticMatrix({
                     const radarRing = ((n.pulsePhase * 20) % 32) + 4;
                     const ringAlpha = (1 - radarRing / 36) * 0.35;
 
-                    ctx.strokeStyle = `rgba(${accentGlow}, ${ringAlpha})`;
+                    ctx.strokeStyle = withAlpha(accentGlow, ringAlpha);
                     ctx.lineWidth = 1;
                     ctx.beginPath();
                     ctx.arc(n.x, n.y, radarRing, 0, Math.PI * 2);
                     ctx.stroke();
 
                     ctx.font = '8px ui-monospace, SFMono-Regular, Consolas, monospace';
-                    ctx.fillStyle = `rgba(${accentGlow}, 0.85)`;
+                    ctx.fillStyle = withAlpha(accentGlow, 0.85);
                     ctx.fillText(n.label, n.x + 9, n.y - 9);
                 }
             }
@@ -378,12 +423,10 @@ export function KineticMatrix({
 
         if (isTensioned) {
             const glow = Math.max(n1.tension, n2.tension, stretch * 2);
-            ctx.strokeStyle = isDark
-                ? `rgba(255, 255, 255, ${Math.min(1, 0.25 + glow * 0.75)})`
-                : `rgba(0, 0, 0, ${Math.min(1, 0.25 + glow * 0.75)})`;
+            ctx.strokeStyle = withAlpha(nodeColor, Math.min(1, 0.25 + glow * 0.75));
             ctx.lineWidth = 0.8 + glow * 1.4;
         } else {
-            ctx.strokeStyle = `rgba(${nodeColor}, ${isDark ? 0.08 : 0.05})`;
+            ctx.strokeStyle = withAlpha(nodeColor, isDark ? 0.08 : 0.05);
             ctx.lineWidth = 0.65;
         }
 
@@ -449,7 +492,7 @@ export function KineticMatrix({
             onMouseUp={handlePointerUp}
             onMouseLeave={handlePointerLeave}
             className={cn(
-                "group relative flex h-full w-full select-none flex-col justify-between overflow-hidden bg-neutral-50 transition-colors duration-700 dark:bg-[#06070a]",
+                "group relative flex h-full w-full select-none flex-col justify-between overflow-hidden bg-neutral-50 transition-colors duration-700 dark:bg-[hsl(var(--background))]",
                 className
             )}
         >
@@ -463,7 +506,7 @@ export function KineticMatrix({
                     <div className="flex items-center gap-2">
                         <button
                             onClick={triggerCentralImpulse}
-                            className="flex items-center gap-1.5 rounded-lg border border-neutral-300/80 bg-white/70 px-2.5 py-1.5 backdrop-blur-md transition-all hover:bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-900/70 dark:hover:bg-neutral-800"
+                            className="flex items-center gap-1.5 rounded-lg border border-neutral-300/80 bg-white/70 px-2.5 py-1.5 backdrop-blur-md transition-colors hover:bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-900/70 dark:hover:bg-neutral-800"
                             title="Trigger Shockwave"
                         >
                             <Sparkles className="size-3 text-neutral-800 dark:text-neutral-200" />
@@ -472,7 +515,7 @@ export function KineticMatrix({
 
                         <button
                             onClick={() => setIsRunning((prev) => !prev)}
-                            className="flex items-center gap-1.5 rounded-lg border border-neutral-300/80 bg-white/70 px-2.5 py-1.5 backdrop-blur-md transition-all hover:bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-900/70 dark:hover:bg-neutral-800"
+                            className="flex items-center gap-1.5 rounded-lg border border-neutral-300/80 bg-white/70 px-2.5 py-1.5 backdrop-blur-md transition-colors hover:bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-900/70 dark:hover:bg-neutral-800"
                         >
                             {isRunning ? <Pause className="size-3" /> : <Play className="size-3" />}
                             <span className="font-mono text-[10px]">{isRunning ? "FREEZE" : "RUN"}</span>
