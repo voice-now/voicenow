@@ -5,6 +5,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api';
+import { randomUuid } from '@/lib/uuid';
 import { getSupabase } from '@/lib/supabase';
 import { useT } from '@/lib/i18n/use-t';
 
@@ -43,7 +44,7 @@ export function ManualCallFollowups({ ticketId }: { ticketId: number }) {
   const query = useQuery({ queryKey: key, enabled: !!identity, queryFn: () => apiFetch<Followup[]>(path, { headers }) });
   const save = useMutation({
     mutationFn: () => {
-      if (!token.current) token.current = crypto.randomUUID();
+      if (!token.current) token.current = randomUuid();
       return apiFetch<Followup>(path, { method: 'POST', headers, body: JSON.stringify({ outcome, note, idempotency_key: token.current }) });
     },
     onSuccess: () => { token.current = ''; setUncertain(false); setNote(''); void qc.invalidateQueries({ queryKey: key }); },

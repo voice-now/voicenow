@@ -56,10 +56,13 @@ export function screenForStage(stage: OnboardingStage, numberRegistered: boolean
 export function ConnectWizard({
   initial = null,
   fromStart = false,
+  embedded = false,
   initialScreen = 'auto',
 }: {
   initial?: OnboardingState | null;
   fromStart?: boolean;
+  /** The onboarding shell already renders the page title and lead. */
+  embedded?: boolean;
   /** Test seam: renders a specific branch of the same tree without a click. */
   initialScreen?: WizardScreen;
 }) {
@@ -197,22 +200,27 @@ export function ConnectWizard({
 
   return (
     <div className="space-y-4" data-testid="connect-wizard">
-      <header className="panel panel-pad">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="text-xl font-semibold tracking-tight">{w.title}</h1>
-            <p className="mt-1 max-w-prose text-sm text-muted-foreground">{w.lead}</p>
+      <header className={embedded ? 'space-y-3' : 'panel panel-pad'}>
+        {!embedded || fromStart ? (
+          <div className={embedded ? 'flex justify-end' : 'flex flex-wrap items-start justify-between gap-3'}>
+            {!embedded ? (
+              <div className="min-w-0">
+                <h1 className="text-xl font-semibold tracking-tight">{w.title}</h1>
+                <p className="mt-1 max-w-prose text-sm text-muted-foreground">{w.lead}</p>
+              </div>
+            ) : null}
+            {fromStart ? (
+              <Button type="button" variant="outline" className="min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[hsl(var(--ring))]" onClick={() => void later()}>
+                {w.later}
+              </Button>
+            ) : null}
           </div>
-          {fromStart ? (
-            <Button type="button" variant="outline" className="min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[hsl(var(--ring))]" onClick={() => void later()}>
-              {w.later}
-            </Button>
-          ) : null}
-        </div>
-        <div className="mt-4">
-          <Stepper steps={stepLabels} current={current} blocked={blocked} />
-        </div>
-        {fromStart ? <p className="mt-2 text-xs text-muted-foreground">{w.laterHint}</p> : null}
+        ) : null}
+        {!embedded ? (
+          <div className="mt-4">
+            <Stepper steps={stepLabels} current={current} blocked={blocked} />
+          </div>
+        ) : null}
       </header>
       <div data-testid={`connect-screen-${screen === 'auto' ? state.stage : screen}`}>{body}</div>
     </div>

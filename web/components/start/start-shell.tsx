@@ -17,7 +17,8 @@ export function StartShell({
   wide = false,
   illustrateStart = false,
 }: {
-  stepLabel: string;
+  /** Position in the flow. Optional: a redirect-only screen has no step. */
+  stepLabel?: string;
   title: string;
   lead?: string;
   children: React.ReactNode;
@@ -34,7 +35,6 @@ export function StartShell({
         tagline={t.auth.brand.tagline}
         headline={copy.setupTitle}
         features={copy.setupFeatures}
-        footnote={copy.setupNote}
       />
 
       <main className="flex min-h-dvh flex-col justify-start px-4 py-5 sm:justify-center sm:px-6 sm:py-10">
@@ -46,7 +46,9 @@ export function StartShell({
           <div className="flex flex-col gap-4 sm:gap-6">
             <header className={illustrateStart ? 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4' : undefined}>
               <div className="min-w-0 space-y-2">
-                <p className="text-xs font-medium text-[hsl(var(--muted-foreground))]">{stepLabel}</p>
+                {stepLabel ? (
+                  <p className="text-xs font-medium text-[hsl(var(--muted-foreground))]">{stepLabel}</p>
+                ) : null}
                 <h1 className="text-xl font-semibold leading-tight tracking-[var(--tracking-display)] text-[hsl(var(--foreground))] sm:text-2xl">
                   {title}
                 </h1>

@@ -41,8 +41,9 @@ export async function resolvePostAuthPath(): Promise<string | null> {
   try {
     const tenant = await loadMyTenant(ownerId);
     if (tenant) {
-      // A known owner can use the dashboard while historical consent is unavailable.
-      const complete = await hasCompletedStart(tenant, ownerId).catch(() => true);
+      // Completion is setup progress, so a historical consent outage cannot trap
+      // an existing owner in the first-run flow.
+      const complete = hasCompletedStart(tenant);
       return complete ? '/dashboard' : '/start';
     }
     const { fetchTeamSelf } = await import('@/lib/team');

@@ -33,6 +33,11 @@ export type McpEndpoint = {
   isPlaceholder: boolean;
 };
 
+/** Onboarding hides copy/mint unless the resolved endpoint is a real public origin. */
+export function isMcpEndpointUsable(endpoint: McpEndpoint | null | undefined): boolean {
+  return Boolean(endpoint && endpoint.isPublic && !endpoint.isPlaceholder);
+}
+
 function parseHttpUrl(value: string | null | undefined): URL | null {
   if (!value) return null;
   try {

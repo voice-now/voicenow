@@ -71,7 +71,6 @@ export default function StartPage() {
       illustrateStart
       stepLabel={copy.step1}
       title={copy.businessTitle}
-      lead={copy.businessLead}
       footer={
         <Button size="lg" loading={saving} disabled={draft.status !== 'ready'} onClick={handleNext}
           className="w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:ml-auto sm:w-auto">
@@ -105,10 +104,7 @@ export default function StartPage() {
                       onChange={() => { setVertical(id); clearError(); }}
                     />
                     <Icon size={18} aria-hidden className="mt-0.5 shrink-0 text-primary" />
-                    <span className="min-w-0">
-                      <span className="block text-sm font-medium">{fields.verticals[id].label}</span>
-                      <span className="hidden text-xs text-muted-foreground sm:block">{fields.verticals[id].desc}</span>
-                    </span>
+                    <span className="min-w-0 text-sm font-medium">{fields.verticals[id].label}</span>
                   </label>
                 );
               })}

@@ -220,7 +220,6 @@ function SignupInner() {
               <CardTitle role="heading" aria-level={1} className="break-words text-pretty text-2xl font-medium leading-tight tracking-tight">
                 {ts.title}
               </CardTitle>
-              <CardDescription className="pt-2 leading-relaxed">{ts.subtitle}</CardDescription>
             </CardHeader>
             <CardContent className="p-6 pt-5 sm:p-8 sm:pt-5">
               {inviteToken ? (
@@ -247,7 +246,6 @@ function SignupInner() {
                   <Label htmlFor="email">{ts.emailLabel} <span className="text-destructive" aria-hidden>*</span></Label>
                   <Input id="email" className="h-11" type="email" value={email} onChange={e=>{ setEmail(e.target.value); setFieldErrs(p => ({ ...p, email: undefined })); }} aria-invalid={!!fieldErrs.email} aria-describedby={fieldErrs.email ? 'email-err' : undefined} placeholder={ts.emailPlaceholder} autoComplete="email" />
                   {fieldErrs.email ? <FieldError id="email-err">{fieldErrs.email}</FieldError> : null}
-                  <p className="text-xs leading-relaxed text-muted-foreground">{ts.emailHint}</p>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="password">{ts.passwordLabel} <span className="text-destructive" aria-hidden>*</span></Label>

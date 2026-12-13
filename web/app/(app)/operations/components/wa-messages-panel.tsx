@@ -22,6 +22,7 @@ import {
   type TicketWaIntent,
 } from '@/lib/queries';
 import { apiErrorDetail, apiErrorMessage } from '@/lib/i18n/errors';
+import { randomUuid } from '@/lib/uuid';
 import { useT } from '@/lib/i18n/use-t';
 import { useFmt } from '@/lib/i18n/use-fmt';
 import { ManualCallFollowups } from './manual-call-followups';
@@ -245,7 +246,7 @@ export function WaMessagesPanel({ ticketId, ticketStatus }: { ticketId: number; 
   const send = async () => {
     if (!choice || create.isPending || sendingRef.current) return;
     sendingRef.current = true;
-    if (!tokenRef.current) tokenRef.current = crypto.randomUUID();
+    if (!tokenRef.current) tokenRef.current = randomUuid();
     try {
       const res = await create.mutateAsync({
         id: ticketId,
@@ -293,7 +294,7 @@ export function WaMessagesPanel({ ticketId, ticketStatus }: { ticketId: number; 
   const resend = async (intent: TicketWaIntent) => {
     if (resendBusy.current.has(intent.id) || create.isPending) return;
     resendBusy.current.add(intent.id);
-    const token = resendTokens.current.get(intent.id) ?? crypto.randomUUID();
+    const token = resendTokens.current.get(intent.id) ?? randomUuid();
     resendTokens.current.set(intent.id, token);
     try {
       await create.mutateAsync({

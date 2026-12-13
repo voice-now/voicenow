@@ -6,6 +6,7 @@ import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api';
+import { randomUuid } from '@/lib/uuid';
 import { blankContact, readDraft, saveDraft, simulate, type Contact, type Counts, type Draft } from '@/lib/broadcasts';
 import { apiErrorMessage } from '@/lib/i18n/errors';
 import { useT } from '@/lib/i18n/use-t';
@@ -50,7 +51,7 @@ function Editor({ initial }: { initial: Draft }) {
       if (action === 'reload') {
         setForm(await readDraft(id.current)); setDirty(false); setConflict(false);
       } else if (action === 'save') {
-        id.current ||= crypto.randomUUID();
+        id.current ||= randomUuid();
         const row = await saveDraft({ ...form, id: id.current });
         cache.setQueryData(['broadcast-draft', row.id], row);
         await cache.invalidateQueries({ queryKey: ['broadcast-drafts'] });

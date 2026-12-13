@@ -20,6 +20,7 @@ import { ConfigTemplateSection } from '@/components/agents/config/ConfigTemplate
 import { useDraftNavGuard } from '@/components/agents/config/use-draft-nav-guard';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api';
+import { randomUuid } from '@/lib/uuid';
 import { applyTemplate, fetchFlow, previewInstructions } from '@/lib/flow/api';
 import { greetingOf } from '@/lib/flow/journey';
 import type { Flow } from '@/lib/flow/types';
@@ -213,7 +214,7 @@ export default function AgentConfigPage() {
   }
 
   function startApply() {
-    applyRequest.current = crypto.randomUUID();
+    applyRequest.current = randomUuid();
     setApplyErr('');
     setApplyOpen(true);
   }

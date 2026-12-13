@@ -98,43 +98,24 @@ function useContainers(known?: ContainerState): ContainerState {
   return known ?? containers;
 }
 
-type ProviderLabels = { openaiCompat: string };
-type CheckDetail = { label: string };
-type CheckRow = { key: string; label: string; value: string; ok: boolean; detail: CheckDetail | null };
-
-/** A provider is a machine fact; the strip shows only its human label. */
-function providerDetail(provider: string, labels: ProviderLabels): CheckDetail {
-  if (provider === 'openai_compat') return { label: labels.openaiCompat };
-  const known: Record<string, string> = { ollama: 'Ollama' };
-  const label = known[provider] ?? provider.replace(/[_-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-  return { label };
-}
+type CheckRow = { key: string; label: string; value: string; ok: boolean };
 
 function checkRows(state: InstallState, containers: ContainerState, b: {
   checks: { database: string; model: string; containers: string };
   ok: string;
   missing: string;
   unknown: string;
-  providerLabels: ProviderLabels;
 }): CheckRow[] {
   const database = state.checks?.database ? b.ok : b.missing;
   const model = state.checks?.model?.configured ? b.ok : b.missing;
-  const provider = state.checks?.model?.configured ? state.checks.model.provider : null;
   return [
-    { key: 'database', label: b.checks.database, value: database, ok: database === b.ok, detail: null },
-    {
-      key: 'model',
-      label: b.checks.model,
-      value: model,
-      ok: model === b.ok,
-      detail: provider ? providerDetail(String(provider), b.providerLabels) : null,
-    },
+    { key: 'database', label: b.checks.database, value: database, ok: database === b.ok },
+    { key: 'model', label: b.checks.model, value: model, ok: model === b.ok },
     {
       key: 'containers',
       label: b.checks.containers,
       value: containers === 'ok' ? b.ok : b.unknown,
       ok: containers === 'ok',
-      detail: null,
     },
   ];
 }
@@ -171,8 +152,7 @@ export function InstallChecks({
           aria-hidden
           className="pointer-events-none absolute bottom-0 left-[3px] top-0 hidden w-px bg-border md:block"
         />
-        <p className="text-xs leading-relaxed text-muted-foreground md:pl-6">{b.checksLabel}</p>
-        <dl className="mt-3 divide-y divide-border">
+        <dl className="divide-y divide-border">
           {rows.map((row) => (
             <div
               key={row.key}
@@ -184,9 +164,6 @@ export function InstallChecks({
               />
               <dt className="min-w-0">
                 <span className="block text-sm text-foreground">{row.label}</span>
-                {row.detail ? (
-                  <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">{row.detail.label}</span>
-                ) : null}
               </dt>
               <dd className="justify-self-end text-right">
                 <span
@@ -265,7 +242,6 @@ export function FirstRunBanner({
   return (
     <section data-testid="first-run-banner">
       <h2 className="break-words text-pretty text-xl font-medium leading-tight tracking-tight text-foreground">{b.title}</h2>
-      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{b.next}</p>
       <Button asChild className="mt-5 h-11 w-full">
         <Link href="/signup">{b.action}</Link>
       </Button>

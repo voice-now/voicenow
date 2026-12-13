@@ -10,9 +10,9 @@ import type { AcknowledgedSnapshot } from '@/lib/policy';
 /**
  * Satu consent center untuk Inbox.
  *
- * Modal ini memakai kartu dan jalur tulis yang sama dengan `/start/consent`,
- * jadi tidak ada dua definisi "setuju" yang berbeda. Tenant/owner tetap
- * diambil dari sesi yang sedang login; tombol hanya aktif setelah notice
+ * Modal ini memakai kartu dan jalur tulis yang sama dengan gerbang consent di
+ * `/connect`, jadi tidak ada dua definisi "setuju" yang berbeda. Tenant/owner
+ * tetap diambil dari sesi yang sedang login; tombol hanya aktif setelah notice
  * digulir sampai akhir dan checkbox dicentang.
  */
 export function ConsentDialog({
@@ -56,7 +56,6 @@ export function ConsentDialog({
       <DialogContent className="vn-console max-h-[92dvh] overflow-y-auto !bg-card p-5 sm:max-w-3xl sm:p-6" data-testid="consent-dialog">
         <DialogHeader>
           <DialogTitle>{t.onboarding.start.consentTitle}</DialogTitle>
-          <p className="text-sm leading-relaxed text-muted-foreground">{t.onboarding.start.consentLead}</p>
         </DialogHeader>
 
         {tenantId ? (

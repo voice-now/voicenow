@@ -19,7 +19,6 @@ export function AppCheckScreen({ onAnswer }: { onAnswer: (hasMetaApp: boolean) =
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
         <div className="min-w-0 flex-1">
           <h2 className="panel-title mt-1 text-balance">{w.intro.title}</h2>
-          <p className="mt-2 max-w-prose text-sm leading-relaxed text-muted-foreground">{w.intro.lead}</p>
           <div className="mt-5 flex flex-wrap items-center gap-3">
             <Button type="button" className="min-h-11" onClick={() => onAnswer(true)}>
               {w.intro.yes}
@@ -41,7 +40,6 @@ export function MetaChecklist({ onDone }: { onDone: () => void }) {
   return (
     <section className="panel panel-pad">
       <h2 className="panel-title text-balance">{c.title}</h2>
-      <p className="mt-2 max-w-prose text-sm leading-relaxed text-muted-foreground">{c.lead}</p>
       <ol className="mt-5 space-y-4">
         {c.items.map((item, index) => (
           <li key={item.title} className="flex gap-3">

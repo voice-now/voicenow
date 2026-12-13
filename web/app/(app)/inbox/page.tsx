@@ -18,6 +18,7 @@ import { StatusBadge } from '@/components/vn/status-badge';
 import { ConsoleEmptyIllustration } from '@/components/vn/console-state';
 import { ConsentDialog } from '@/components/consent/consent-dialog';
 import { ApiError, apiFetch } from '@/lib/api';
+import { randomUuid } from '@/lib/uuid';
 import { useFmt } from '@/lib/i18n/use-fmt';
 import { getSupabase } from '@/lib/supabase';
 import { useBusinessSettings } from '@/lib/queries';
@@ -361,7 +362,7 @@ function OperationalInbox({ identity, actor }: { identity: AuthIdentity; actor: 
           conversation_id: selected.conversation_id,
           channel: selected.channel,
           text,
-          idempotency_key: crypto.randomUUID(),
+          idempotency_key: randomUuid(),
         }),
       });
       if (typeof result?.message_id !== 'string' || !result.message_id) throw new Error('Unconfirmed reply');
