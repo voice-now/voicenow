@@ -3,7 +3,7 @@
  *
  * `crypto.randomUUID` is only exposed in secure contexts — HTTPS, or plain
  * HTTP on `localhost`/`127.0.0.1`. A self-hosted install opened over plain
- * HTTP on a LAN or Tailscale address (`http://100.88.92.124:3391`) is *not* a
+ * HTTP on a LAN or private overlay address (`http://198.51.100.10:3001`) is *not* a
  * secure context, so calling `crypto.randomUUID()` there throws
  * `TypeError: crypto.randomUUID is not a function`. That turned the onboarding
  * template step into a dead end: the idempotency id was built before the

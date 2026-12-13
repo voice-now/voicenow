@@ -177,7 +177,7 @@ test('the endpoint resolver hides a non-public loopback origin', () => {
   const fixture = resolveMcpEndpoint({
     endpoint: 'https://mcp.preview.example/api/mcp',
     originConfigured: true,
-    browserOrigin: 'https://vps8.tail872797.ts.net:9451',
+    browserOrigin: 'https://console.example.com',
   });
   assert.equal(fixture.url, 'https://mcp.preview.example/api/mcp');
   assert.equal(fixture.isPublic, true);
