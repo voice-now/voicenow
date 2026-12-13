@@ -1,67 +1,112 @@
 import type { LucideIcon } from 'lucide-react';
-import {
-  LayoutDashboard,
-  Bot,
-  Workflow,
-  Megaphone,
-  Inbox,
-  Phone,
-  CalendarDays,
-  BarChart3,
-  Settings,
-  History,
-} from 'lucide-react';
+import { BookOpen, Bot, Inbox, LayoutDashboard, Plug, Settings, Workflow } from 'lucide-react';
 
-import type { NavKey } from '@/lib/i18n/dictionaries/common.id';
+import type { CommonDict, NavKey } from '@/lib/i18n/dictionaries/common.id';
 
-// Label hidup di kamus (t.common.nav) — di sini hanya key, supaya nav ikut bahasa UI.
-export type NavItem = { key: NavKey; href: string; icon: LucideIcon };
+/**
+ * Navigasi console — 58px slim icon rail (DESIGN.md §4).
+ *
+ * Hanya enam tujuan yang aktif di produk ini: Inbox, Agent Studio (Agents),
+ * Flows, Knowledge, Meta Setup, dan Settings. `/dashboard` tetap hidup sebagai
+ * monogram workspace (bukan ikon rail), karena dashboard adalah titik masuk,
+ * bukan tujuan kerja harian.
+ *
+ * Route lama (panggilan, broadcast, reservasi, operasional, analitik, otomasi,
+ * aktivitas) TIDAK dihapus dan tetap dirender oleh `app/(app)` — hanya tidak
+ * lagi tampil di rail, bottom bar, atau command palette sebagai tujuan aktif.
+ * `NAV_ALIASES` memberi mereka induk navigasi supaya shell tetap menyorot
+ * bagian yang masuk akal saat URL lama dibuka langsung.
+ */
+
+/** Identitas tujuan navigasi — stabil dan tidak diterjemahkan (dipakai tes/badge). */
+export type NavId = 'dashboard' | 'inbox' | 'agents' | 'flows' | 'knowledge' | 'setup' | 'settings';
+
+export type NavItem = {
+  id: NavId;
+  href: string;
+  icon: LucideIcon;
+  /**
+   * Key kamus `nav.items` bila label memang ada di kamus bersama. Untuk tujuan
+   * kanonik yang belum punya `NavKey` (Flows, Meta Setup) field ini kosong dan
+   * `fallbackLabel` yang dipakai — kamus tidak perlu diubah untuk itu.
+   */
+  key?: NavKey;
+  fallbackLabel?: string;
+};
+
 export type NavGroup = {
-  key: 'groupMain' | 'groupLainnya' | 'groupAgen' | 'groupOperasional' | 'groupKonfigurasi'
-    | 'groupSettings' | 'groupPantau' | 'groupBentuk' | 'groupLayani' | 'groupKelola';
+  key: 'groupMain' | 'groupKonfigurasi';
   items: NavItem[];
 };
 
-// INT-12 — nav sidebar sesuai docs/17 §8 (urutan = rujukan desain NAV).
-// INT-17 — "Agen Saya" menunjuk /agents/config (halaman konfigurasi penuh INT-15);
-// sebelumnya /dashboard sehingga Dashboard+Agen Saya aktif ganda.
-// CR-02 — grup v2 (docs/16 v2 anatomi shell): Beranda / Agen / Operasional /
-// Akun. Route lama TIDAK dihapus — hanya keanggotaan nav yang berubah; akses via
-// RESERVED_ALIASES di bawah (mis. /operations, /call, /live tetap render).
-// Grup v3 (docs/16 §4): Pantau bisnis / Bentuk agen / Layani pelanggan /
-// Kelola akun. Key lama dipertahankan untuk kompatibilitas (admin tidak pakai navConfig).
+/** Monogram workspace di rail menuju dashboard; dashboard bukan item rail. */
+export const homeNavItem: NavItem = {
+  id: 'dashboard',
+  key: 'dashboard',
+  href: '/dashboard',
+  icon: LayoutDashboard,
+};
+
+/**
+ * Enam tujuan kanonik slim rail, dalam urutan DESIGN.md §4:
+ * Inbox · Agents · Flows · Knowledge · Meta Setup · Settings.
+ *
+ * `agents` sengaja menunjuk `/agents/config` (halaman konfigurasi penuh),
+ * bukan `/agents` yang hanya redirect ke galeri template.
+ */
 export const navConfig: NavGroup[] = [
   {
-    key: 'groupOperasional',
+    key: 'groupMain',
     items: [
-      { key: 'dashboard', href: '/dashboard', icon: LayoutDashboard },
-      { key: 'inbox', href: '/inbox', icon: Inbox },
-      { key: 'calls', href: '/calls', icon: Phone },
-      // "Permintaan" memakai /reservations: papan tiket = permintaan masuk.
-      { key: 'reservations', href: '/reservations', icon: CalendarDays },
-      { key: 'analytics', href: '/analytics', icon: BarChart3 },
-      { key: 'automations', href: '/automations', icon: Workflow },
-      { key: 'broadcasts', href: '/broadcasts', icon: Megaphone },
-      { key: 'activity', href: '/activity', icon: History },
+      { id: 'inbox', key: 'inbox', href: '/inbox', icon: Inbox },
+      { id: 'agents', key: 'agents', href: '/agents/config', icon: Bot },
+      { id: 'flows', href: '/agents/alur', icon: Workflow, fallbackLabel: 'Flows' },
+      { id: 'knowledge', key: 'knowledge', href: '/agents/pengetahuan', icon: BookOpen },
     ],
   },
   {
-    // Agent Studio adalah satu pusat konfigurasi agen; Kanal & Meta, Integrasi,
-    // serta Bantuan kini menyatu di dalam Pengaturan agar sidebar ringkas dan bebas duplikasi.
     key: 'groupKonfigurasi',
     items: [
-      { key: 'agents', href: '/agents/config', icon: Bot },
-      { key: 'settings', href: '/settings', icon: Settings },
+      { id: 'setup', href: '/setup', icon: Plug, fallbackLabel: 'Meta Setup' },
+      { id: 'settings', key: 'settings', href: '/settings', icon: Settings },
     ],
   },
 ];
 
-// Route yang tidak punya item nav sendiri tetapi harus menyorot item induknya.
-// /knowledge = bagian dari Agen; /agents/* = Agen; /connect, /integrations, /help = bagian Pengaturan.
-const NAV_ALIASES: Record<string, string[]> = {
-  '/reservations': ['/operations', '/ops', '/tickets'],
-  '/agents/config': ['/agents', '/knowledge'],
-  '/settings': ['/connect', '/integrations', '/help'],
+/** Daftar rata seluruh tujuan rail (tanpa dashboard) — dipakai rail, tab, palette. */
+export const navItems: NavItem[] = navConfig.flatMap((group) => group.items);
+
+/**
+ * URL lama → induk navigasi yang masih aktif. Nilai di sini hanya menentukan
+ * sorotan nav dan judul; halaman lama tetap dirender di dalam shell karena
+ * routenya masih ada di `app/(app)`. Jangan hapus halaman lama saat mengubah peta
+ * ini — shell tetap harus bisa membuka tautan langsung tanpa 404.
+ */
+export const NAV_ALIASES: Record<string, string> = {
+  // Panggilan suara belum tersedia: arahkan ke inbox, tempat percakapan nyata.
+  '/calls': '/inbox',
+  '/call': '/inbox',
+  '/live': '/inbox',
+  // Uji agen adalah bagian Agent Studio.
+  '/realtime': '/agents/config',
+  // Siaran & tiket/permintaan berbagi antrean percakapan.
+  '/broadcasts': '/inbox',
+  '/reservations': '/inbox',
+  '/operations': '/inbox',
+  '/ops': '/inbox',
+  '/tickets': '/inbox',
+  // Analitik & feed aktivitas adalah turunan dashboard, bukan tujuan rail.
+  '/analytics': '/inbox',
+  '/activity': '/inbox',
+  // Otomasi = Flows.
+  '/automations': '/agents/alur',
+  // Basis pengetahuan kini satu permukaan dengan Agent Studio.
+  '/knowledge': '/agents/pengetahuan',
+  // Kanal, integrasi, dan bantuan menyatu di Pengaturan.
+  '/connect': '/settings',
+  '/integrations': '/settings',
+  '/help': '/settings',
+  '/console': '/dashboard',
 };
 
 function matches(pathname: string, href: string): boolean {
@@ -70,29 +115,109 @@ function matches(pathname: string, href: string): boolean {
   return pathname.startsWith(href + '/');
 }
 
-export function canonicalNavHref(pathname: string): string | null {
-  for (const [href, aliases] of Object.entries(NAV_ALIASES)) {
-    if (pathname === href || aliases.some((a) => pathname === a || pathname.startsWith(a + '/'))) {
-      return href;
-    }
+function aliasTarget(pathname: string): string | null {
+  const exact = NAV_ALIASES[pathname];
+  if (exact) return exact;
+  for (const [legacy, canonical] of Object.entries(NAV_ALIASES)) {
+    if (pathname.startsWith(legacy + '/')) return canonical;
   }
-  const items = navConfig.flatMap((g) => g.items);
+  return null;
+}
+
+/** Label yang sudah dilokalkan untuk satu item nav. */
+export function navItemLabel(item: NavItem, nav: CommonDict['nav']): string {
+  if (item.key) {
+    const label = nav.items[item.key];
+    if (label) return label;
+  }
+  return item.fallbackLabel ?? item.id;
+}
+
+/**
+ * Href kanonik untuk sebuah pathname: alias lama lebih dulu, lalu href nav
+ * terpanjang yang cocok. Semua rute `/agents/*` yang tidak punya ikon sendiri
+ * (uji, suara, pagar pengaman, …) menyorot Agents. `null` = tidak ada rail aktif
+ * (mis. `/dashboard`, yang diwakili monogram).
+ */
+export function canonicalNavHref(pathname: string): string | null {
+  const aliased = aliasTarget(pathname);
+  if (aliased) return aliased;
+
   let best: string | null = null;
-  for (const item of items) {
+  for (const item of navItems) {
     if (matches(pathname, item.href)) {
       if (!best || item.href.length > best.length) best = item.href;
     }
   }
-  return best;
+  if (best) return best;
+
+  // Seluruh Agent Studio berbagi satu ikon rail.
+  if (pathname === '/agents' || pathname.startsWith('/agents/')) return '/agents/config';
+  return null;
 }
 
 export function isNavActive(href: string, pathname: string): boolean {
   return canonicalNavHref(pathname) === href;
 }
 
-/** Key nav untuk breadcrumb — hanya halaman nav itu sendiri. Alias (mis. /operations)
- *  tidak meminjam label induknya; null = header memakai label halaman dari kamus. */
+/**
+ * Item navigasi (termasuk dashboard) yang mewakili pathname. Dipakai untuk
+ * judul header dan breadcrumb. Alias lama meminjam induknya supaya judul tidak
+ * jatuh ke fallback merek.
+ */
+export function navItemForPath(pathname: string): NavItem | null {
+  if (pathname === homeNavItem.href) return homeNavItem;
+  for (const item of navItems) {
+    if (item.href === pathname) return item;
+  }
+
+  let matched: NavItem | null = null;
+  for (const item of navItems) {
+    if (matches(pathname, item.href) && (!matched || item.href.length > matched.href.length)) {
+      matched = item;
+    }
+  }
+  if (matched) return matched;
+
+  if (pathname === '/agents' || pathname.startsWith('/agents/')) {
+    return navItems.find((item) => item.id === 'agents') ?? null;
+  }
+
+  const canonical = canonicalNavHref(pathname);
+  if (!canonical) return null;
+  if (canonical === homeNavItem.href) return homeNavItem;
+  return navItems.find((item) => item.href === canonical) ?? null;
+}
+
+/** Label header/breadcrumb untuk pathname; null = pakai label halaman milik header. */
+export function navLabelForPath(pathname: string, nav: CommonDict['nav']): string | null {
+  const item = navItemForPath(pathname);
+  return item ? navItemLabel(item, nav) : null;
+}
+
+/**
+ * Key kamus untuk pathname. Flows meminjam label Agent Studio karena kamus
+ * belum punya `NavKey` "flows" — lihat `navItemLabel` untuk label tampilannya.
+ */
 export function navKeyForPath(pathname: string): NavKey | null {
-  const items = navConfig.flatMap((g) => g.items);
-  return (items.find((i) => i.href === pathname) ?? items.find((i) => matches(pathname, i.href)))?.key ?? null;
+  const item = navItemForPath(pathname);
+  if (!item) return null;
+  if (item.key) return item.key;
+  return item.id === 'flows' ? 'agents' : null;
+}
+
+/**
+ * Apakah rute ini punya contextual secondary pane (240–260px).
+ *
+ * Kontekstual: `/inbox`, seluruh `/agents/*` kecuali editor graf
+ * (`/agents/alur/graf`), dan `/settings`. Single-canvas: `/dashboard`, `/setup`,
+ * editor graf, `/console`, dan seluruh route lama.
+ */
+export function hasSecondaryPane(pathname: string): boolean {
+  if (!pathname) return false;
+  if (pathname === '/agents/alur/graf' || pathname.startsWith('/agents/alur/graf/')) return false;
+  if (pathname === '/inbox' || pathname.startsWith('/inbox/')) return true;
+  if (pathname === '/agents' || pathname.startsWith('/agents/')) return true;
+  if (pathname === '/settings' || pathname.startsWith('/settings/')) return true;
+  return false;
 }
