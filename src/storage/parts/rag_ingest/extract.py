@@ -1,19 +1,21 @@
 """``extract_text`` / ``extract_text_from_url`` and the SSRF-safe fetch.
 
-Part of ``src/storage/rag_ingest.py``; see ``src/_source_parts.py``.
+Part of the :mod:`src.storage.rag_ingest` split; the facade re-exports every name here.
 """
 from __future__ import annotations
 
 import io
 from pathlib import Path
 
-from src.storage.rag_ingest import (  # shared namespace: bound before this part
+from src.storage.parts.rag_ingest.config import (
     ALLOWED_EXTS,
     BLOCKED_EXTS,
     MAX_FILE_BYTES,
+    _strip_html,
+)
+from src.storage.parts.rag_ingest.vision import (
     _PAGE_MIN_CHARS,
     _VISION_ALL_RATIO,
-    _strip_html,
     _vision_pages,
     _with_cover_context,
 )

@@ -1,6 +1,6 @@
 """KB store: path resolution, draft scope, schema validation, ``load_yaml``.
 
-Part of ``src/prompts/knowledge.py``; see ``src/_source_parts.py``.
+Part of the :mod:`src.prompts.knowledge` split; the facade re-exports every name here.
 """
 from __future__ import annotations
 
@@ -24,12 +24,14 @@ def default_path() -> Path:
     Swap langsung DEFAULT_PATH (preview/test) menang bila nilainya sudah
     bukan fallback bawaan; bila tak di-swap, env DEMO_KNOWLEDGE_PATH menang.
     """
-    if DEFAULT_PATH != Path("data/knowledge.yaml"):
-        return DEFAULT_PATH
+    import src.prompts.knowledge as _facade  # late-bound: tests patch ``DEFAULT_PATH`` here
+
+    if _facade.DEFAULT_PATH != Path("data/knowledge.yaml"):
+        return _facade.DEFAULT_PATH
     _env = os.environ.get("DEMO_KNOWLEDGE_PATH")
     if _env:
         return Path(_env)
-    return DEFAULT_PATH
+    return _facade.DEFAULT_PATH
 
 
 # UI-A10: cakupan draft request-local untuk preview admin. ContextVar —
@@ -175,7 +177,9 @@ def load_yaml(path: Path | str | None = None) -> dict:
         draft = _draft_data.get()
         if draft is not None:
             return draft
-    explicit = path is not None or DEFAULT_PATH != Path("data/knowledge.yaml")
+    import src.prompts.knowledge as _facade  # late-bound: tests patch these names here
+
+    explicit = path is not None or _facade.DEFAULT_PATH != Path("data/knowledge.yaml")
     env_path = os.environ.get("DEMO_KNOWLEDGE_PATH")
     p = Path(path) if path is not None else default_path()
     if not p.exists():
@@ -184,8 +188,7 @@ def load_yaml(path: Path | str | None = None) -> dict:
                 f"knowledge file not found: {p} "
                 "(set DEMO_KNOWLEDGE_PATH ke file YAML KB yang valid)"
             )
-        global _EMPTY_KB_WARNED
-        if not _EMPTY_KB_WARNED:
+        if not _facade._EMPTY_KB_WARNED:
             import sys as _sys
 
             print(
@@ -193,7 +196,7 @@ def load_yaml(path: Path | str | None = None) -> dict:
                 "knowledge block (set DEMO_KNOWLEDGE_PATH to use a KB)",
                 file=_sys.stderr,
             )
-            _EMPTY_KB_WARNED = True
+            _facade._EMPTY_KB_WARNED = True
         return empty_kb()
     with p.open("r", encoding="utf-8") as f:
         data = yaml.safe_load(f) or {}

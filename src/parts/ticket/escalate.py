@@ -1,6 +1,6 @@
 """Ticket engine — NR-04 ask-for-staff and the per-call duplicate guard.
 
-Part of ``src/ticket.py``; see ``src/_source_parts.py``.
+Part of the :mod:`src.ticket` split; the facade re-exports every name here.
 """
 from __future__ import annotations
 
@@ -8,12 +8,7 @@ import json
 from typing import Any
 
 from src import speech_policy
-from src.ticket import (  # shared namespace, loaded before this part
-    _call_id_of,
-    _forward,
-    _tenant_of,
-    _unsaved,
-)
+from src.parts.ticket.common import _call_id_of, _forward, _tenant_of, _unsaved
 
 
 def escalate(args: dict, profile: dict) -> dict:

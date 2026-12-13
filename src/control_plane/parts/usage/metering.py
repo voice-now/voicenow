@@ -1,6 +1,6 @@
 """Usage — payload validation, the idempotent insert and the offline spool.
 
-Part of ``src/control_plane/usage``; see ``src/_source_parts.py``.
+Part of the :mod:`src.control_plane.usage` split; the facade re-exports every name here.
 """
 
 from __future__ import annotations
@@ -11,11 +11,10 @@ from datetime import UTC, datetime
 
 from fastapi import HTTPException
 
-from src.control_plane.usage import (
+from src.control_plane.parts.usage.config import (
     SPOOL_PATH,
     _UUID_RE,
     _is_db_unreachable,
-    _psql,
     logger,
 )
 
@@ -106,6 +105,8 @@ def _insert_events(events: list[dict]) -> int:
     counted again, so a retried relay never double-counts usage.
     Raises RuntimeError on DB failure (caller decides spool).
     """
+    from src.control_plane.usage import _psql  # late-bound: tests patch it on the facade
+
     if not events:
         return 0
     vals: list[str] = []

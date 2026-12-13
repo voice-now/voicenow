@@ -1,6 +1,6 @@
 """Tenant ``## SECTION`` renderers and ``build_tenant_system_prompt``.
 
-Part of ``src/prompts/compose.py``; see ``src/_source_parts.py``.
+Part of the :mod:`src.prompts.compose` split; the facade re-exports every name here.
 """
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ from src.prompts.blocks.speech import (
     situasi_rules,
 )
 from src.prompts.blocks.workflow import _render_workflow_sections
-from src.prompts.compose import (  # shared namespace: bound before this part
+from src.prompts.parts.compose.tenant_persona import (
     _TENANT_LOCATION_FALLBACK,
     _build_tenant_persona,
     _resolve_tenant_persona,

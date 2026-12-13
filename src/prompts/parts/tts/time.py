@@ -1,12 +1,12 @@
 """Clock, date and opening-hours → spoken Indonesian.
 
-Part of ``src/prompts/tts.py``; see ``src/_source_parts.py``.
+Part of the :mod:`src.prompts.tts` split; the facade re-exports every name here.
 """
 from __future__ import annotations
 
 import re
 
-from src.prompts.tts import _int_to_words  # shared namespace: bound before this part
+from src.prompts.parts.tts.numbers import _int_to_words
 
 
 # FIX-TTS-JAM: 24-jam -> sebutan lisan Indonesia. Tanpa aturan ini rule digit

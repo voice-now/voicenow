@@ -1,6 +1,6 @@
 """Audit — GET /api/audit, client event and account-deletion routes.
 
-Part of ``src/audit.py``; see ``src/_source_parts.py``.
+Part of the :mod:`src.audit` split; the facade re-exports every name here.
 """
 from __future__ import annotations
 
@@ -14,16 +14,8 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 from starlette.concurrency import run_in_threadpool
 
-from src.audit import (  # shared namespace, loaded before this part
-    CATEGORIES,
-    CLIENT_ACTIONS,
-    DELETION_ACTION,
-    _identity,
-    _insert,
-    _literal,
-    _submit,
-    _uuid,
-)
+from src.parts.audit.catalog import CATEGORIES, CLIENT_ACTIONS, DELETION_ACTION
+from src.parts.audit.writer import _identity, _insert, _literal, _uuid
 from src.control_plane import db
 
 
@@ -200,6 +192,8 @@ async def request_deletion(request: Request, body: DeletionRequest):
         return _not_owner()
     if state.get("created"):
         from src.control_plane import notify
+
+        from src.audit import _submit  # late-bound: ``tests/conftest.py`` patches it on the facade
 
         _submit(notify.account_deletion_requested, tenant, email, state["requested_at"], state["deadline_at"])
     return _deletion_body(state)

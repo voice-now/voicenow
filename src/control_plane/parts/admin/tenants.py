@@ -1,6 +1,6 @@
 """Admin — tenant list, filtered CSV export and the tenant detail view.
 
-Part of ``src/control_plane/admin``; see ``src/_source_parts.py``.
+Part of the :mod:`src.control_plane.admin` split; the facade re-exports every name here.
 """
 
 from __future__ import annotations
@@ -10,7 +10,8 @@ import json
 from fastapi import HTTPException
 from fastapi.responses import Response
 
-from src.control_plane.admin import _UUID_RE, _csv_safe, _psql, router
+from src.control_plane.parts.admin.demo import _csv_safe
+from src.control_plane.parts.admin.gate import _UUID_RE, router
 
 # ---------- UI-A07: tenant list — server query/filter/sort/count/pagination + export ----------
 #
@@ -118,6 +119,8 @@ async def admin_tenants(limit: int = 50, offset: int = 0,
                         q: str | None = None, status: str | None = None,
                         vertical: str | None = None,
                         sort: str = "created_at", order: str = "desc"):
+    from src.control_plane.admin import _psql  # late-bound: tests patch it on the facade
+
     # Backward-compatible: old `?limit=` callers keep working, cap 1..100 preserved.
     limit = max(1, min(100, int(limit) if isinstance(limit, int) else 50))
     offset = max(0, int(offset) if isinstance(offset, int) else 0)
@@ -147,6 +150,8 @@ async def admin_tenants_export(q: str | None = None, status: str | None = None,
     import csv
     import io
     from datetime import date as _date
+
+    from src.control_plane.admin import _psql  # late-bound: tests patch it on the facade
 
     where, order_by = _tenant_list_clause(q, status, vertical, sort, order)
     if ids:
@@ -187,6 +192,8 @@ async def admin_tenants_export(q: str | None = None, status: str | None = None,
 
 
 def _fetch_tenant(tenant_id: str) -> dict:
+    from src.control_plane.admin import _psql  # late-bound: tests patch it on the facade
+
     t_sql = (
         f"SELECT id::text, name, vertical, status, agent_config::text, created_at::text "
         f"FROM public.tenants WHERE id='{tenant_id}' LIMIT 1"
@@ -219,6 +226,8 @@ def _fetch_tenant(tenant_id: str) -> dict:
 
 
 def _fetch_usage(tenant_id: str) -> dict:
+    from src.control_plane.admin import _psql  # late-bound: tests patch it on the facade
+
     u_total_out = _psql(f"SELECT COALESCE(SUM(seconds)/60,0)::bigint FROM public.usage_events WHERE tenant_id='{tenant_id}'", tuples_only=True)
     minutes_total = 0
     for line in u_total_out.splitlines():
@@ -245,6 +254,8 @@ def _fetch_usage(tenant_id: str) -> dict:
 
 
 def _fetch_containers(tenant_id: str) -> list[dict]:
+    from src.control_plane.admin import _psql  # late-bound: tests patch it on the facade
+
     c_out = _psql(
         f"SELECT id::text, tenant_id::text, container_name, port, state, COALESCE(last_heartbeat_at::text,''), created_at::text "
         f"FROM public.containers WHERE tenant_id='{tenant_id}'"

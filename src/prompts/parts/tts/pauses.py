@@ -1,12 +1,10 @@
 """Deterministic pause markup before the important part of a sentence.
 
-Part of ``src/prompts/tts.py``; see ``src/_source_parts.py``.
+Part of the :mod:`src.prompts.tts` split; the facade re-exports every name here.
 """
 from __future__ import annotations
 
 import re
-
-from src.prompts.tts import tts_markup_allowed  # shared namespace: bound before this part
 
 
 # NF-01 D3: marker "info penting" untuk anchor pause — kata, bukan digit,
@@ -36,6 +34,8 @@ def insert_natural_pauses(
     demi API wiring — perilaku kedua bahasa sama.
     """
     if allow_markup is None:
+        from src.prompts.tts import tts_markup_allowed  # late-bound: patched on the facade
+
         allow_markup = tts_markup_allowed()
     if not allow_markup or "<#" in text:
         return text

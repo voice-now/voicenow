@@ -1,6 +1,6 @@
 """Audit — ASGI tee, event derivation and the middleware entry points.
 
-Part of ``src/audit.py``; see ``src/_source_parts.py``.
+Part of the :mod:`src.audit` split; the facade re-exports every name here.
 """
 from __future__ import annotations
 
@@ -10,18 +10,16 @@ import sys
 
 from fastapi import Request
 
-from src.audit import (  # shared namespace, loaded before this part
+from src.parts.audit.catalog import ROUTES, Rule
+from src.parts.audit.writer import (
     _CAP,
     _KEY,
     _MODE_ACTIONS,
     _MUTATING,
     _REF,
-    ROUTES,
-    Rule,
     _identity,
     _insert,
     _scalar,
-    _submit,
     _uuid,
     record,
 )
@@ -174,6 +172,8 @@ class AuditMiddleware:
         staff_actor = state.get("team_actor")
         args = (scope["method"], path, status, dict(scope.get("path_params") or {}),
                 req_raw, resp_raw, claims, token, state.get("audit_detail"))
+        from src.audit import _submit  # late-bound: ``tests/conftest.py`` patches it on the facade
+
         if getattr(staff_actor, "role", None) == "staff":
             _submit(_record_request, *args, staff_actor)
         else:

@@ -1,6 +1,6 @@
 """Ingest constants and shared helpers (hash, HTML strip, embed client).
 
-Part of ``src/storage/rag_ingest.py``; see ``src/_source_parts.py``.
+Part of the :mod:`src.storage.rag_ingest` split; the facade re-exports every name here.
 """
 from __future__ import annotations
 
@@ -69,7 +69,9 @@ def embed_client(timeout: float = 60.0, max_retries: int = 2):
     Dulu: OpenAI(api_key=LLM_API_KEY) TANPA base_url → key DashScope ditembakkan
     ke api.openai.com → 401 pasti → semua chunk ber-embedding NULL.
     """
-    key = os.environ.get("EMBED_API_KEY") or _get_api_key()
+    import src.storage.rag_ingest as _facade  # late-bound: tests patch ``_get_api_key`` here
+
+    key = os.environ.get("EMBED_API_KEY") or _facade._get_api_key()
     if not key:
         return None
     base_url = os.environ.get("EMBED_BASE_URL") or os.environ.get("LLM_BASE_URL") or None

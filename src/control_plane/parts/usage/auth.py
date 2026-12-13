@@ -1,6 +1,6 @@
 """Usage — the ingest key check for the machine-to-machine relay.
 
-Part of ``src/control_plane/usage``; see ``src/_source_parts.py``.
+Part of the :mod:`src.control_plane.usage` split; the facade re-exports every name here.
 """
 
 from __future__ import annotations
@@ -8,7 +8,7 @@ from __future__ import annotations
 import hashlib
 import os
 
-from src.control_plane.usage import _UUID_RE, _psql
+from src.control_plane.parts.usage.config import _UUID_RE
 
 # ---------------------------------------------------------------------------
 # auth helpers
@@ -26,6 +26,8 @@ def _verify_ingest_key(raw_key: str, tenant_id: str) -> bool:
     RuntimeError when the database is unreachable (the caller chooses spool vs 4xx).
     """
     import hmac as _hmac
+
+    from src.control_plane.usage import _psql  # late-bound: tests patch it on the facade
 
     if not _UUID_RE.match(tenant_id):
         raise ValueError("tenant_id must be UUID")

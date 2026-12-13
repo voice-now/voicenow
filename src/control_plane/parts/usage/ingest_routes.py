@@ -1,6 +1,6 @@
 """Usage — the /tickets and /calls relay routes used by tenant containers.
 
-Part of ``src/control_plane/usage``; see ``src/_source_parts.py``.
+Part of the :mod:`src.control_plane.usage` split; the facade re-exports every name here.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ import re
 from fastapi import APIRouter, Header, Request
 from fastapi.responses import JSONResponse
 
-from src.control_plane.usage import _UUID_RE, _verify_ingest_key, logger
+from src.control_plane.parts.usage.config import _UUID_RE, logger
 
 # ---------------------------------------------------------------------------
 # router
@@ -28,6 +28,8 @@ _FOLLOWUP_RELAY_READY = False
 
 @router.post("/tickets")
 async def post_ticket(request: Request, authorization: str | None = Header(None)) -> JSONResponse:
+    from src.control_plane.usage import _verify_ingest_key  # late-bound: patched on the facade
+
     """NR-17: tiket panggilan WA (container tenant) → SQLite host → dashboard /api/tickets.
 
     Dulu tiket hanya di SQLite container sehingga "saya teruskan ke tim" tak pernah
@@ -109,6 +111,8 @@ async def post_ticket(request: Request, authorization: str | None = Header(None)
 
 @router.post("/calls")
 async def post_call(request: Request, authorization: str | None = Header(None)) -> JSONResponse:
+    from src.control_plane.usage import _verify_ingest_key  # late-bound: patched on the facade
+
     """WA-TIME (3 Nov): baris `calls` panggilan WA (container tenant) → SQLite
     host → dashboard /api/calls + analytics.
 

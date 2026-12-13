@@ -1,18 +1,17 @@
 """Ticket WhatsApp store — attempt lifecycle and staff reconciliation.
 
-Part of ``src/storage/ticket_wa.py``; see ``src/_source_parts.py``.
+Part of the :mod:`src.storage.ticket_wa` split; the facade re-exports every name here.
 """
 from __future__ import annotations
 
-from src.storage.ticket_wa import (  # shared namespace, loaded before this part
+from src.storage.parts.ticket_wa.schema import (
     INTENT_STATUSES,
     _conn,
-    _now,
-    add_intent_event,
     attempt_lease_seconds,
     dispatch_ownership,
-    get_intent,
 )
+
+from src.storage.parts.ticket_wa.intents import _now, add_intent_event, get_intent
 
 
 def claim_intent(intent_id: int, revision: int, message: str, attempt_token: str) -> bool:

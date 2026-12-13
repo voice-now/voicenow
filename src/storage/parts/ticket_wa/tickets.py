@@ -1,10 +1,10 @@
 """Ticket WhatsApp store — local ticket addressing and source resolution.
 
-Part of ``src/storage/ticket_wa.py``; see ``src/_source_parts.py``.
+Part of the :mod:`src.storage.ticket_wa` split; the facade re-exports every name here.
 """
 from __future__ import annotations
 
-from src.storage.ticket_wa import _conn  # shared namespace, loaded before this part
+from src.storage.parts.ticket_wa.schema import _conn
 
 
 def resolve_ticket_status(tenant_id: str, ticket_call_id: str, status: str,

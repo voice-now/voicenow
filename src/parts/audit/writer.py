@@ -1,6 +1,6 @@
 """Audit — validated insert and the bounded background submit pool.
 
-Part of ``src/audit.py``; see ``src/_source_parts.py``.
+Part of the :mod:`src.audit` split; the facade re-exports every name here.
 """
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
-from src.audit import CATEGORIES  # shared namespace, loaded before this part
+from src.parts.audit.catalog import CATEGORIES
 from src.control_plane import db
 
 
