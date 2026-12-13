@@ -13,28 +13,123 @@ tenants.owner_id = actor, so a stale tenant claim cannot file an event under a
 business the caller does not own. Wiring (src/unified_server.py, integrator):
 ``install(app)`` after the JWT middleware, then ``app.include_router(router)``.
 
-Split layout (``src/parts/audit/``), loaded in this order by
-``src/_source_parts.py``:
+Split layout (``src/parts/audit/``), imported in this order:
 
   catalog     categories, the route→event rules and the excluded-route reasons
   writer      the validated insert and the bounded background submit pool
   middleware  the ASGI tee, event derivation and AuditMiddleware/install
   router      GET /api/audit, the client event and account deletion routes
 
-The parts are executed into this module's namespace, not imported as
-submodules, so ``from src.audit import ...``, ``dir()`` and every
-monkeypatched name on this path keep working unchanged (``tests/conftest.py``
-patches ``_submit``).
+The import order is load-bearing: the middleware and the router register their
+routes on the single router defined by ``router`` after the catalog and writer
+are in place.
+
+Every name the parts define is re-exported here unchanged, so
+``from src.audit import ...`` and ``dir()`` keep working.
+
+``tests/conftest.py`` patches ``_submit`` on this path, so the parts resolve it
+through this module at call time instead of binding it at import time.
 """
 from __future__ import annotations
 
-from src._source_parts import load_parts
+# catalog
+from src.parts.audit.catalog import CATEGORIES, CLIENT_ACTIONS, DELETION_ACTION, EXCLUDED, ROUTES, Rule
 
-load_parts(
-    globals(),
-    __file__,
-    "parts/audit",
-    ("catalog", "writer", "middleware", "router"),
+# writer
+from src.parts.audit.writer import (
+    _ACTION,
+    _BACKLOG,
+    _CAP,
+    _KEY,
+    _MODE_ACTIONS,
+    _MUTATING,
+    _POOL,
+    _REF,
+    _identity,
+    _insert,
+    _literal,
+    _printable,
+    _scalar,
+    _submit,
+    _uuid,
+    record,
 )
 
-del load_parts
+# middleware
+from src.parts.audit.middleware import (
+    AuditMiddleware,
+    _detail,
+    _event,
+    _is_json,
+    _json,
+    _record_request,
+    _target,
+    install,
+)
+
+# router
+from src.parts.audit.router import (
+    ClientEvent,
+    DeletionRequest,
+    _cursor,
+    _deletion,
+    _deletion_body,
+    _not_owner,
+    _owned,
+    _page,
+    _session,
+    _unavailable,
+    client_event,
+    deletion_status,
+    list_audit,
+    request_deletion,
+    router,
+)
+
+__all__ = [
+    "AuditMiddleware",
+    "CATEGORIES",
+    "CLIENT_ACTIONS",
+    "ClientEvent",
+    "DELETION_ACTION",
+    "DeletionRequest",
+    "EXCLUDED",
+    "ROUTES",
+    "Rule",
+    "_ACTION",
+    "_BACKLOG",
+    "_CAP",
+    "_KEY",
+    "_MODE_ACTIONS",
+    "_MUTATING",
+    "_POOL",
+    "_REF",
+    "_cursor",
+    "_deletion",
+    "_deletion_body",
+    "_detail",
+    "_event",
+    "_identity",
+    "_insert",
+    "_is_json",
+    "_json",
+    "_literal",
+    "_not_owner",
+    "_owned",
+    "_page",
+    "_printable",
+    "_record_request",
+    "_scalar",
+    "_session",
+    "_submit",
+    "_target",
+    "_unavailable",
+    "_uuid",
+    "client_event",
+    "deletion_status",
+    "install",
+    "list_audit",
+    "record",
+    "request_deletion",
+    "router",
+]

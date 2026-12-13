@@ -1,24 +1,17 @@
 """Booking — the offline selftest run by ``python -m src.booking --selftest``.
 
-Part of ``src/booking``; see ``src/_source_parts.py``.
+Part of the :mod:`src.booking` split; the facade re-exports every name here.
 """
 
 from __future__ import annotations
 
 import argparse
 import os
-import sys
 from pathlib import Path
 
-from src.booking import (
-    check_availability,
-    create_booking,
-    escalate,
-    find_bookings,
-    load_profile,
-    missing_required_slots,
-    update_booking,
-)
+from src.parts.booking.availability import check_availability
+from src.parts.booking.bookings import create_booking, escalate, find_bookings, update_booking
+from src.parts.booking.profile import load_profile, missing_required_slots
 
 # ----- selftest -----------------------------------------------------------------
 
@@ -114,6 +107,3 @@ def main(argv: list[str] | None = None) -> int:
     p.print_help()
     return 1
 
-
-if __name__ == "__main__":
-    sys.exit(main())

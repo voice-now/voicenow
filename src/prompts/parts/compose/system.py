@@ -1,6 +1,6 @@
 """System-prompt build: options, section order, selection and rendering.
 
-Part of ``src/prompts/compose.py``; see ``src/_source_parts.py``.
+Part of the :mod:`src.prompts.compose` split; the facade re-exports every name here.
 """
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ from src.prompts.blocks.persona import _render_persona
 from src.prompts.blocks.time import _render_tanggal_s2s, _render_waktu
 from src.prompts.blocks.tools import _build_tools_section
 from src.prompts.blocks.capture import konfirmasi_rules
-from src.prompts.compose import (  # shared namespace: bound before this part
+from src.prompts.parts.compose.registry import (
     _MODE_SECTIONS,
     _S2S_ONLY_SECTIONS,
     _S2S_SECTIONS,

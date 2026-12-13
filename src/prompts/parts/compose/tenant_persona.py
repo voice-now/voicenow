@@ -1,6 +1,6 @@
 """Tenant PERSONA resolution: vertical profile, template, goal, exemplars.
 
-Part of ``src/prompts/compose.py``; see ``src/_source_parts.py``.
+Part of the :mod:`src.prompts.compose` split; the facade re-exports every name here.
 """
 from __future__ import annotations
 

@@ -1,19 +1,16 @@
 """Module selftest: ``python -m src.prompts.tts``.
 
-Part of ``src/prompts/tts.py``; see ``src/_source_parts.py``.
+Part of the :mod:`src.prompts.tts` split; the facade re-exports every name here.
 """
 from __future__ import annotations
 
-from src.prompts.tts import (  # shared namespace: bound before this part
-    _BULAN_ID,
-    insert_natural_pauses,
-    normalize_for_tts,
-    sanitize_tts_markup,
-    tts_markup_allowed,
-)
+from src.prompts.parts.tts.markup import sanitize_tts_markup
+from src.prompts.parts.tts.normalize import normalize_for_tts, tts_markup_allowed
+from src.prompts.parts.tts.pauses import insert_natural_pauses
+from src.prompts.parts.tts.time import _BULAN_ID
 
 
-if __name__ == "__main__":
+def _selftest() -> None:
     r1 = normalize_for_tts("Harga Rp 350.000 per malam")
     assert "tiga ratus lima puluh ribu rupiah" in r1, r1
 

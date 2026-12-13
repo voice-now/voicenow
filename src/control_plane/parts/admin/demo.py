@@ -1,6 +1,6 @@
 """Admin — the read-only analytics demo endpoints and the CSV cell guard.
 
-Part of ``src/control_plane/admin``; see ``src/_source_parts.py``.
+Part of the :mod:`src.control_plane.admin` split; the facade re-exports every name here.
 """
 
 from __future__ import annotations
@@ -8,7 +8,7 @@ from __future__ import annotations
 from fastapi import HTTPException
 from fastapi.responses import Response
 
-from src.control_plane.admin import router
+from src.control_plane.parts.admin.gate import router
 
 # ---------- DEMO-TRACK-01: analytics demo publik (admin-only) ----------
 # UI-A14: SATU predicate periode WIB + filter (status/ctx/device/q) dipakai

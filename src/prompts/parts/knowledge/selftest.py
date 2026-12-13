@@ -1,19 +1,15 @@
 """Module selftest: ``python -m src.prompts.knowledge``.
 
-Part of ``src/prompts/knowledge.py``; see ``src/_source_parts.py``.
+Part of the :mod:`src.prompts.knowledge` split; the facade re-exports every name here.
 """
 from __future__ import annotations
 
-from src.prompts.knowledge import (  # shared namespace: bound before this part
-    _rupiah_short,
-    identity,
-    load_yaml,
-    render_info_inti,
-    render_section,
-)
+from src.prompts.parts.knowledge.info import render_info_inti
+from src.prompts.parts.knowledge.sections import _rupiah_short, render_section
+from src.prompts.parts.knowledge.store import identity, load_yaml
 
 
-if __name__ == "__main__":
+def _selftest() -> None:
     # KB live sah berubah lewat PUT /api/knowledge — assert struktural diturunkan
     # dari data (bukan hardcode isi), selaras sections.py selftest pasca PR-2.
 

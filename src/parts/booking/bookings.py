@@ -1,11 +1,11 @@
 """Booking — the find/create/update/escalate verbs.
 
-Part of ``src/booking``; see ``src/_source_parts.py``.
+Part of the :mod:`src.booking` split; the facade re-exports every name here.
 """
 
 from __future__ import annotations
 
-from src.booking import slot_errors
+from src.parts.booking.profile import slot_errors
 
 def find_bookings(args: dict, profile: dict) -> dict:
     """Cari booking milik caller by nama/tanggal (maks 5), satu vertikal."""

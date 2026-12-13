@@ -1,13 +1,10 @@
 """Render a KB section by name (offerings/policies/FAQ/legal/payment).
 
-Part of ``src/prompts/knowledge.py``; see ``src/_source_parts.py``.
+Part of the :mod:`src.prompts.knowledge` split; the facade re-exports every name here.
 """
 from __future__ import annotations
 
-from src.prompts.knowledge import (  # shared namespace: bound before this part
-    LEGAL_SUBKEYS,
-    load_yaml,
-)
+from src.prompts.parts.knowledge.store import LEGAL_SUBKEYS, load_yaml
 
 
 def _rupiah_short(n: int) -> str:

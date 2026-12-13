@@ -1,6 +1,6 @@
 """Usage — runtime config, DB presence checks and the spool path.
 
-Part of ``src/control_plane/usage``; see ``src/_source_parts.py``.
+Part of the :mod:`src.control_plane.usage` split; the facade re-exports every name here.
 """
 
 from __future__ import annotations

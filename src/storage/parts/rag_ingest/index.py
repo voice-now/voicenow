@@ -1,16 +1,16 @@
 """Embed, upsert, delete and backfill rag_documents/rag_chunks rows.
 
-Part of ``src/storage/rag_ingest.py``; see ``src/_source_parts.py``.
+Part of the :mod:`src.storage.rag_ingest` split; the facade re-exports every name here.
 """
 from __future__ import annotations
 
 import sys
 
-from src.storage.rag_ingest import (  # shared namespace: bound before this part
+from src.storage.parts.rag_ingest.chunk import chunk_document
+from src.storage.parts.rag_ingest.config import (
     EMBED_BATCH,
     EMBED_DIMS,
     EMBED_MODEL,
-    chunk_document,
     content_hash,
     embed_client,
 )

@@ -1,6 +1,6 @@
 """Usage — POST /usage and the protected spool flush/read routes.
 
-Part of ``src/control_plane/usage``; see ``src/_source_parts.py``.
+Part of the :mod:`src.control_plane.usage` split; the facade re-exports every name here.
 """
 
 from __future__ import annotations
@@ -8,19 +8,19 @@ from __future__ import annotations
 from fastapi import Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from src.control_plane.usage import (
-    SPOOL_PATH,
+from src.control_plane.parts.usage.config import SPOOL_PATH, _is_db_unreachable
+from src.control_plane.parts.usage.ingest_routes import router
+from src.control_plane.parts.usage.metering import (
     _append_spool,
     _insert_events,
-    _is_db_unreachable,
     _normalize_payload,
-    _verify_ingest_key,
     flush_spool,
-    router,
 )
 
 @router.post("/usage")
 async def post_usage(request: Request, authorization: str | None = Header(None)) -> JSONResponse:
+    from src.control_plane.usage import _verify_ingest_key  # late-bound: patched on the facade
+
     if not authorization or not authorization.startswith("Bearer "):
         return JSONResponse({"detail": "missing bearer token"}, status_code=401)
     raw_key = authorization[7:].strip()

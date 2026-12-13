@@ -1,6 +1,6 @@
 """Audit — categories, route→event rules and excluded-route reasons.
 
-Part of ``src/audit.py``; see ``src/_source_parts.py``.
+Part of the :mod:`src.audit` split; the facade re-exports every name here.
 """
 from __future__ import annotations
 

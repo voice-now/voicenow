@@ -1,21 +1,19 @@
 """Module selftest and CLI: ``python -m src.storage.rag_ingest --selftest``.
 
-Part of ``src/storage/rag_ingest.py``; see ``src/_source_parts.py``.
+Part of the :mod:`src.storage.rag_ingest` split; the facade re-exports every name here.
 """
 from __future__ import annotations
 
 import io
 import os
-import sys
 
-from src.storage.rag_ingest import (  # shared namespace: bound before this part
-    CHUNK_SIZE,
+from src.storage.parts.rag_ingest.chunk import chunk_document
+from src.storage.parts.rag_ingest.config import CHUNK_SIZE, content_hash
+from src.storage.parts.rag_ingest.extract import extract_text
+from src.storage.parts.rag_ingest.index import (
     backfill_embeddings,
-    chunk_document,
-    content_hash,
     delete_document,
     embed_texts,
-    extract_text,
     upsert_document,
 )
 
@@ -134,17 +132,18 @@ def _selftest() -> int:
     return 0
 
 
-if __name__ == "__main__":
+def main(argv: list[str] | None = None) -> int:
+    """``python -m src.storage.rag_ingest --selftest|--backfill``."""
     import argparse
-    p = argparse.ArgumentParser()
+
+    p = argparse.ArgumentParser(prog="python -m src.storage.rag_ingest")
     p.add_argument("--selftest", action="store_true", help="run selftest")
     p.add_argument("--backfill", action="store_true", help="backfill embeddings where model mismatch")
-    args = p.parse_args()
+    args = p.parse_args(argv)
     if args.selftest:
-        sys.exit(_selftest())
+        return _selftest()
     if args.backfill:
-        r = backfill_embeddings()
-        print(r)
-        sys.exit(0)
+        print(backfill_embeddings())
+        return 0
     p.print_help()
-    sys.exit(1)
+    return 1

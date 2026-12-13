@@ -1,14 +1,11 @@
 """INFO INTI block — the facts an S2S agent answers without a tool call.
 
-Part of ``src/prompts/knowledge.py``; see ``src/_source_parts.py``.
+Part of the :mod:`src.prompts.knowledge` split; the facade re-exports every name here.
 """
 from __future__ import annotations
 
-from src.prompts.knowledge import (  # shared namespace: bound before this part
-    _first_text,
-    _rupiah_short,
-    load_yaml,
-)
+from src.prompts.parts.knowledge.sections import _first_text, _rupiah_short
+from src.prompts.parts.knowledge.store import load_yaml
 
 
 # HUM-06 (§6.4): INFO INTI — fakta yang boleh dijawab LANGSUNG tanpa tool di

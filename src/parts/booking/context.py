@@ -1,14 +1,12 @@
 """Booking — server-side vertical pinning and the per-tenant calendar.
 
-Part of ``src/booking``; see ``src/_source_parts.py``.
+Part of the :mod:`src.booking` split; the facade re-exports every name here.
 """
 
 from __future__ import annotations
 
 import os
 from contextvars import ContextVar
-
-from src.booking import load_profile
 
 vertical_var: ContextVar[str | None] = ContextVar("vertical", default=None)
 
@@ -77,6 +75,8 @@ def active_vertical(args: dict | None = None) -> str:
     if not v:
         return "villa"
     try:
+        from src.booking import load_profile  # late-bound: callers patch it on the facade
+
         load_profile(v)
         return v
     except (FileNotFoundError, ValueError):

@@ -1,13 +1,14 @@
 """Usage — the ``python -m src.control_plane.usage`` command line.
 
-Part of ``src/control_plane/usage``; see ``src/_source_parts.py``.
+Part of the :mod:`src.control_plane.usage` split; the facade re-exports every name here.
 """
 
 from __future__ import annotations
 
 import json
 
-from src.control_plane.usage import SPOOL_PATH, flush_spool
+from src.control_plane.parts.usage.config import SPOOL_PATH
+from src.control_plane.parts.usage.metering import flush_spool
 
 # ---------------------------------------------------------------------------
 # cli: python -m src.control_plane.usage flush

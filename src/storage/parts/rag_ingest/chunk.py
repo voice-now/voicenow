@@ -1,6 +1,6 @@
 """``chunk_document`` / ``chunk_sections``: FAQ-aware and legacy chunking.
 
-Part of ``src/storage/rag_ingest.py``; see ``src/_source_parts.py``.
+Part of the :mod:`src.storage.rag_ingest` split; the facade re-exports every name here.
 """
 from __future__ import annotations
 
@@ -8,11 +8,7 @@ import os
 import re
 import unicodedata
 
-from src.storage.rag_ingest import (  # shared namespace: bound before this part
-    CHUNK_OVERLAP,
-    CHUNK_SIZE,
-    content_hash,
-)
+from src.storage.parts.rag_ingest.config import CHUNK_OVERLAP, CHUNK_SIZE, content_hash
 
 
 # ---------- chunk_document ----------

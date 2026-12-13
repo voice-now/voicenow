@@ -1,6 +1,6 @@
 """Ticket engine — NR-16 "record as-is", merge gate and business-hours gate.
 
-Part of ``src/ticket.py``; see ``src/_source_parts.py``.
+Part of the :mod:`src.ticket` split; the facade re-exports every name here.
 """
 from __future__ import annotations
 
@@ -11,13 +11,7 @@ from typing import Any
 
 from src import speech_policy
 from src.capture_status import SAVED
-from src.ticket import (  # shared namespace, loaded before this part
-    _call_id_of,
-    _forward,
-    _nama_honorifik,
-    _tenant_of,
-    _unsaved,
-)
+from src.parts.ticket.common import _call_id_of, _forward, _nama_honorifik, _tenant_of, _unsaved
 
 
 # NR-16: isi yang dicatat dari ucapan penelepon — apa adanya, semua opsional

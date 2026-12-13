@@ -1,6 +1,6 @@
 """Admin — the per-tenant AI Inbox kill switch.
 
-Part of ``src/control_plane/admin``; see ``src/_source_parts.py``.
+Part of the :mod:`src.control_plane.admin` split; the facade re-exports every name here.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from src.control_plane.admin import _UUID_RE, _psql, router
+from src.control_plane.parts.admin.gate import _UUID_RE, router
 
 class AiInboxFlag(BaseModel):
     disabled: bool
@@ -20,6 +20,8 @@ class AiInboxFlag(BaseModel):
 
 def _ai_inbox_flag(tenant_id: str) -> dict:
     """Operator kill switch (tenant_admin_flags); absent table/row = not disabled."""
+    from src.control_plane.admin import _psql  # late-bound: tests patch it on the facade
+
     if _psql("SELECT (to_regclass('public.tenant_admin_flags') IS NOT NULL)::text", tuples_only=True).strip() != "true":
         return {"disabled": False, "reason": None}
     out = _psql("SELECT json_build_object('disabled', COALESCE(ai_inbox_disabled, false), 'reason', reason)::text "
@@ -41,6 +43,8 @@ async def admin_ai_inbox_get(tenant_id: str):
 async def admin_ai_inbox_set(tenant_id: str, body: AiInboxFlag):
     """Stop (or allow again) AI Inbox for one tenant; takes effect at the container's
     next activation refresh (<=45 s). Owners cannot see or clear this switch."""
+    from src.control_plane.admin import _psql  # late-bound: tests patch it on the facade
+
     if not _UUID_RE.match(tenant_id):
         raise HTTPException(status_code=400, detail="invalid tenant_id")
     reason = "NULL" if not body.reason else "'" + body.reason.replace("'", "''") + "'"

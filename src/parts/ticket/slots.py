@@ -1,16 +1,12 @@
 """Ticket engine — availability, search, create and update of typed tickets.
 
-Part of ``src/ticket.py``; see ``src/_source_parts.py``.
+Part of the :mod:`src.ticket` split; the facade re-exports every name here.
 """
 from __future__ import annotations
 
 import json
 
-from src.ticket import (  # shared namespace, loaded before this part
-    _nama_honorifik,
-    _tenant_of,
-    _unsaved,
-)
+from src.parts.ticket.common import _nama_honorifik, _tenant_of, _unsaved
 
 
 def check_availability(args: dict, profile: dict) -> dict:

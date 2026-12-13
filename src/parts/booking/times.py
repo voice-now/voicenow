@@ -1,6 +1,6 @@
 """Booking — the loose date/time readers the availability verbs rely on.
 
-Part of ``src/booking``; see ``src/_source_parts.py``.
+Part of the :mod:`src.booking` split; the facade re-exports every name here.
 """
 
 from __future__ import annotations

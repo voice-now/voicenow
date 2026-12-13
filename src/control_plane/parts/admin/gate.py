@@ -1,6 +1,6 @@
 """Admin — the JWT + profiles.role gate and its router.
 
-Part of ``src/control_plane/admin``; see ``src/_source_parts.py``.
+Part of the :mod:`src.control_plane.admin` split; the facade re-exports every name here.
 """
 
 from __future__ import annotations
@@ -24,6 +24,8 @@ def _query_role(sub: str) -> str:
 
     Raises on psql failure so caller can fail-closed → 401.
     """
+    from src.control_plane.admin import _psql  # late-bound: tests patch it on the facade
+
     sub_esc = sub.replace("'", "''")
     sql = f"SELECT role FROM public.profiles WHERE id='{sub_esc}' LIMIT 1"
     out = _psql(sql, tuples_only=True)

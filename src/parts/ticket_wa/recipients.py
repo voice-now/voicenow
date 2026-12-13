@@ -1,6 +1,6 @@
 """Ticket WhatsApp — server-side recipient identity and staff-facing view.
 
-Part of ``src/ticket_wa.py``; see ``src/_source_parts.py``.
+Part of the :mod:`src.ticket_wa` split; the facade re-exports every name here.
 """
 from __future__ import annotations
 

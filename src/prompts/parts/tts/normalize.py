@@ -1,22 +1,24 @@
 """``normalize_for_tts`` and the ``tts_markup_allowed`` policy switch.
 
-Part of ``src/prompts/tts.py``; see ``src/_source_parts.py``.
+Part of the :mod:`src.prompts.tts` split; the facade re-exports every name here.
 """
 from __future__ import annotations
 
 import re
 
-from src.prompts.tts import (  # shared namespace: bound before this part
-    _BULAN_ID,
+from src.prompts.parts.tts.numbers import (
     _RP_RE,
     _SPACE_TH_RP_RE,
     _SPACE_TH_UNIT_RE,
-    _TANGGAL_SLASH_RE,
-    _TIME_RE,
     _en_int_to_words,
     _int_to_words,
     _rupiah_with_magnitude,
     _rupiah_with_magnitude_en,
+)
+from src.prompts.parts.tts.time import (
+    _BULAN_ID,
+    _TANGGAL_SLASH_RE,
+    _TIME_RE,
     _time_to_words,
 )
 

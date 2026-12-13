@@ -1,6 +1,6 @@
 """Ticket WhatsApp store — schema, lazy connection and dispatch lock.
 
-Part of ``src/storage/ticket_wa.py``; see ``src/_source_parts.py``.
+Part of the :mod:`src.storage.ticket_wa` split; the facade re-exports every name here.
 """
 from __future__ import annotations
 

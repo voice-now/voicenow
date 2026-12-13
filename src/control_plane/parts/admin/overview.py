@@ -1,16 +1,18 @@
 """Admin — the tenant/container/usage overview counters.
 
-Part of ``src/control_plane/admin``; see ``src/_source_parts.py``.
+Part of the :mod:`src.control_plane.admin` split; the facade re-exports every name here.
 """
 
 from __future__ import annotations
 
 from fastapi import HTTPException
 
-from src.control_plane.admin import _psql, router
+from src.control_plane.parts.admin.gate import router
 
 @router.get("/overview")
 async def admin_overview():
+    from src.control_plane.admin import _psql  # late-bound: tests patch it on the facade
+
     try:
         total_out = _psql("SELECT COUNT(*) FROM public.tenants", tuples_only=True)
         total = 0

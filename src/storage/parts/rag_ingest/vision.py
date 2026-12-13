@@ -1,6 +1,6 @@
 """NR-13: read PDF pages without text through a vision model.
 
-Part of ``src/storage/rag_ingest.py``; see ``src/_source_parts.py``.
+Part of the :mod:`src.storage.rag_ingest` split; the facade re-exports every name here.
 """
 from __future__ import annotations
 
@@ -8,8 +8,6 @@ import io
 import os
 import re
 import sys
-
-from src.storage.rag_ingest import _get_api_key  # shared namespace: bound before this part
 
 
 # ---------- NR-13: vision untuk halaman PDF tanpa teks ----------
@@ -103,7 +101,9 @@ def _vision_pages(data: bytes, pages: list[int]) -> dict[int, str]:
     """NR-13: {indeks halaman: markdown} untuk halaman tanpa teks. {} bila dimatikan
     (RAG_VISION=0), tanpa kunci, atau render gagal — pemanggil tetap punya teks pypdf
     dan cakupan dilaporkan jujur (pages_vision)."""
-    if os.environ.get("RAG_VISION", "1").strip() == "0" or not _get_api_key():
+    import src.storage.rag_ingest as _facade  # late-bound: tests patch ``_get_api_key`` here
+
+    if os.environ.get("RAG_VISION", "1").strip() == "0" or not _facade._get_api_key():
         return {}
     try:
         import pypdfium2 as pdfium

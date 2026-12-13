@@ -1,6 +1,6 @@
 """Number, price and magnitude → spoken words (Indonesian and English).
 
-Part of ``src/prompts/tts.py``; see ``src/_source_parts.py``.
+Part of the :mod:`src.prompts.tts` split; the facade re-exports every name here.
 """
 from __future__ import annotations
 

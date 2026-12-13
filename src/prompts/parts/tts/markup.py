@@ -1,12 +1,10 @@
 """Strip vendor markup, markdown and unreadable symbols from spoken text.
 
-Part of ``src/prompts/tts.py``; see ``src/_source_parts.py``.
+Part of the :mod:`src.prompts.tts` split; the facade re-exports every name here.
 """
 from __future__ import annotations
 
 import re
-
-from src.prompts.tts import tts_markup_allowed  # shared namespace: bound before this part
 
 
 SOUND_TAGS = frozenset({"(laughs)", "(chuckle)", "(coughs)", "(clear-throat)", "(groans)", "(breath)", "(pant)", "(inhale)", "(exhale)", "(gasps)", "(sniffs)", "(sighs)", "(snorts)", "(burps)", "(lip-smacking)", "(humming)", "(hissing)", "(emm)", "(sneezes)"})
@@ -14,6 +12,8 @@ SOUND_TAGS = frozenset({"(laughs)", "(chuckle)", "(coughs)", "(clear-throat)", "
 
 def sanitize_tts_markup(text: str, allow_tags: bool | None = None) -> str:
     if allow_tags is None:
+        from src.prompts.tts import tts_markup_allowed  # late-bound: patched on the facade
+
         allow_tags = tts_markup_allowed()
     # NF-01 (docs/26 D4): simbol yang mengganggu pembacaan/transkrip — preseden
     # FIX-SLASH ("/" tak bersuara). Em/en dash → koma (jeda yang didengar);

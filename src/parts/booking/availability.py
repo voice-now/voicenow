@@ -1,18 +1,12 @@
 """Booking — the availability dispatcher and its per-vertical helpers.
 
-Part of ``src/booking``; see ``src/_source_parts.py``.
+Part of the :mod:`src.booking` split; the facade re-exports every name here.
 """
 
 from __future__ import annotations
 
-from src.booking import (
-    _gcal_client,
-    _hour_of,
-    _hours_window,
-    _iso_date,
-    _jam_normalized,
-    tenant_calendar_cfg,
-)
+from src.parts.booking.context import tenant_calendar_cfg
+from src.parts.booking.times import _hour_of, _hours_window, _iso_date, _jam_normalized
 
 # ----- 5 verb: (args, profile) -> dict ------------------------------------------
 
@@ -48,6 +42,8 @@ def _availability_gcal(args: dict, profile: dict, vertical: str) -> dict:
     time_min = f"{date_iso}T{jam_norm}:00{tz}"
     time_max = f"{date_iso}T{h_next:02d}:00{tz}"
     try:
+        from src.booking import _gcal_client  # late-bound: tests patch it on the facade
+
         busy = _gcal_client(profile).freebusy(time_min=time_min, time_max=time_max)
     except RuntimeError as e:
         err = str(e)
