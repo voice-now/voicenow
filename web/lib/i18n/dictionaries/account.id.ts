@@ -46,6 +46,8 @@ export type AccountDict = {
       navLabel: string;
       business: string;
       channels: string;
+      model: string;
+      modelBody: string;
       team: string;
       privacy: string;
       help: string;
@@ -223,6 +225,8 @@ export const accountId: AccountDict = {
       navLabel: 'Bagian pengaturan',
       business: 'Profil bisnis',
       channels: 'Kanal & Meta',
+      model: 'Model AI',
+      modelBody: 'Satu model yang dipakai instalasi ini untuk balasan AI. Operator server dapat menguncinya; jika tidak, model bisa diubah di sini.',
       team: 'Tim & notifikasi',
       privacy: 'Privasi & data',
       help: 'Bantuan & FAQ',

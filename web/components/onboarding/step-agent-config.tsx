@@ -149,7 +149,6 @@ export default function StepAgentConfig({
               />
             ))}
           </div>
-          <p className="text-xs text-muted-foreground">{tb.registerHint}</p>
         </div>
 
         <div className="space-y-2">
@@ -177,7 +176,6 @@ export default function StepAgentConfig({
               />
             ) : null}
           </div>
-          <p className="text-xs text-muted-foreground">{tb.languageHint}</p>
         </div>
 
         {showPreview ? (
@@ -205,7 +203,7 @@ export default function StepAgentConfig({
             value={phone}
             onChange={(e) => { setPhone(e.target.value); if (phoneErr) setPhoneErr(''); }}
             placeholder={tb.phonePlaceholder}
-            aria-describedby={phoneErr ? 'biz-phone-err' : 'biz-phone-hint'}
+            aria-describedby={phoneErr ? 'biz-phone-err' : undefined}
             aria-invalid={!!phoneErr}
             className={phoneErr ? 'border-destructive focus-visible:ring-destructive' : ''}
           />
@@ -214,9 +212,7 @@ export default function StepAgentConfig({
               <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
               <span>{phoneErr}</span>
             </p>
-          ) : (
-            <p id="biz-phone-hint" className="text-xs text-muted-foreground">{tb.phoneHint}</p>
-          )}
+          ) : null}
         </div>
 
         {err && <p className="text-sm text-destructive" data-testid="agent-config-error">{err}</p>}

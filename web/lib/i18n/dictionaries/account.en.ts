@@ -60,6 +60,8 @@ export const accountEn = {
       navLabel: 'Settings sections',
       business: 'Business profile',
       channels: 'Channels & Meta',
+      model: 'AI model',
+      modelBody: 'The one model this install uses for AI replies. The server operator can pin it; otherwise you can change it here.',
       team: 'Team & notifications',
       privacy: 'Privacy & data',
       help: 'Help & FAQ',

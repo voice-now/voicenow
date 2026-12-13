@@ -49,7 +49,6 @@ export function ConfigTemplateSection({
 
         <div className="well space-y-2">
           <p className="text-[13px] font-medium">{c.template.applyTitle}</p>
-          <p className="text-xs text-muted-foreground">{c.template.applyBody}</p>
           <div className="flex flex-wrap items-center gap-2">
             <select
               data-testid="apply-template-select"

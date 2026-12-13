@@ -114,8 +114,19 @@ def test_no_web_caller_uses_the_absent_persona_catalogue():
 
 def test_persona_step_is_only_a_redirect_to_the_next_real_step():
     page = (START / "voice" / "page.tsx").read_text()
-    assert "redirect('/start/preview')" in page
+    # The retired persona URL forwards to the current step 3 (AI model setup).
+    assert "redirect('/start/model')" in page
     assert "usePersonas" not in page
+
+
+def test_preview_step_is_only_a_redirect_to_the_model_step():
+    page = (START / "preview" / "page.tsx").read_text()
+    assert "redirect('/start/model')" in page
+    assert "testFlow" not in page, "agent testing lives in /agents/uji, not the wizard"
+
+
+# A link to the retired step, not an import of `@/components/start/voice-setup`.
+RETIRED_VOICE_LINK = re.compile(r"""/start/voice(?=['"`?#]|$)""")
 
 
 def test_no_wizard_page_links_to_the_retired_voice_step():
@@ -125,7 +136,8 @@ def test_no_wizard_page_links_to_the_retired_voice_step():
     offenders = [
         str(p.relative_to(ROOT))
         for p in wizard_files
-        if "/start/voice" in p.read_text()
+        if RETIRED_VOICE_LINK.search(p.read_text())
     ]
     assert offenders == [], f"retired voice step is still linked from {offenders}"
-    assert (START / "preview" / "page.tsx").exists(), "the redirect target must exist"
+    assert (START / "preview" / "page.tsx").exists(), "the old preview URL must still redirect"
+    assert (START / "model" / "page.tsx").exists(), "the redirect target must exist"

@@ -35,13 +35,16 @@ import { PromiseMetrics } from '@/components/operations/promise-metrics';
 import { PromiseQueue } from '@/components/operations/ticket-promise';
 import { TicketDrawer } from '@/components/board/ticket-drawer';
 import { SetupGuide } from '@/components/dashboard/setup-guide';
+import { FinishSetupReminder } from '@/components/dashboard/finish-setup-reminder';
 import { InstallBusinessCard } from '@/components/dashboard/install-business-card';
 import { WhatsappStatusCard } from '@/components/integrations/whatsapp-status-card';
+import { ModelStatusCard } from '@/components/model/model-status-card';
 import { StaffDashboard } from '@/components/dashboard/staff-dashboard';
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api';
 import type { TeamRoster } from '@/lib/team';
 import { useActivation } from '@/lib/dashboard/use-activation';
+import { shouldShowFinishSetup } from '@/lib/dashboard/finish-setup';
 import { knowledgeChecks } from '@/lib/dashboard/activation';
 import { fetchAutomations } from '@/lib/flow/api';
 import type { Automation } from '@/lib/flow/types';
@@ -189,6 +192,16 @@ export default function DashboardPage() {
     && waStatus === 'logged_in';
 
   const waNotConnected = waStatus === 'qr_pending' || waStatus === 'offline';
+  const showFinishSetup = !teamQ.isPending && shouldShowFinishSetup({
+    isStaff: teamQ.data?.actor?.role === 'staff',
+    setup: activation.setup,
+    status: activation.status,
+    waStatus,
+    connected: integrationsQ.data?.whatsapp?.connected === true,
+    currentLabel: activation.current?.labelKey ?? null,
+  });
+  const finishSetupKind = activation.setup ? 'setup' : 'connect';
+  const finishSetupHref = activation.setup ? '/start/whatsapp' : '/connect';
 
   const statusView = expired
     ? { tone: 'danger', label: v3.statusExpired }
@@ -268,8 +281,10 @@ export default function DashboardPage() {
   if (activation.setup) {
     return (
       <div className="min-w-0 space-y-4">
+        {showFinishSetup ? <FinishSetupReminder kind={finishSetupKind} href={finishSetupHref} /> : null}
         <InstallBusinessCard />
-        <SetupGuide hasDraftAutomations={pendingReview.length > 0} />
+        <ModelStatusCard />
+        <SetupGuide hasDraftAutomations={pendingReview.length > 0} reminderPrimary={showFinishSetup} />
       </div>
     );
   }
@@ -365,15 +380,19 @@ export default function DashboardPage() {
               {paused ? v3.resume : v3.pause}
             </button>
           ) : null}
-          {agentMe ? (
-            <Link href={primaryHref} className="btn btn--primary" data-testid="dash-primary">{primaryLabel}</Link>
+          {agentMe && !showFinishSetup ? (
+            <Link href={primaryHref} className="btn btn--primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:translate-y-px" data-testid="dash-primary">{primaryLabel}</Link>
           ) : null}
         </div>
       </div>
 
+      {showFinishSetup ? <FinishSetupReminder kind={finishSetupKind} href={finishSetupHref} /> : null}
+
       <InstallBusinessCard />
 
-      <WhatsappStatusCard />
+      <WhatsappStatusCard showAction={!showFinishSetup} />
+
+      <ModelStatusCard />
 
       <Dialog
         open={pauseOpen}

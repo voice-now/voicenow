@@ -342,7 +342,6 @@ export function InboxConsent() {
                 <Button className="min-h-11" disabled={busy || !checked} onClick={() => void change('accept')}>
                   {pending ? (en ? 'Saving…' : 'Menyimpan…') : (en ? 'Record consent' : 'Catat persetujuan')}
                 </Button>
-                {!checked && <p className="text-xs text-muted-foreground">{en ? 'Tick the box after reading to record consent.' : 'Centang kotak setelah membaca untuk mencatat persetujuan.'}</p>}
               </div>) : <div className="space-y-2">
                 {!revokeConfirmed ? <Button variant="outline" className="min-h-11" disabled={busy} onClick={() => identity && setConfirmRevoke({ owner: identity.id, tenant: data.tenant_id, revision: data.revision, version: data.version, text: data.text })}>{en ? 'Withdraw consent' : 'Cabut persetujuan'}</Button>
                   : <div className="flex flex-wrap items-center gap-2"><p className="w-full text-sm">{en ? 'Withdraw your consent for WhatsApp Inbox AI?' : 'Cabut persetujuan WhatsApp Inbox AI?'}</p>

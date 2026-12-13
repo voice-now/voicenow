@@ -3,39 +3,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Bot, ClipboardCopy, KeyRound, Plus, TriangleAlert, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { ApiError, apiFetch } from '@/lib/api';
+import { ApiError } from '@/lib/api';
+import {
+  createAgentToken,
+  listAgentTokens,
+  revokeAgentToken,
+  type AgentToken,
+  type AgentTokenList,
+  type CreatedAgentToken,
+} from '@/lib/mcp/agent-tokens';
+import { buildMcpClientSnippet, type McpClient } from '@/components/model/model-mcp-connect';
 import { PUBLIC_ORIGIN_PLACEHOLDER, resolveMcpEndpoint } from '@/lib/mcp-endpoint';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-
-type AgentToken = {
-  id: string;
-  name: string;
-  hint: string;
-  scopes: string[];
-  created_at: string | null;
-  expires_at: string | null;
-  revoked_at: string | null;
-  last_used_at: string | null;
-};
-
-type TokenList = {
-  endpoint: string;
-  origin_configured?: boolean;
-  tokens: AgentToken[];
-  available_scopes: string[];
-  default_scopes: string[];
-};
-
-type CreatedToken = {
-  token: string;
-  token_meta: AgentToken;
-  endpoint: string;
-  notice: string;
-};
 
 const DOCS_URL = 'https://github.com/voice-now/voicenow/blob/main/docs/setup/agent-mcp.md';
 
@@ -44,6 +27,14 @@ const SCOPE_COPY: Record<string, { label: string; hint: string }> = {
   'channels:write': { label: 'Bind channels', hint: 'Bind WhatsApp and create one-time token links.' },
   'flows:publish': { label: 'Publish flows', hint: 'Publish the current agent flow draft.' },
 };
+
+/** Settings stays short: four client formats cover the common MCP hosts. */
+const MCP_CLIENTS: { id: McpClient; label: string }[] = [
+  { id: 'claude-code', label: 'Claude Code' },
+  { id: 'claude-desktop', label: 'Claude Desktop' },
+  { id: 'codex', label: 'Codex CLI' },
+  { id: 'cursor', label: 'Cursor JSON' },
+];
 
 const EXPIRY_CHOICES: { value: string; label: string }[] = [
   { value: '', label: 'No expiry' },
@@ -102,9 +93,10 @@ function serverOrigin(): string {
  * token is never stored or shown again after creation.
  */
 export function AgentTokensPanel() {
-  const [data, setData] = useState<TokenList | null>(null);
-  const [created, setCreated] = useState<CreatedToken | null>(null);
+  const [data, setData] = useState<AgentTokenList | null>(null);
+  const [created, setCreated] = useState<CreatedAgentToken | null>(null);
   const [creating, setCreating] = useState(false);
+  const [client, setClient] = useState<McpClient>('claude-code');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [name, setName] = useState('');
@@ -118,7 +110,7 @@ export function AgentTokensPanel() {
 
   const load = useCallback(async () => {
     try {
-      const next = await apiFetch<TokenList>('/api/settings/agent-tokens');
+      const next = await listAgentTokens();
       setData(next);
       if (!scopesInitialized.current) {
         scopesInitialized.current = true;
@@ -145,6 +137,14 @@ export function AgentTokensPanel() {
     [browserOrigin, data?.endpoint, data?.origin_configured],
   );
 
+  // One copyable config for the three servers. The VoiceNow server takes the
+  // bearer token; the two Meta servers authenticate with client-side OAuth.
+  const snippet = buildMcpClientSnippet(
+    client,
+    endpoint.isPlaceholder ? '' : endpoint.url,
+    created?.token ?? '',
+  );
+
   function toggleScope(scope: string) {
     setScopes((current) =>
       current.includes(scope) ? current.filter((item) => item !== scope) : [...current, scope]
@@ -162,11 +162,10 @@ export function AgentTokensPanel() {
     }
     setBusy(true);
     try {
-      const body: Record<string, unknown> = { name: name.trim(), scopes };
-      if (expiry) body.expires_in_days = Number(expiry);
-      const next = await apiFetch<CreatedToken>('/api/settings/agent-tokens', {
-        method: 'POST',
-        body: JSON.stringify(body),
+      const next = await createAgentToken({
+        name: name.trim(),
+        scopes,
+        ...(expiry ? { expires_in_days: Number(expiry) } : {}),
       });
       setCreated(next);
       setCreating(false);
@@ -183,7 +182,7 @@ export function AgentTokensPanel() {
   async function revokeToken(token: AgentToken) {
     setBusy(true);
     try {
-      await apiFetch(`/api/settings/agent-tokens/${token.id}`, { method: 'DELETE' });
+      await revokeAgentToken(token.id);
       toast.success(`${token.name} revoked`);
       setPendingRevoke(null);
       await load();
@@ -218,7 +217,7 @@ export function AgentTokensPanel() {
         {data && !endpoint.isPublic ? (
           <p
             role="status"
-            className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs leading-relaxed text-amber-700 dark:text-amber-400"
+            className="flex items-start gap-2 rounded-md border border-border bg-warning-soft p-2 text-xs leading-relaxed text-warning"
           >
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
             <span>
@@ -241,6 +240,39 @@ export function AgentTokensPanel() {
             Setup guide
           </a>
         </p>
+        <div className="space-y-2 border-t border-border pt-3" data-testid="mcp-client-bundle">
+          <div className="flex flex-wrap items-baseline gap-2">
+            <span className="text-sm font-medium">3-MCP client bundle</span>
+            <span className="text-xs text-muted-foreground">
+              VoiceNow + Meta WhatsApp Business Tools + Meta Social Technologies
+            </span>
+          </div>
+          <div role="group" aria-label="MCP client bundle" className="flex flex-wrap gap-2">
+            {MCP_CLIENTS.map((entry) => (
+              <Button
+                key={entry.id}
+                type="button"
+                size="sm"
+                variant={client === entry.id ? 'default' : 'outline'}
+                aria-pressed={client === entry.id}
+                onClick={() => setClient(entry.id)}
+              >
+                {entry.label}
+              </Button>
+            ))}
+          </div>
+          <pre className="max-h-64 overflow-auto rounded-md border border-border bg-muted/20 p-3 text-xs leading-relaxed">
+            <code className="break-all">{snippet}</code>
+          </pre>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" size="sm" variant="outline" disabled={!data} onClick={() => void copyValue(snippet, 'Client config')}>
+              <ClipboardCopy size={14} aria-hidden /> Copy config
+            </Button>
+            <span className="text-xs text-muted-foreground">
+              The Meta servers sign in with OAuth in your client; only the VoiceNow server takes the bearer token.
+            </span>
+          </div>
+        </div>
       </div>
 
       {error ? (
@@ -253,7 +285,7 @@ export function AgentTokensPanel() {
       ) : null}
 
       {created ? (
-        <div className="space-y-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3">
+        <div className="space-y-2 rounded-md border border-border bg-warning-soft p-3">
           <div className="flex items-center gap-2 text-sm font-medium">
             <TriangleAlert size={16} aria-hidden />
             Copy this token now — it is shown once

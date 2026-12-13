@@ -23,7 +23,14 @@ const onboardingArt = CONSOLE_ILLUSTRATIONS.onboarding;
  * Langkah lain bisa dibuka untuk dibaca, tombolnya sekunder. Papan permintaan baru
  * tampil setelah WhatsApp terhubung, jadi pemilik tidak disambut layar penuh nol.
  */
-export function SetupGuide({ hasDraftAutomations = false }: { hasDraftAutomations?: boolean }) {
+export function SetupGuide({
+  hasDraftAutomations = false,
+  reminderPrimary = false,
+}: {
+  hasDraftAutomations?: boolean;
+  /** The dashboard Finish setup reminder owns the one primary action. */
+  reminderPrimary?: boolean;
+}) {
   const { t } = useT();
   const fmt = useFmt();
   const s = t.dashboard.setup;
@@ -113,7 +120,7 @@ export function SetupGuide({ hasDraftAutomations = false }: { hasDraftAutomation
                     <Link
                       href={step.href}
                       className={`inline-flex min-h-[44px] items-center rounded-lg px-4 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[hsl(var(--ring))] ${
-                        isCurrent
+                        isCurrent && !reminderPrimary
                           ? 'bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))] hover:opacity-90'
                           : 'border border-[hsl(var(--border))] text-[hsl(var(--foreground))] hover:bg-[hsl(var(--secondary))]'
                       }`}
