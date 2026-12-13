@@ -1,6 +1,7 @@
 """Inbox routes — identity/scope seams and channel readiness guards.
 
-Part of the module above; see src/_source_parts.py.
+Imported by :mod:`src.unified_server_inbox_routes`; see the package docstring of
+:mod:`src.routes.inbox` for the split layout.
 """
 from __future__ import annotations
 
@@ -8,6 +9,7 @@ import os
 
 from fastapi import APIRouter, HTTPException, Request
 
+import src.unified_server_inbox_routes as _facade  # late-bound patch seam
 from src import inbox_wa
 from src.control_plane import ai_inbox_consent
 from src.tenant_scope import TenantResolutionError, _sub_from_request, resolve_tenant_strict
@@ -71,7 +73,7 @@ def _inbox_ready(tenant: str, channel: str | None = None) -> None:
 
 def _tenant_scope(request: Request) -> str:
     """Tenant + proses lokal tidak boleh menyajikan tenant lain."""
-    tenant = _tenant(request)
+    tenant = _facade._tenant(request)
     configured = os.environ.get("TENANT_ID", "").strip()
     if configured and configured != tenant:
         raise HTTPException(status_code=403, detail="tenant unavailable")

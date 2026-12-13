@@ -1,6 +1,7 @@
 """Agent routes — DEMO-TRACK admin: traffic and demo analytics (C-ADMIN).
 
-Part of the module above; see src/_source_parts.py.
+Imported by :mod:`src.unified_server_agent_routes`; see the package docstring of
+:mod:`src.routes.agent` for the split layout.
 """
 from __future__ import annotations
 
@@ -15,9 +16,7 @@ from fastapi.responses import JSONResponse, Response
 
 from src.web_admin_auth import _require_admin
 
-from src.unified_server_agent_routes import (  # shared namespace: bound before this part
-    router,
-)
+from src.routes.agent.shared import router
 
 
 # ---------- DEMO-TRACK admin: traffic & demo analytics (C-ADMIN) ---------------

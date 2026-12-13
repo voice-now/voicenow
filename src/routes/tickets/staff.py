@@ -1,6 +1,7 @@
 """Ticket routes — staff-facing /{ticket_id}/wa-* endpoints.
 
-Part of the module above; see src/_source_parts.py.
+Imported by :mod:`src.unified_server_tickets_routes`; see the package docstring
+of :mod:`src.routes.tickets` for the split layout.
 """
 from __future__ import annotations
 
@@ -11,11 +12,27 @@ from fastapi import HTTPException, Request
 from src import storage
 from src.storage import ticket_wa as twa
 
-from src.unified_server_tickets_routes import (  # shared namespace: bound before this part
-    WaIntentBody, WaIntentResolveBody, WaIntentReviseBody, _WA_ACTIONS, _create_intent_local,
-    _draft_payload, _intent_payload, _proxied_json, _proxied_response, _proxy_tenant_wa,
-    _reviewed_message, _sender_info, _ticket_for_staff_or_404, _ticket_source, _wa_staff_email,
+from src.routes.tickets.common import (
+    _WA_ACTIONS,
+    _intent_payload,
+    _proxied_json,
+    _proxied_response,
+    _proxy_tenant_wa,
+    _reviewed_message,
+    _sender_info,
+    _ticket_for_staff_or_404,
+    _ticket_source,
+    _wa_staff_email,
     router,
+)
+from src.routes.tickets.intents import (
+    _create_intent_local,
+    _draft_payload,
+)
+from src.routes.tickets.schemas import (
+    WaIntentBody,
+    WaIntentResolveBody,
+    WaIntentReviseBody,
 )
 
 

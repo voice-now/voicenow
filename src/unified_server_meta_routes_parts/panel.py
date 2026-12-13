@@ -1,6 +1,7 @@
 """Meta routes — provider/channel status panel and the Meta webhook callback.
 
-Part of the module above; see src/_source_parts.py.
+Imported by :mod:`src.unified_server_meta_routes`; see the package docstring of
+:mod:`src.unified_server_meta_routes_parts` for the split layout.
 """
 from __future__ import annotations
 
@@ -12,17 +13,15 @@ from typing import Any
 from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 
+import src.unified_server_meta_routes as _facade  # late-bound patch seam
 from src import inbox_wa, meta_channel, meta_events, meta_voice, meta_webhook_tokens
 from src.channels import gate
 from src.channels.registry import channel_catalog
-from src.providers.registry import get_registry
 
-from src.unified_server_meta_routes import (
+from src.unified_server_meta_routes_parts.common import (
     MAX_WEBHOOK_BYTES,
     PROVIDER_ENV_HINTS,
-    _actor,
     _handshake_token_valid,
-    _owner,
     _webhook_secret,
     _webhook_tenant,
     _webhook_token_payload,
@@ -32,8 +31,8 @@ from src.unified_server_meta_routes import (
 @router.get("/providers/status")
 def providers_status(request: Request) -> dict[str, Any]:
     """Non-secret provider availability for self-hosted operators (authenticated)."""
-    _actor(request)
-    status = get_registry().status()
+    _facade._actor(request)
+    status = _facade.get_registry().status()
     return {
         **status,
         "env_hints": {kind: list(PROVIDER_ENV_HINTS.get(kind, [])) for kind in status},
@@ -47,7 +46,7 @@ def webhook_token(request: Request) -> JSONResponse:
     The token is generated on first read (and kept across restarts). It is only
     a handshake value: accepting a webhook event still requires the app secret.
     """
-    actor = _owner(request)
+    actor = _facade._owner(request)
     entry = meta_webhook_tokens.provision(actor.tenant_id)
     return _webhook_token_payload(request, entry, rotated=False)
 
@@ -55,7 +54,7 @@ def webhook_token(request: Request) -> JSONResponse:
 @router.post("/integrations/meta/webhook-token/rotate")
 def rotate_webhook_token(request: Request) -> JSONResponse:
     """Replace the tenant verify token; the previous one stops matching at once."""
-    actor = _owner(request)
+    actor = _facade._owner(request)
     entry = meta_webhook_tokens.rotate(actor.tenant_id)
     return _webhook_token_payload(request, entry, rotated=True)
 
@@ -111,7 +110,7 @@ async def webhook(request: Request):
 @router.get("/integrations/meta")
 def status(request: Request) -> dict[str, Any]:
     """Status kanal resmi + katalog kanal + status panggilan (tanpa token)."""
-    actor = _owner(request)
+    actor = _facade._owner(request)
     try:
         channel_status = meta_channel.public_status(actor.tenant_id)
     except HTTPException as exc:
@@ -132,14 +131,14 @@ def status(request: Request) -> dict[str, Any]:
 @router.get("/integrations/channels")
 def channels(request: Request) -> dict[str, Any]:
     """Katalog kanal untuk kartu Integrasi (WhatsApp aktif, lainnya Segera Hadir)."""
-    _owner(request)
+    _facade._owner(request)
     return {"items": channel_catalog()}
 
 
 @router.get("/integrations/meta/pending")
 def pending(request: Request) -> dict[str, Any]:
     """Pekerjaan staf yang menunggu: thread human/opt-out + pesan keluar gagal."""
-    actor = _owner(request)
+    actor = _facade._owner(request)
     threads: list[dict[str, Any]] = []
     try:
         threads = inbox_wa.pending_threads(actor.tenant_id)

@@ -1,6 +1,7 @@
 """MCP scope table and the public-origin helper.
 
-Part of ``src/mcp_tools.py``; see ``src/_source_parts.py``.
+Imported by :mod:`src.mcp_tools`; see the package docstring of
+:mod:`src.mcp_tools_parts` for the split layout.
 """
 from __future__ import annotations
 

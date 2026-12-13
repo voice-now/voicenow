@@ -1,18 +1,14 @@
 """MCP read tools: webhook settings, channel status and conversations.
 
-Part of ``src/mcp_tools.py``; see ``src/_source_parts.py``.
+Imported by :mod:`src.mcp_tools`; see the package docstring of
+:mod:`src.mcp_tools_parts` for the split layout.
 """
 from __future__ import annotations
 
+import src.mcp_tools as _facade  # late-bound patch seam
 from src import inbox_wa, meta_channel, meta_webhook_tokens
-from src.mcp_tools import (
-    _channel_timestamps,
-    _guarded,
-    _json,
-    _preview,
-    current_call,
-    mcp,
-)
+from src.mcp_tools_parts.context import _guarded, _json, current_call, mcp
+from src.mcp_tools_parts.data import _preview
 
 
 # ---------------------------------------------------------------------------
@@ -65,7 +61,7 @@ def channel_status() -> str:
         channels = inbox_wa.channel_statuses(tenant)
     except Exception:  # noqa: BLE001 - the WhatsApp vault answer still stands
         channels = []
-    stamps = _channel_timestamps(tenant)
+    stamps = _facade._channel_timestamps(tenant)
     whatsapp = {
         "channel": "whatsapp",
         "bound": bool(status.get("connected")),

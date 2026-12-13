@@ -1,6 +1,7 @@
 """Agent routes — integrations and business settings (INT-08).
 
-Part of the module above; see src/_source_parts.py.
+Imported by :mod:`src.unified_server_agent_routes`; see the package docstring of
+:mod:`src.routes.agent` for the split layout.
 """
 from __future__ import annotations
 
@@ -10,10 +11,16 @@ from typing import Any
 import httpx
 from fastapi import HTTPException, Request
 
-from src.unified_server_agent_routes import (  # shared namespace: bound before this part
-    SettingsBusinessPatch, _fetch_tenant_row, _read_wa_status, _sb_headers, _supabase_ready,
-    _tid_or_http, _update_tenant_cols, router,
+from src.routes.agent.shared import (
+    _fetch_tenant_row,
+    _read_wa_status,
+    _sb_headers,
+    _supabase_ready,
+    _tid_or_http,
+    _update_tenant_cols,
+    router,
 )
+from src.unified_server_agent_routes import SettingsBusinessPatch
 
 
 def _fetch_switches(tenant_id: str, *, strict: bool = False) -> dict[str, Any]:

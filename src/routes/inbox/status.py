@@ -1,6 +1,7 @@
 """Inbox routes — /status and /capabilities.
 
-Part of the module above; see src/_source_parts.py.
+Imported by :mod:`src.unified_server_inbox_routes`; see the package docstring of
+:mod:`src.routes.inbox` for the split layout.
 """
 from __future__ import annotations
 
@@ -8,14 +9,13 @@ import os
 
 from fastapi import Request
 
+import src.unified_server_inbox_routes as _facade  # late-bound patch seam
 from src import inbox_wa
 from src.channels import gate
 from src.channels.registry import channel_catalog
 from src.control_plane import ai_inbox_consent
 
-from src.unified_server_inbox_routes import (  # shared namespace: bound before this part
-    _owner, _tenant, router,
-)
+from src.routes.inbox.common import router
 
 
 # ---------------------------------------------------------------------------
@@ -31,8 +31,8 @@ def inbox_status(request: Request):
     WhatsApp-link consent is not a precondition. ``channel_unbound`` therefore
     only appears when no first-class channel is available at all.
     """
-    owner = _owner(request)
-    tenant = _tenant(request)
+    owner = _facade._owner(request)
+    tenant = _facade._tenant(request)
     actor = getattr(request.state, "team_actor", None)
     if actor and actor.role == "staff":
         from src.postgrest import tenant_owner as _tenant_owner
@@ -87,7 +87,7 @@ def inbox_status(request: Request):
 @router.get("/capabilities")
 def capabilities(request: Request):
     """Channel-agnostic readiness + the channel catalogue (UI "Integrations")."""
-    tenant = _tenant(request)
+    tenant = _facade._tenant(request)
     ready, reason, bound_channels = inbox_wa.readiness_any(tenant)
     statuses = {row["channel"]: row for row in inbox_wa.channel_statuses(tenant)}
     catalog = channel_catalog()

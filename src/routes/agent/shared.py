@@ -1,6 +1,7 @@
 """Agent routes — tenant resolution, PostgREST access and payload helpers.
 
-Part of the module above; see src/_source_parts.py.
+Imported by :mod:`src.unified_server_agent_routes`; see the package docstring of
+:mod:`src.routes.agent` for the split layout.
 """
 from __future__ import annotations
 

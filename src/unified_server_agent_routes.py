@@ -15,8 +15,7 @@ Akses data: PostgREST + SERVICE_ROLE (fallback ANON) via httpx — supabase-py b
 dependency repo (pola marketing_api). Pipeline TIDAK PERNAH membaca draft:
 PATCH hanya menyentuh kolom agent_config_draft / workflow_config.
 
-Split layout (``src/routes/agent/``), one file per resource, loaded in this
-order by ``src/_source_parts.py``:
+Split layout (``src/routes/agent/``), imported in this order:
 
   shared    tenant resolution, PostgREST access, payload/readiness helpers
   schemas   request models (draft, publish gate, settings)
@@ -26,9 +25,9 @@ order by ``src/_source_parts.py``:
   config    /api/agents/me (+ /config, /publish)
   demo      /api/admin/demo/* traffic analytics (C-ADMIN)
 
-The parts are executed into this module's namespace, not imported as
-submodules, so ``from src.unified_server_agent_routes import ...`` and every
-monkeypatched name on this path keep working unchanged.
+The parts are ordinary modules; this module imports them in registration order
+and re-exports every name, so ``from src.unified_server_agent_routes import ...``
+keeps working unchanged.
 """
 
 from __future__ import annotations
@@ -36,8 +35,6 @@ from __future__ import annotations
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
-
-from src._source_parts import load_parts
 
 
 # ---------- integrations & settings (INT-08) -----------------------------------
@@ -65,11 +62,112 @@ class SettingsBusinessPatch(BaseModel):
     inbox_reply_scope: Literal["all", "unsaved"] | None = None
 
 
-load_parts(
-    globals(),
-    __file__,
-    "routes/agent",
-    ("shared", "schemas", "voices", "calls", "settings", "config", "demo"),
+# Imported in registration order: each module attaches its routes to the shared
+# ``router`` at import time, so route order is the order below.
+from src.routes.agent.shared import (  # noqa: E402, F401 - re-exported namespace
+    APIRouter,
+    Any,
+    DEFAULT_AGENT_MODEL,
+    DEFAULT_REALTIME_MODEL,
+    HTTPException,
+    Request,
+    TenantResolutionError,
+    UUID,
+    _AGENT_CONFIG_SECTIONS,
+    _TENANT_COLS,
+    _begin_console_publish,
+    _canonical,
+    _empty_payload,
+    _fetch_tenant_row,
+    _finish_console_publish,
+    _knowledge_document_count,
+    _merge_dicts,
+    _payload_from_row,
+    _publish_identity,
+    _read_wa_status,
+    _readiness,
+    _sb_headers,
+    _supabase_ready,
+    _tenant_flow_of,
+    _tid_or_http,
+    _update_tenant_cols,
+    _validate_persona_id,
+    _with_knowledge_count,
+    get_bearer_token,
+    httpx,
+    json,
+    os,
+    resolve_tenant_strict,
+    router,
+    sys,
+)
+from src.routes.agent.schemas import (  # noqa: E402, F401 - re-exported namespace
+    CalendarConfigIn,
+    ExemplarsConfig,
+    IntentsConfig,
+    PatchBody,
+    RulesCollect,
+    RulesConfig,
+    VoiceConfig,
+    WorkflowConfigIn,
+    field_validator,
+)
+from src.routes.agent.voices import (  # noqa: E402, F401 - re-exported namespace
+    _catalog_voices,
+    list_voices,
+)
+from src.routes.agent.calls import (  # noqa: E402, F401 - re-exported namespace
+    _CALL_ID_RE,
+    _duration_s,
+    _official_call_page,
+    _recordings_dir,
+    _re,
+    _turns_detail,
+    analytics,
+    call_detail,
+    list_calls,
+)
+from src.routes.agent.settings import (  # noqa: E402, F401 - re-exported namespace
+    _fetch_notify_prefs,
+    _fetch_switches,
+    get_settings_business,
+    integrations,
+    patch_settings_business,
+)
+from src.routes.agent.config import (  # noqa: E402, F401 - re-exported namespace
+    asyncio,
+    get_agent_me,
+    logging,
+    patch_agent_config,
+    publish_agent,
+    uuid4,
+)
+from src.routes.agent.demo import (  # noqa: E402, F401 - re-exported namespace
+    Depends,
+    Header,
+    JSONResponse,
+    Response,
+    _csv,
+    _datetime,
+    _demo_db_ready,
+    _demo_empty_summary,
+    _demo_summary_payload,
+    _demo_valid_date,
+    _io,
+    _require_admin,
+    _require_demo_history_admin,
+    demo_export_csv,
+    demo_sessions,
+    demo_session_detail_endpoint,
+    demo_traffic,
+    demo_transcript_export,
 )
 
-del load_parts
+# Pydantic bakes the resolved annotation objects into a model's ``__signature__``.
+# When the parts were executed in this module's namespace, a model in one part
+# reported this module as its home in that signature; keep that introspection
+# stable now that the classes live in a real submodule.
+for _name, _value in list(globals().items()):
+    if isinstance(_value, type) and _value.__module__.startswith("src.routes.agent."):
+        _value.__module__ = __name__
+del _name, _value

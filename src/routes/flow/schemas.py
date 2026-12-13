@@ -1,6 +1,7 @@
 """Flow routes — request bodies.
 
-Part of the module above; see src/_source_parts.py.
+Imported by :mod:`src.unified_server_flow_routes`; see the package docstring of
+:mod:`src.routes.flow` for the split layout.
 """
 from __future__ import annotations
 

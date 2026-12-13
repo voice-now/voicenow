@@ -1,6 +1,7 @@
 """Inbox routes — ownership, reply, AI switch, state and assignment controls.
 
-Part of the module above; see src/_source_parts.py.
+Imported by :mod:`src.unified_server_inbox_routes`; see the package docstring of
+:mod:`src.routes.inbox` for the split layout.
 """
 from __future__ import annotations
 
@@ -10,12 +11,12 @@ from typing import Any, Mapping
 from fastapi import HTTPException, Request
 from pydantic import BaseModel, Field, StrictBool
 
+import src.unified_server_inbox_routes as _facade  # late-bound patch seam
 from src import inbox_lifecycle as lifecycle
 from src import inbox_wa
 
-from src.unified_server_inbox_routes import (  # shared namespace: bound before this part
-    _channel, _conversation_item, _inbox_ready, _owner, _tenant_scope, router,
-)
+from src.routes.inbox.common import _channel, router
+from src.routes.inbox.conversations import _conversation_item
 
 
 # ---------------------------------------------------------------------------
@@ -92,10 +93,10 @@ def _conversation_response(tenant: str, row: Mapping[str, Any], channel: str) ->
 @router.post("/mode")
 def change_mode(request: Request, body: ModeChange):
     """Ambil alih (``human``) / kembalikan ke AI (``ai``) dengan fencing generation."""
-    tenant = _tenant_scope(request)
-    actor = _owner(request)
+    tenant = _facade._tenant_scope(request)
+    actor = _facade._owner(request)
     kind = _channel(body.channel)
-    _inbox_ready(tenant, kind)
+    _facade._inbox_ready(tenant, kind)
     if body.mode not in ("ai", "human"):
         raise HTTPException(status_code=422, detail="invalid mode")
     resolved_channel, current = _resolve_thread(tenant, body.conversation_id, kind)
@@ -117,10 +118,10 @@ def change_mode(request: Request, body: ModeChange):
 @router.post("/reply")
 async def staff_reply(request: Request, body: StaffReply):
     """Balas sebagai staf lewat adapter WhatsApp resmi (jendela 24 jam dijaga)."""
-    tenant = _tenant_scope(request)
-    actor = _owner(request)
+    tenant = _facade._tenant_scope(request)
+    actor = _facade._owner(request)
     kind = _channel(body.channel)
-    _inbox_ready(tenant, kind)
+    _facade._inbox_ready(tenant, kind)
     resolved_channel = kind or _resolve_thread(tenant, body.conversation_id, kind)[0]
     text = body.text.strip()
     if not text:
@@ -156,10 +157,10 @@ async def staff_reply(request: Request, body: StaffReply):
 @router.post("/ai-switch")
 def ai_switch(request: Request, body: AiSwitch):
     """Saklar "AI tidak membalas" per percakapan; staf tetap bisa membalas."""
-    tenant = _tenant_scope(request)
-    _owner(request)
+    tenant = _facade._tenant_scope(request)
+    _facade._owner(request)
     kind = _channel(body.channel)
-    _inbox_ready(tenant, kind)
+    _facade._inbox_ready(tenant, kind)
     resolved_channel = kind or _resolve_thread(tenant, body.conversation_id, kind)[0]
     try:
         row = inbox_wa.set_ai_disabled(
@@ -175,7 +176,7 @@ def ai_switch(request: Request, body: AiSwitch):
 @router.get("/channels")
 def channels(request: Request):
     """First-class channels and their readiness for the Inbox filter bar."""
-    tenant = _tenant_scope(request)
+    tenant = _facade._tenant_scope(request)
     return {
         "items": inbox_wa.channel_statuses(tenant),
         "first_class_channels": list(inbox_wa.FIRST_CLASS_CHANNELS),
@@ -189,10 +190,10 @@ def change_state(request: Request, body: StateChange):
     The tenant is resolved from the verified session; a client cannot point this
     at another business. ``expected_generation`` fences a stale UI.
     """
-    tenant = _tenant_scope(request)
-    actor = _owner(request)
+    tenant = _facade._tenant_scope(request)
+    actor = _facade._owner(request)
     kind = _channel(body.channel)
-    _inbox_ready(tenant, kind)
+    _facade._inbox_ready(tenant, kind)
     if body.state not in lifecycle.STATES:
         raise HTTPException(status_code=422, detail="invalid state")
     resolved_channel, current = _resolve_thread(tenant, body.conversation_id, kind)
@@ -219,10 +220,10 @@ def change_state(request: Request, body: StateChange):
 @router.post("/assign")
 def assign_conversation(request: Request, body: Assignment):
     """Assign the conversation to a staff member (defaults to the caller)."""
-    tenant = _tenant_scope(request)
-    actor = _owner(request)
+    tenant = _facade._tenant_scope(request)
+    actor = _facade._owner(request)
     kind = _channel(body.channel)
-    _inbox_ready(tenant, kind)
+    _facade._inbox_ready(tenant, kind)
     target = str(body.staff_id or actor).strip()
     try:
         directory = inbox_wa.staff_directory(tenant)
@@ -256,15 +257,15 @@ def assign_conversation(request: Request, body: Assignment):
 @router.get("/pending-unknown")
 def pending_unknown(request: Request):
     """Tidak ada lagi state "unknown" dari penulis ganda QR (official-only)."""
-    tenant = _tenant_scope(request)
-    _inbox_ready(tenant)
+    tenant = _facade._tenant_scope(request)
+    _facade._inbox_ready(tenant)
     return {"items": [], "summary": {"unknown": 0}, "reason": "official_only"}
 
 
 @router.post("/reconcile")
 def reconcile(request: Request, body: Reconciliation):
     """Endpoint legacy: rekonsiliasi dual-writer dihapus pada D-24."""
-    _tenant_scope(request)
+    _facade._tenant_scope(request)
     raise HTTPException(status_code=410, detail="official channel only")
 
 

@@ -1,6 +1,7 @@
 """Agent routes — draft/publish config endpoints (docs/17 §4-§5, §7).
 
-Part of the module above; see src/_source_parts.py.
+Imported by :mod:`src.unified_server_agent_routes`; see the package docstring of
+:mod:`src.routes.agent` for the split layout.
 """
 from __future__ import annotations
 
@@ -13,12 +14,27 @@ from fastapi import HTTPException, Request
 
 from src.auth import get_bearer_token
 
-from src.unified_server_agent_routes import (  # shared namespace: bound before this part
-    DEFAULT_AGENT_MODEL, PatchBody, _AGENT_CONFIG_SECTIONS, _begin_console_publish,
-    _empty_payload, _fetch_tenant_row, _finish_console_publish, _knowledge_document_count,
-    _merge_dicts, _payload_from_row, _publish_identity, _read_wa_status, _readiness,
-    _supabase_ready, _tenant_flow_of, _tid_or_http, _update_tenant_cols, _validate_persona_id,
-    _with_knowledge_count, router,
+from src.routes.agent.schemas import PatchBody
+from src.routes.agent.shared import (
+    DEFAULT_AGENT_MODEL,
+    _AGENT_CONFIG_SECTIONS,
+    _begin_console_publish,
+    _empty_payload,
+    _fetch_tenant_row,
+    _finish_console_publish,
+    _knowledge_document_count,
+    _merge_dicts,
+    _payload_from_row,
+    _publish_identity,
+    _read_wa_status,
+    _readiness,
+    _supabase_ready,
+    _tenant_flow_of,
+    _tid_or_http,
+    _update_tenant_cols,
+    _validate_persona_id,
+    _with_knowledge_count,
+    router,
 )
 
 

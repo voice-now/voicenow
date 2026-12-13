@@ -1,6 +1,7 @@
 """Ticket routes — WhatsApp intent creation and draft payloads (N02).
 
-Part of the module above; see src/_source_parts.py.
+Imported by :mod:`src.unified_server_tickets_routes`; see the package docstring
+of :mod:`src.routes.tickets` for the split layout.
 """
 from __future__ import annotations
 
@@ -12,9 +13,13 @@ from fastapi import HTTPException
 from src import storage
 from src.storage import ticket_wa as twa
 
-from src.unified_server_tickets_routes import (  # shared namespace: bound before this part
-    _WA_ACTIONS, _emit_ops_event, _intent_payload, _recipient_of, _reviewed_message,
-    _tenant_locale,
+import src.unified_server_tickets_routes as _facade  # late-bound patch seam
+from src.routes.tickets.common import (
+    _WA_ACTIONS,
+    _emit_ops_event,
+    _intent_payload,
+    _recipient_of,
+    _reviewed_message,
 )
 
 
@@ -135,7 +140,7 @@ def _draft_payload(tid: str, t: dict, action: str, body: str = "") -> dict:
 
     slots = json.loads(t.get("slots_json") or "{}")
     hours_state, hours = detect_hours_state(slots_for_hours_check(slots, t.get("created_at")))
-    locale = _tenant_locale(tid)
+    locale = _facade._tenant_locale(tid)
     d = build_draft(action, slots, body=body, business_hours=hours,
                     outside=hours_state == "outside", hours_state=hours_state,
                     created_at=t.get("created_at"), locale=locale)

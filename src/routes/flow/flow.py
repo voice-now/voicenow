@@ -1,6 +1,7 @@
 """Flow routes — /api/agents/me/flow* and /api/onboarding/template.
 
-Part of the module above; see src/_source_parts.py.
+Imported by :mod:`src.unified_server_flow_routes`; see the package docstring of
+:mod:`src.routes.flow` for the split layout.
 """
 from __future__ import annotations
 
@@ -14,6 +15,7 @@ import httpx
 from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 
+import src.unified_server_flow_routes as _facade  # late-bound patch seam
 from src.flow import render as flow_render
 from src.flow import schema as flow_schema
 from src.flow import trace as flow_trace
@@ -22,11 +24,16 @@ from src.flow.graph.migrate import MigrationError, MigrationResult, migrate_docu
 from src.flow.graph.validate import validate_graph
 from src.inbox_text import number_digits
 
-from src.unified_server_flow_routes import (  # shared namespace: bound before this part
-    ApplyTemplateRequest, FlowMigrate, FlowPatch, FlowPreview, FlowTest, OnboardingTemplateRequest,
-    _automations, _draft_flow, _flow_checks, _headers, _patch_tenant, _published_flow, _rest,
-    _tenant_context, _tenant_row, _tid, router,
+from src.routes.flow.common import _headers, _rest, _tenant_context, _tid, router
+from src.routes.flow.schemas import (
+    ApplyTemplateRequest,
+    FlowMigrate,
+    FlowPatch,
+    FlowPreview,
+    FlowTest,
+    OnboardingTemplateRequest,
 )
+from src.routes.flow.views import _draft_flow, _flow_checks, _published_flow
 
 
 # ------------------------------------------------------------------- alur ---
@@ -35,7 +42,7 @@ from src.unified_server_flow_routes import (  # shared namespace: bound before t
 @router.get("/agents/me/flow")
 def get_flow(request: Request, format: str | None = None) -> dict[str, Any]:
     tenant_id = _tid(request)
-    row = _tenant_row(tenant_id)
+    row = _facade._tenant_row(tenant_id)
     if row is None:
         raise HTTPException(status_code=503, detail="tenant could not be read — reload the page")
     if format not in (None, "", "graph"):
@@ -45,7 +52,7 @@ def get_flow(request: Request, format: str | None = None) -> dict[str, Any]:
     ctx = _tenant_context(row)
     draft, draft_migrated = _draft_flow(row)
     published, published_migrated = _published_flow(row)
-    automations = _automations(tenant_id)
+    automations = _facade._automations(tenant_id)
     return {
         "tenant_id": tenant_id,
         "draft": draft,
@@ -77,7 +84,7 @@ def get_flow(request: Request, format: str | None = None) -> dict[str, Any]:
 @router.patch("/agents/me/flow")
 def patch_flow(request: Request, body: FlowPatch) -> Any:
     tenant_id = _tid(request)
-    row = _tenant_row(tenant_id)
+    row = _facade._tenant_row(tenant_id)
     if row is None:
         raise HTTPException(status_code=503, detail="tenant could not be read — reload the page")
     if body.flow_graph is not None:
@@ -92,7 +99,7 @@ def patch_flow(request: Request, body: FlowPatch) -> Any:
         raise HTTPException(status_code=422, detail={"errors": errors})
     draft = row.get("agent_config_draft") if isinstance(row.get("agent_config_draft"), dict) else {}
     updated = {**draft, "flow": flow}
-    if not _patch_tenant(tenant_id, {"agent_config_draft": updated}):
+    if not _facade._patch_tenant(tenant_id, {"agent_config_draft": updated}):
         raise HTTPException(status_code=502, detail="could not save the flow draft")
     ctx = _tenant_context(row)
     published, _ = _published_flow(row)
@@ -100,7 +107,7 @@ def patch_flow(request: Request, body: FlowPatch) -> Any:
         "draft": flow,
         "published": published,
         "dirty": flow != published,
-        "checks": _flow_checks(flow, ctx, _automations(tenant_id)),
+        "checks": _flow_checks(flow, ctx, _facade._automations(tenant_id)),
     }
 
 
@@ -182,7 +189,7 @@ def _save_flow_graph(tenant_id: str, row: dict[str, Any], graph: dict[str, Any])
     if errors:
         return JSONResponse(status_code=400, content={"errors": errors})
     config = _config(row, "agent_config")
-    if not _patch_tenant(tenant_id, {"agent_config": {**config, "flow_graph": graph}}):
+    if not _facade._patch_tenant(tenant_id, {"agent_config": {**config, "flow_graph": graph}}):
         raise HTTPException(status_code=502, detail="could not save the graph")
     return graph
 
@@ -197,7 +204,7 @@ def migrate_flow(request: Request, body: FlowMigrate) -> Any:
     of the migration, so a tenant can see exactly what changed.
     """
     tenant_id = _tid(request)
-    row = _tenant_row(tenant_id)
+    row = _facade._tenant_row(tenant_id)
     if row is None:
         raise HTTPException(status_code=503, detail="tenant could not be read — reload the page")
     existing = _stored_graph(row)
@@ -224,7 +231,7 @@ def migrate_flow(request: Request, body: FlowMigrate) -> Any:
         "flow_graph": config.get("flow_graph"),
     }
     saved = {**config, "flow_graph": result.document, "flow_graph_backup": backup}
-    if not _patch_tenant(tenant_id, {"agent_config": saved}):
+    if not _facade._patch_tenant(tenant_id, {"agent_config": saved}):
         raise HTTPException(status_code=502, detail="could not save the migrated graph")
     return {"applied": True, "source": "graph", "graph": result.document,
             "warnings": [], "needs_human_decision": result.decisions}
@@ -288,7 +295,7 @@ def _apply_template(tenant_id: str, body: ApplyTemplateRequest, *, require_atomi
     """Apply the chosen flow and reconcile its managed presets in one transaction."""
     from src.automation import version as automation_version
 
-    row = _tenant_row(tenant_id)
+    row = _facade._tenant_row(tenant_id)
     if row is None:
         raise HTTPException(503, "The tenant could not be read. Reload the page.")
     if body.template not in flow_schema.TEMPLATES:
@@ -312,7 +319,7 @@ def _apply_template(tenant_id: str, body: ApplyTemplateRequest, *, require_atomi
         presets.append({"template_id": template_id, "version": version,
                         "audience": audience, "activate": activate})
     phone = body.admin_phone.strip()
-    result = _install_agent_template({
+    result = _facade._install_agent_template({
         "p_tenant": tenant_id, "p_request": str(body.request_id or uuid4()),
         "p_template": body.template, "p_vertical": vertical, "p_flow": base, "p_presets": presets,
         "p_links": {lib: flow_schema.automation_lib(lib) for lib in flow_schema.CATALOG["needLibrary"]},
@@ -328,18 +335,18 @@ def _apply_template(tenant_id: str, body: ApplyTemplateRequest, *, require_atomi
         if body.replace_existing and existing:
             raise HTTPException(503, "Reinstall is not available yet. Your draft is still saved.")
         flow = existing if existing.get("template") == body.template else base
-        _save_flow_without_presets(tenant_id, row, flow, phone)
+        _facade._save_flow_without_presets(tenant_id, row, flow, phone)
         result = {"draft": flow, "automations_installed": [], "notes": [
             "Alur tersimpan. Otomasi belum terpasang. Coba pasang lagi setelah layanan tersedia."
         ]}
-    return {**result, "checks": _flow_checks(result["draft"], ctx, _automations(tenant_id))}
+    return {**result, "checks": _flow_checks(result["draft"], ctx, _facade._automations(tenant_id))}
 
 
 @router.post("/agents/me/flow/preview")
 def preview_flow(request: Request, body: FlowPreview) -> dict[str, Any]:
     """Instruksi hasil renderer backend untuk satu alur (draf yang sedang disunting)."""
     tenant_id = _tid(request)
-    row = _tenant_row(tenant_id)
+    row = _facade._tenant_row(tenant_id)
     if row is None:
         raise HTTPException(status_code=503, detail="tenant could not be read — reload the page")
     if body.flow is None:
@@ -359,7 +366,7 @@ def preview_flow(request: Request, body: FlowPreview) -> dict[str, Any]:
     automations = [
         {"id": a.get("id"), "name": (a.get("live") or a.get("draft") or {}).get("name", ""),
          "status": a.get("status")}
-        for a in _automations(tenant_id)
+        for a in _facade._automations(tenant_id)
     ]
     text = flow_render.render_instructions(
         flow,
@@ -383,7 +390,7 @@ def test_flow(request: Request, body: FlowTest) -> dict[str, Any]:
     suara dan tidak memanggil model — `evidence` menyatakan itu di layar.
     """
     tenant_id = _tid(request)
-    row = _tenant_row(tenant_id)
+    row = _facade._tenant_row(tenant_id)
     if row is None:
         raise HTTPException(status_code=503, detail="tenant could not be read — reload the page")
     if body.flow is None:

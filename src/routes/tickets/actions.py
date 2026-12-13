@@ -1,26 +1,43 @@
 """Ticket routes — container-addressed /actions/* endpoints.
 
-Part of the module above; see src/_source_parts.py.
+Imported by :mod:`src.unified_server_tickets_routes`; see the package docstring
+of :mod:`src.routes.tickets` for the split layout.
 """
 from __future__ import annotations
 
 from fastapi import HTTPException, Request
 
+import src.unified_server_tickets_routes as _facade  # late-bound patch seam
 from src import storage
 from src.storage import ticket_wa as twa
-from src.tenant_scope import resolve_tenant
 
-from src.unified_server_tickets_routes import (  # shared namespace: bound before this part
-    TicketSourceBody, TicketStateBody, WaIntentContainerBody, WaIntentContainerResolveBody,
-    WaIntentContainerReviseBody, _WA_ACTIONS, _create_intent_local, _customer_last_message_at,
-    _draft_payload, _intent_payload, _local_fallback_allowed, _reviewed_message, _sender_info,
-    _update_local, _wa_staff_email, router,
+from src.routes.tickets.common import (
+    _WA_ACTIONS,
+    _intent_payload,
+    _local_fallback_allowed,
+    _reviewed_message,
+    _sender_info,
+    _wa_staff_email,
+    router,
+)
+from src.routes.tickets.crud import _update_local
+from src.routes.tickets.intents import (
+    _create_intent_local,
+    _customer_last_message_at,
+    _draft_payload,
+)
+from src.routes.tickets.schemas import (
+    TicketSourceBody,
+    TicketStateBody,
+    WaIntentContainerBody,
+    WaIntentContainerResolveBody,
+    WaIntentContainerReviseBody,
 )
 
 
 @router.patch('/actions/state')
 def container_ticket_state(request: Request, body: TicketStateBody):
-    tid = resolve_tenant(request)
+    tid = _facade.resolve_tenant(request)
     ticket = twa.get_ticket_by_source(tid, body.ticket_call_id, body.ticket_source) if tid else None
     if not ticket:
         raise HTTPException(status_code=404, detail={'error': 'ticket missing or ambiguous'})
@@ -30,7 +47,7 @@ def container_ticket_state(request: Request, body: TicketStateBody):
 @router.post('/actions/delete')
 def container_ticket_delete(request: Request, body: TicketSourceBody):
     from src import retention
-    tid = resolve_tenant(request)
+    tid = _facade.resolve_tenant(request)
     if not tid:
         raise HTTPException(status_code=403, detail='no tenant')
     ticket = twa.get_ticket_by_source(tid, body.ticket_call_id, body.ticket_source)
@@ -60,7 +77,7 @@ def wa_intent_container_create(request: Request, body: WaIntentContainerBody) ->
     flag klien tidak bisa memaksa final pada tiket incomplete/outside/
     unknown-hours. created_by = email dari JWT terverifikasi (body bebas
     diabaikan). follow_up tanpa isi → 422 di jalur direct-container juga."""
-    tid = resolve_tenant(request)
+    tid = _facade.resolve_tenant(request)
     if tid is None:
         raise HTTPException(status_code=403, detail="no tenant")
     t = twa.get_ticket_by_source(tid, body.ticket_call_id, body.ticket_source)
@@ -85,7 +102,7 @@ def wa_intent_container_create(request: Request, body: WaIntentContainerBody) ->
 def wa_intent_container_revise(request: Request, intent_id: int, body: WaIntentContainerReviseBody) -> dict:
     """Container: revisi isi intent pending (addressing by call_id — id tiket
     host ≠ container). Tiket & intent diverifikasi milik (tenant, call_id)."""
-    tid = resolve_tenant(request)
+    tid = _facade.resolve_tenant(request)
     if tid is None:
         raise HTTPException(status_code=403, detail="no tenant")
     t = twa.get_ticket_by_source(tid, body.ticket_call_id, body.ticket_source)
@@ -104,7 +121,7 @@ def wa_intent_container_revise(request: Request, intent_id: int, body: WaIntentC
 @router.post("/actions/wa-intents/{intent_id}/resolve")
 def wa_intent_container_resolve(request: Request, intent_id: int, body: WaIntentContainerResolveBody) -> dict:
     """Container: rekonsiliasi staf utk unknown/failed (addressing by call_id)."""
-    tid = resolve_tenant(request)
+    tid = _facade.resolve_tenant(request)
     if tid is None:
         raise HTTPException(status_code=403, detail="no tenant")
     t = twa.get_ticket_by_source(tid, body.ticket_call_id, body.ticket_source)
@@ -122,7 +139,7 @@ def wa_intent_container_resolve(request: Request, intent_id: int, body: WaIntent
 @router.get("/actions/wa-draft")
 def wa_draft_container(request: Request, call_id: str, action: str = "confirm",
                        ticket_source: str | None = None) -> dict:
-    tid = resolve_tenant(request)
+    tid = _facade.resolve_tenant(request)
     if tid is None:
         raise HTTPException(status_code=403, detail="no tenant")
     if action not in _WA_ACTIONS:
@@ -136,7 +153,7 @@ def wa_draft_container(request: Request, call_id: str, action: str = "confirm",
 
 @router.get("/actions/wa-intents")
 def wa_intent_container_list(request: Request, call_id: str, ticket_source: str | None = None) -> dict:
-    tid = resolve_tenant(request)
+    tid = _facade.resolve_tenant(request)
     if tid is None:
         raise HTTPException(status_code=403, detail="no tenant")
     t = twa.get_ticket_by_source(tid, call_id, ticket_source)
