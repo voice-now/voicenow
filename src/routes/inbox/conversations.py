@@ -72,6 +72,9 @@ def _conversation_item(
             if handoff_reason
             else None
         ),
+        # Sales Lite: optional qualification tag + the evidence behind it.
+        "lead_tag": row.get("lead_tag"),
+        "lead_context": row.get("lead_context") or {},
         "ai_disabled": bool(row.get("ai_disabled")),
         "opt_out": bool(row.get("opted_out")),
         "ambiguous": False,

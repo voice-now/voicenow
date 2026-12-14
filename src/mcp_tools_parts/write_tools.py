@@ -5,6 +5,9 @@ Imported by :mod:`src.mcp_tools`; see the package docstring of
 """
 from __future__ import annotations
 
+import json
+from typing import Any
+
 import src.mcp_tools as _facade  # late-bound patch seam
 from src import meta_channel, whatsapp_token_links
 from src.mcp_tools_parts.context import Refusal, _guarded, _json, current_call, log, mcp
@@ -174,5 +177,68 @@ def publish_flow() -> str:
             "published": True,
             "published_at": published_at,
             "prompt_characters": len(prompt),
+        }
+    )
+
+
+@mcp.tool(
+    name="voicenow_set_lead_tag",
+    description=(
+        "Attach a Sales Lite qualification tag (hot, warm, not_interested, "
+        "qualified) to one conversation, with optional JSON evidence such as "
+        "the goal or message volume. An empty lead_tag clears the tag. Requires "
+        "the channels:write scope."
+    ),
+    structured_output=False,
+)
+@_guarded("voicenow_set_lead_tag", "channels:write")
+def set_lead_tag(
+    conversation_id: str = "",
+    lead_tag: str = "",
+    channel: str = "",
+    context: str = "",
+) -> str:
+    from src import inbox_wa, lead_triage
+
+    tenant = current_call().identity.tenant_id
+    conversation = str(conversation_id or "").strip()
+    if not conversation:
+        raise Refusal("conversation_id is required.")
+    try:
+        normalized = lead_triage.normalize_lead_tag(lead_tag)
+    except ValueError:
+        raise Refusal(
+            "lead_tag must be hot, warm, not_interested, qualified or empty to clear it."
+        ) from None
+    evidence: dict[str, Any] = {}
+    supplied = str(context or "").strip()
+    if supplied:
+        try:
+            parsed = json.loads(supplied)
+        except ValueError:
+            raise Refusal("context must be a JSON object, for example {\"goal\": \"book visits\"}.") from None
+        if not isinstance(parsed, dict):
+            raise Refusal("context must be a JSON object, not a list or a scalar.")
+        evidence = parsed
+    try:
+        row = inbox_wa.set_lead_tag(
+            tenant,
+            conversation,
+            normalized,
+            context=evidence,
+            channel=(channel or "").strip() or None,
+        )
+    except inbox_wa.InboxStoreUnavailable:
+        raise Refusal("The Inbox store is unavailable right now; try again shortly.") from None
+    except inbox_wa.InboxError as exc:
+        raise Refusal(f"The conversation could not be tagged: {exc}.") from exc
+    if row is None:
+        raise Refusal("The conversation does not exist for this business.")
+    return _json(
+        {
+            "conversation_id": row.get("conversation_id"),
+            "channel": row.get("channel"),
+            "lead_tag": row.get("lead_tag"),
+            "lead_context": row.get("lead_context") or {},
         }
     )

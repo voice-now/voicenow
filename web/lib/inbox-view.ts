@@ -7,6 +7,9 @@
 export type InboxState = 'ai_handling' | 'needs_human' | 'human' | 'closed';
 export type InboxChannel = 'webchat' | 'whatsapp' | 'messenger' | 'instagram' | 'tiktok';
 export type InboxFilter = 'all' | 'needs_you' | 'mine' | 'ai_handling' | 'closed';
+/** Sales Lite qualification tag; `qualified` is set by a human, never guessed. */
+export type InboxLeadTag = 'hot' | 'warm' | 'not_interested' | 'qualified';
+export type LeadTagTone = 'hot' | 'warm' | 'neutral' | 'qualified';
 
 export type InboxAssignee = { id: string; name: string; initials: string; role?: string };
 
@@ -22,6 +25,8 @@ export type InboxConversation = {
   handoff_reason: string | null;
   handoff_category: 'out_of_scope' | 'usage_limit' | 'customer_asked' | 'error' | null;
   waiting_since: string | null;
+  lead_tag?: InboxLeadTag | null;
+  lead_context?: Record<string, unknown> | null;
   ai_disabled?: boolean;
   opt_out?: boolean;
   ambiguous?: boolean;
@@ -66,6 +71,20 @@ const STATE_TONES: Record<InboxState, BadgeTone> = {
   closed: 'gray',
 };
 
+const LEAD_TAG_LABELS: Record<InboxLeadTag, string> = {
+  hot: 'Hot',
+  warm: 'Warm',
+  not_interested: 'Not Interested',
+  qualified: 'Qualified',
+};
+
+const LEAD_TAG_TONES: Record<InboxLeadTag, LeadTagTone> = {
+  hot: 'hot',
+  warm: 'warm',
+  not_interested: 'neutral',
+  qualified: 'qualified',
+};
+
 const CHANNEL_LABELS: Record<InboxChannel, string> = {
   webchat: 'Web chat',
   whatsapp: 'WhatsApp',
@@ -91,6 +110,29 @@ export function stateTone(state: InboxState): BadgeTone {
 
 export function stateAriaLabel(state: InboxState): string {
   return `Conversation status: ${stateLabel(state)}`;
+}
+
+/** Readable label for a lead tag; unknown/absent values render no badge. */
+export function leadTagLabel(tag: string | null | undefined): string | null {
+  if (!tag || !(tag in LEAD_TAG_LABELS)) return null;
+  return LEAD_TAG_LABELS[tag as InboxLeadTag];
+}
+
+export function leadTagTone(tag: string | null | undefined): LeadTagTone | null {
+  if (!tag || !(tag in LEAD_TAG_TONES)) return null;
+  return LEAD_TAG_TONES[tag as InboxLeadTag];
+}
+
+export function leadTagAriaLabel(tag: string | null | undefined): string {
+  return `Lead status: ${leadTagLabel(tag) ?? 'not classified'}`;
+}
+
+/** Tag filter used by the queue chips and the API `lead_tag` query. */
+export function matchesLeadTag(
+  conversation: InboxConversation,
+  tag: InboxLeadTag | 'all',
+): boolean {
+  return tag === 'all' || conversation.lead_tag === tag;
 }
 
 export function channelLabel(channel: InboxChannel): string {

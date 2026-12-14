@@ -5,9 +5,11 @@ Imported by :mod:`src.mcp_tools`; see the package docstring of
 """
 from __future__ import annotations
 
+from typing import Any
+
 import src.mcp_tools as _facade  # late-bound patch seam
-from src import inbox_wa, meta_channel, meta_webhook_tokens
-from src.mcp_tools_parts.context import _guarded, _json, current_call, mcp
+from src import inbox_wa, lead_triage, meta_channel, meta_webhook_tokens
+from src.mcp_tools_parts.context import Refusal, _guarded, _json, current_call, mcp
 from src.mcp_tools_parts.data import _preview
 
 
@@ -96,18 +98,29 @@ def channel_status() -> str:
 @mcp.tool(
     name="voicenow_list_conversations",
     description=(
-        "List the most recent WhatsApp conversations with channel, state, "
-        "assignee and last message time. Bodies are reduced to a short preview. "
-        "Read-only and bounded (default 20, maximum 50)."
+        "List the most recent conversations with channel, state, assignee, "
+        "last message time and the optional Sales Lite lead tag. Bodies are "
+        "reduced to a short preview. Pass lead_tag to see only hot, warm, "
+        "not_interested or qualified conversations. Read-only and bounded "
+        "(default 20, maximum 50)."
     ),
     structured_output=False,
 )
 @_guarded("voicenow_list_conversations", "read")
-def list_conversations(limit: int = 20, channel: str = "") -> str:
+def list_conversations(limit: int = 20, channel: str = "", lead_tag: str = "") -> str:
     tenant = current_call().identity.tenant_id
     size = max(1, min(int(limit or 20), 50))
     wanted = (channel or "").strip() or None
-    data = inbox_wa.list_threads(tenant, limit=size, channel=wanted)
+    try:
+        wanted_tag = lead_triage.normalize_lead_tag(lead_tag)
+    except ValueError:
+        raise Refusal(
+            "lead_tag must be hot, warm, not_interested, qualified or empty."
+        ) from None
+    filters: dict[str, Any] = {}
+    if wanted_tag:
+        filters["lead_tag"] = wanted_tag
+    data = inbox_wa.list_threads(tenant, limit=size, channel=wanted, **filters)
     try:
         directory = inbox_wa.staff_directory(tenant)
     except Exception:  # noqa: BLE001 - an unknown assignee must not block the list
@@ -125,6 +138,41 @@ def list_conversations(limit: int = 20, channel: str = "") -> str:
                 "last_message_at": row.get("last_message_at"),
                 "last_inbound_at": row.get("last_inbound_at"),
                 "preview": _preview(row.get("last_message")),
+                "lead_tag": row.get("lead_tag"),
+                "lead_context": row.get("lead_context") or {},
             }
         )
     return _json({"items": items, "complete": bool(data.get("complete", True)), "limit": size})
+
+
+@mcp.tool(
+    name="voicenow_classify_lead_intent",
+    description=(
+        "Classify one inbound conversation message into a Sales Lite lead tag "
+        "(hot, warm, not_interested) and extract the goal, message volume, site "
+        "scale and Meta readiness. Reads the first customer message when text "
+        "is omitted. Read-only: it never writes the tag."
+    ),
+    structured_output=False,
+)
+@_guarded("voicenow_classify_lead_intent", "read")
+def classify_lead_intent(conversation_id: str = "", text: str = "", channel: str = "") -> str:
+    tenant = current_call().identity.tenant_id
+    conversation = str(conversation_id or "").strip()
+    if not conversation:
+        raise Refusal("conversation_id is required.")
+    wanted_channel = (channel or "").strip() or inbox_wa.CHANNEL
+    supplied = str(text or "").strip()
+    body = supplied or (
+        inbox_wa.first_inbound_text(tenant, conversation, channel=wanted_channel) or ""
+    )
+    classified = lead_triage.classify_lead_intent(body)
+    return _json(
+        {
+            "conversation_id": conversation,
+            "channel": wanted_channel,
+            "lead_tag": classified.get("lead_tag"),
+            "lead_context": classified.get("lead_context") or {},
+            "text_source": "argument" if supplied else "first_inbound",
+        }
+    )

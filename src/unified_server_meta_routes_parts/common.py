@@ -88,6 +88,16 @@ async def _json_object(request: Request) -> dict[str, Any]:
     return data
 
 
+async def _raw_body(request: Request, *, max_bytes: int = MAX_WEBHOOK_BYTES) -> bytes:
+    """Exact request bytes for signature checks, with a hard size ceiling."""
+    body = bytearray()
+    async for part in request.stream():
+        body.extend(part)
+        if len(body) > max_bytes:
+            raise HTTPException(413, "callback too large")
+    return bytes(body)
+
+
 def _configured_public_base_url() -> str:
     return (
         os.environ.get("PUBLIC_BASE_URL")

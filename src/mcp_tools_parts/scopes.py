@@ -13,8 +13,10 @@ TOOL_SCOPES: dict[str, str] = {
     "voicenow_webhook_settings": "read",
     "voicenow_channel_status": "read",
     "voicenow_list_conversations": "read",
+    "voicenow_classify_lead_intent": "read",
     "voicenow_bind_whatsapp": "channels:write",
     "voicenow_token_link": "channels:write",
+    "voicenow_set_lead_tag": "channels:write",
     "voicenow_publish_flow": "flows:publish",
 }
 

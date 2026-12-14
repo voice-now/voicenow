@@ -13,7 +13,7 @@ from src.meta_runtime_parts.identity import conversation_for
 
 def _store_inbound(event: ChannelInboundEvent) -> inbox_wa.InboundRecord:
     conversation = conversation_for(event.sender, channel=event.channel)
-    return inbox_wa.record_inbound(
+    record = inbox_wa.record_inbound(
         event.tenant_id,
         event_id=event.event_id,
         sender=conversation,
@@ -30,6 +30,21 @@ def _store_inbound(event: ChannelInboundEvent) -> inbox_wa.InboundRecord:
             for media in event.media
         ],
     )
+    # Sales Lite: a brand-new conversation usually opens with a pre-filled
+    # intro that carries the goal, volume and Meta readiness. Tagging it here
+    # (only when the classifier is confident and the thread has no tag yet)
+    # means a human sees "Hot" before taking over. A store failure must never
+    # lose the message that was just stored.
+    if record.stored and event.text:
+        try:
+            from src import lead_triage
+
+            lead_triage.auto_tag_inbound(
+                event.tenant_id, conversation, text=event.text, channel=event.channel
+            )
+        except Exception as exc:  # noqa: BLE001 - triage is best-effort
+            log.warning("lead triage skipped (%s)", type(exc).__name__)
+    return record
 
 
 def _handoff(tenant_id: str, event: ChannelInboundEvent, reason: str) -> None:

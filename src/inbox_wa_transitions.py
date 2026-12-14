@@ -10,7 +10,7 @@ import src.inbox_wa as _pkg  # late-bound: callers patch these names on the pack
 from src import inbox_lifecycle as lifecycle
 from src.inbox_wa_errors import InboxError
 from src.inbox_wa_schema import CHANNEL
-from src.inbox_wa_store import _actor_uuid, literal, tenant_uuid
+from src.inbox_wa_store import _actor_uuid, jsonb, literal, tenant_uuid
 
 _log = logging.getLogger(__name__)
 
@@ -270,3 +270,57 @@ def pending_threads(tenant_id: str, *, limit: int = 50, channel: str = CHANNEL) 
         [],
     )
     return rows if isinstance(rows, list) else []
+
+
+def set_lead_tag(
+    tenant_id: str,
+    conversation: str,
+    tag: str | None,
+    *,
+    context: dict[str, Any] | None = None,
+    channel: str | None = None,
+    actor_id: str | None = None,
+    only_if_unset: bool = False,
+) -> dict[str, Any] | None:
+    """Persist one Sales Lite tag (and merge the evidence that justifies it).
+
+    ``only_if_unset`` is the automatic path: the classifier may fill a tag the
+    conversation does not have yet, but it can never replace a human decision
+    (``qualified``) or a previous triage result. A missing thread raises
+    :class:`InboxError` unless the call was the conditional auto-tag one, which
+    simply reports "nothing written" with ``None``.
+    """
+    from src import lead_triage
+
+    try:
+        normalized = lead_triage.normalize_lead_tag(tag)
+    except ValueError as exc:
+        raise InboxError("unknown lead tag") from exc
+    tid = tenant_uuid(tenant_id)
+    resolved = str(channel or "").strip()
+    if not resolved:
+        current = _pkg.thread_any(tid, conversation)
+        if not current:
+            raise InboxError("thread not found")
+        resolved = str(current.get("channel") or CHANNEL)
+    evidence = dict(context or {})
+    if normalized is None and not evidence:
+        context_expr = "'{}'::jsonb"
+    else:
+        context_expr = f"coalesce(t.lead_context,'{{}}'::jsonb) || {jsonb(evidence)}"
+    guard = "AND t.lead_tag IS NULL" if only_if_unset else ""
+    row = _pkg._json(
+        f"""WITH updated AS (
+        UPDATE public.inbox_threads AS t
+        SET lead_tag={literal(normalized)}, lead_context={context_expr}, updated_at=now()
+        WHERE t.tenant_id='{tid}' AND t.channel={literal(resolved)}
+          AND t.conversation_id={literal(conversation)} {guard}
+        RETURNING conversation_id,channel,lead_tag,lead_context,updated_at)
+        SELECT coalesce(to_jsonb(updated)::text,'null') FROM updated""",
+        None,
+    )
+    if not isinstance(row, dict):
+        if only_if_unset:
+            return None
+        raise InboxError("thread not found")
+    return row

@@ -72,6 +72,7 @@ from src.inbox_wa_records import (  # noqa: F401
 )
 from src.inbox_wa_reads import (  # noqa: F401
     _initials,
+    first_inbound_text,
     has_ai_reply,
     last_inbound_at,
     list_messages,
@@ -86,6 +87,7 @@ from src.inbox_wa_transitions import (  # noqa: F401
     handoff,
     pending_threads,
     set_ai_disabled,
+    set_lead_tag,
     set_mode,
     set_state,
 )
@@ -136,6 +138,7 @@ __all__ = [
     "channel_statuses",
     "conversation_id_of",
     "conversation_key",
+    "first_inbound_text",
     "hand_back",
     "handoff",
     "jsonb",
@@ -152,6 +155,7 @@ __all__ = [
     "record_inbound",
     "record_outbound",
     "send_staff_reply",
+    "set_lead_tag",
     "sends_enabled",
     "set_mode",
     "set_state",

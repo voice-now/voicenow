@@ -289,6 +289,9 @@ async def _authenticate_http_request(request: Request, call_next):
         or (path == "/api/install/state" and request.method == "GET")
         or (path.startswith("/api/invite/") and request.method == "GET")
         or (path == "/api/meta/webhook" and request.method in ("GET", "POST"))
+        # Hub-forwarded binding is authenticated by its own HMAC over the raw
+        # body (X-VoiceNow-Hub-Signature), not by a dashboard JWT.
+        or (path == "/api/integrations/meta/hub-bind" and request.method == "POST")
         or path.startswith("/api/internal/events")
         or path.startswith("/api/internal/ai-inbox/")
         # Tenant runtime reads (config/persona/KB) use per-tenant ingest keys.

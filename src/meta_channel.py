@@ -372,6 +372,85 @@ def save_byo_binding(
     return public_status(tid)
 
 
+def save_hub_binding(
+    tenant_id: str,
+    *,
+    waba_id: str,
+    phone_number_id: str,
+    access_token: str,
+    app_id: str | None = None,
+    verify_token: str | None = None,
+    mode: str | None = "standard",
+) -> dict[str, Any]:
+    """Save a binding delivered by the external Meta Hub (1-Click connect).
+
+    The Hub never sends a browser session, so the route authenticates the
+    request with ``X-VoiceNow-Hub-Signature`` and calls this function with the
+    tenant the user chose on the Hub. The access token is encrypted with the
+    same Fernet key as every other Meta credential and is never returned.
+
+    ``onboarding_source`` is recorded as ``hub`` so an operator can tell a
+    forwarded binding apart from a self-hosted BYO one. Hub mode has to be
+    configured (``META_HUB_URL`` + ``META_HUB_SHARED_SECRET``); without it this
+    function refuses, exactly like the enclosing route.
+    """
+    from src import meta_hub
+
+    if not meta_hub.hub_configured():
+        raise HTTPException(409, "Meta Hub forwarding is not configured")
+    app = _numeric_id(app_id, "app_id") if app_id not in (None, "") else None
+    waba = _numeric_id(waba_id, "waba_id")
+    phone = _numeric_id(phone_number_id, "phone_number_id")
+    token = access_token.strip() if isinstance(access_token, str) else ""
+    if not token or len(token) > 4096:
+        raise HTTPException(422, "invalid access_token")
+    if verify_token is not None:
+        if (
+            not isinstance(verify_token, str)
+            or not verify_token.strip()
+            or len(verify_token) > 256
+            or any(ord(char) < 32 for char in verify_token)
+        ):
+            raise HTTPException(422, "invalid verify_token")
+        verify_token = verify_token.strip()
+    selected_mode = mode or "standard"
+    if selected_mode not in MODES:
+        raise HTTPException(422, "invalid official onboarding mode")
+
+    tid = tenant_uuid(tenant_id)
+    encrypted = _cipher().encrypt(token.encode()).decode()
+    app_value = literal(app) if app else "NULL"
+    try:
+        result = query(
+            f"""WITH upserted AS (
+          INSERT INTO public.meta_channels AS c
+            (tenant_id,waba_id,phone_number_id,encrypted_token,app_id,verify_token,
+             onboarding_mode,onboarding_source)
+          VALUES ('{tid}','{waba}','{phone}',{literal(encrypted)},{app_value},
+                  {literal(verify_token)},{literal(selected_mode)},'hub')
+          ON CONFLICT (tenant_id) DO UPDATE SET
+            waba_id=excluded.waba_id,
+            phone_number_id=excluded.phone_number_id,
+            encrypted_token=excluded.encrypted_token,
+            app_id=coalesce(excluded.app_id, c.app_id),
+            verify_token=coalesce(excluded.verify_token, c.verify_token),
+            onboarding_mode=excluded.onboarding_mode,
+            onboarding_source='hub',
+            updated_at=now()
+          RETURNING tenant_id) SELECT tenant_id FROM upserted"""
+        )
+    except HTTPException:
+        if query(
+            f"SELECT 1 FROM public.meta_channels WHERE phone_number_id='{phone}' AND tenant_id<>'{tid}'"
+        ):
+            raise HTTPException(409, "phone already bound to another business") from None
+        raise
+    if not result:
+        raise HTTPException(409, "official channel binding not saved")
+    _register_binding(tid, waba_id=waba, phone_number_id=phone, mode=selected_mode)
+    return public_status(tid)
+
+
 def byo_metadata(tenant_id: str) -> dict[str, Any] | None:
     """Non-secret BYO Meta configuration (no access token) for the owner UI."""
     tid = tenant_uuid(tenant_id)
@@ -458,6 +537,7 @@ __all__ = [
     "query",
     "save_binding",
     "save_byo_binding",
+    "save_hub_binding",
     "tenant_for_phone_number_id",
     "tenant_uuid",
 ]

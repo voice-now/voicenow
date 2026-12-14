@@ -5,8 +5,6 @@ Imported by :mod:`src.unified_server_meta_routes`; see the package docstring of
 """
 from __future__ import annotations
 
-import hashlib
-import hmac
 import json
 from typing import Any
 
@@ -14,14 +12,14 @@ from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 
 import src.unified_server_meta_routes as _facade  # late-bound patch seam
-from src import inbox_wa, meta_channel, meta_events, meta_voice, meta_webhook_tokens
+from src import inbox_wa, meta_channel, meta_events, meta_hub, meta_voice, meta_webhook_tokens
 from src.channels import gate
 from src.channels.registry import channel_catalog
 
 from src.unified_server_meta_routes_parts.common import (
-    MAX_WEBHOOK_BYTES,
     PROVIDER_ENV_HINTS,
     _handshake_token_valid,
+    _raw_body,
     _webhook_secret,
     _webhook_tenant,
     _webhook_token_payload,
@@ -166,6 +164,17 @@ def verify_callback(request: Request):
     return query.get("hub.challenge", "")
 
 
+def _delivery(raw: bytes) -> dict[str, Any]:
+    """Parse one webhook body that already failed or passed its signature gate."""
+    try:
+        data = json.loads(raw)
+    except ValueError as exc:
+        raise HTTPException(400, "invalid callback") from exc
+    if not isinstance(data, dict) or not isinstance(data.get("entry"), list):
+        raise HTTPException(400, "invalid callback")
+    return data
+
+
 @router.post("/meta/webhook")
 async def webhook(request: Request):
     """Terima notifikasi Meta setelah verifikasi HMAC atas **raw body**.
@@ -175,28 +184,36 @@ async def webhook(request: Request):
     belongs to, because that business may hold the App secret saved by the
     wizard (D8). The HMAC is checked against that key before the adapter or the
     runtime sees anything, so an unsigned delivery is still rejected.
+
+    Two mutually exclusive modes share this endpoint:
+
+    * Direct (``X-Hub-Signature-256``) — the existing Meta app path, checked
+      exactly as before and never weakened.
+    * Hub-forwarded (``X-VoiceNow-Hub-Signature``) — only when
+      ``META_HUB_URL`` + ``META_HUB_SHARED_SECRET`` are configured. The MAC
+      covers ``<unix_ts>.<raw_body>`` and the timestamp must be inside the
+      replay window. A request carrying a direct signature is always checked
+      in direct mode; it never falls back to the hub key.
     """
-    signature = request.headers.get("X-Hub-Signature-256", "")
-    if len(signature) != 71 or not signature.startswith("sha256="):
-        raise HTTPException(403, "invalid signature")
-    body = bytearray()
-    async for part in request.stream():
-        body.extend(part)
-        if len(body) > MAX_WEBHOOK_BYTES:
-            raise HTTPException(413, "callback too large")
-    raw = bytes(body)
-    try:
-        data = json.loads(raw)
-    except ValueError as exc:
-        raise HTTPException(400, "invalid callback") from exc
-    if not isinstance(data, dict) or not isinstance(data.get("entry"), list):
-        raise HTTPException(400, "invalid callback")
-    tenant = _webhook_tenant(data)
-    secret = _webhook_secret(tenant)
-    if not secret:
-        raise HTTPException(403, "invalid signature")
-    expected = "sha256=" + hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(signature.encode(), expected.encode()):
+    direct = request.headers.get(meta_hub.DIRECT_SIGNATURE_HEADER, "")
+    forwarded = request.headers.get(meta_hub.HUB_SIGNATURE_HEADER, "")
+    if direct:
+        if len(direct) != 71 or not direct.startswith("sha256="):
+            raise HTTPException(403, "invalid signature")
+        raw = await _raw_body(request)
+        data = _delivery(raw)
+        tenant = _webhook_tenant(data)
+        secret = _webhook_secret(tenant)
+        if not secret or not meta_hub.verify_direct_signature(raw, direct, secret):
+            raise HTTPException(403, "invalid signature")
+    elif forwarded:
+        if not meta_hub.hub_configured():
+            raise HTTPException(403, "invalid signature")
+        raw = await _raw_body(request)
+        if not meta_hub.verify_hub_signature(raw, forwarded, meta_hub.hub_secret()):
+            raise HTTPException(403, "invalid signature")
+        data = _delivery(raw)
+    else:
         raise HTTPException(403, "invalid signature")
     return await meta_events.ingest_async(data)
 
