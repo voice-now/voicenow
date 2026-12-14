@@ -268,7 +268,8 @@ test('the MCP disclosure stays closed by default and opens with defaultOpen', ()
   assert.match(source, /open=\{defaultOpen \|\| undefined\}/);
   assert.match(source, /data-testid="mcp-connect"/);
   assert.match(source, /autoLoaded\.current/);
-  assert.match(source, /if \(!data && !loading && !loadError\) void load\(\)/);
+  assert.match(source, /if \(!defaultOpen \|\| autoLoaded\.current\) return/);
+  assert.match(source, /await listAgentTokens\(\)/);
   assert.match(source, /grid gap-2\.5 sm:grid-cols-2/);
   assert.equal((source.match(/max-h-56 overflow-auto/g) || []).length, 2);
   assert.doesNotMatch(source, /<form/);

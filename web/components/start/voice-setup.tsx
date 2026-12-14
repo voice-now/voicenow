@@ -34,7 +34,7 @@ type Architecture = 'cascade' | 'speech_to_speech';
 
 /** DESIGN.md §5 clean underline trigger, shared by both voice sub-tabs. */
 const TAB_TRIGGER_CLASS = [
-  'inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium transition-colors',
+  'inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 px-1 py-2 text-[13px] font-medium transition-colors',
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
   'active:opacity-80 disabled:pointer-events-none disabled:opacity-50',
 ].join(' ');
@@ -355,9 +355,8 @@ export function VoiceSetup({ defaultOpen = false }: { defaultOpen?: boolean } = 
   return (
     <details open={defaultOpen || undefined} data-testid="voice-setup" className={cn('group', !defaultOpen && 'border-t border-border pt-4')}>
       {defaultOpen ? (
-        <summary className="ml-auto flex w-fit min-h-11 list-none cursor-pointer items-center justify-end gap-1.5 rounded-[var(--radius-control)] text-muted-foreground hover:text-foreground active:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden">
-          <span className="sr-only">{copy.title}</span>
-          <ChevronDown size={16} aria-hidden className="transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+        <summary className="sr-only">
+          <span id="voice-setup-title">{copy.title}</span>
         </summary>
       ) : (
         <summary className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-sm font-medium text-primary hover:underline active:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
@@ -382,7 +381,7 @@ export function VoiceSetup({ defaultOpen = false }: { defaultOpen?: boolean } = 
           </p>
         ) : null}
 
-        <div role="tablist" aria-label={copy.title} className="flex items-center gap-2 overflow-x-auto border-b border-border">
+        <div role="tablist" aria-label={copy.title} className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-border">
           <button
             type="button"
             role="tab"
@@ -476,7 +475,7 @@ export function VoiceSetup({ defaultOpen = false }: { defaultOpen?: boolean } = 
                   spellCheck={false}
                   maxLength={512}
                   value={notes.sttKey}
-                  placeholder={status.voice_note.stt.key_saved ? copy.keySaved : ''}
+                  placeholder={status.voice_note.stt.key_saved ? copy.keySaved : copy.apiKey}
                   onChange={(event) => { setNotes((previous) => ({ ...previous, sttKey: event.target.value })); setNotesSaved(false); }}
                 />
               ) : null}
@@ -521,7 +520,7 @@ export function VoiceSetup({ defaultOpen = false }: { defaultOpen?: boolean } = 
                   spellCheck={false}
                   maxLength={512}
                   value={notes.ttsKey}
-                  placeholder={status.voice_note.tts.key_saved ? copy.keySaved : ''}
+                  placeholder={status.voice_note.tts.key_saved ? copy.keySaved : copy.apiKey}
                   onChange={(event) => { setNotes((previous) => ({ ...previous, ttsKey: event.target.value })); setNotesSaved(false); }}
                 />
               ) : null}
@@ -585,7 +584,7 @@ export function VoiceSetup({ defaultOpen = false }: { defaultOpen?: boolean } = 
                   spellCheck={false}
                   maxLength={512}
                   value={notes.llmKey}
-                  placeholder={status.voice_note.llm_key_saved ? copy.keySaved : ''}
+                  placeholder={status.voice_note.llm_key_saved ? copy.keySaved : copy.apiKey}
                   onChange={(event) => { setNotes((previous) => ({ ...previous, llmKey: event.target.value })); setNotesSaved(false); }}
                 />
               </div>
@@ -714,7 +713,7 @@ export function VoiceSetup({ defaultOpen = false }: { defaultOpen?: boolean } = 
                     spellCheck={false}
                     maxLength={512}
                     value={calls.realtimeKey}
-                    placeholder={status.voice_call.realtime.key_saved ? copy.keySaved : ''}
+                    placeholder={status.voice_call.realtime.key_saved ? copy.keySaved : copy.apiKey}
                     onChange={(event) => { setCalls((previous) => ({ ...previous, realtimeKey: event.target.value })); setCallsSaved(false); }}
                   />
                 </div>
@@ -779,7 +778,7 @@ export function VoiceSetup({ defaultOpen = false }: { defaultOpen?: boolean } = 
                       spellCheck={false}
                       maxLength={512}
                       value={calls.llmKey}
-                      placeholder={status.voice_call.cascade.llm_key_saved ? copy.keySaved : ''}
+                      placeholder={status.voice_call.cascade.llm_key_saved ? copy.keySaved : copy.apiKey}
                       onChange={(event) => { setCalls((previous) => ({ ...previous, llmKey: event.target.value })); setCallsSaved(false); }}
                     />
                   </div>
@@ -817,7 +816,7 @@ export function VoiceSetup({ defaultOpen = false }: { defaultOpen?: boolean } = 
                       spellCheck={false}
                       maxLength={512}
                       value={calls.sttKey}
-                      placeholder={status.voice_call.cascade.stt_key_saved ? copy.keySaved : ''}
+                      placeholder={status.voice_call.cascade.stt_key_saved ? copy.keySaved : copy.apiKey}
                       onChange={(event) => { setCalls((previous) => ({ ...previous, sttKey: event.target.value })); setCallsSaved(false); }}
                     />
                   ) : null}
@@ -862,7 +861,7 @@ export function VoiceSetup({ defaultOpen = false }: { defaultOpen?: boolean } = 
                       spellCheck={false}
                       maxLength={512}
                       value={calls.ttsKey}
-                      placeholder={status.voice_call.cascade.tts_key_saved ? copy.keySaved : ''}
+                      placeholder={status.voice_call.cascade.tts_key_saved ? copy.keySaved : copy.apiKey}
                       onChange={(event) => { setCalls((previous) => ({ ...previous, ttsKey: event.target.value })); setCallsSaved(false); }}
                     />
                   ) : null}

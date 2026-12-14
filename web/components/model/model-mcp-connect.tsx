@@ -135,8 +135,22 @@ export function ModelMcpConnect({ defaultOpen = false }: { defaultOpen?: boolean
   useEffect(() => {
     if (!defaultOpen || autoLoaded.current) return;
     autoLoaded.current = true;
-    if (!data && !loading && !loadError) void load();
-  }, [data, defaultOpen, load, loadError, loading]);
+    let cancelled = false;
+    void (async () => {
+      try {
+        const result = await listAgentTokens();
+        if (!cancelled) {
+          setData(result);
+          setLoadError(null);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setLoadError(error instanceof ApiError && (error.status === 401 || error.status === 403) ? 'owner' : 'load');
+        }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [defaultOpen]);
 
   const endpoint = useMemo(() => (
     data
@@ -218,14 +232,18 @@ export function ModelMcpConnect({ defaultOpen = false }: { defaultOpen?: boolean
       data-testid="mcp-connect"
       className={defaultOpen ? 'group' : 'group border-t border-border pt-4'}
     >
-      <summary className={defaultOpen
-        ? 'ml-auto flex w-fit min-h-11 list-none cursor-pointer items-center justify-end gap-1.5 rounded-[var(--radius-control)] text-muted-foreground hover:text-foreground active:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden'
-        : 'inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-sm font-medium text-primary hover:underline active:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'}>
-        <span id="mcp-setup-title" className={defaultOpen ? 'sr-only' : undefined}>{copy.title}</span>
-        <ChevronDown size={defaultOpen ? 16 : 14} aria-hidden className="transition-transform group-open:rotate-180 motion-reduce:transition-none" />
-      </summary>
+      {defaultOpen ? (
+        <summary className="sr-only">
+          <span id="mcp-setup-title">{copy.title}</span>
+        </summary>
+      ) : (
+        <summary className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-sm font-medium text-primary hover:underline active:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+          <span id="mcp-setup-title">{copy.title}</span>
+          <ChevronDown size={14} aria-hidden className="transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+        </summary>
+      )}
 
-      <div className="mt-3 space-y-4">
+      <div className={defaultOpen ? 'space-y-4' : 'mt-3 space-y-4'}>
         {loading ? <p role="status" className="text-xs text-muted-foreground">{copy.loading}</p> : null}
 
         {loadError === 'owner' ? (
