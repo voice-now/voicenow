@@ -129,6 +129,8 @@ export type AgentPromptCopy = {
   restartNote: string;
   actionsHeading: string;
   setupTemplate: string;
+  browserHeading?: string;
+  browserNote?: string;
 };
 
 const ALL_HARNESS_ORDER: readonly HarnessId[] = [
@@ -190,6 +192,14 @@ export function buildAgentOneShotPrompt(
     .replaceAll('{endpoint}', voicenow)
     .replaceAll('{token}', bearer);
 
+  const browserSection = copy.browserNote
+    ? [
+        '',
+        ...(copy.browserHeading ? [copy.browserHeading] : []),
+        copy.browserNote,
+      ]
+    : [];
+
   return [
     copy.intro,
     '',
@@ -199,5 +209,6 @@ export function buildAgentOneShotPrompt(
     '',
     copy.actionsHeading,
     setupSteps,
+    ...browserSection,
   ].join('\n');
 }

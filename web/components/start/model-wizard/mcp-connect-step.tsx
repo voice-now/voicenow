@@ -212,9 +212,13 @@ export function McpConnectStep({ providerId, providerLabel, active }: McpConnect
     restartNote: mcp.promptRestartNote,
     actionsHeading: mcp.promptActionsHeading,
     setupTemplate: copy.mcp.prompt,
+    browserHeading: mcp.promptBrowserHeading,
+    browserNote: mcp.promptBrowserNote,
   }), [
     copy.mcp.prompt,
     mcp.promptActionsHeading,
+    mcp.promptBrowserHeading,
+    mcp.promptBrowserNote,
     mcp.promptRestartNote,
     mcp.promptServersHeading,
     mcp.promptSetupIntro,
@@ -298,31 +302,34 @@ export function McpConnectStep({ providerId, providerLabel, active }: McpConnect
 
       {data && usable ? (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-              <span className="text-sm font-semibold">{mcp.promptHeading}</span>
-              <span
-                className={cn(
-                  'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[11px] tabular-nums',
-                  token ? 'border-accent-border bg-accent text-primary' : 'border-border bg-muted/40 text-muted-foreground',
-                )}
-              >
-                <KeyRound size={11} aria-hidden />
-                {creating ? copy.mcp.creating : token ? mcp.tokenReady : mcp.tokenGenerating}
-              </span>
-            </div>
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+                <span className="text-sm font-semibold">{mcp.promptHeading}</span>
+                <span
+                  className={cn(
+                    'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[11px] tabular-nums',
+                    token ? 'border-accent-border bg-accent text-primary' : 'border-border bg-muted/40 text-muted-foreground',
+                  )}
+                >
+                  <KeyRound size={11} aria-hidden />
+                  {creating ? copy.mcp.creating : token ? mcp.tokenReady : mcp.tokenGenerating}
+                </span>
+              </div>
 
-            <Button
-              type="button"
-              variant="outline"
-              className={`h-10 shrink-0 px-4 ${ACTION_CLASS}`}
-              loading={creating}
-              disabled={!usable || selectedScopes.length === 0 || creating}
-              onClick={() => void handleCopyPrompt()}
-            >
-              {copied === 'prompt' ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
-              <span>{creating ? copy.mcp.creating : copied === 'prompt' ? mcp.copiedPrompt : mcp.copyPrompt}</span>
-            </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className={`h-10 shrink-0 px-4 ${ACTION_CLASS}`}
+                loading={creating}
+                disabled={!usable || selectedScopes.length === 0 || creating}
+                onClick={() => void handleCopyPrompt()}
+              >
+                {copied === 'prompt' ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
+                <span>{creating ? copy.mcp.creating : copied === 'prompt' ? mcp.copiedPrompt : mcp.copyPrompt}</span>
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground">{mcp.promptLocalHint}</p>
           </div>
 
           <div className="space-y-3 border-t border-border pt-5">
@@ -364,7 +371,7 @@ export function McpConnectStep({ providerId, providerLabel, active }: McpConnect
               <p className="text-xs leading-relaxed text-muted-foreground">{mcp.scopeFallback}</p>
             ) : null}
 
-            <div className="overflow-hidden rounded-[var(--radius-control)] border border-border bg-card">
+            <div className="overflow-hidden rounded-[var(--radius-control)] border border-border bg-background">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/40 px-2.5 py-1.5">
                 <div role="tablist" aria-label={mcp.blockHarness} className="flex flex-wrap items-center gap-1">
                   {HARNESS_IDS.map((id) => {
@@ -382,7 +389,7 @@ export function McpConnectStep({ providerId, providerLabel, active }: McpConnect
                         className={cn(
                           'rounded-[6px] px-2.5 py-1.5 text-xs font-medium transition-colors',
                           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
-                          'active:opacity-80',
+                          'active:opacity-80 disabled:opacity-50',
                           selected
                             ? 'border border-border bg-card text-foreground'
                             : 'border border-transparent text-muted-foreground hover:text-foreground',

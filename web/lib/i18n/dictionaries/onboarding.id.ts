@@ -430,10 +430,13 @@ export type OnboardingDict = {
         createFailed: string;
         copyFailed: string;
         tokenOnce: string;
+        promptLocalHint: string;
         promptSetupIntro: string;
         promptServersHeading: string;
         promptRestartNote: string;
         promptActionsHeading: string;
+        promptBrowserHeading: string;
+        promptBrowserNote: string;
       };
     };
     /** MCP client setup: one VoiceNow server plus the two Meta-hosted servers. */
@@ -1067,10 +1070,16 @@ export const onboardingId: OnboardingDict = {
         createFailed: 'Token tidak dibuat. Coba lagi.',
         copyFailed: 'Gagal menyalin. Gunakan perintah CLI di bawah.',
         tokenOnce: 'Token di atas hanya dibuat sekali dan tidak disimpan ulang.',
+        promptLocalHint: 'Untuk agent CLI lokal (Claude Code, Codex, OpenClaw); chat web cloud tidak dapat menjalankan tool lokal.',
         promptSetupIntro: 'Pertama tambahkan ketiga server HTTP MCP (voicenow, whatsapp_business_tools, meta_social_technologies) ke konfigurasi agent/harness Anda saat ini, lalu selesaikan setup WhatsApp Business & flow di bawah:',
         promptServersHeading: '1. Tambahkan ketiga server HTTP MCP ini ke harness Anda:',
         promptRestartNote: 'Jika harness Anda memerlukan muat ulang sesi atau login OAuth browser untuk mengaktifkan kedua server MCP Meta sebelum tool-nya dipanggil, beri tahu saya dulu sebelum menjalankan langkah 2.',
         promptActionsHeading: '2. Jalankan setup WhatsApp & flow secara berurutan:',
+        promptBrowserHeading: '3. Tawarkan bantuan browser control / computer use (khusus agent lokal):',
+        promptBrowserNote: [
+          '- Jika Anda berjalan di mesin lokal saya (Claude Code, Codex CLI, OpenCode/OpenClaw, Gemini CLI) dan ada langkah yang memerlukan UI browser (login OAuth Meta MCP, membuka Meta Developers / Business Settings untuk App ID / App Secret / System User Access Token, membuka /connect/whatsapp-token, atau melengkapi /start/whatsapp), tawarkan dulu apakah saya ingin Anda memakai browser control atau computer use (memakai profil browser saya yang sudah login bila tersedia), atau memasang MCP/harness browser control yang kompatibel setelah saya menyetujuinya. Jangan menginstall tool atau melewati login/2FA tanpa izin, dan biarkan saya menangani login, 2FA, serta menempelkan token/secret langsung di browser.',
+          '- Jika Anda berjalan di sesi web/cloud (seperti chatgpt.com atau claude.ai) tanpa akses ke terminal lokal atau browser lokal saya, beri tahu dengan jelas bahwa setup CLI MCP dan kontrol browser lokal tidak bisa dijalankan dari chat cloud, lalu pandu saya langkah manualnya satu per satu.',
+        ].join('\n'),
       },
     },
     mcp: {

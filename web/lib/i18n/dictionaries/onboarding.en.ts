@@ -276,10 +276,16 @@ export const onboardingEn = {
         createFailed: 'The token was not created. Try again.',
         copyFailed: 'Could not copy. Use the CLI command below instead.',
         tokenOnce: 'The active token above is shown once and is not stored.',
+        promptLocalHint: 'For local CLI agents (Claude Code, Codex, OpenClaw); cloud web chats cannot run local tools.',
         promptSetupIntro: 'Add all 3 HTTP MCP servers (voicenow, whatsapp_business_tools, meta_social_technologies) to your current agent/harness config first, then finish the WhatsApp Business & flow setup below:',
         promptServersHeading: '1. Register these 3 HTTP MCP servers in your harness:',
         promptRestartNote: 'If your harness requires a session reload or browser OAuth login to activate the two Meta MCP servers before calling their tools, tell me before running step 2.',
         promptActionsHeading: '2. Execute the WhatsApp & flow setup in order:',
+        promptBrowserHeading: '3. Offer browser or computer-use help (local agents only):',
+        promptBrowserNote: [
+          '- If you are running on my local machine (Claude Code, Codex CLI, OpenCode/OpenClaw, Gemini CLI) and any step requires browser UI actions (Meta MCP OAuth login, checking Meta Developers / Business Settings for App ID / App Secret / System User Access Token, opening /connect/whatsapp-token, or finishing /start/whatsapp), ask me first whether I want you to use browser control or computer use (using my active logged-in browser profile when available), or install a compatible browser control MCP/harness after my approval. Do not install tools or bypass logins/2FA without permission, and let me handle sign-in, 2FA, and pasting secrets directly in the browser.',
+          '- If you are running inside a cloud/web session (such as chatgpt.com or claude.ai) without access to my local terminal or local browser, clearly tell me that local MCP CLI setup and browser automation cannot run from cloud chat, then walk me through the manual steps instead.',
+        ].join('\n'),
       },
     },
     mcp: {

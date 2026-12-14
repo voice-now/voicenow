@@ -203,6 +203,8 @@ test('the one-shot prompt drives webhook, WABA binding and publishing in order',
       restartNote: en.modelWizard.mcp.promptRestartNote,
       actionsHeading: en.modelWizard.mcp.promptActionsHeading,
       setupTemplate: en.mcp.prompt,
+      browserHeading: en.modelWizard.mcp.promptBrowserHeading,
+      browserNote: en.modelWizard.mcp.promptBrowserNote,
     },
     'https://vps8.example/api/mcp',
     'vn_live_987',
@@ -215,7 +217,30 @@ test('the one-shot prompt drives webhook, WABA binding and publishing in order',
   assert.match(combined, /Authorization: Bearer vn_live_987/);
   assert.match(combined, /https:\/\/vps8\.example\/api\/meta\/webhook/);
   assert.doesNotMatch(combined, /\/api\/mcp\/api\/meta\/webhook/);
+  assert.match(combined, /browser control or computer use/i);
+  assert.match(combined, /after my approval/i);
+  assert.match(combined, /chatgpt\.com or claude\.ai/i);
   assert.ok(combined.indexOf('[Codex') < combined.indexOf('[Claude Code CLI]'), 'preferred harness section comes first');
+
+  const id = load('lib/i18n/dictionaries/onboarding.id.ts').onboardingId.start;
+  const combinedId = snippets.buildAgentOneShotPrompt(
+    {
+      intro: id.modelWizard.mcp.promptSetupIntro,
+      serversHeading: id.modelWizard.mcp.promptServersHeading,
+      restartNote: id.modelWizard.mcp.promptRestartNote,
+      actionsHeading: id.modelWizard.mcp.promptActionsHeading,
+      setupTemplate: id.mcp.prompt,
+      browserHeading: id.modelWizard.mcp.promptBrowserHeading,
+      browserNote: id.modelWizard.mcp.promptBrowserNote,
+    },
+    'https://vps8.example/api/mcp',
+    'vn_live_987',
+    'claude-code',
+  );
+  assert.match(combinedId, /browser control atau computer use/i);
+  assert.match(combinedId, /chatgpt\.com atau claude\.ai/i);
+  assert.match(id.modelWizard.mcp.promptLocalHint, /cloud/i);
+  assert.match(en.modelWizard.mcp.promptLocalHint, /cloud/i);
 });
 
 test('the MCP disclosure renders its closed section without the API', () => {
