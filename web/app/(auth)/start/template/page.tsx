@@ -120,7 +120,7 @@ export default function StartTemplatePage() {
       footer={<>
         <Link href="/start" className="inline-flex min-h-11 items-center rounded-sm text-sm text-muted-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">{copy.back}</Link>
         <Button size="lg" type="submit" form="start-template-form" loading={saving} disabled={!selected || catalogStatus !== 'ready'}
-          className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+          className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.99] disabled:pointer-events-none disabled:opacity-50">
           {saving ? copy.saving : notes.length ? copy.retry : copy.next}
         </Button>
       </>}
@@ -132,12 +132,15 @@ export default function StartTemplatePage() {
           <p role={catalogStatus === 'failed' ? 'alert' : 'status'}>
             {catalogStatus === 'failed' ? copy.templatesUnavailable : copy.templatesEmpty}
           </p>
-          <Button onClick={retryCatalog}>{copy.retry}</Button>
+          <Button onClick={retryCatalog}
+            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.99] disabled:pointer-events-none disabled:opacity-50">
+            {copy.retry}
+          </Button>
         </div>
       ) : (
         <form id="start-template-form" className="space-y-4" noValidate
           onSubmit={event => { event.preventDefault(); void handleNext(); }}>
-          <fieldset className="grid gap-2 sm:grid-cols-2" disabled={saving}>
+          <fieldset className="grid grid-cols-1 gap-3 sm:grid-cols-2" disabled={saving}>
             <legend className="sr-only">{copy.templateTitle}</legend>
             {templates.map(entry => {
               const id = entry.id as keyof typeof icons;
@@ -145,7 +148,7 @@ export default function StartTemplatePage() {
               const label = copy.templateOptions[id] ?? entry;
               return (
                 <label key={entry.id} className={cn(
-                  'vn-start-choice flex min-w-0 cursor-pointer items-start gap-2 rounded-[var(--radius-card)] border p-3',
+                  'vn-start-choice flex min-w-0 cursor-pointer items-start gap-2.5 rounded-[var(--radius-card)] border p-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 has-[:focus-visible]:outline-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2 active:scale-[0.99] disabled:pointer-events-none disabled:opacity-50',
                   selected === entry.id ? 'border-primary bg-accent' : 'border-border bg-card hover:bg-secondary',
                 )}>
                   <input type="radio" name="start-template" className="sr-only" checked={selected === entry.id}
@@ -156,9 +159,9 @@ export default function StartTemplatePage() {
               );
             })}
           </fieldset>
-          <div className="space-y-1.5 border-t border-border pt-4">
+          <div className="max-w-md space-y-1.5 border-t border-border pt-4">
             <label htmlFor="start-phone" className="block text-sm font-medium">{copy.templatePhone}</label>
-            <Input id="start-phone" className="h-11" type="tel" inputMode="tel" autoComplete="tel" required
+            <Input id="start-phone" className="h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50" type="tel" inputMode="tel" autoComplete="tel" required
               maxLength={32} value={phone} readOnly={saving}
               aria-invalid={Boolean(phoneError)} aria-describedby={phoneError ? 'start-phone-error' : undefined}
               onChange={event => { setEditedPhone(event.target.value); setPhoneError(null); setNotes([]); setError(''); }}
@@ -167,10 +170,11 @@ export default function StartTemplatePage() {
               {phoneError === 'required' ? copy.templatePhoneRequired : copy.templatePhoneInvalid}
             </p>}
           </div>
-          {notes.length > 0 && <div role="status" className="space-y-2 rounded-[var(--radius-card)] border border-border p-3 text-sm">
+          {notes.length > 0 && <div role="status" className="space-y-2 border-t border-border pt-4 text-sm">
             <p className="font-medium">{copy.templateSavedWithNotes}</p>
             <ul className="list-disc space-y-1 pl-5" lang="id">{notes.map(note => <li key={note}>{note}</li>)}</ul>
             <Button type="button" variant="outline" disabled={saving || !draft.tenant}
+              className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.99] disabled:pointer-events-none disabled:opacity-50"
               onClick={() => { if (draft.tenant) void continueToModelStep(); }}>{copy.templateContinue}</Button>
           </div>}
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

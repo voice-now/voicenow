@@ -23,6 +23,8 @@ export default function StartWhatsAppPage() {
     <StartShell
       title={copy.whatsappTitle}
       wide
+      size="wide"
+      activeStep={4}
       footer={
         <Link
           href="/start/model"

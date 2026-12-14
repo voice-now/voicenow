@@ -561,25 +561,29 @@
    Triplet HSL di sini sumber warna; hex padanan untuk tes ada di
    lib/design/tokens.ts. --- */
 .vn-onboard {
-  --background: 180 11.1% 96.5%;
-  --foreground: 200 24% 9.8%;
+  /* Crisp Light Zinc + VoiceNow Teal (DESIGN.md §2). Same surface, ink and
+     border values as `.vn-console`, so `/login`, `/signup` and `/start` read
+     as one system. Status/brand tokens below stay untouched. */
+  --background: 240 4.8% 95.9%;          /* #F4F4F5 — Zinc 100 */
+  --surface: 0 0% 98%;                   /* #FAFAFA — Zinc 50 */
+  --foreground: 240 10% 3.9%;            /* #09090B — Zinc 950 */
   --card: 0 0% 100%;
-  --card-foreground: 200 24% 9.8%;
+  --card-foreground: 240 10% 3.9%;
   --popover: 0 0% 100%;
-  --popover-foreground: 200 24% 9.8%;
+  --popover-foreground: 240 10% 3.9%;
   --primary: 175.3 77.4% 26.1%;
   --primary-foreground: 0 0% 100%;
-  --secondary: 195 16.7% 95.3%;
-  --secondary-foreground: 200 13.2% 26.7%;
-  --muted: 195 16.7% 95.3%;
-  --muted-foreground: 200 10.7% 38.6%;
+  --secondary: 240 4.8% 95.9%;
+  --secondary-foreground: 240 5.3% 26.1%;
+  --muted: 240 4.8% 95.9%;
+  --muted-foreground: 240 3.8% 38%;
   --accent: 165.9 81% 95.9%;
-  --accent-foreground: 174.9 77.6% 21%;
-  --destructive: 0 73.7% 41.8%;
-  --border: 195 15.4% 89.8%;
-  --input: 195 13% 82%;
+  --accent-foreground: 175.3 77.4% 26.1%;
+  --destructive: 345.3 82.7% 40.8%;      /* #BE123C — Rose */
+  --border: 240 5.9% 90%;
+  --input: 240 5% 83.9%;
   --ring: 175.3 77.4% 26.1%;
-  --hairline: 192 16.1% 93.9%;
+  --hairline: 240 5.9% 90%;
   --success: 162.9 93.5% 24.3%;
   --success-soft: 151.8 81% 95.9%;
   --success-border: 152.4 76% 80.4%;
@@ -626,6 +630,10 @@
   --vn-aside-gradient: linear-gradient(135deg, var(--aside-grad-1), var(--aside-grad-2) 55%, var(--aside-grad-3));
   background-color: hsl(var(--background));
   color: hsl(var(--foreground));
+  /* Tidak pernah 100vw / overflow-x: hidden — clip menjaga kanvas selebar
+     induknya tanpa membuat scroll container horizontal baru. */
+  max-width: 100%;
+  overflow-x: clip;
   /* Instrument Sans hanya di scope ini: --font-rubik dipetakan ulang agar
      kelas `font-sans` di dalam onboarding ikut muka baru (pola sama dengan
      .marketing-scope). Admin di luar scope tetap Rubik. */
@@ -1984,6 +1992,16 @@
 }
 .start-waves__layer--back { opacity: 0.9; }
 .start-waves__layer--mid { opacity: 0.85; }
+/* `/start/*` stage: the same wave art, pinned to the bottom of the relative
+   stage and clipped to a 160px strip so it stays a quiet backdrop behind the
+   white sheet. Login/signup keep the tall fixed backdrop above. */
+.vn-onboard .start-waves.vn-start-waves {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 10rem;
+  opacity: 0.2;
+}
 @media (prefers-reduced-motion: reduce) {
   .start-waves__layer { transition: none; }
 }
