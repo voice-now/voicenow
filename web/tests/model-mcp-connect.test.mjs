@@ -41,6 +41,8 @@ const tokenModule = load('lib/mcp/agent-tokens.ts', {
   '@/lib/api': { apiFetch: async () => ({}), ApiError: class extends Error {} },
 });
 
+const snippets = load('lib/mcp/snippets.ts');
+
 const mcpUi = {
   react: React,
   'next/link': { default: ({ children, ...props }) => React.createElement('a', props, children) },
@@ -53,6 +55,7 @@ const mcpUi = {
     resolveMcpEndpoint: () => ({ url: '', isPublic: true, isPlaceholder: false }),
   },
   '@/lib/mcp/agent-tokens': tokenModule,
+  '@/lib/mcp/snippets': snippets,
 };
 const mcp = load('components/model/model-mcp-connect.tsx', mcpUi);
 
@@ -71,15 +74,17 @@ test('the MCP disclosure is a sibling, not a nested form', () => {
   assert.doesNotMatch(source, /Connected/);
   assert.match(source, /navigator\.clipboard/);
   assert.match(source, /isMcpEndpointUsable/);
-  assert.match(source, /whatsapp_business_tools/);
-  assert.match(source, /meta_social_technologies/);
-  assert.match(source, /https:\/\/mcp\.facebook\.com\/whatsapp_business_tools/);
-  assert.match(source, /https:\/\/mcp\.facebook\.com\/devtools/);
+  const snippetsSource = read('lib/mcp/snippets.ts');
+  for (const server of ['whatsapp_business_tools', 'meta_social_technologies']) {
+    assert.match(snippetsSource, new RegExp(server));
+  }
+  assert.match(snippetsSource, /https:\/\/mcp\.facebook\.com\/whatsapp_business_tools/);
+  assert.match(snippetsSource, /https:\/\/mcp\.facebook\.com\/devtools/);
+  assert.match(source, /from '@\/lib\/mcp\/snippets'/);
 
   const page = read('app/(auth)/start/model/page.tsx');
-  assert.match(page, /ModelMcpConnect/);
-  assert.match(page, /ModelSettingsForm/);
-  assert.match(page, /VoiceSetup/);
+  assert.match(page, /StartModelWizard/);
+  assert.doesNotMatch(page, /ModelMcpConnect|ModelSettingsForm|VoiceSetup/);
   const form = read('components/model/model-settings-form.tsx');
   assert.doesNotMatch(form, /ModelMcpConnect/);
   assert.doesNotMatch(form, /settings#set-agents/);
@@ -136,6 +141,35 @@ test('every client config names all three servers and a token placeholder', () =
   assert.match(codex, /Authorization = "Bearer <token>"/);
 });
 
+test('the five harness tabs cover universal, Claude, Codex, Gemini and OpenCode', () => {
+  const endpoint = 'https://vps8.example/api/mcp';
+  assert.deepEqual(snippets.HARNESS_IDS, [
+    'universal', 'claude-code', 'codex', 'gemini-cli', 'opencode-openclaw',
+  ]);
+  assert.equal(snippets.defaultHarnessForProvider('openai'), 'codex');
+  assert.equal(snippets.defaultHarnessForProvider('anthropic'), 'claude-code');
+  assert.equal(snippets.defaultHarnessForProvider('gemini'), 'gemini-cli');
+  assert.equal(snippets.defaultHarnessForProvider('opencode_go'), 'opencode-openclaw');
+  for (const provider of ['minimax', 'deepseek', 'custom_openai', 'bundled_ollama', null]) {
+    assert.equal(snippets.defaultHarnessForProvider(provider), 'universal');
+  }
+
+  const universal = JSON.parse(mcp.buildMcpClientSnippet('universal', endpoint, 'vn_live_123'));
+  assert.deepEqual(Object.keys(universal.mcpServers).sort(), [
+    'meta_social_technologies', 'voicenow', 'whatsapp_business_tools',
+  ]);
+  assert.equal(universal.mcpServers.voicenow.headers.Authorization, 'Bearer vn_live_123');
+
+  const gemini = mcp.buildMcpClientSnippet('gemini-cli', endpoint);
+  assert.match(gemini, /gemini mcp add --transport http --header "Authorization: Bearer <token>" voicenow https:\/\/vps8\.example\/api\/mcp/);
+  assert.match(gemini, /whatsapp_business_tools/);
+
+  const opencode = mcp.buildMcpClientSnippet('opencode-openclaw', endpoint);
+  assert.match(opencode, /opencode mcp add voicenow --url/);
+  assert.match(opencode, /openclaw mcp add voicenow --url/);
+  assert.match(opencode, /hermes mcp add voicenow --url/);
+});
+
 test('the one-shot prompt drives webhook, WABA binding and publishing in order', () => {
   const template = 'endpoint {endpoint} token {token}';
   assert.equal(
@@ -149,6 +183,14 @@ test('the one-shot prompt drives webhook, WABA binding and publishing in order',
   const en = load('lib/i18n/dictionaries/onboarding.en.ts').onboardingEn.start;
   for (const phrase of ['webhook', 'WABA', 'publish', 'meta_social_technologies', 'whatsapp_business_tools', 'voicenow']) {
     assert.match(en.mcp.prompt, new RegExp(phrase, 'i'), `prompt is missing ${phrase}`);
+  }
+  for (const tool of ['voicenow_channel_status', 'voicenow_bind_whatsapp', 'voicenow_publish_flow']) {
+    assert.match(en.mcp.prompt, new RegExp(tool), `prompt is missing ${tool}`);
+    assert.match(
+      load('lib/i18n/dictionaries/onboarding.id.ts').onboardingId.start.mcp.prompt,
+      new RegExp(tool),
+      `ID prompt is missing ${tool}`,
+    );
   }
   assert.match(en.mcp.prompt, /\{endpoint\}/);
   assert.match(en.mcp.prompt, /\{token\}/);

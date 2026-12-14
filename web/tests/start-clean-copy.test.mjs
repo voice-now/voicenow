@@ -158,13 +158,73 @@ test('the removed wizard filler is gone from both dictionaries', () => {
 test('the model step headings stay concise', () => {
   const page = read('app/(auth)/start/model/page.tsx');
   assert.doesNotMatch(page, /modelLead/);
-  const order = ['ModelSettingsForm', 'VoiceSetup', 'ModelMcpConnect'].map((name) => page.indexOf(`<${name}`));
-  assert.deepEqual(order.filter((index) => index < 0), [], 'the model step must render all three sections');
-  assert.ok(order[0] < order[1] && order[1] < order[2], 'sections render in reading order');
-  assert.equal(en.start.modelTitle, 'Chat & Inbox model');
+  assert.match(page, /StartModelWizard/);
+  assert.doesNotMatch(page, /ModelSettingsForm|VoiceSetup|ModelMcpConnect/);
+
+  const wizard = read('components/start/model-wizard/start-model-wizard.tsx');
+  for (const fluff of ['modelLead', 'media_bridge']) {
+    assert.doesNotMatch(wizard, new RegExp(fluff), `Step 3 still repeats ${fluff}`);
+  }
+  assert.equal(en.start.modelWizard.title, 'Model LLM, Voice Call & MCP');
+  assert.equal(en.start.modelWizard.backTemplate, '<- Back to Template');
+  assert.equal(en.start.modelWizard.skip, 'Skip to WhatsApp');
+  assert.equal(en.start.modelWizard.nextVoice, 'Next: Voice Call ->');
+  assert.equal(en.start.modelWizard.nextMcp, 'Next: Connect MCP ->');
+  assert.equal(en.start.modelWizard.finish, 'Save & continue to WhatsApp');
   assert.equal(en.start.voice.title, 'Voice AI credentials');
   assert.equal(en.start.mcp.title, 'VoiceNow & Meta MCP');
   assert.equal('modelLead' in en.start, false);
+});
+
+test('Step 3 offers developer API keys and never a consumer OAuth option', () => {
+  const files = [
+    'components/start/model-wizard/start-model-wizard.tsx',
+    'components/start/model-wizard/provider-step.tsx',
+    'components/start/model-wizard/voice-call-step.tsx',
+    'components/start/model-wizard/mcp-connect-step.tsx',
+    'lib/model/providers.ts',
+  ];
+  for (const file of files) {
+    const source = read(file);
+    assert.doesNotMatch(source, /signInWithOAuth|oauth_|chatgpt_oauth|claude_pro|provider_id:\s*'oauth/i, `${file} offers an OAuth flow`);
+    assert.doesNotMatch(source, /dangerouslySetInnerHTML/, `${file} injects raw markup`);
+  }
+  const catalog = read('lib/model/providers.ts');
+  for (const id of [
+    'openai', 'anthropic', 'gemini', 'opencode_go', 'kimi_coding', 'kimi_api',
+    'minimax', 'qwen', 'deepseek', 'custom_openai', 'custom_anthropic', 'bundled_ollama',
+  ]) {
+    assert.match(catalog, new RegExp(`id: '${id}'`), `catalog misses ${id}`);
+  }
+  // No provider tile is a subscription login: every sub line names an API key,
+  // a plan-supported API, or an endpoint.
+  const copy = en.start.modelWizard.providers;
+  for (const entry of Object.values(copy)) {
+    assert.doesNotMatch(entry.sub, /log in|login|oauth/i, `${entry.name} advertises a login`);
+  }
+});
+
+test('the MCP block has one copy action per value, with Copy/Check icons', () => {
+  const step = read('components/start/model-wizard/mcp-connect-step.tsx');
+  assert.match(step, /<Copy size=\{14\} aria-hidden \/>/);
+  assert.match(step, /<Check size=\{14\} aria-hidden \/>/);
+  assert.equal((step.match(/copyValue\('prompt'/g) || []).length, 1, 'the setup prompt has ONE copy button');
+  assert.equal((step.match(/copyValue\('token'/g) || []).length, 1);
+  assert.equal((step.match(/copyValue\('code'/g) || []).length, 1);
+  assert.match(step, /previewShow/);
+  assert.match(step, /previewHide/);
+  assert.match(step, /aria-expanded=\{showPrompt\}/);
+  assert.doesNotMatch(step, /localStorage|sessionStorage|document\.cookie|indexedDB/);
+  // Logos render as plain <img> assets, never as injected SVG markup.
+  for (const file of [
+    'components/start/model-wizard/provider-step.tsx',
+    'components/start/model-wizard/voice-call-step.tsx',
+  ]) {
+    const source = read(file);
+    assert.match(source, /<img/);
+    assert.match(source, /className="h-5 w-5 shrink-0 object-contain"/);
+    assert.doesNotMatch(source, /dangerouslySetInnerHTML/);
+  }
 });
 
 // ---------------------------------------------------------------------------
@@ -193,6 +253,14 @@ test('the start dictionaries still describe the same screen', () => {
   assert.deepEqual(Object.keys(en.start).sort(), Object.keys(id.start).sort());
   assert.deepEqual(Object.keys(en.start.voice).sort(), Object.keys(id.start.voice).sort());
   assert.deepEqual(Object.keys(en.start.mcp).sort(), Object.keys(id.start.mcp).sort());
+  assert.deepEqual(Object.keys(en.start.modelWizard).sort(), Object.keys(id.start.modelWizard).sort());
+  assert.deepEqual(Object.keys(en.start.modelWizard.providers).sort(), Object.keys(id.start.modelWizard.providers).sort());
+  assert.deepEqual(Object.keys(en.start.modelWizard.destinations).sort(), Object.keys(id.start.modelWizard.destinations).sort());
+  assert.deepEqual(Object.keys(en.start.modelWizard.engines).sort(), Object.keys(id.start.modelWizard.engines).sort());
+  assert.deepEqual(Object.keys(en.start.modelWizard.provider).sort(), Object.keys(id.start.modelWizard.provider).sort());
+  assert.deepEqual(Object.keys(en.start.modelWizard.voice).sort(), Object.keys(id.start.modelWizard.voice).sort());
+  assert.deepEqual(Object.keys(en.start.modelWizard.mcp).sort(), Object.keys(id.start.modelWizard.mcp).sort());
+  assert.deepEqual(Object.keys(en.start.modelProviders).sort(), Object.keys(id.start.modelProviders).sort());
   assert.deepEqual(Object.keys(en.wizard).sort(), Object.keys(id.wizard).sort());
   for (const key of ['templateTitle', 'templatePhone', 'templatePhoneRequired', 'templatePhoneInvalid']) {
     assert.equal(typeof en.start[key], 'string', key);
@@ -200,11 +268,13 @@ test('the start dictionaries still describe the same screen', () => {
 });
 
 test('the MCP disclosure names all three servers and its scopes honestly', () => {
+  const snippets = read('lib/mcp/snippets.ts');
+  assert.match(snippets, /https:\/\/mcp\.facebook\.com\/whatsapp_business_tools/);
+  assert.match(snippets, /https:\/\/mcp\.facebook\.com\/devtools/);
+  assert.match(snippets, /whatsapp_business_tools/);
+  assert.match(snippets, /meta_social_technologies/);
   const mcp = read('components/model/model-mcp-connect.tsx');
-  assert.match(mcp, /https:\/\/mcp\.facebook\.com\/whatsapp_business_tools/);
-  assert.match(mcp, /https:\/\/mcp\.facebook\.com\/devtools/);
-  assert.match(mcp, /whatsapp_business_tools/);
-  assert.match(mcp, /meta_social_technologies/);
+  assert.match(mcp, /from '@\/lib\/mcp\/snippets'/);
   assert.match(mcp, /readOnlyScopes|scopesForPreset/);
   assert.match(mcp, /void copyValue/);
   assert.match(mcp, /publicWebhookNote/);
@@ -222,6 +292,10 @@ test('the owned UI files keep the DESIGN.md rules', () => {
     'components/model/model-settings-form.tsx',
     'components/model/model-status-card.tsx',
     'components/model/model-mcp-connect.tsx',
+    'components/start/model-wizard/start-model-wizard.tsx',
+    'components/start/model-wizard/provider-step.tsx',
+    'components/start/model-wizard/voice-call-step.tsx',
+    'components/start/model-wizard/mcp-connect-step.tsx',
     'components/start/voice-setup.tsx',
     'components/start/start-shell.tsx',
     'components/start/start-draft.tsx',

@@ -380,6 +380,16 @@ function providerCopy(preset: ModelPreset, copy: StartCopy): { name: string; des
   if (preset.id === 'bundled_ollama') return copy.modelProviders.bundled;
   if (preset.id === 'openai') return copy.modelProviders.openai;
   if (preset.id === 'anthropic') return copy.modelProviders.anthropic;
+  if (preset.id === 'gemini') return copy.modelProviders.gemini;
+  if (preset.id === 'opencode_go') return copy.modelProviders.opencode_go;
+  if (preset.id === 'kimi_coding') return copy.modelProviders.kimi_coding;
+  if (preset.id === 'kimi_api') return copy.modelProviders.kimi_api;
+  if (preset.id === 'minimax') return copy.modelProviders.minimax;
+  if (preset.id === 'qwen') return copy.modelProviders.qwen;
+  if (preset.id === 'deepseek') return copy.modelProviders.deepseek;
+  if (preset.id === 'custom_openai') return copy.modelProviders.custom_openai;
+  if (preset.id === 'custom_anthropic') return copy.modelProviders.custom_anthropic;
+  // A destination this build does not know yet still renders its server label.
   return { name: preset.label, desc: '' };
 }
 

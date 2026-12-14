@@ -101,13 +101,18 @@ test('the template step always opens the model choice, even when a model is read
   assert.match(source, /router\.push\('\/start\/model'\)/);
 });
 
-test('the model step uses the shared form and lands on the WhatsApp step', () => {
+test('the model step uses the 3-substep wizard and lands on the WhatsApp step', () => {
   const source = read('app/(auth)/start/model/page.tsx');
-  assert.match(source, /ModelSettingsForm/);
-  assert.match(source, /variant="onboarding"/);
+  assert.match(source, /StartModelWizard/);
   assert.match(source, /'\/start\/whatsapp'/);
   assert.match(source, /markModelStep/);
   assert.doesNotMatch(source, /\/start\/consent/);
+  assert.doesNotMatch(source, /ModelSettingsForm|VoiceSetup|ModelMcpConnect/);
+  const wizard = read('components/start/model-wizard/start-model-wizard.tsx');
+  assert.match(wizard, /saveModelSetup/);
+  assert.match(wizard, /testModelSetup/);
+  assert.match(wizard, /saveVoiceCall/);
+  assert.match(wizard, /fetchModelCatalog/);
 });
 
 test('settings has a persistent AI Model section that shares the form', () => {
@@ -367,7 +372,8 @@ test('WhatsApp stays in the onboarding shell without a new stored step id', () =
   const model = read('app/(auth)/start/model/page.tsx');
   assert.match(model, /router\.push\('\/start\/whatsapp'\)/);
   assert.match(model, /markModelStep/);
-  assert.match(model, /VoiceSetup/);
+  assert.match(model, /StartModelWizard/);
+  assert.doesNotMatch(model, /VoiceSetup/);
   const wizard = read('components/onboarding/connect-wizard.tsx');
   assert.match(wizard, /embedded/);
 });
@@ -380,10 +386,13 @@ test('the voice section names both transports honestly and keeps keys out of bro
   assert.match(voice, /transportOff/);
   assert.match(voice, /isCallTransportReady/);
   assert.doesNotMatch(voice, /localStorage\.(?:set|get)Item|sessionStorage\.(?:set|get)Item|document\.cookie\s*=|indexedDB\.open/);
-  // The model step and Settings share one voice surface, on purpose.
+  // Step 3 keeps calls only; Settings remains the one surface with voice notes.
   const model = read('app/(auth)/start/model/page.tsx');
-  assert.match(model, /VoiceSetup/);
+  assert.doesNotMatch(model, /VoiceSetup/);
   assert.doesNotMatch(model, /onboarding_step\s*=\s*6|onboarding_step\s*=\s*7/);
+  const step = read('components/start/model-wizard/voice-call-step.tsx');
+  assert.doesNotMatch(step, /saveVoiceNote|notesToggle/);
+  assert.match(step, /onToggle/);
   const settings = read('app/(app)/settings/page.tsx');
   assert.match(settings, /<VoiceSetup \/>/);
 });

@@ -1,16 +1,16 @@
 /**
- * Step 3 (`/start/model`) workspace layout.
+ * Step 3 (`/start/model`) layout: one card, three substeps, three mounted panels.
  *
- * The step used to be one cramped 400px column. It is now a wide two-column
- * workspace: the shared model form on the left, voice credentials and the MCP
- * disclosure behind one Clean Underline tab strip on the right. These tests pin
- * that layout, the 3-up provider row and the rule that a tab switch hides a
- * panel instead of unmounting it, so unsaved keys and minted tokens survive.
+ * The step is no longer a two-column workspace with underline tabs. It is one
+ * `StartShell` card whose body is a 3-substep wizard — provider → Voice Call →
+ * MCP — with one footer. These tests pin that shape, the nine provider tiles,
+ * the brand SVG assets, and the rule that a substep switch hides a panel instead
+ * of unmounting it, so unsaved keys and minted tokens survive.
  *
  * Run: cd web && node --test web/tests/model-step-layout.test.mjs
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import test from 'node:test';
@@ -35,22 +35,47 @@ function load(relative, imports = {}) {
   const evaluated = { exports: {} };
   Function('module', 'exports', 'require', outputText)(evaluated, evaluated.exports, (id) => {
     if (id in imports) return imports[id];
-    if (id.startsWith('.')) return load(path.relative(ROOT, path.resolve(path.dirname(filename), id)), imports);
+    if (id.startsWith('.')) {
+      const base = path.resolve(path.dirname(filename), id);
+      for (const ext of ['', '.tsx', '.ts']) {
+        if (existsSync(base + ext)) return load(path.relative(ROOT, base + ext), imports);
+      }
+      for (const name of ['index.tsx', 'index.ts']) {
+        if (existsSync(path.join(base, name))) return load(path.relative(ROOT, path.join(base, name)), imports);
+      }
+    }
     return require(id);
   });
   return evaluated.exports;
 }
 
-const en = load('lib/i18n/dictionaries/onboarding.en.ts').onboardingEn;
-const dict = { onboarding: en, common: { nav: { items: {} } } };
-
 function cn(...values) {
   return values.filter(Boolean).join(' ');
 }
 
+const en = load('lib/i18n/dictionaries/onboarding.en.ts').onboardingEn;
+const dict = { onboarding: en, common: { nav: { items: {} } } };
+
+class ApiError extends Error {
+  constructor(status, message, detail = '') {
+    super(message);
+    this.status = status;
+    this.detail = detail;
+    this.name = 'ApiError';
+  }
+}
+
+const api = { ApiError, apiFetch: async () => ({}) };
+const setupModule = load('lib/model/setup.ts', { '@/lib/api': api });
+const voiceModule = load('lib/model/voice.ts', { '@/lib/api': api });
+const tokenModule = load('lib/mcp/agent-tokens.ts', { '@/lib/api': api });
+const providersModule = load('lib/model/providers.ts');
+const endpointModule = load('lib/mcp-endpoint.ts');
+const snippetsModule = load('lib/mcp/snippets.ts');
+
 const ui = {
   '@/components/ui/button': {
-    Button: ({ children, loading, variant, size, ...props }) => React.createElement('button', props, children),
+    Button: ({ children, loading, variant, size, asChild, ...props }) => React.createElement('button', props, children),
   },
   '@/components/ui/input': { Input: (props) => React.createElement('input', props) },
   '@/components/ui/label': { Label: ({ children, ...props }) => React.createElement('label', props, children) },
@@ -64,53 +89,74 @@ const ui = {
   '@/components/ui/switch': { Switch: (props) => React.createElement('input', { ...props, type: 'checkbox' }) },
   '@/lib/utils': { cn },
   'lucide-react': new Proxy({}, { get: () => () => React.createElement('svg') }),
+  react: React,
+  'next/link': { default: ({ children, ...props }) => React.createElement('a', props, children) },
+  '@/lib/api': api,
+  '@/lib/model/providers': providersModule,
+  '@/lib/model/setup': setupModule,
+  '@/lib/model/voice': voiceModule,
+  '@/lib/mcp-endpoint': endpointModule,
+  '@/lib/mcp/snippets': snippetsModule,
+  '@/lib/mcp/agent-tokens': tokenModule,
 };
 
+const readyStatus = {
+  ok: true,
+  source: 'saved',
+  state: 'verified',
+  provider_id: 'openai',
+  provider_label: 'OpenAI',
+  adapter: 'openai',
+  configured_model: 'gpt-4o-mini',
+  model: 'gpt-4o-mini',
+  reason: null,
+  checked: 'catalog',
+  key_saved: true,
+  key_hint: 'sk-…abcd',
+  verified_at: '2026-12-14T00:00:00Z',
+  operator_managed: false,
+  presets: [],
+  storage: 'encrypted',
+};
+
+function wizardMarkup({ query, status = readyStatus } = {}) {
+  const StartModelWizard = load('components/start/model-wizard/start-model-wizard.tsx', {
+    ...ui,
+    '@tanstack/react-query': { useQueryClient: () => ({ setQueryData() {} }) },
+    '@/lib/model/use-model-status': {
+      useModelStatus: () => query ?? { data: status, isPending: false, isError: false, refetch() {} },
+      MODEL_STATUS_QUERY_KEY: ['model-status'],
+    },
+    '@/lib/i18n/use-t': { useT: () => ({ locale: 'en', t: dict }) },
+  }).StartModelWizard;
+  return renderToStaticMarkup(React.createElement(StartModelWizard, { onSkip() {}, onFinish() {} }));
+}
+
 // ---------------------------------------------------------------------------
-// Page source: wide shell, two columns, one underline tab strip
+// Page source: one wide shell card, one wizard, no legacy tabs or lead copy
 // ---------------------------------------------------------------------------
 
-test('the model step is a wide two-column workspace with mounted tab panels', () => {
+test('the model page is one wide StartShell card that renders the wizard', () => {
   const page = read('app/(auth)/start/model/page.tsx');
   assert.match(page, /<StartShell[\s\S]{0,120}?\bwide\b/, 'the step must use the wide StartShell');
-  assert.match(page, /grid gap-8 lg:grid-cols-\[minmax\(0,1\.05fr\)_minmax\(0,0\.95fr\)\] lg:items-start/);
-  assert.match(page, /min-w-0 space-y-4/, 'the form column keeps a shrinkable min-w-0');
-  assert.match(
-    page,
-    /min-w-0 border-t border-border pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0/,
-    'the tab column stacks below the form on mobile and becomes the right column on desktop',
-  );
-
-  // Clean Underline Tabs (DESIGN.md §5) are built from accessible HTML here:
-  // the shared Tabs primitive is a client-only Radix import and is not used.
-  assert.doesNotMatch(page, /@\/components\/ui\/tabs/);
-  assert.equal((page.match(/role="tab"/g) || []).length, 2);
-  assert.equal((page.match(/role="tabpanel"/g) || []).length, 2);
-  assert.match(page, /role="tablist"/);
-  assert.match(page, /focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2/);
-
-  // Both panels stay in the DOM; only the inactive one gets `hidden`.
-  assert.match(page, /panel === 'voice' \? 'pt-5' : 'hidden'/);
-  assert.match(page, /panel === 'mcp' \? 'pt-5' : 'hidden'/);
-  assert.match(page, /<VoiceSetup defaultOpen \/>/);
-  assert.match(page, /<ModelMcpConnect defaultOpen \/>/);
-
-  const order = ['ModelSettingsForm', 'VoiceSetup', 'ModelMcpConnect'].map((name) => page.indexOf(`<${name}`));
-  assert.deepEqual(order.filter((index) => index < 0), [], 'the step renders all three sections');
-  assert.ok(order[0] < order[1] && order[1] < order[2], 'sections render in reading order');
-
-  // The retired lead paragraph stays retired.
+  assert.match(page, /activeStep=\{3\}/);
+  assert.match(page, /title=\{copy\.modelWizard\.title\}/);
+  assert.match(page, /<StartModelWizard onSkip=\{advance\} onFinish=\{advance\} \/>/);
+  assert.match(page, /markModelStep/);
+  assert.match(page, /router\.push\('\/start\/whatsapp'\)/);
+  assert.match(page, /advancingRef\.current/, 'the finish action must be idempotent');
+  assert.doesNotMatch(page, /ModelSettingsForm|VoiceSetup|ModelMcpConnect/);
+  assert.doesNotMatch(page, /role="tab"/);
   assert.doesNotMatch(page, /modelLead/);
 });
 
 // ---------------------------------------------------------------------------
-// Page render: one selected tab, both panels still in the markup
+// Page render: the shell title and the wizard slot
 // ---------------------------------------------------------------------------
 
-test('the rendered step marks one tab selected and keeps both panels in static markup', () => {
+test('the rendered page hands the AI card to the wizard', () => {
   const Page = load('app/(auth)/start/model/page.tsx', {
     ...ui,
-    react: React,
     '@/lib/i18n/use-t': { useT: () => ({ locale: 'en', t: dict }) },
     '@/components/marketing/prelaunch': { ComingSoon: () => React.createElement('div', null, 'soon') },
     '@/components/prelaunch-state': { usePrelaunch: () => false },
@@ -123,40 +169,119 @@ test('the rendered step marks one tab selected and keeps both panels in static m
       StartDraftNotice: () => React.createElement('div', null, 'draft'),
     },
     '@/components/start/start-shell': {
-      StartShell: ({ stepLabel, title, children, footer }) => React.createElement(
+      StartShell: ({ stepLabel, title, activeStep, children }) => React.createElement(
         'section',
-        { 'data-wide': 'shell' },
+        { 'data-wide': 'shell', 'data-active-step': String(activeStep) },
         React.createElement('p', null, stepLabel),
         React.createElement('h1', null, title),
         children,
-        footer,
       ),
     },
-    '@/components/model/model-settings-form': {
-      ModelSettingsForm: () => React.createElement('div', { 'data-testid': 'model-form' }, 'model form'),
-    },
-    '@/components/start/voice-setup': {
-      VoiceSetup: () => React.createElement('div', { 'data-testid': 'voice-setup' }, 'voice setup'),
-    },
-    '@/components/model/model-mcp-connect': {
-      ModelMcpConnect: () => React.createElement('div', { 'data-testid': 'mcp-connect' }, 'mcp connect'),
+    '@/components/start/model-wizard/start-model-wizard': {
+      StartModelWizard: () => React.createElement('div', { 'data-testid': 'model-wizard' }, 'wizard'),
     },
     '@/lib/start/model': { markModelStep: async () => {} },
-    'next/link': { default: ({ children, ...props }) => React.createElement('a', props, children) },
     'next/navigation': { useRouter: () => ({ push() {} }) },
   }).default;
 
   const markup = renderToStaticMarkup(React.createElement(Page));
-  assert.match(markup, /role="tablist"/);
-  assert.equal((markup.match(/aria-selected="true"/g) || []).length, 1);
-  assert.equal((markup.match(/aria-selected="false"/g) || []).length, 1);
-  assert.match(markup, /role="tabpanel"[^>]*id="start-model-panel-voice"/);
-  assert.match(markup, /role="tabpanel"[^>]*id="start-model-panel-mcp"[^>]*class="hidden"/);
-  assert.match(markup, /Voice AI credentials/);
-  assert.match(markup, /VoiceNow &amp; Meta MCP/);
-  assert.match(markup, /data-testid="voice-setup"/);
-  assert.match(markup, /data-testid="mcp-connect"/);
-  assert.match(markup, /model form/);
+  assert.match(markup, /data-wide="shell"/);
+  assert.match(markup, /data-active-step="3"/);
+  assert.match(markup, /Step 3 of 4 · AI &amp; Connections/);
+  assert.match(markup, /Model LLM, Voice Call &amp; MCP/);
+  assert.match(markup, /data-testid="model-wizard"/);
+});
+
+// ---------------------------------------------------------------------------
+// Wizard source: three substeps, underline, checkmarks, one footer
+// ---------------------------------------------------------------------------
+
+test('the wizard renders a 3-substep underline strip and keeps every panel mounted', () => {
+  const wizard = read('components/start/model-wizard/start-model-wizard.tsx');
+  assert.match(wizard, /wizard\.substeps\.provider/);
+  assert.match(wizard, /wizard\.substeps\.voice/);
+  assert.match(wizard, /wizard\.substeps\.mcp/);
+  assert.match(wizard, /aria-current=\{active \? 'step' : undefined\}/);
+  assert.match(wizard, /border-b-2/);
+  assert.match(wizard, /active \? 'border-primary text-foreground'/);
+  assert.match(wizard, /\{done \? <Check size=\{12\} aria-hidden \/> : step\.number\}/);
+  // Only the inactive panels hide; they stay mounted.
+  assert.match(wizard, /substep === 1 \? 'block' : 'hidden'/);
+  assert.match(wizard, /substep === 2 \? 'block' : 'hidden'/);
+  assert.match(wizard, /substep === 3 \? 'block' : 'hidden'/);
+  assert.doesNotMatch(wizard, /@\/components\/ui\/tabs/);
+  // One footer: back on the left, skip + primary on the right.
+  assert.match(wizard, /wizard\.backTemplate/);
+  assert.match(wizard, /wizard\.backStep\.replace\('\{n\}'/);
+  assert.match(wizard, /wizard\.skip/);
+  assert.match(wizard, /wizard\.nextVoice/);
+  assert.match(wizard, /wizard\.nextMcp/);
+  assert.match(wizard, /wizard\.finish/);
+  assert.match(wizard, /max-w-\[840px\]/);
+  // Loading and error states keep the WhatsApp escape.
+  assert.match(wizard, /wizard\.loading/);
+  assert.match(wizard, /wizard\.loadFailed/);
+  assert.match(wizard, /onSkip/);
+});
+
+test('the wizard renders the provider grid, the substep strip and the card footer', () => {
+  const markup = wizardMarkup();
+  assert.match(markup, /aria-label="AI setup substeps"/);
+  assert.equal((markup.match(/aria-current="step"/g) || []).length, 1);
+  for (const label of ['Choose LLM Provider', 'Voice Call', 'Connect MCP']) {
+    assert.match(markup, new RegExp(label), `missing substep ${label}`);
+  }
+  for (const brand of ['OpenAI', 'Claude', 'Gemini', 'OpenCode Go', 'Kimi', 'MiniMax', 'Qwen', 'DeepSeek', 'Other']) {
+    assert.match(markup, new RegExp(`>${brand}<`), `missing provider tile ${brand}`);
+  }
+  for (const logo of ['openai', 'claude', 'gemini', 'opencode', 'kimi', 'minimax', 'qwen', 'deepseek', 'custom']) {
+    assert.match(markup, new RegExp(`src="/images/providers/${logo}\\.svg"`), `missing ${logo} logo`);
+  }
+  // Native voice still reuses the Step 1 key inside the hidden (mounted) panel.
+  assert.match(markup, /Reusing the OpenAI API key from Step 1/);
+  assert.match(markup, /Realtime Speech-to-Speech \(S2S\)/);
+  assert.match(markup, /Next: Voice Call -&gt;/);
+  assert.match(markup, /Skip to WhatsApp/);
+  assert.match(markup, /&lt;- Back to Template/);
+  assert.equal((markup.match(/class="hidden"/g) || []).length >= 2, true, 'both later panels stay hidden, not unmounted');
+});
+
+test('an operator-managed install shows a read-only badge but keeps the substeps usable', () => {
+  const markup = wizardMarkup({ status: { ...readyStatus, operator_managed: true, state: 'not_configured' } });
+  assert.match(markup, /Operator managed/);
+  assert.match(markup, /Next: Voice Call -&gt;/);
+  assert.match(markup, /Skip to WhatsApp/);
+  assert.match(markup, /disabled=""/, 'the provider controls must be read-only');
+  assert.match(markup, /aria-label="AI setup substeps"/);
+});
+
+test('the wizard keeps a clean loading state with a WhatsApp escape', () => {
+  const markup = wizardMarkup({ query: { data: undefined, isPending: true, isError: false, refetch() {} } });
+  assert.match(markup, /Checking the model status/);
+  assert.match(markup, /Skip to WhatsApp/);
+  assert.doesNotMatch(markup, /images\/providers/, 'the form only renders after the status read');
+});
+
+// ---------------------------------------------------------------------------
+// Brand SVG assets
+// ---------------------------------------------------------------------------
+
+test('every provider logo ships as a standalone SVG with an explicit fill', () => {
+  const logos = ['openai', 'claude', 'gemini', 'opencode', 'kimi', 'minimax', 'qwen', 'deepseek', 'ollama', 'custom'];
+  for (const logo of logos) {
+    const file = path.join(ROOT, 'public', 'images', 'providers', `${logo}.svg`);
+    assert.equal(existsSync(file), true, `missing ${logo}.svg`);
+    const source = readFileSync(file, 'utf8');
+    assert.match(source, /<svg[^>]*width="24"[^>]*height="24"/, `${logo}.svg needs an intrinsic 24px size`);
+    assert.match(source, /#09090b|#D97757|#3186FF|#1783FF|#082dff|#E2167E|#FE603C|#08B962|#F94543|#FABC12/, `${logo}.svg needs an explicit brand fill`);
+    assert.doesNotMatch(source, /url\(#(?:g0|g1|g2|mm0)\)/, `${logo}.svg keeps the prototype's colliding gradient ids`);
+  }
+  const providerStep = read('components/start/model-wizard/provider-step.tsx');
+  assert.match(providerStep, /<img[\s\S]{0,160}src=\{providerLogoSrc\(/);
+  assert.match(providerStep, /aria-hidden="true"/);
+  assert.match(providerStep, /width=\{20\}/);
+  assert.match(providerStep, /className="h-5 w-5 shrink-0 object-contain"/);
+  assert.doesNotMatch(providerStep, /dangerouslySetInnerHTML/);
 });
 
 // ---------------------------------------------------------------------------
@@ -179,10 +304,18 @@ test('the model form puts all three providers on one row and spaces the key fiel
   // The key input joins the model field only when the provider needs one.
   assert.match(form, /cn\('grid gap-4', selected\?\.requires_key && 'sm:grid-cols-2'\)/);
   assert.match(form, /text-\[13px\] font-medium/);
+
+  // Every destination the API can return has a graceful label on Settings.
+  for (const id of [
+    'gemini', 'opencode_go', 'kimi_coding', 'kimi_api',
+    'minimax', 'qwen', 'deepseek', 'custom_openai', 'custom_anthropic',
+  ]) {
+    assert.match(form, new RegExp(`preset\\.id === '${id}'`), `providerCopy misses ${id}`);
+  }
 });
 
 // ---------------------------------------------------------------------------
-// Voice section: defaultOpen + clean underline sub-tabs
+// Voice section (Settings): defaultOpen + clean underline sub-tabs
 // ---------------------------------------------------------------------------
 
 test('the voice section takes defaultOpen and hides a tab instead of unmounting it', () => {
@@ -205,16 +338,10 @@ test('the voice section takes defaultOpen and hides a tab instead of unmounting 
   assert.doesNotMatch(voice, /console\.(log|info|debug|warn|error)/);
 });
 
-const voiceModule = load('lib/model/voice.ts', {
-  '@/lib/api': { ApiError: class extends Error {}, apiFetch: async () => ({}) },
-});
-
 function voiceMarkup(props) {
   const VoiceSetup = load('components/start/voice-setup.tsx', {
     ...ui,
-    react: React,
     '@/lib/i18n/use-t': { useT: () => ({ t: { onboarding: { start: { voice: en.start.voice } } } }) },
-    '@/lib/model/voice': voiceModule,
   }).VoiceSetup;
   return renderToStaticMarkup(React.createElement(VoiceSetup, props));
 }
@@ -244,22 +371,13 @@ test('defaultOpen opens the voice section without losing the collapse control', 
 });
 
 // ---------------------------------------------------------------------------
-// MCP section: closed by default, populated when Step 3 opens it
+// MCP section (Settings): closed by default, populated when opened
 // ---------------------------------------------------------------------------
 
 const mcpUi = {
   ...ui,
-  react: React,
-  'next/link': { default: ({ children, ...props }) => React.createElement('a', props, children) },
   '@/lib/i18n/use-t': { useT: () => ({ t: { onboarding: { start: { mcp: en.start.mcp } } } }) },
-  '@/lib/api': { ApiError: class extends Error {} },
-  '@/lib/mcp-endpoint': {
-    isMcpEndpointUsable: () => true,
-    resolveMcpEndpoint: () => ({ url: '', isPublic: true, isPlaceholder: false }),
-  },
-  '@/lib/mcp/agent-tokens': load('lib/mcp/agent-tokens.ts', {
-    '@/lib/api': { apiFetch: async () => ({}), ApiError: class extends Error {} },
-  }),
+  '@/lib/mcp/snippets': snippetsModule,
 };
 
 test('the MCP disclosure stays closed by default and opens with defaultOpen', () => {

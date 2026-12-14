@@ -134,21 +134,34 @@ export const FALLBACK_VOICE_PRESETS: VoicePresets = {
   stt: [
     { id: 'bundled_whisper', requires_key: false, default_model: 'whisper-large-v3-turbo', is_local: true },
     { id: 'openai_stt', requires_key: true, default_model: 'whisper-1', is_local: false },
+    { id: 'gemini_stt', requires_key: true, default_model: 'gemini-2.5-flash', is_local: false },
   ],
   tts: [
     { id: 'bundled_kokoro', requires_key: false, default_model: 'kokoro-82m', default_voice: 'af_heart', is_local: true },
     { id: 'openai_tts', requires_key: true, default_model: 'gpt-4o-mini-tts', default_voice: 'alloy', is_local: false },
     { id: 'qwen_tts', requires_key: true, default_model: 'qwen-tts', default_voice: 'Cherry', is_local: false },
+    { id: 'minimax_tts', requires_key: true, default_model: 'speech-2.8-turbo', default_voice: 'Wise_Woman', is_local: false },
   ],
   realtime: [
     { id: 'openai_realtime', requires_key: true, default_model: 'gpt-4o-realtime-preview', default_voice: 'alloy', is_local: false },
     { id: 'gemini_live', requires_key: true, default_model: 'gemini-live-2.5-flash-preview', default_voice: 'Puck', is_local: false },
     { id: 'qwen_realtime', requires_key: true, default_model: 'qwen-omni-realtime', default_voice: 'Cherry', is_local: false },
   ],
+  // Every chat destination can also answer in the voice cascade; the server
+  // still owns the live list and rejects a provider it does not implement.
   llm: [
     { id: 'bundled_ollama', requires_key: false, default_model: 'llama3.2', is_local: true },
     { id: 'openai', requires_key: true, default_model: 'gpt-4o-mini', is_local: false },
     { id: 'anthropic', requires_key: true, default_model: 'claude-3-5-haiku-latest', is_local: false },
+    { id: 'gemini', requires_key: true, default_model: 'gemini-2.5-flash', is_local: false },
+    { id: 'opencode_go', requires_key: true, default_model: 'kimi-k2.5', is_local: false },
+    { id: 'kimi_coding', requires_key: true, default_model: 'kimi-for-coding', is_local: false },
+    { id: 'kimi_api', requires_key: true, default_model: 'kimi-k2-turbo-preview', is_local: false },
+    { id: 'minimax', requires_key: true, default_model: 'MiniMax-M2.5', is_local: false },
+    { id: 'qwen', requires_key: true, default_model: 'qwen-plus', is_local: false },
+    { id: 'deepseek', requires_key: true, default_model: 'deepseek-chat', is_local: false },
+    { id: 'custom_openai', requires_key: false, default_model: '', is_local: false },
+    { id: 'custom_anthropic', requires_key: false, default_model: '', is_local: false },
   ],
 };
 
@@ -264,9 +277,13 @@ export function voicePresetLabel(id: string): string {
     openai_stt: 'OpenAI STT',
     openai_tts: 'OpenAI TTS',
     openai_realtime: 'OpenAI Realtime',
+    gemini_stt: 'Gemini STT',
     qwen_tts: 'Qwen TTS',
     qwen_realtime: 'Qwen Realtime',
     gemini_live: 'Gemini Live',
+    minimax_tts: 'MiniMax Speech',
+    custom_openai: 'Custom (OpenAI-compatible)',
+    custom_anthropic: 'Custom (Anthropic-compatible)',
   };
   return known[id] ?? id.replace(/[_-]+/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase());
 }
