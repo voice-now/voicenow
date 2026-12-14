@@ -349,10 +349,48 @@ def _catalog_state(code: str) -> str:
     }.get(code, model_config.STATE_UNREACHABLE)
 
 
+#: Voice presets map onto their official vendor catalog destination (read-only).
+#: All mapped targets are fixed built-ins, so browser base_url overrides remain refused.
+_VOICE_CATALOG_ALIAS: dict[str, tuple[str, str]] = {
+    "openai_realtime": ("openai", "realtime"),
+    "openai_stt": ("openai", "stt"),
+    "openai_tts": ("openai", "tts"),
+    "gemini_live": ("gemini", "realtime"),
+    "gemini_stt": ("gemini", "stt"),
+    "qwen_realtime": ("qwen", "realtime"),
+    "qwen_tts": ("qwen", "tts"),
+    "minimax_tts": ("minimax", "tts"),
+}
+
+_VOICE_ROLE_HINTS: dict[str, tuple[str, ...]] = {
+    "realtime": ("omni", "realtime", "live", "audio", "voice", "native-audio"),
+    "tts": ("tts", "speech", "audio", "voice"),
+    "stt": ("whisper", "transcribe", "asr", "audio", "omni", "flash"),
+}
+
+
+def _prioritize_voice_models(models: list[str], voice_role: str) -> list[str]:
+    """Put voice/speech/omni matches first before the MAX_CATALOG_MODELS cap."""
+    hints = _VOICE_ROLE_HINTS.get(voice_role)
+    if not hints:
+        return models[:MAX_CATALOG_MODELS]
+    preferred: list[str] = []
+    fallback: list[str] = []
+    for name in models:
+        lower = name.lower()
+        if any(hint in lower for hint in hints):
+            preferred.append(name)
+        else:
+            fallback.append(name)
+    return (preferred + fallback)[:MAX_CATALOG_MODELS]
+
+
 def _catalog_key(
     existing: model_config.SavedConfig | None,
     preset: model_config.ProviderPreset,
     body: ModelCatalogBody,
+    *,
+    tenant_id: str | None = None,
 ) -> str:
     """The submitted key, or the saved one only for the exact same destination."""
     incoming = (body.api_key or "").strip()
@@ -363,6 +401,13 @@ def _catalog_key(
                 "The API key contains characters that cannot be sent safely.",
             )
         return incoming
+    if not preset.is_custom and tenant_id:
+        saved_voice = voice_model_config.stored_key_for_provider(
+            tenant_id,
+            body.provider_id,
+        )
+        if saved_voice:
+            return saved_voice
     if model_config.same_saved_destination(existing, preset):
         return model_config.stored_key(existing)
     return ""
@@ -370,12 +415,12 @@ def _catalog_key(
 
 @router.post("/catalog")
 def model_catalog_endpoint(request: Request, body: ModelCatalogBody) -> Any:
-    """Owner-only bounded model list for the "Other" destination form.
+    """Owner-only bounded model list for built-in, voice and "Other" destinations.
 
     Writes nothing. The response carries only sanitized model ids and a state;
     the submitted custom URL, the key and the ciphertext never appear in it.
     """
-    actor, _tenant = _owner(request)
+    actor, tenant_id = _owner(request)
     if not _rate_ok(actor.user_id, "catalog"):
         raise HTTPException(429, "too many catalog reads; try again in a minute")
     if model_config.env_source() == "operator":
@@ -386,12 +431,15 @@ def model_catalog_endpoint(request: Request, body: ModelCatalogBody) -> Any:
             )
         )
     existing = model_config.load_saved_config()
+    alias = _VOICE_CATALOG_ALIAS.get(body.provider_id)
+    catalog_provider_id = alias[0] if alias else body.provider_id
+    voice_role = alias[1] if alias else ""
     try:
         preset = model_config.resolve_selection_preset(
-            body.provider_id,
+            catalog_provider_id,
             body.base_url,
         )
-        api_key = _catalog_key(existing, preset, body)
+        api_key = _catalog_key(existing, preset, body, tenant_id=tenant_id)
     except model_config.ModelSetupError as exc:
         return _refuse(exc)
     try:
@@ -413,8 +461,9 @@ def model_catalog_endpoint(request: Request, body: ModelCatalogBody) -> Any:
         }
     models: list[str] = []
     seen: set[str] = set()
+    scan_limit = MAX_CATALOG_MODELS * 5 if voice_role else MAX_CATALOG_MODELS
     for name in listed:
-        if len(models) >= MAX_CATALOG_MODELS:
+        if len(models) >= scan_limit:
             break
         if not isinstance(name, str) or name in seen:
             continue
@@ -422,6 +471,8 @@ def model_catalog_endpoint(request: Request, body: ModelCatalogBody) -> Any:
             continue
         seen.add(name)
         models.append(name)
+    if voice_role:
+        models = _prioritize_voice_models(models, voice_role)
     return {
         "ok": True,
         "state": model_config.STATE_VERIFIED,

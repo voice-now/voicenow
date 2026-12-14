@@ -154,7 +154,7 @@ TTS_PRESETS: dict[str, VoicePreset] = {
         requires_key=True,
         default_model="qwen-audio-3.1-tts-plus",
         base_url=DASHSCOPE_TTS_URL,
-        default_voice="Cherry",
+        default_voice="longanlingxin_v3.1",
     ),
     "minimax_tts": VoicePreset(
         id="minimax_tts",
@@ -183,9 +183,9 @@ REALTIME_PRESETS: dict[str, VoicePreset] = {
     "qwen_realtime": VoicePreset(
         id="qwen_realtime",
         requires_key=True,
-        default_model="qwen2.5-omni-7b",
+        default_model="qwen-audio-3.1-realtime-flash",
         base_url=QWEN_REALTIME_URL,
-        default_voice="Cherry",
+        default_voice="longanlingxin_v3.1",
     ),
 }
 
@@ -1054,6 +1054,23 @@ def voice_note_configured(tenant_id: str | None) -> bool:
     return bool(row and row.voice_note_enabled and row.stt_provider_id and row.tts_provider_id)
 
 
+def stored_key_for_provider(tenant_id: str | None, provider_id: str) -> str:
+    """Return a saved decrypted key matching ``provider_id`` across voice roles."""
+    clean_id = _clean(provider_id)
+    if not clean_id or not tenant_id:
+        return ""
+    for role in (ROLE_VOICE_CALL, ROLE_VOICE_NOTE):
+        row = load_row(tenant_id, role)
+        if row is None:
+            continue
+        for leg in ("realtime", "stt", "tts", "llm"):
+            if _clean(getattr(row, f"{leg}_provider_id", "")) == clean_id:
+                plain = _decrypt(_clean(getattr(row, f"{leg}_key_ciphertext", "")))
+                if plain:
+                    return plain
+    return ""
+
+
 def effective_voice_note_env(
     tenant_id: str | None = None, *, environ: Mapping[str, str] | None = None
 ) -> Mapping[str, str]:
@@ -1116,5 +1133,6 @@ __all__ = [
     "presets_public",
     "save_config",
     "status_snapshot",
+    "stored_key_for_provider",
     "voice_note_configured",
 ]

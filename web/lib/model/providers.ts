@@ -348,6 +348,24 @@ export type VoiceEngine = {
  * The local cascade needs no extra key; every cloud engine asks for a
  * developer speech key, never a consumer OAuth login.
  */
+const QWEN_REALTIME_MODELS = [
+  'qwen-audio-3.1-realtime-flash',
+  'qwen-audio-3.1-realtime-plus',
+  'qwen3-omni-flash-realtime',
+  'qwen-omni-turbo-realtime',
+  'qwen2.5-omni-7b',
+] as const;
+
+const QWEN_TTS_MODELS = [
+  'qwen-audio-3.1-tts-flash',
+  'qwen-audio-3.1-tts-plus',
+  'qwen-audio-3.0-tts-flash',
+  'qwen-audio-3.0-tts-plus',
+  'qwen3-tts-flash',
+] as const;
+
+const QWEN_VOICES = ['longanlingxin_v3.1', 'Cherry', 'Serena', 'Ethan', 'Chelsie'] as const;
+
 export const VOICE_ENGINES: readonly VoiceEngine[] = [
   {
     id: 'local_whisper_kokoro',
@@ -387,10 +405,10 @@ export const VOICE_ENGINES: readonly VoiceEngine[] = [
     logo: 'qwen',
     architecture: 'speech_to_speech',
     providerId: 'qwen_realtime',
-    defaultModel: 'qwen2.5-omni-7b',
-    models: ['qwen2.5-omni-7b', 'qwen-omni-turbo-realtime', 'qwen3-omni-flash-realtime'],
-    defaultVoice: 'Cherry',
-    voices: ['Cherry', 'Serena', 'Ethan', 'Chelsie'],
+    defaultModel: 'qwen-audio-3.1-realtime-flash',
+    models: QWEN_REALTIME_MODELS,
+    defaultVoice: 'longanlingxin_v3.1',
+    voices: QWEN_VOICES,
     requiresKey: true,
   },
   {
@@ -468,22 +486,58 @@ export const NATIVE_VOICE: Record<NativeVoiceProviderId, NativeVoiceSpec> = {
   },
   qwen: {
     providerId: 'qwen_realtime',
-    defaultModel: 'qwen2.5-omni-7b',
-    models: ['qwen2.5-omni-7b', 'qwen-omni-turbo-realtime', 'qwen3-omni-flash-realtime'],
-    defaultVoice: 'Cherry',
-    voices: ['Cherry', 'Serena', 'Ethan', 'Chelsie'],
+    defaultModel: 'qwen-audio-3.1-realtime-flash',
+    models: QWEN_REALTIME_MODELS,
+    defaultVoice: 'longanlingxin_v3.1',
+    voices: QWEN_VOICES,
     cascade: {
       sttProviderId: 'bundled_whisper',
       sttDefaultModel: 'whisper-large-v3-turbo',
       sttModels: ['whisper-large-v3-turbo', 'whisper-1'],
       ttsProviderId: 'qwen_tts',
-      ttsDefaultModel: 'qwen-audio-3.1-tts-plus',
-      ttsModels: ['qwen-audio-3.1-tts-plus', 'qwen3-tts-flash'],
-      defaultVoice: 'Cherry',
-      voices: ['Cherry', 'Serena', 'Ethan', 'Chelsie'],
+      ttsDefaultModel: 'qwen-audio-3.1-tts-flash',
+      ttsModels: QWEN_TTS_MODELS,
+      defaultVoice: 'longanlingxin_v3.1',
+      voices: QWEN_VOICES,
     },
   },
 };
+
+const VOICE_ROLE_MATCHERS: Record<'realtime' | 'stt' | 'tts', RegExp> = {
+  realtime: /(omni|realtime|live|audio|voice|native-audio)/i,
+  stt: /(whisper|transcribe|asr|audio|omni|flash)/i,
+  tts: /(tts|speech|audio|voice)/i,
+};
+
+/**
+ * Put live vendor models matching a voice role first, then other live IDs
+ * followed by curated defaults not returned directly by REST `/models`.
+ */
+export function orderVoiceCatalogModels(
+  liveModels: readonly string[],
+  curated: readonly string[],
+  role: 'realtime' | 'stt' | 'tts',
+): string[] {
+  const matcher = VOICE_ROLE_MATCHERS[role];
+  const preferred: string[] = [];
+  const otherLive: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of liveModels) {
+    const id = raw.trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    if (matcher.test(id)) preferred.push(id);
+    else otherLive.push(id);
+  }
+  const combined = [...preferred, ...otherLive];
+  for (const raw of curated) {
+    const id = raw.trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    combined.push(id);
+  }
+  return combined;
+}
 
 /** The zero-extra-key cascade: bundled Whisper + bundled Kokoro + the chat LLM. */
 export const LOCAL_CASCADE = {

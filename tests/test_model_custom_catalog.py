@@ -648,3 +648,139 @@ def test_migration_0014_is_additive_and_idempotent():
     assert "add column if not exists custom_protocol text" in sql
     assert "drop " not in sql.lower()
     assert "api_key text" not in sql
+
+
+def test_voice_catalog_alias_inherits_chat_key_prioritizes_voice_and_refuses_base_url(
+    monkeypatch, client, destinations
+):
+    stub, base = destinations[1]  # requires Authorization header
+    stub.models = [f"qwen-chat-{idx}" for idx in range(215)] + [
+        "qwen3.8-flash",
+        "qwen3-omni-flash-realtime",
+        "qwen-audio-3.1-realtime-flash",
+    ]
+    _as_owner(monkeypatch)
+    _fake_store(monkeypatch)
+
+    import src.unified_server_model_routes as routes
+
+    qwen_preset = model_config.PRESETS["qwen"]
+    monkeypatch.setattr(
+        model_config,
+        "PRESETS",
+        {
+            **model_config.PRESETS,
+            "qwen": model_config.ProviderPreset(
+                id=qwen_preset.id,
+                label=qwen_preset.label,
+                base_url=f"{base}/compatible-mode/v1",
+                requires_key=True,
+                default_model=qwen_preset.default_model,
+                protocol=qwen_preset.protocol,
+                catalog=qwen_preset.catalog,
+                is_fixed=True,
+            ),
+        },
+    )
+    saved = client.post(
+        "/api/model/save",
+        json={"provider_id": "qwen", "model": "qwen3.8-flash", "api_key": SECRET_KEY},
+    )
+    assert saved.status_code == 200, saved.text
+
+    rejected = client.post(
+        "/api/model/catalog",
+        json={"provider_id": "qwen_realtime", "base_url": "https://evil.example/v1"},
+    )
+    assert rejected.status_code == 422
+    assert rejected.json()["detail"]["code"] == "invalid_request"
+    assert "evil.example" not in rejected.text
+
+    listed = client.post("/api/model/catalog", json={"provider_id": "qwen_realtime"})
+    assert listed.status_code == 200, listed.text
+    body = listed.json()
+    assert body["ok"] is True
+    assert body["state"] == "verified"
+    assert len(body["models"]) == routes.MAX_CATALOG_MODELS
+    assert body["models"][:2] == [
+        "qwen3-omni-flash-realtime",
+        "qwen-audio-3.1-realtime-flash",
+    ]
+    assert stub.auth_headers[-1] == f"Bearer {SECRET_KEY}"
+    assert SECRET_KEY not in listed.text
+
+
+def test_voice_catalog_reads_saved_voice_key_and_isolates_cross_vendor_chat_key(
+    monkeypatch, client, destinations
+):
+    stub_chat, base_chat = destinations[0]
+    stub_chat.models = ["qwen-plus"]
+    stub, base = destinations[1]
+    stub.models = ["speech-2.8-hd", "speech-2.8-turbo"]
+    _as_owner(monkeypatch)
+    _fake_store(monkeypatch)
+
+    import src.unified_server_model_routes as routes
+
+    monkeypatch.setattr(
+        routes.voice_model_config,
+        "stored_key_for_provider",
+        lambda tenant_id, pid: NEW_KEY if pid == "minimax_tts" else "",
+    )
+    qwen_preset = model_config.PRESETS["qwen"]
+    mm_preset = model_config.PRESETS["minimax"]
+    openai_preset = model_config.PRESETS["openai"]
+    monkeypatch.setattr(
+        model_config,
+        "PRESETS",
+        {
+            **model_config.PRESETS,
+            "qwen": model_config.ProviderPreset(
+                id=qwen_preset.id,
+                label=qwen_preset.label,
+                base_url=f"{base_chat}/compatible-mode/v1",
+                requires_key=True,
+                default_model=qwen_preset.default_model,
+                protocol=qwen_preset.protocol,
+                catalog=qwen_preset.catalog,
+                is_fixed=True,
+            ),
+            "minimax": model_config.ProviderPreset(
+                id=mm_preset.id,
+                label=mm_preset.label,
+                base_url=f"{base}/v1",
+                requires_key=True,
+                default_model=mm_preset.default_model,
+                protocol=mm_preset.protocol,
+                catalog=mm_preset.catalog,
+                is_fixed=True,
+            ),
+            "openai": model_config.ProviderPreset(
+                id=openai_preset.id,
+                label=openai_preset.label,
+                base_url=f"{base}/v1",
+                requires_key=True,
+                default_model=openai_preset.default_model,
+                protocol=openai_preset.protocol,
+                catalog=openai_preset.catalog,
+                is_fixed=True,
+            ),
+        },
+    )
+    # Chat row saved under qwen; minimax_tts reads its saved voice key.
+    saved = client.post(
+        "/api/model/save",
+        json={"provider_id": "qwen", "model": "qwen-plus", "api_key": SECRET_KEY},
+    )
+    assert saved.status_code == 200, saved.text
+
+    mm_res = client.post("/api/model/catalog", json={"provider_id": "minimax_tts"})
+    assert mm_res.status_code == 200, mm_res.text
+    assert mm_res.json()["models"] == ["speech-2.8-hd", "speech-2.8-turbo"]
+    assert stub.auth_headers[-1] == f"Bearer {NEW_KEY}"
+
+    # openai_realtime must NOT inherit the qwen chat key.
+    oa_res = client.post("/api/model/catalog", json={"provider_id": "openai_realtime"})
+    assert oa_res.status_code == 200, oa_res.text
+    assert oa_res.json()["state"] == "invalid_key"
+    assert stub.auth_headers[-1] is None

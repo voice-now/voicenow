@@ -139,13 +139,13 @@ export const FALLBACK_VOICE_PRESETS: VoicePresets = {
   tts: [
     { id: 'bundled_kokoro', requires_key: false, default_model: 'kokoro-82m', default_voice: 'af_heart', is_local: true },
     { id: 'openai_tts', requires_key: true, default_model: 'gpt-4o-mini-tts', default_voice: 'alloy', is_local: false },
-    { id: 'qwen_tts', requires_key: true, default_model: 'qwen-tts', default_voice: 'Cherry', is_local: false },
+    { id: 'qwen_tts', requires_key: true, default_model: 'qwen-audio-3.1-tts-plus', default_voice: 'longanlingxin_v3.1', is_local: false },
     { id: 'minimax_tts', requires_key: true, default_model: 'speech-2.8-turbo', default_voice: 'Wise_Woman', is_local: false },
   ],
   realtime: [
     { id: 'openai_realtime', requires_key: true, default_model: 'gpt-4o-realtime-preview', default_voice: 'alloy', is_local: false },
     { id: 'gemini_live', requires_key: true, default_model: 'gemini-live-2.5-flash-preview', default_voice: 'Puck', is_local: false },
-    { id: 'qwen_realtime', requires_key: true, default_model: 'qwen-omni-realtime', default_voice: 'Cherry', is_local: false },
+    { id: 'qwen_realtime', requires_key: true, default_model: 'qwen-audio-3.1-realtime-flash', default_voice: 'longanlingxin_v3.1', is_local: false },
   ],
   // Every chat destination can also answer in the voice cascade; the server
   // still owns the live list and rejects a provider it does not implement.

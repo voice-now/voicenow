@@ -1,5 +1,7 @@
 'use client';
 
+import { useMemo } from 'react';
+import { RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -8,6 +10,7 @@ import {
   LOCAL_CASCADE,
   NATIVE_VOICE,
   VOICE_ENGINES,
+  orderVoiceCatalogModels,
   providerLogoSrc,
   voiceEngine,
   type NativeVoiceProviderId,
@@ -18,6 +21,7 @@ import { cn } from '@/lib/utils';
 import { ModelCombobox } from './model-combobox';
 
 export type VoiceArchitecture = 'speech_to_speech' | 'cascade';
+export type VoiceCatalogState = 'idle' | 'loading' | 'ok' | 'empty' | 'error';
 
 export type VoiceCallStepProps = {
   providerLabel: string;
@@ -36,6 +40,9 @@ export type VoiceCallStepProps = {
   storageReady: boolean;
   loading: boolean;
   errorMessage: string;
+  voiceCatalogState?: VoiceCatalogState;
+  fetchedVoiceModels?: readonly string[];
+  voiceFetching?: boolean;
   onToggle: (enabled: boolean) => void;
   onArchitecture: (architecture: VoiceArchitecture) => void;
   onEngine: (engine: VoiceEngineId) => void;
@@ -44,6 +51,8 @@ export type VoiceCallStepProps = {
   onCascadeSttModel: (value: string) => void;
   onCascadeTtsModel: (value: string) => void;
   onVoiceKey: (value: string) => void;
+  onOpenVoiceModelMenu?: () => void;
+  onFetchVoiceCatalog?: () => void;
 };
 
 /**
@@ -70,6 +79,9 @@ export function VoiceCallStep({
   storageReady,
   loading,
   errorMessage,
+  voiceCatalogState = 'idle',
+  fetchedVoiceModels = [],
+  voiceFetching = false,
   onToggle,
   onArchitecture,
   onEngine,
@@ -78,6 +90,8 @@ export function VoiceCallStep({
   onCascadeSttModel,
   onCascadeTtsModel,
   onVoiceKey,
+  onOpenVoiceModelMenu,
+  onFetchVoiceCatalog,
 }: VoiceCallStepProps) {
   const { t } = useT();
   const copy = t.onboarding.start;
@@ -86,6 +100,31 @@ export function VoiceCallStep({
   const engine = voiceEngine(engineId);
   const engineCopy = wizard.engines[engine.id];
   const localCopy = wizard.engines.local_whisper_kokoro;
+  const catalogMessage = voiceCatalogState === 'ok'
+    ? wizard.provider.fetchOk.replace('{n}', String(fetchedVoiceModels.length))
+    : voiceCatalogState === 'empty'
+      ? wizard.provider.fetchEmpty
+      : '';
+  const nativeS2sModels = useMemo(
+    () => (nativeSpec ? orderVoiceCatalogModels(fetchedVoiceModels, nativeSpec.models, 'realtime') : []),
+    [fetchedVoiceModels, nativeSpec],
+  );
+  const cascadeSttModels = useMemo(() => {
+    if (!nativeSpec) return [];
+    if (nativeSpec.cascade.sttProviderId === 'bundled_whisper') return nativeSpec.cascade.sttModels;
+    return orderVoiceCatalogModels(fetchedVoiceModels, nativeSpec.cascade.sttModels, 'stt');
+  }, [fetchedVoiceModels, nativeSpec]);
+  const cascadeTtsModels = useMemo(() => {
+    if (!nativeSpec) return [];
+    if (nativeSpec.cascade.ttsProviderId === 'bundled_kokoro') return nativeSpec.cascade.ttsModels;
+    return orderVoiceCatalogModels(fetchedVoiceModels, nativeSpec.cascade.ttsModels, 'tts');
+  }, [fetchedVoiceModels, nativeSpec]);
+  const externalEngineModels = useMemo(() => {
+    const role = engine.architecture === 'speech_to_speech' ? 'realtime' : 'tts';
+    return orderVoiceCatalogModels(fetchedVoiceModels, engine.models, role);
+  }, [engine.architecture, engine.models, fetchedVoiceModels]);
+  const cascadeFetchOnTts = Boolean(nativeSpec && nativeSpec.cascade.ttsProviderId !== 'bundled_kokoro');
+  const cascadeFetchOnStt = Boolean(nativeSpec && !cascadeFetchOnTts && nativeSpec.cascade.sttProviderId !== 'bundled_whisper');
 
   return (
     <section className="space-y-5" aria-label={wizard.substeps.voice}>
@@ -168,69 +207,72 @@ export function VoiceCallStep({
               <div className="min-h-[96px]">
                 {architecture === 'speech_to_speech' ? (
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="min-w-0 space-y-1.5">
-                      <Label htmlFor="start-voice-model" className="text-[13px] font-medium">{wizard.voice.modelLabel}</Label>
-                      <div className="flex">
-                        <ModelCombobox
-                          id="start-voice-model"
-                          value={voiceModel}
-                          options={nativeSpec.models}
-                          ariaLabel={wizard.voice.modelLabel}
-                          placeholder={nativeSpec.defaultModel}
-                          searchPlaceholder={wizard.provider.modelSearchPlaceholder}
-                          useCustomTemplate={wizard.provider.modelUseCustom}
-                          onChange={onVoiceModel}
-                        />
-                      </div>
-                    </div>
-                    <div className="min-w-0 space-y-1.5">
-                      <Label htmlFor="start-voice-speaker" className="text-[13px] font-medium">{wizard.voice.voiceLabel}</Label>
-                      <div className="flex">
-                        <ModelCombobox
-                          id="start-voice-speaker"
-                          value={voiceSpeaker}
-                          options={nativeSpec.voices}
-                          ariaLabel={wizard.voice.voiceLabel}
-                          placeholder={nativeSpec.defaultVoice}
-                          searchPlaceholder={wizard.provider.modelSearchPlaceholder}
-                          useCustomTemplate={wizard.provider.modelUseCustom}
-                          onChange={onVoiceSpeaker}
-                        />
-                      </div>
-                    </div>
+                    <VoiceModelField
+                      id="start-voice-model"
+                      label={wizard.voice.modelLabel}
+                      value={voiceModel}
+                      options={nativeS2sModels}
+                      placeholder={nativeSpec.defaultModel}
+                      searchPlaceholder={wizard.provider.modelSearchPlaceholder}
+                      useCustomTemplate={wizard.provider.modelUseCustom}
+                      fetchShort={wizard.provider.fetchShort}
+                      fetchingLabel={wizard.provider.fetching}
+                      fetching={voiceFetching}
+                      catalogMessage={catalogMessage}
+                      canFetch
+                      onChange={onVoiceModel}
+                      onOpenMenu={onOpenVoiceModelMenu}
+                      onFetch={onFetchVoiceCatalog}
+                    />
+                    <VoiceModelField
+                      id="start-voice-speaker"
+                      label={wizard.voice.voiceLabel}
+                      value={voiceSpeaker}
+                      options={nativeSpec.voices}
+                      placeholder={nativeSpec.defaultVoice}
+                      searchPlaceholder={wizard.provider.modelSearchPlaceholder}
+                      useCustomTemplate={wizard.provider.modelUseCustom}
+                      fetchShort={wizard.provider.fetchShort}
+                      fetchingLabel={wizard.provider.fetching}
+                      onChange={onVoiceSpeaker}
+                    />
                   </div>
                 ) : (
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="min-w-0 space-y-1.5">
-                      <Label htmlFor="start-voice-stt-model" className="text-[13px] font-medium">{wizard.voice.sttModelLabel}</Label>
-                      <div className="flex">
-                        <ModelCombobox
-                          id="start-voice-stt-model"
-                          value={cascadeSttModel}
-                          options={nativeSpec.cascade.sttModels}
-                          ariaLabel={wizard.voice.sttModelLabel}
-                          placeholder={nativeSpec.cascade.sttDefaultModel}
-                          searchPlaceholder={wizard.provider.modelSearchPlaceholder}
-                          useCustomTemplate={wizard.provider.modelUseCustom}
-                          onChange={onCascadeSttModel}
-                        />
-                      </div>
-                    </div>
-                    <div className="min-w-0 space-y-1.5">
-                      <Label htmlFor="start-voice-tts-model" className="text-[13px] font-medium">{wizard.voice.ttsModelLabel}</Label>
-                      <div className="flex">
-                        <ModelCombobox
-                          id="start-voice-tts-model"
-                          value={cascadeTtsModel}
-                          options={nativeSpec.cascade.ttsModels}
-                          ariaLabel={wizard.voice.ttsModelLabel}
-                          placeholder={nativeSpec.cascade.ttsDefaultModel}
-                          searchPlaceholder={wizard.provider.modelSearchPlaceholder}
-                          useCustomTemplate={wizard.provider.modelUseCustom}
-                          onChange={onCascadeTtsModel}
-                        />
-                      </div>
-                    </div>
+                    <VoiceModelField
+                      id="start-voice-stt-model"
+                      label={wizard.voice.sttModelLabel}
+                      value={cascadeSttModel}
+                      options={cascadeSttModels}
+                      placeholder={nativeSpec.cascade.sttDefaultModel}
+                      searchPlaceholder={wizard.provider.modelSearchPlaceholder}
+                      useCustomTemplate={wizard.provider.modelUseCustom}
+                      fetchShort={wizard.provider.fetchShort}
+                      fetchingLabel={wizard.provider.fetching}
+                      fetching={nativeSpec.cascade.sttProviderId !== 'bundled_whisper' ? voiceFetching : false}
+                      catalogMessage={cascadeFetchOnStt ? catalogMessage : ''}
+                      canFetch={cascadeFetchOnStt}
+                      onChange={onCascadeSttModel}
+                      onOpenMenu={nativeSpec.cascade.sttProviderId !== 'bundled_whisper' ? onOpenVoiceModelMenu : undefined}
+                      onFetch={cascadeFetchOnStt ? onFetchVoiceCatalog : undefined}
+                    />
+                    <VoiceModelField
+                      id="start-voice-tts-model"
+                      label={wizard.voice.ttsModelLabel}
+                      value={cascadeTtsModel}
+                      options={cascadeTtsModels}
+                      placeholder={nativeSpec.cascade.ttsDefaultModel}
+                      searchPlaceholder={wizard.provider.modelSearchPlaceholder}
+                      useCustomTemplate={wizard.provider.modelUseCustom}
+                      fetchShort={wizard.provider.fetchShort}
+                      fetchingLabel={wizard.provider.fetching}
+                      fetching={cascadeFetchOnTts ? voiceFetching : false}
+                      catalogMessage={cascadeFetchOnTts ? catalogMessage : ''}
+                      canFetch={cascadeFetchOnTts}
+                      onChange={onCascadeTtsModel}
+                      onOpenMenu={cascadeFetchOnTts ? onOpenVoiceModelMenu : undefined}
+                      onFetch={cascadeFetchOnTts ? onFetchVoiceCatalog : undefined}
+                    />
                   </div>
                 )}
               </div>
@@ -289,21 +331,23 @@ export function VoiceCallStep({
               <div className="min-h-[96px]">
                 {engine.requiresKey ? (
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="min-w-0 space-y-1.5">
-                      <Label htmlFor="start-voice-model" className="text-[13px] font-medium">{wizard.voice.modelLabel}</Label>
-                      <div className="flex">
-                        <ModelCombobox
-                          id="start-voice-model"
-                          value={voiceModel}
-                          options={engine.models}
-                          ariaLabel={wizard.voice.modelLabel}
-                          placeholder={engine.defaultModel}
-                          searchPlaceholder={wizard.provider.modelSearchPlaceholder}
-                          useCustomTemplate={wizard.provider.modelUseCustom}
-                          onChange={onVoiceModel}
-                        />
-                      </div>
-                    </div>
+                    <VoiceModelField
+                      id="start-voice-model"
+                      label={wizard.voice.modelLabel}
+                      value={voiceModel}
+                      options={externalEngineModels}
+                      placeholder={engine.defaultModel}
+                      searchPlaceholder={wizard.provider.modelSearchPlaceholder}
+                      useCustomTemplate={wizard.provider.modelUseCustom}
+                      fetchShort={wizard.provider.fetchShort}
+                      fetchingLabel={wizard.provider.fetching}
+                      fetching={voiceFetching}
+                      catalogMessage={catalogMessage}
+                      canFetch
+                      onChange={onVoiceModel}
+                      onOpenMenu={onOpenVoiceModelMenu}
+                      onFetch={onFetchVoiceCatalog}
+                    />
                     <div className="min-w-0 space-y-1.5">
                       <Label htmlFor="start-voice-key" className="text-[13px] font-medium">{copy.voice.apiKey}</Label>
                       <Input
@@ -347,5 +391,81 @@ export function VoiceCallStep({
         </div>
       ) : null}
     </section>
+  );
+}
+
+type VoiceModelFieldProps = {
+  id: string;
+  label: string;
+  value: string;
+  options: readonly string[];
+  placeholder: string;
+  searchPlaceholder: string;
+  useCustomTemplate: string;
+  fetchShort: string;
+  fetchingLabel: string;
+  fetching?: boolean;
+  catalogMessage?: string;
+  canFetch?: boolean;
+  onChange: (value: string) => void;
+  onOpenMenu?: () => void;
+  onFetch?: () => void;
+};
+
+/** Combobox + optional live catalog refresh button for one speech leg. */
+function VoiceModelField({
+  id,
+  label,
+  value,
+  options,
+  placeholder,
+  searchPlaceholder,
+  useCustomTemplate,
+  fetchShort,
+  fetchingLabel,
+  fetching = false,
+  catalogMessage = '',
+  canFetch = false,
+  onChange,
+  onOpenMenu,
+  onFetch,
+}: VoiceModelFieldProps) {
+  return (
+    <div className="min-w-0 space-y-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Label htmlFor={id} className="text-[13px] font-medium">{label}</Label>
+        {catalogMessage ? (
+          <span className="text-xs text-muted-foreground">{catalogMessage}</span>
+        ) : null}
+      </div>
+      <div className="flex gap-2">
+        <ModelCombobox
+          id={id}
+          value={value}
+          options={options}
+          ariaLabel={label}
+          placeholder={placeholder}
+          searchPlaceholder={searchPlaceholder}
+          useCustomTemplate={useCustomTemplate}
+          fetching={fetching}
+          fetchingLabel={fetchingLabel}
+          onChange={onChange}
+          onOpenMenu={onOpenMenu}
+        />
+        {canFetch ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 shrink-0"
+            loading={fetching}
+            disabled={fetching}
+            onClick={onFetch}
+          >
+            <RefreshCw size={14} aria-hidden />
+            <span>{fetchShort}</span>
+          </Button>
+        ) : null}
+      </div>
+    </div>
   );
 }

@@ -99,6 +99,8 @@ export function StartModelWizard({ onSkip, onFinish }: StartModelWizardProps) {
   const [voiceLoading, setVoiceLoading] = useState(false);
   const [voiceSaving, setVoiceSaving] = useState(false);
   const [voiceError, setVoiceError] = useState('');
+  const [voiceCatalogState, setVoiceCatalogState] = useState<CatalogState>('idle');
+  const [fetchedVoiceModels, setFetchedVoiceModels] = useState<string[]>([]);
   const [voiceDirty, setVoiceDirty] = useState(false);
   const [voiceSavedOnce, setVoiceSavedOnce] = useState(false);
 
@@ -227,6 +229,8 @@ export function StartModelWizard({ onSkip, onFinish }: StartModelWizardProps) {
     setShowKey(false);
     setCatalogState('idle');
     setFetchedModels([]);
+    setVoiceCatalogState('idle');
+    setFetchedVoiceModels([]);
     setTestState('idle');
     setTestMessage('');
     setErrorCode(null);
@@ -279,6 +283,8 @@ export function StartModelWizard({ onSkip, onFinish }: StartModelWizardProps) {
     setApiKey(value);
     setFetchedModels([]);
     setCatalogState('idle');
+    setFetchedVoiceModels([]);
+    setVoiceCatalogState('idle');
     setTestState('idle');
     setTestMessage('');
     setErrorCode(null);
@@ -338,6 +344,82 @@ export function StartModelWizard({ onSkip, onFinish }: StartModelWizardProps) {
     if (destination.isCustom && !baseUrl.trim()) return;
     if (destination.requiresKey && !apiKey.trim() && !savedKeyForSelection) return;
     void fetchCatalog({ silent: true });
+  }
+
+  function voiceCatalogTarget(): {
+    providerId: string;
+    explicitKey: string;
+    hasSavedKey: boolean;
+  } | null {
+    if (nativeVoiceProvider) {
+      const nativeSpec = NATIVE_VOICE[nativeVoiceProvider];
+      const providerId = voiceArchitecture === 'speech_to_speech'
+        ? nativeSpec.providerId
+        : nativeSpec.cascade.ttsProviderId !== 'bundled_kokoro'
+          ? nativeSpec.cascade.ttsProviderId
+          : nativeSpec.cascade.sttProviderId;
+      return {
+        providerId,
+        explicitKey: apiKey.trim(),
+        hasSavedKey: savedKeyForSelection,
+      };
+    }
+    const engine = voiceEngine(voiceEngineId);
+    if (!engine.requiresKey) return null;
+    return {
+      providerId: engine.providerId,
+      explicitKey: voiceApiKey.trim(),
+      hasSavedKey: fallbackVoiceKeySaved,
+    };
+  }
+
+  async function fetchVoiceCatalog({
+    silent = false,
+    allowSaved = false,
+  }: { silent?: boolean; allowSaved?: boolean } = {}) {
+    const target = voiceCatalogTarget();
+    if (!target) return;
+    if (!target.explicitKey && !target.hasSavedKey && !allowSaved) {
+      if (!silent) setVoiceError(copy.modelErrorKeyRequired);
+      return;
+    }
+    setVoiceCatalogState('loading');
+    if (!silent) setVoiceError('');
+    try {
+      const result = await fetchModelCatalog({
+        provider_id: target.providerId,
+        ...(target.explicitKey ? { api_key: target.explicitKey } : {}),
+      });
+      const models = Array.isArray(result.models)
+        ? result.models.filter((entry): entry is string => typeof entry === 'string' && entry.trim().length > 0)
+        : [];
+      if (result.ok && models.length > 0) {
+        setFetchedVoiceModels(models);
+        setVoiceCatalogState('ok');
+      } else if (result.ok) {
+        setFetchedVoiceModels([]);
+        setVoiceCatalogState('empty');
+      } else {
+        setVoiceCatalogState('error');
+        if (!silent) setVoiceError(messageForState(result.state, copy));
+      }
+    } catch (error) {
+      const code = errorCodeFrom(error);
+      setVoiceCatalogState('error');
+      if (!silent) setVoiceError(modelMessage(code, copy));
+    }
+  }
+
+  function handleOpenVoiceModelMenu() {
+    if (voiceCatalogState !== 'idle') return;
+    void fetchVoiceCatalog({ silent: true });
+  }
+
+  function openSubstep(next: Substep, { savedNow = false }: { savedNow?: boolean } = {}) {
+    setSubstep(next);
+    if (next === 2 && voiceCatalogState === 'idle') {
+      void fetchVoiceCatalog({ silent: true, allowSaved: savedNow });
+    }
   }
 
   async function testProvider() {
@@ -493,19 +575,19 @@ export function StartModelWizard({ onSkip, onFinish }: StartModelWizardProps) {
   async function handleNext() {
     if (busy) return;
     if (substep === 1) {
-      if (await ensureProviderSaved()) setSubstep(2);
+      if (await ensureProviderSaved()) openSubstep(2, { savedNow: true });
       return;
     }
     if (substep === 2) {
-      if (await ensureVoiceSaved()) setSubstep(3);
+      if (await ensureVoiceSaved()) openSubstep(3);
       return;
     }
     if (!(await ensureProviderSaved())) {
-      setSubstep(1);
+      openSubstep(1);
       return;
     }
     if (!(await ensureVoiceSaved())) {
-      setSubstep(2);
+      openSubstep(2, { savedNow: true });
       return;
     }
     setFinishing(true);
@@ -535,6 +617,8 @@ export function StartModelWizard({ onSkip, onFinish }: StartModelWizardProps) {
         setCascadeTtsModel(nativeSpec.cascade.ttsDefaultModel);
         setVoiceSpeaker(nativeSpec.cascade.defaultVoice);
       }
+      setFetchedVoiceModels([]);
+      setVoiceCatalogState('idle');
     }
     setVoiceDirty(true);
     setVoiceError('');
@@ -545,6 +629,8 @@ export function StartModelWizard({ onSkip, onFinish }: StartModelWizardProps) {
     setVoiceEngineId(id);
     setVoiceModel(nextEngine.defaultModel);
     setVoiceSpeaker(nextEngine.defaultVoice);
+    setFetchedVoiceModels([]);
+    setVoiceCatalogState('idle');
     setVoiceDirty(true);
     setVoiceError('');
   }
@@ -575,6 +661,8 @@ export function StartModelWizard({ onSkip, onFinish }: StartModelWizardProps) {
 
   function changeVoiceKey(value: string) {
     setVoiceApiKey(value);
+    setFetchedVoiceModels([]);
+    setVoiceCatalogState('idle');
     setVoiceDirty(true);
     setVoiceError('');
   }
@@ -639,7 +727,7 @@ export function StartModelWizard({ onSkip, onFinish }: StartModelWizardProps) {
                 <button
                   type="button"
                   aria-current={active ? 'step' : undefined}
-                  onClick={() => setSubstep(step.number)}
+                  onClick={() => openSubstep(step.number)}
                   className={cn(
                     'flex min-h-11 w-full items-center gap-2 border-b-2 px-1 py-2.5 text-left text-[13px] font-medium transition-colors',
                     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
@@ -714,6 +802,9 @@ export function StartModelWizard({ onSkip, onFinish }: StartModelWizardProps) {
             storageReady={voiceReady}
             loading={voiceLoading}
             errorMessage={voiceError}
+            voiceCatalogState={voiceCatalogState}
+            fetchedVoiceModels={fetchedVoiceModels}
+            voiceFetching={voiceCatalogState === 'loading'}
             onToggle={toggleVoice}
             onArchitecture={pickArchitecture}
             onEngine={pickEngine}
@@ -722,6 +813,8 @@ export function StartModelWizard({ onSkip, onFinish }: StartModelWizardProps) {
             onCascadeSttModel={changeCascadeSttModel}
             onCascadeTtsModel={changeCascadeTtsModel}
             onVoiceKey={changeVoiceKey}
+            onOpenVoiceModelMenu={handleOpenVoiceModelMenu}
+            onFetchVoiceCatalog={() => void fetchVoiceCatalog()}
           />
         </div>
 

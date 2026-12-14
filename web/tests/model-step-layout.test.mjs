@@ -296,6 +296,70 @@ test('the model field is a clickable combobox dropdown with live fetch for every
   assert.match(mcpStep, /h-40 overflow-auto/);
 });
 
+test('voice call S2S and Cascade comboboxes support live catalog fetching and Qwen 3.x voice models', () => {
+  const ordered = providersModule.orderVoiceCatalogModels(
+    ['qwen3.8-flash', 'qwen-audio-3.1-realtime-flash', 'qwen3-omni-flash-realtime', 'qwen-plus'],
+    ['qwen-audio-3.1-realtime-flash', 'qwen2.5-omni-7b'],
+    'realtime',
+  );
+  assert.deepEqual(ordered, [
+    'qwen-audio-3.1-realtime-flash',
+    'qwen3-omni-flash-realtime',
+    'qwen3.8-flash',
+    'qwen-plus',
+    'qwen2.5-omni-7b',
+  ]);
+  assert.equal(providersModule.NATIVE_VOICE.qwen.defaultModel, 'qwen-audio-3.1-realtime-flash');
+  assert.equal(providersModule.voiceEngine('qwen_realtime').defaultModel, 'qwen-audio-3.1-realtime-flash');
+
+  const VoiceCallStep = load('components/start/model-wizard/voice-call-step.tsx', {
+    ...ui,
+    '@/lib/i18n/use-t': { useT: () => ({ t: dict }) },
+  }).VoiceCallStep;
+  const markup = renderToStaticMarkup(
+    React.createElement(VoiceCallStep, {
+      providerLabel: 'Qwen',
+      providerLogo: 'qwen',
+      nativeVoiceProvider: 'qwen',
+      enabled: true,
+      architecture: 'speech_to_speech',
+      engineId: 'qwen_realtime',
+      voiceModel: 'qwen-audio-3.1-realtime-flash',
+      voiceSpeaker: 'longanlingxin_v3.1',
+      cascadeSttModel: 'whisper-large-v3-turbo',
+      cascadeTtsModel: 'qwen-audio-3.1-tts-flash',
+      voiceApiKey: '',
+      voiceKeySaved: false,
+      voiceKeyHint: '',
+      storageReady: true,
+      loading: false,
+      errorMessage: '',
+      voiceCatalogState: 'ok',
+      fetchedVoiceModels: ['qwen-omni-3.8-flash-live', 'qwen-audio-3.1-realtime-flash'],
+      voiceFetching: false,
+      onToggle() {},
+      onArchitecture() {},
+      onEngine() {},
+      onVoiceModel() {},
+      onVoiceSpeaker() {},
+      onCascadeSttModel() {},
+      onCascadeTtsModel() {},
+      onVoiceKey() {},
+      onOpenVoiceModelMenu() {},
+      onFetchVoiceCatalog() {},
+    }),
+  );
+  assert.match(markup, /id="start-voice-model"/);
+  assert.match(markup, /2 models found/);
+  assert.match(markup, /qwen-omni-3\.8-flash-live/);
+  assert.match(markup, /qwen-audio-3\.1-realtime-flash/);
+
+  const wizard = read('components/start/model-wizard/start-model-wizard.tsx');
+  assert.match(wizard, /fetchVoiceCatalog/);
+  assert.match(wizard, /handleOpenVoiceModelMenu/);
+  assert.match(wizard, /openSubstep\(2/);
+});
+
 test('the wizard keeps a clean loading state with a WhatsApp escape', () => {
   const markup = wizardMarkup({ query: { data: undefined, isPending: true, isError: false, refetch() {} } });
   assert.match(markup, /Checking the model status/);
