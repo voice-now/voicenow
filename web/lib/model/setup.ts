@@ -5,9 +5,10 @@ import { ApiError, apiFetch } from '@/lib/api';
  *
  * The server owns the allow-list of destinations: this module can only send a
  * `provider_id`, a bounded `model` and (when the provider needs one) the API
- * key. It never sends a URL, a header, a tenant id or any of the business
- * fields. The key lives in React state for the one request and is never written
- * to localStorage, sessionStorage, a URL or a cookie.
+ * key. A `base_url` is sent only for the two custom destinations, whose whole
+ * point is an owner-supplied endpoint. It never sends a header, a tenant id or
+ * any of the business fields. The key lives in React state for the one request
+ * and is never written to localStorage, sessionStorage, a URL or a cookie.
  *
  * Readiness is a real `/models` catalog read on the server. It proves the
  * endpoint answered and lists the model; it is not an inference test, and the
@@ -60,6 +61,16 @@ export type ModelSelection = {
   provider_id: string;
   model: string;
   api_key?: string;
+  /** Only `custom_openai` / `custom_anthropic` may carry a base URL. */
+  base_url?: string;
+};
+
+/** `POST /api/model/catalog` — the models a destination actually lists. */
+export type ModelCatalogResponse = {
+  ok: boolean;
+  state: string;
+  models: string[];
+  message?: string;
 };
 
 export type ModelErrorCode =
@@ -67,6 +78,8 @@ export type ModelErrorCode =
   | 'unknown_provider'
   | 'invalid_model'
   | 'invalid_key_format'
+  | 'invalid_base_url'
+  | 'catalog_unsupported'
   | 'key_required'
   | 'invalid_key'
   | 'model_missing'
@@ -81,6 +94,8 @@ const ERROR_CODES: readonly ModelErrorCode[] = [
   'unknown_provider',
   'invalid_model',
   'invalid_key_format',
+  'invalid_base_url',
+  'catalog_unsupported',
   'key_required',
   'invalid_key',
   'model_missing',
@@ -112,9 +127,10 @@ export function errorCodeFrom(error: unknown): ModelErrorCode | 'unknown' {
 }
 
 /** Which field a safe error belongs to, so it can be announced next to it. */
-export function errorField(code: ModelErrorCode | 'unknown'): 'key' | 'model' | 'form' {
+export function errorField(code: ModelErrorCode | 'unknown'): 'key' | 'model' | 'url' | 'form' {
   if (code === 'invalid_key' || code === 'invalid_key_format' || code === 'key_required') return 'key';
   if (code === 'invalid_model' || code === 'model_missing') return 'model';
+  if (code === 'invalid_base_url') return 'url';
   return 'form';
 }
 
@@ -135,6 +151,22 @@ export function saveModelSetup(selection: ModelSelection): Promise<ModelStatus> 
   return apiFetch<ModelStatus>('/api/model/save', {
     method: 'POST',
     body: JSON.stringify(selection),
+  });
+}
+
+/**
+ * Ask a destination which models it lists. The API key is optional and only
+ * sent when the person typed one in this request; the custom base URL is the
+ * only URL the browser may send and only for the two custom destinations.
+ */
+export function fetchModelCatalog(input: {
+  provider_id: string;
+  api_key?: string;
+  base_url?: string;
+}): Promise<ModelCatalogResponse> {
+  return apiFetch<ModelCatalogResponse>('/api/model/catalog', {
+    method: 'POST',
+    body: JSON.stringify(input),
   });
 }
 

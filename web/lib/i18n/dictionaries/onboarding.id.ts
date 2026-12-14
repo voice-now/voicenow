@@ -256,6 +256,15 @@ export type OnboardingDict = {
       bundled: { name: string; desc: string };
       openai: { name: string; desc: string };
       anthropic: { name: string; desc: string };
+      gemini: { name: string; desc: string };
+      opencode_go: { name: string; desc: string };
+      kimi_coding: { name: string; desc: string };
+      kimi_api: { name: string; desc: string };
+      minimax: { name: string; desc: string };
+      qwen: { name: string; desc: string };
+      deepseek: { name: string; desc: string };
+      custom_openai: { name: string; desc: string };
+      custom_anthropic: { name: string; desc: string };
     };
     modelLabel: string;
     modelNotSet: string;
@@ -308,6 +317,120 @@ export type OnboardingDict = {
     modelErrorOperator: string;
     modelErrorStorage: string;
     modelErrorRateLimited: string;
+    /** Wizard 3 sub-langkah untuk /start/model: provider, Voice Call, MCP. */
+    modelWizard: {
+      title: string;
+      eyebrow: string;
+      substeps: { provider: string; voice: string; mcp: string };
+      substepsLabel: string;
+      backTemplate: string;
+      backStep: string;
+      skip: string;
+      nextVoice: string;
+      nextMcp: string;
+      finish: string;
+      saving: string;
+      loading: string;
+      loadFailed: string;
+      retry: string;
+      operatorBadge: string;
+      operatorLead: string;
+      saveFailed: string;
+      providers: {
+        openai: { name: string; sub: string };
+        claude: { name: string; sub: string };
+        gemini: { name: string; sub: string };
+        opencode: { name: string; sub: string };
+        kimi: { name: string; sub: string };
+        minimax: { name: string; sub: string };
+        qwen: { name: string; sub: string };
+        deepseek: { name: string; sub: string };
+        other: { name: string; sub: string };
+      };
+      destinations: {
+        openai: string;
+        anthropic: string;
+        gemini: string;
+        opencode_go: string;
+        kimi_coding: string;
+        kimi_api: string;
+        minimax: string;
+        qwen: string;
+        deepseek: string;
+        custom_openai: string;
+        custom_anthropic: string;
+        bundled_ollama: string;
+      };
+      provider: {
+        groupLabel: string;
+        modelPlaceholder: string;
+        baseUrlLabel: string;
+        fetch: string;
+        fetching: string;
+        fetchOk: string;
+        fetchEmpty: string;
+        fetchFailed: string;
+        show: string;
+        hide: string;
+        verified: string;
+        notVerified: string;
+        localTitle: string;
+        localLead: string;
+      };
+      voice: {
+        choiceLabel: string;
+        offTitle: string;
+        offDesc: string;
+        onTitle: string;
+        onDesc: string;
+        reuse: string;
+        s2s: string;
+        cascade: string;
+        textOnly: string;
+        engineLabel: string;
+        keyHint: string;
+        storageNote: string;
+      };
+      engines: {
+        local_whisper_kokoro: { name: string; sub: string };
+        openai_realtime: { name: string; sub: string };
+        gemini_live: { name: string; sub: string };
+        qwen_realtime: { name: string; sub: string };
+        minimax_tts: { name: string; sub: string };
+      };
+      mcp: {
+        blockEndpoint: string;
+        blockHarness: string;
+        blockPrompt: string;
+        copyUrl: string;
+        copiedUrl: string;
+        copyToken: string;
+        copiedToken: string;
+        copyCode: string;
+        copiedCode: string;
+        copyPrompt: string;
+        copiedPrompt: string;
+        previewShow: string;
+        previewHide: string;
+        readOnly: string;
+        createToken: string;
+        rotateToken: string;
+        matchesLlm: string;
+        harnessUniversal: string;
+        harnessGeminiCli: string;
+        harnessOpenCode: string;
+        scopeFallback: string;
+        loading: string;
+        loadFailed: string;
+        ownerOnly: string;
+        unavailable: string;
+        openSettings: string;
+        retry: string;
+        createFailed: string;
+        copyFailed: string;
+        tokenOnce: string;
+      };
+    };
     /** MCP client setup: one VoiceNow server plus the two Meta-hosted servers. */
     mcp: {
       title: string;
@@ -762,6 +885,15 @@ export const onboardingId: OnboardingDict = {
       bundled: { name: 'Lokal (Ollama)', desc: 'Berjalan di server ini. Tanpa kunci.' },
       openai: { name: 'OpenAI', desc: 'Memakai kunci OpenAI Anda.' },
       anthropic: { name: 'Anthropic', desc: 'Memakai kunci Anthropic Anda.' },
+      gemini: { name: 'Gemini', desc: 'Memakai kunci AI Studio Anda.' },
+      opencode_go: { name: 'OpenCode Go', desc: 'Memakai kunci Coding Plan Anda.' },
+      kimi_coding: { name: 'Kimi Code Plan', desc: 'Memakai kunci Code Plan Moonshot Anda.' },
+      kimi_api: { name: 'Kimi API', desc: 'Memakai kunci API Moonshot Anda.' },
+      minimax: { name: 'MiniMax', desc: 'Memakai kunci MiniMax Anda.' },
+      qwen: { name: 'Qwen', desc: 'Memakai kunci Model Studio Anda.' },
+      deepseek: { name: 'DeepSeek', desc: 'Memakai kunci DeepSeek Anda.' },
+      custom_openai: { name: 'Kustom (OpenAI)', desc: 'Memakai Base URL yang Anda isi.' },
+      custom_anthropic: { name: 'Kustom (Anthropic)', desc: 'Memakai Base URL yang Anda isi.' },
     },
     modelLabel: 'Nama model',
     modelNotSet: 'Belum ada model',
@@ -814,6 +946,123 @@ export const onboardingId: OnboardingDict = {
     modelErrorOperator: 'Model ini dikelola operator server. Hubungi mereka untuk mengubahnya.',
     modelErrorStorage: 'Server tidak bisa menyimpan kunci. Coba lagi, atau hubungi operator.',
     modelErrorRateLimited: 'Terlalu banyak percobaan. Tunggu satu menit lalu coba lagi.',
+    modelWizard: {
+      title: 'Model LLM, Voice Call & MCP',
+      eyebrow: 'Langkah 3 dari 4 · AI & Koneksi',
+      substeps: {
+        provider: 'Pilih Provider LLM',
+        voice: 'Voice Call',
+        mcp: 'Hubungkan MCP',
+      },
+      substepsLabel: 'Sub-langkah penyiapan AI',
+      backTemplate: '<- Kembali ke Template',
+      backStep: '<- Kembali ke Langkah {n}',
+      skip: 'Lewati ke WhatsApp',
+      nextVoice: 'Lanjut ke Voice Call ->',
+      nextMcp: 'Lanjut ke Hubungkan MCP ->',
+      finish: 'Simpan & lanjut ke WhatsApp',
+      saving: 'Menyimpan…',
+      loading: 'Memeriksa status model…',
+      loadFailed: 'Status model tidak bisa dibaca. Coba lagi, atau lewati ke WhatsApp.',
+      retry: 'Coba lagi',
+      operatorBadge: 'Dikelola operator',
+      operatorLead: 'Operator server mengelola model ini. Voice Call dan MCP tetap bisa Anda atur.',
+      saveFailed: 'Model belum tersimpan. Periksa isian lalu coba lagi.',
+      providers: {
+        openai: { name: 'OpenAI', sub: 'Platform API key' },
+        claude: { name: 'Claude', sub: 'Anthropic API key' },
+        gemini: { name: 'Gemini', sub: 'AI Studio API key' },
+        opencode: { name: 'OpenCode Go', sub: 'Coding Plan key' },
+        kimi: { name: 'Kimi', sub: 'Code Plan / API' },
+        minimax: { name: 'MiniMax', sub: 'M Plan API key' },
+        qwen: { name: 'Qwen', sub: 'Model Studio API' },
+        deepseek: { name: 'DeepSeek', sub: 'DeepSeek API key' },
+        other: { name: 'Lainnya', sub: 'OpenAI / Anthropic · Ollama' },
+      },
+      destinations: {
+        openai: 'Platform API key',
+        anthropic: 'Anthropic API key',
+        gemini: 'AI Studio API key',
+        opencode_go: 'Coding Plan key',
+        kimi_coding: 'Code Plan (/coding/v1)',
+        kimi_api: 'Moonshot API (/v1)',
+        minimax: 'M Plan API key',
+        qwen: 'Model Studio API',
+        deepseek: 'DeepSeek API key',
+        custom_openai: 'OpenAI-compatible',
+        custom_anthropic: 'Anthropic-compatible',
+        bundled_ollama: 'Ollama Lokal',
+      },
+      provider: {
+        groupLabel: 'Pilih provider LLM',
+        modelPlaceholder: 'Nama model persis',
+        baseUrlLabel: 'Base URL',
+        fetch: 'Fetch Model',
+        fetching: 'Mengambil model…',
+        fetchOk: '{n} model ditemukan',
+        fetchEmpty: 'Endpoint tidak mencantumkan model. Ketik nama model manual.',
+        fetchFailed: 'Katalog model tidak terbaca. Periksa URL dan kunci, lalu coba lagi.',
+        show: 'Lihat',
+        hide: 'Tutup',
+        verified: 'Terverifikasi',
+        notVerified: 'Belum diuji',
+        localTitle: 'Lokal Docker (tanpa API key)',
+        localLead: 'Model berjalan di server ini lewat Ollama bawaan. Tidak ada kunci yang dikirim.',
+      },
+      voice: {
+        choiceLabel: 'Aktifkan Voice Call?',
+        offTitle: 'Tidak sekarang',
+        offDesc: 'Chat WhatsApp & Inbox saja',
+        onTitle: 'Ya, aktifkan Voice Call',
+        onDesc: 'Panggilan WhatsApp & Browser / SIP',
+        reuse: 'Memakai API key {provider} dari Langkah 1',
+        s2s: 'Realtime Speech-to-Speech (S2S)',
+        cascade: 'Cascade (STT -> LLM -> TTS)',
+        textOnly: '{provider} hanya mendukung teks. Voice Call membutuhkan API key suara developer (bukan OAuth ChatGPT/Claude) atau audio lokal Docker.',
+        engineLabel: 'Pilih engine Voice Call',
+        keyHint: 'Wajib Developer API key. OAuth konsumen ditolak.',
+        storageNote: 'Penyimpanan kredensial suara belum siap di server ini.',
+      },
+      engines: {
+        local_whisper_kokoro: { name: 'Whisper + Kokoro Lokal', sub: 'Audio lokal Docker' },
+        openai_realtime: { name: 'OpenAI Audio / S2S', sub: 'Platform API key' },
+        gemini_live: { name: 'Google Gemini Live', sub: 'AI Studio API key' },
+        qwen_realtime: { name: 'Qwen Omni / TTS', sub: 'Model Studio API key' },
+        minimax_tts: { name: 'MiniMax Speech-2.8', sub: 'Audio API key' },
+      },
+      mcp: {
+        blockEndpoint: 'Salin URL & Buat Token',
+        blockHarness: 'Tambahkan ke Terminal / Harness',
+        blockPrompt: 'Prompt Setup Agent (WABA & Flow)',
+        copyUrl: 'Salin URL',
+        copiedUrl: 'Tersalin',
+        copyToken: 'Salin Token',
+        copiedToken: 'Token Tersalin',
+        copyCode: 'Salin Kode',
+        copiedCode: 'Tersalin',
+        copyPrompt: 'Salin Prompt',
+        copiedPrompt: 'Tersalin',
+        previewShow: 'Lihat',
+        previewHide: 'Sembunyikan',
+        readOnly: 'Mode read-only saja',
+        createToken: 'Buat Token',
+        rotateToken: 'Token Baru',
+        matchesLlm: 'Sesuai LLM: {provider}',
+        harnessUniversal: 'Universal (.mcp.json)',
+        harnessGeminiCli: 'Gemini CLI',
+        harnessOpenCode: 'OpenCode / OpenClaw',
+        scopeFallback: 'Instalasi ini hanya menawarkan cakupan read-only.',
+        loading: 'Memuat penyiapan MCP…',
+        loadFailed: 'Penyiapan MCP tidak bisa dimuat.',
+        ownerOnly: 'Hanya owner bisnis yang bisa menghubungkan agen.',
+        unavailable: 'Penyiapan MCP membutuhkan origin HTTPS publik.',
+        openSettings: 'Buka Pengaturan',
+        retry: 'Coba lagi',
+        createFailed: 'Token tidak dibuat. Coba lagi.',
+        copyFailed: 'Gagal menyalin. Pilih nilai dan salin manual.',
+        tokenOnce: 'Salin token ini sekarang. Hanya ditampilkan sekali dan tidak disimpan.',
+      },
+    },
     mcp: {
       title: 'VoiceNow & Meta MCP',
       loading: 'Memuat penyiapan MCP…',
@@ -855,7 +1104,7 @@ export const onboardingId: OnboardingDict = {
         'Hubungkan penyiapan WhatsApp Business ini lewat tiga server MCP, berurutan.',
         '1. Dengan meta_social_technologies, periksa konfigurasi aplikasi Meta: produk WhatsApp, App ID, App secret, dan URL callback webhook {endpoint}/api/meta/webhook beserta verify token dari Pengaturan.',
         '2. Dengan whatsapp_business_tools, daftarkan URL callback itu dan langganan field messages untuk WABA.',
-        '3. Dengan voicenow ({endpoint}), ikat WABA ID dan phone number ID, lalu terbitkan alur yang aktif.',
+        '3. Dengan voicenow ({endpoint}), jalankan voicenow_channel_status, ikat WABA ID dan phone number ID lewat voicenow_bind_whatsapp, lalu terbitkan alur aktif dengan voicenow_publish_flow.',
         'Pakai Authorization: Bearer {token} untuk server voicenow. Laporkan hasil setiap langkah dari tool, dan jangan menyatakan langkah berhasil kecuali tool mengembalikan sukses.',
       ].join('\n'),
       publicWebhookNote: 'Meta memanggil instalasi ini dari internet publik. Endpoint di atas harus tetap di origin https; origin localhost tidak bisa menerima webhook Meta.',

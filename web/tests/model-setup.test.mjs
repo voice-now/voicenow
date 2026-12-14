@@ -93,6 +93,40 @@ test('a bundled destination omits the key field entirely', async () => {
   assert.deepEqual(Object.keys(JSON.parse(calls[0].opts.body)), ['provider_id', 'model']);
 });
 
+test('a custom destination may carry its base URL and the catalog posts the same shape', async () => {
+  calls.length = 0;
+  await setup.saveModelSetup({
+    provider_id: 'custom_openai',
+    model: 'openai/gpt-4o-mini',
+    base_url: 'https://openrouter.ai/api/v1',
+    api_key: 'sk-test',
+  });
+  assert.deepEqual(JSON.parse(calls[0].opts.body), {
+    provider_id: 'custom_openai',
+    model: 'openai/gpt-4o-mini',
+    base_url: 'https://openrouter.ai/api/v1',
+    api_key: 'sk-test',
+  });
+
+  calls.length = 0;
+  await setup.fetchModelCatalog({ provider_id: 'custom_openai', base_url: 'https://openrouter.ai/api/v1' });
+  assert.equal(calls[0].pathname, '/api/model/catalog');
+  assert.equal(calls[0].opts.method, 'POST');
+  assert.deepEqual(JSON.parse(calls[0].opts.body), {
+    provider_id: 'custom_openai',
+    base_url: 'https://openrouter.ai/api/v1',
+  });
+  assert.equal(typeof setup.fetchModelCatalog, 'function');
+});
+
+test('the catalog and URL error codes are bounded and land on the URL field', () => {
+  const typed = (code) => JSON.stringify({ detail: { code } });
+  assert.equal(setup.errorCodeFrom(new ApiError(422, 'HTTP 422', typed('invalid_base_url'))), 'invalid_base_url');
+  assert.equal(setup.errorCodeFrom(new ApiError(422, 'HTTP 422', typed('catalog_unsupported'))), 'catalog_unsupported');
+  assert.equal(setup.errorField('invalid_base_url'), 'url');
+  assert.equal(setup.errorField('catalog_unsupported'), 'form');
+});
+
 test('error codes are bounded and never echo the server detail', () => {
   const typed = JSON.stringify({ detail: { code: 'invalid_key', message: 'secret sk-live-123' } });
   assert.equal(setup.errorCodeFrom(new ApiError(422, 'HTTP 422', typed)), 'invalid_key');
@@ -166,6 +200,28 @@ test('the model page never puts the key in browser storage or a URL', () => {
   assert.match(source, /noValidate/);
   assert.match(source, /formId = variant === 'onboarding' \? 'start-model-form' : 'settings-model-form'/);
   assert.doesNotMatch(source, /https?:\/\//, 'the page must not name a provider URL');
+});
+
+test('the Step 3 wizard keeps keys in component state only', () => {
+  for (const relative of [
+    'components/start/model-wizard/start-model-wizard.tsx',
+    'components/start/model-wizard/provider-step.tsx',
+    'components/start/model-wizard/voice-call-step.tsx',
+    'components/start/model-wizard/mcp-connect-step.tsx',
+  ]) {
+    const source = readFileSync(path.join(ROOT, relative), 'utf8');
+    assert.doesNotMatch(source, /localStorage\.|sessionStorage\.|document\.cookie|indexedDB/, relative);
+    assert.doesNotMatch(source, /console\.(log|info|debug|warn|error)/, relative);
+  }
+  const provider = readFileSync(path.join(ROOT, 'components/start/model-wizard/provider-step.tsx'), 'utf8');
+  assert.match(provider, /type=\{showKey \? 'text' : 'password'\}/);
+  assert.match(provider, /autoComplete="new-password"/);
+  assert.match(provider, /role="alert"/);
+  assert.match(provider, /role="status"/);
+  const wizard = readFileSync(path.join(ROOT, 'components/start/model-wizard/start-model-wizard.tsx'), 'utf8');
+  assert.match(wizard, /testModelSetup/);
+  assert.match(wizard, /saveModelSetup/);
+  assert.match(wizard, /saveVoiceCall/);
 });
 
 test('the retired preview and voice URLs redirect to the model step', () => {
@@ -322,13 +378,19 @@ test('voice-call save carries the architecture, both toggles and no absent key',
 test('the documented presets keep the voice form renderable without the API', () => {
   const status = voice.emptyVoiceStatus();
   const ids = (role) => status.presets[role].map((preset) => preset.id);
-  assert.deepEqual(ids('stt'), ['bundled_whisper', 'openai_stt']);
-  assert.deepEqual(ids('tts'), ['bundled_kokoro', 'openai_tts', 'qwen_tts']);
+  assert.deepEqual(ids('stt'), ['bundled_whisper', 'openai_stt', 'gemini_stt']);
+  assert.deepEqual(ids('tts'), ['bundled_kokoro', 'openai_tts', 'qwen_tts', 'minimax_tts']);
   assert.deepEqual(ids('realtime'), ['openai_realtime', 'gemini_live', 'qwen_realtime']);
-  assert.deepEqual(ids('llm'), ['bundled_ollama', 'openai', 'anthropic']);
+  assert.deepEqual(ids('llm'), [
+    'bundled_ollama', 'openai', 'anthropic', 'gemini', 'opencode_go',
+    'kimi_coding', 'kimi_api', 'minimax', 'qwen', 'deepseek',
+    'custom_openai', 'custom_anthropic',
+  ]);
   assert.equal(status.storage_ready, true);
-  assert.equal(voice.withVoicePresetFallback(null).presets.stt.length, 2);
-  assert.equal(voice.withVoicePresetFallback({ ...status, presets: { stt: [], tts: [], realtime: [], llm: [] } }).presets.tts.length, 3);
+  assert.equal(voice.withVoicePresetFallback(null).presets.stt.length, 3);
+  assert.equal(voice.withVoicePresetFallback({ ...status, presets: { stt: [], tts: [], realtime: [], llm: [] } }).presets.tts.length, 4);
+  assert.match(voice.voicePresetLabel('minimax_tts'), /MiniMax/);
+  assert.match(voice.voicePresetLabel('gemini_stt'), /Gemini/);
 });
 
 test('live calls are only ready when the server says transport_ready', () => {
@@ -427,14 +489,8 @@ function pageMarkup(overrides = {}) {
           React.createElement('h1', null, title), children, footer),
     },
     '@/lib/model/setup': { ...setup, fetchModelStatus: () => new Promise(() => {}) },
-    '@/components/model/model-settings-form': {
-      ModelSettingsForm: () => React.createElement('div', { 'data-testid': 'model-form' }, 'model form'),
-    },
-    '@/components/model/model-mcp-connect': {
-      ModelMcpConnect: () => React.createElement('div', { 'data-testid': 'mcp-connect' }, 'mcp connect'),
-    },
-    '@/components/start/voice-setup': {
-      VoiceSetup: () => React.createElement('div', { 'data-testid': 'voice-setup' }, 'voice setup'),
+    '@/components/start/model-wizard/start-model-wizard': {
+      StartModelWizard: () => React.createElement('div', { 'data-testid': 'model-wizard' }, 'model wizard'),
     },
     '@/lib/start/model': { markModelStep: async () => {} },
     '@/lib/utils': { cn: (...values) => values.filter(Boolean).join(' ') },
@@ -447,12 +503,10 @@ function pageMarkup(overrides = {}) {
   return renderToStaticMarkup(React.createElement(Page));
 }
 
-test('the model page renders the shared form without a browser', () => {
+test('the model page renders the 3-substep wizard without a browser', () => {
   const markup = pageMarkup();
-  assert.match(markup, /Chat &amp; Inbox model/);
-  assert.match(markup, /model form/);
-  assert.match(markup, /mcp connect/);
-  assert.match(markup, /voice setup/);
-  assert.match(markup, /Step 3/);
-  assert.doesNotMatch(markup, /Step 3 of 4/);
+  assert.match(markup, /Model LLM, Voice Call &amp; MCP/);
+  assert.match(markup, /Step 3 of 4 · AI &amp; Connections/);
+  assert.match(markup, /data-testid="model-wizard"/);
+  assert.doesNotMatch(markup, /Chat &amp; Inbox model/);
 });

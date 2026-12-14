@@ -16,6 +16,18 @@ import {
   type AgentTokenList,
   type OnboardingScopePreset,
 } from '@/lib/mcp/agent-tokens';
+import {
+  META_MCP_SERVERS,
+  TOKEN_PLACEHOLDER,
+  buildMcpClientSnippet,
+  buildWhatsAppSetupPrompt,
+  type McpClient,
+} from '@/lib/mcp/snippets';
+
+// The copyable snippets are shared with Step 3's MCP block; re-exporting keeps
+// the Settings panel and the existing test imports on one implementation.
+export { META_MCP_SERVERS, TOKEN_PLACEHOLDER, buildMcpClientSnippet, buildWhatsAppSetupPrompt };
+export type { McpClient };
 
 type LoadError = 'owner' | 'load' | null;
 type CopyTarget = 'endpoint' | 'token' | 'snippet' | 'prompt' | 'error' | null;
@@ -25,67 +37,6 @@ const ACTION_CLASS = [
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
   'active:opacity-80 disabled:opacity-50',
 ].join(' ');
-
-export type McpClient = 'claude-code' | 'claude-desktop' | 'codex' | 'cursor';
-
-export const TOKEN_PLACEHOLDER = '<token>';
-
-/** The two Meta-hosted MCP servers. They authenticate with client-side OAuth. */
-export const META_MCP_SERVERS = {
-  whatsapp_business_tools: 'https://mcp.facebook.com/whatsapp_business_tools',
-  meta_social_technologies: 'https://mcp.facebook.com/devtools',
-} as const;
-
-/** The server config an MCP client needs, as copyable text per client. */
-export function buildMcpClientSnippet(client: McpClient, endpointUrl: string, token = ''): string {
-  const bearer = token || TOKEN_PLACEHOLDER;
-  const voicenow = endpointUrl || `${'https://your-public-origin.example'}/api/mcp`;
-  const { whatsapp_business_tools: whatsapp, meta_social_technologies: meta } = META_MCP_SERVERS;
-
-  if (client === 'claude-code') {
-    return [
-      `claude mcp add --transport http voicenow ${voicenow} --header "Authorization: Bearer ${bearer}"`,
-      `claude mcp add --transport http whatsapp_business_tools ${whatsapp}`,
-      `claude mcp add --transport http meta_social_technologies ${meta}`,
-    ].join('\n');
-  }
-  if (client === 'codex') {
-    return [
-      '[mcp_servers.voicenow]',
-      `url = "${voicenow}"`,
-      `http_headers = { Authorization = "Bearer ${bearer}" }`,
-      '',
-      '[mcp_servers.whatsapp_business_tools]',
-      `url = "${whatsapp}"`,
-      '',
-      '[mcp_servers.meta_social_technologies]',
-      `url = "${meta}"`,
-    ].join('\n');
-  }
-  // Claude Desktop and Cursor share the same JSON shape.
-  return JSON.stringify(
-    {
-      mcpServers: {
-        voicenow: {
-          type: 'http',
-          url: voicenow,
-          headers: { Authorization: `Bearer ${bearer}` },
-        },
-        whatsapp_business_tools: { type: 'http', url: whatsapp },
-        meta_social_technologies: { type: 'http', url: meta },
-      },
-    },
-    null,
-    2,
-  );
-}
-
-/** One prompt that drives all three servers in order. */
-export function buildWhatsAppSetupPrompt(template: string, endpointUrl: string, token = ''): string {
-  return template
-    .replaceAll('{endpoint}', endpointUrl)
-    .replaceAll('{token}', token || TOKEN_PLACEHOLDER);
-}
 
 /**
  * Phase B onboarding MCP disclosure: VoiceNow plus the two Meta-hosted servers.

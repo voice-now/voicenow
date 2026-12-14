@@ -1,0 +1,409 @@
+/**
+ * Frontend catalogue for the Step 3 model wizard.
+ *
+ * The server owns which destinations are savable; this module only describes
+ * the visual tiles, the provider destinations behind them, the endpoints shown
+ * as hints and the capability flags the wizard needs to branch on. Nothing here
+ * contains copy: every label is read from the onboarding dictionary so the EN
+ * and ID screens stay in lockstep.
+ *
+ * `base_url` is a real contract field only for the two custom destinations, so
+ * `isCustomDestination()` is the single authority the form uses before it even
+ * renders a URL input.
+ */
+
+export type ProviderLogoId =
+  | 'openai'
+  | 'claude'
+  | 'gemini'
+  | 'opencode'
+  | 'kimi'
+  | 'minimax'
+  | 'qwen'
+  | 'deepseek'
+  | 'ollama'
+  | 'custom';
+
+/** The nine visual tiles (Kimi and Other expand into segmented modes). */
+export type ProviderGroupId =
+  | 'openai'
+  | 'claude'
+  | 'gemini'
+  | 'opencode'
+  | 'kimi'
+  | 'minimax'
+  | 'qwen'
+  | 'deepseek'
+  | 'other';
+
+/** The server-side `provider_id` values the wizard can send. */
+export type ProviderDestinationId =
+  | 'openai'
+  | 'anthropic'
+  | 'gemini'
+  | 'opencode_go'
+  | 'kimi_coding'
+  | 'kimi_api'
+  | 'minimax'
+  | 'qwen'
+  | 'deepseek'
+  | 'custom_openai'
+  | 'custom_anthropic'
+  | 'bundled_ollama';
+
+export type ProviderDestination = {
+  id: ProviderDestinationId;
+  group: ProviderGroupId;
+  /** Endpoint hint. Custom destinations let the person edit this value. */
+  endpoint: string;
+  /** Suggested model ids; the field stays free-text. */
+  models: readonly string[];
+  defaultModel: string;
+  /** A key is mandatory before the destination can be saved or tested. */
+  requiresKey: boolean;
+  /** The provider's own speech API can back Voice Call. */
+  supportsVoice: boolean;
+  /** `base_url` is required and editable (custom_openai / custom_anthropic). */
+  isCustom: boolean;
+  /** Runs inside this install; no key and no URL ever leave the browser. */
+  isLocal: boolean;
+  keyPlaceholder: string;
+};
+
+export type ProviderGroup = {
+  id: ProviderGroupId;
+  logo: ProviderLogoId;
+  /** Where the person creates the key, shown as quiet technical text. */
+  consoleLabel: string;
+  destinations: readonly ProviderDestination[];
+};
+
+export const PROVIDER_GROUPS: readonly ProviderGroup[] = [
+  {
+    id: 'openai',
+    logo: 'openai',
+    consoleLabel: 'platform.openai.com/api-keys',
+    destinations: [
+      {
+        id: 'openai',
+        group: 'openai',
+        endpoint: 'https://api.openai.com/v1',
+        models: ['gpt-4o-mini', 'gpt-4.1-mini', 'gpt-4o'],
+        defaultModel: 'gpt-4o-mini',
+        requiresKey: true,
+        supportsVoice: true,
+        isCustom: false,
+        isLocal: false,
+        keyPlaceholder: 'sk-proj-...',
+      },
+    ],
+  },
+  {
+    id: 'claude',
+    logo: 'claude',
+    consoleLabel: 'console.anthropic.com',
+    destinations: [
+      {
+        id: 'anthropic',
+        group: 'claude',
+        endpoint: 'https://api.anthropic.com',
+        models: ['claude-sonnet-4-5', 'claude-haiku-4-5', 'claude-opus-4-5'],
+        defaultModel: 'claude-sonnet-4-5',
+        requiresKey: true,
+        supportsVoice: false,
+        isCustom: false,
+        isLocal: false,
+        keyPlaceholder: 'sk-ant-api03-...',
+      },
+    ],
+  },
+  {
+    id: 'gemini',
+    logo: 'gemini',
+    consoleLabel: 'aistudio.google.com/apikey',
+    destinations: [
+      {
+        id: 'gemini',
+        group: 'gemini',
+        endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai',
+        models: ['gemini-2.5-flash', 'gemini-2.5-pro'],
+        defaultModel: 'gemini-2.5-flash',
+        requiresKey: true,
+        supportsVoice: true,
+        isCustom: false,
+        isLocal: false,
+        keyPlaceholder: 'AIzaSy...',
+      },
+    ],
+  },
+  {
+    id: 'opencode',
+    logo: 'opencode',
+    consoleLabel: 'opencode.ai/console',
+    destinations: [
+      {
+        id: 'opencode_go',
+        group: 'opencode',
+        endpoint: 'https://opencode.ai/zen/go/v1',
+        models: ['kimi-k2.5', 'minimax-m2.5', 'qwen3-coder-plus'],
+        defaultModel: 'kimi-k2.5',
+        requiresKey: true,
+        supportsVoice: false,
+        isCustom: false,
+        isLocal: false,
+        keyPlaceholder: 'opencode_...',
+      },
+    ],
+  },
+  {
+    id: 'kimi',
+    logo: 'kimi',
+    consoleLabel: 'platform.moonshot.ai',
+    destinations: [
+      {
+        id: 'kimi_coding',
+        group: 'kimi',
+        endpoint: 'https://api.moonshot.ai/coding/v1',
+        models: ['kimi-for-coding'],
+        defaultModel: 'kimi-for-coding',
+        requiresKey: true,
+        supportsVoice: false,
+        isCustom: false,
+        isLocal: false,
+        keyPlaceholder: 'sk-kimi-...',
+      },
+      {
+        id: 'kimi_api',
+        group: 'kimi',
+        endpoint: 'https://api.moonshot.ai/v1',
+        models: ['kimi-k2-turbo-preview'],
+        defaultModel: 'kimi-k2-turbo-preview',
+        requiresKey: true,
+        supportsVoice: false,
+        isCustom: false,
+        isLocal: false,
+        keyPlaceholder: 'sk-...',
+      },
+    ],
+  },
+  {
+    id: 'minimax',
+    logo: 'minimax',
+    consoleLabel: 'platform.minimax.io',
+    destinations: [
+      {
+        id: 'minimax',
+        group: 'minimax',
+        endpoint: 'https://api.minimax.io/v1',
+        models: ['MiniMax-M2.5', 'MiniMax-M2.7'],
+        defaultModel: 'MiniMax-M2.5',
+        requiresKey: true,
+        supportsVoice: false,
+        isCustom: false,
+        isLocal: false,
+        keyPlaceholder: 'eyJhbGci...',
+      },
+    ],
+  },
+  {
+    id: 'qwen',
+    logo: 'qwen',
+    consoleLabel: 'modelstudio.console.alibabacloud.com',
+    destinations: [
+      {
+        id: 'qwen',
+        group: 'qwen',
+        endpoint: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1',
+        models: ['qwen-plus', 'qwen-max', 'qwen-turbo'],
+        defaultModel: 'qwen-plus',
+        requiresKey: true,
+        supportsVoice: true,
+        isCustom: false,
+        isLocal: false,
+        keyPlaceholder: 'sk-...',
+      },
+    ],
+  },
+  {
+    id: 'deepseek',
+    logo: 'deepseek',
+    consoleLabel: 'platform.deepseek.com/api_keys',
+    destinations: [
+      {
+        id: 'deepseek',
+        group: 'deepseek',
+        endpoint: 'https://api.deepseek.com/v1',
+        models: ['deepseek-chat', 'deepseek-reasoner'],
+        defaultModel: 'deepseek-chat',
+        requiresKey: true,
+        supportsVoice: false,
+        isCustom: false,
+        isLocal: false,
+        keyPlaceholder: 'sk-...',
+      },
+    ],
+  },
+  {
+    id: 'other',
+    logo: 'custom',
+    consoleLabel: 'Custom URL / Fetch Models',
+    destinations: [
+      {
+        id: 'custom_openai',
+        group: 'other',
+        endpoint: 'https://openrouter.ai/api/v1',
+        models: ['openai/gpt-4o-mini', 'anthropic/claude-sonnet-4', 'meta-llama/llama-3.3-70b-instruct'],
+        defaultModel: 'openai/gpt-4o-mini',
+        requiresKey: false,
+        supportsVoice: false,
+        isCustom: true,
+        isLocal: false,
+        keyPlaceholder: 'sk-...',
+      },
+      {
+        id: 'custom_anthropic',
+        group: 'other',
+        endpoint: 'https://api.z.ai/api/anthropic',
+        models: ['claude-sonnet-4-5', 'glm-4.7', 'MiniMax-M2.5'],
+        defaultModel: 'claude-sonnet-4-5',
+        requiresKey: false,
+        supportsVoice: false,
+        isCustom: true,
+        isLocal: false,
+        keyPlaceholder: 'sk-ant-...',
+      },
+      {
+        id: 'bundled_ollama',
+        group: 'other',
+        endpoint: 'http://ollama:11434/v1',
+        models: ['llama3.2:3b', 'qwen2.5:7b', 'deepseek-r1:8b'],
+        defaultModel: 'llama3.2:3b',
+        requiresKey: false,
+        supportsVoice: false,
+        isCustom: false,
+        isLocal: true,
+        keyPlaceholder: '',
+      },
+    ],
+  },
+];
+
+const GROUPS_BY_ID = new Map(PROVIDER_GROUPS.map((group) => [group.id, group]));
+
+const DESTINATIONS: readonly ProviderDestination[] = PROVIDER_GROUPS.flatMap((group) => group.destinations);
+
+const DESTINATIONS_BY_ID = new Map(DESTINATIONS.map((destination) => [destination.id, destination]));
+
+export function providerGroup(groupId: ProviderGroupId): ProviderGroup {
+  return GROUPS_BY_ID.get(groupId) ?? PROVIDER_GROUPS[0];
+}
+
+export function providerDestination(id: string | null | undefined): ProviderDestination | null {
+  if (!id) return null;
+  return DESTINATIONS_BY_ID.get(id as ProviderDestinationId) ?? null;
+}
+
+/** True only for the two destinations where `base_url` is part of the contract. */
+export function isCustomDestination(id: string | null | undefined): boolean {
+  return providerDestination(id)?.isCustom === true;
+}
+
+/** Only a provider's own speech API can reuse the Step 1 key for calls. */
+export function supportsNativeVoice(id: string | null | undefined): boolean {
+  return providerDestination(id)?.supportsVoice === true;
+}
+
+export function providerLogoSrc(logo: ProviderLogoId): string {
+  return `/images/providers/${logo}.svg`;
+}
+
+/** The destination a group opens with when its tile is pressed. */
+export function defaultDestination(groupId: ProviderGroupId): ProviderDestination {
+  const group = providerGroup(groupId);
+  return group.destinations[0];
+}
+
+export type VoiceEngineId =
+  | 'local_whisper_kokoro'
+  | 'openai_realtime'
+  | 'gemini_live'
+  | 'qwen_realtime'
+  | 'minimax_tts';
+
+export type VoiceEngine = {
+  id: VoiceEngineId;
+  logo: ProviderLogoId;
+  architecture: 'cascade' | 'speech_to_speech';
+  /** Realtime provider, or the TTS provider for the MiniMax cascade. */
+  providerId: string;
+  defaultModel: string;
+  requiresKey: boolean;
+};
+
+/**
+ * The five Voice Call engines offered when Step 1 is a text-only provider.
+ * The local cascade needs no extra key; every cloud engine asks for a
+ * developer speech key, never a consumer OAuth login.
+ */
+export const VOICE_ENGINES: readonly VoiceEngine[] = [
+  {
+    id: 'local_whisper_kokoro',
+    logo: 'ollama',
+    architecture: 'cascade',
+    providerId: 'bundled_kokoro',
+    defaultModel: 'whisper-large-v3-turbo + kokoro-82m',
+    requiresKey: false,
+  },
+  {
+    id: 'openai_realtime',
+    logo: 'openai',
+    architecture: 'speech_to_speech',
+    providerId: 'openai_realtime',
+    defaultModel: 'gpt-4o-realtime-preview',
+    requiresKey: true,
+  },
+  {
+    id: 'gemini_live',
+    logo: 'gemini',
+    architecture: 'speech_to_speech',
+    providerId: 'gemini_live',
+    defaultModel: 'gemini-2.0-flash-live-001',
+    requiresKey: true,
+  },
+  {
+    id: 'qwen_realtime',
+    logo: 'qwen',
+    architecture: 'speech_to_speech',
+    providerId: 'qwen_realtime',
+    defaultModel: 'qwen2.5-omni-7b',
+    requiresKey: true,
+  },
+  {
+    id: 'minimax_tts',
+    logo: 'minimax',
+    architecture: 'cascade',
+    providerId: 'minimax_tts',
+    defaultModel: 'speech-2.8-turbo',
+    requiresKey: true,
+  },
+];
+
+export function voiceEngine(id: string | null | undefined): VoiceEngine {
+  return VOICE_ENGINES.find((engine) => engine.id === id) ?? VOICE_ENGINES[0];
+}
+
+/** Realtime provider + model when Step 1 itself can speak (OpenAI/Gemini/Qwen). */
+export const NATIVE_VOICE: Record<'openai' | 'gemini' | 'qwen', { providerId: string; defaultModel: string }> = {
+  openai: { providerId: 'openai_realtime', defaultModel: 'gpt-4o-realtime-preview' },
+  gemini: { providerId: 'gemini_live', defaultModel: 'gemini-2.0-flash-live-001' },
+  qwen: { providerId: 'qwen_realtime', defaultModel: 'qwen2.5-omni-7b' },
+};
+
+/** The zero-extra-key cascade: bundled Whisper + bundled Kokoro + the chat LLM. */
+export const LOCAL_CASCADE = {
+  sttProviderId: 'bundled_whisper',
+  sttModel: 'whisper-large-v3-turbo',
+  ttsProviderId: 'bundled_kokoro',
+  ttsModel: 'kokoro-82m',
+  ttsVoice: 'af_heart',
+} as const;
