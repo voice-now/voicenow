@@ -122,3 +122,82 @@ export function buildWhatsAppSetupPrompt(template: string, endpointUrl: string, 
     .replaceAll('{endpoint}', endpointUrl)
     .replaceAll('{token}', token || TOKEN_PLACEHOLDER);
 }
+
+export type AgentPromptCopy = {
+  intro: string;
+  serversHeading: string;
+  restartNote: string;
+  actionsHeading: string;
+  setupTemplate: string;
+};
+
+const ALL_HARNESS_ORDER: readonly HarnessId[] = [
+  'claude-code',
+  'codex',
+  'universal',
+  'gemini-cli',
+  'opencode-openclaw',
+];
+
+/**
+ * Build ONE self-contained prompt that instructs the user's agent (Claude Code,
+ * Codex, Gemini CLI, OpenCode/OpenClaw/Hermes, or JSON-based MCP clients) to
+ * register VoiceNow + both Meta MCP servers and run WABA/flow setup.
+ */
+export function buildAgentOneShotPrompt(
+  copy: AgentPromptCopy,
+  endpointUrl: string,
+  token = '',
+  preferredHarness: HarnessId = 'claude-code',
+): string {
+  const bearer = token || TOKEN_PLACEHOLDER;
+  const voicenow = endpointUrl || `${'https://your-public-origin.example'}/api/mcp`;
+  const originUrl = voicenow.replace(/\/api\/mcp\/?$/, '');
+  const { whatsapp_business_tools: whatsapp, meta_social_technologies: meta } = META_MCP_SERVERS;
+
+  const sections: Record<HarnessId, { title: string; body: string }> = {
+    'claude-code': {
+      title: 'Claude Code CLI',
+      body: buildMcpClientSnippet('claude-code', voicenow, bearer),
+    },
+    codex: {
+      title: 'Codex (~/.codex/config.toml)',
+      body: buildMcpClientSnippet('codex', voicenow, bearer),
+    },
+    'gemini-cli': {
+      title: 'Gemini CLI',
+      body: buildMcpClientSnippet('gemini-cli', voicenow, bearer),
+    },
+    'opencode-openclaw': {
+      title: 'OpenCode / OpenClaw / Hermes',
+      body: [
+        buildMcpClientSnippet('opencode-openclaw', voicenow, bearer),
+        `Meta MCP URLs: whatsapp_business_tools=${whatsapp} , meta_social_technologies=${meta}`,
+      ].join('\n'),
+    },
+    universal: {
+      title: 'Universal MCP JSON (.mcp.json / Cursor / Claude Desktop)',
+      body: buildMcpClientSnippet('universal', voicenow, bearer),
+    },
+  };
+
+  const ordered: HarnessId[] = preferredHarness === 'universal'
+    ? [...ALL_HARNESS_ORDER]
+    : [preferredHarness, ...ALL_HARNESS_ORDER.filter((id) => id !== preferredHarness)];
+
+  const setupSteps = copy.setupTemplate
+    .replaceAll('{endpoint}/api/meta/webhook', `${originUrl}/api/meta/webhook`)
+    .replaceAll('{endpoint}', voicenow)
+    .replaceAll('{token}', bearer);
+
+  return [
+    copy.intro,
+    '',
+    copy.serversHeading,
+    ...ordered.flatMap((id) => [`[${sections[id].title}]`, sections[id].body, '']),
+    copy.restartNote,
+    '',
+    copy.actionsHeading,
+    setupSteps,
+  ].join('\n');
+}

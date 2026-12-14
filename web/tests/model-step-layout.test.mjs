@@ -293,7 +293,8 @@ test('the model field is a clickable combobox dropdown with live fetch for every
   assert.match(shell, /sm:pt-12/);
   assert.match(wizard, /sm:min-h-\[476px\]/);
   const mcpStep = read('components/start/model-wizard/mcp-connect-step.tsx');
-  assert.match(mcpStep, /h-40 overflow-auto/);
+  assert.match(mcpStep, /h-64 overflow-auto/);
+  assert.equal((mcpStep.match(/handleCopyPrompt/g) || []).length, 2, 'one definition + one copy button handler');
 });
 
 test('voice call S2S and Cascade comboboxes support live catalog fetching and Qwen 3.x voice models', () => {

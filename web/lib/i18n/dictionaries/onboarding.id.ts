@@ -406,26 +406,14 @@ export type OnboardingDict = {
         minimax_tts: { name: string; sub: string };
       };
       mcp: {
-        blockEndpoint: string;
-        blockHarness: string;
-        blockPrompt: string;
-        copyUrl: string;
-        copiedUrl: string;
-        copyToken: string;
-        copiedToken: string;
-        copyCode: string;
-        copiedCode: string;
+        ariaLabel: string;
+        promptTitle: string;
+        tokenGenerating: string;
+        tokenReady: string;
         copyPrompt: string;
         copiedPrompt: string;
-        previewShow: string;
-        previewHide: string;
         readOnly: string;
-        createToken: string;
         rotateToken: string;
-        matchesLlm: string;
-        harnessUniversal: string;
-        harnessGeminiCli: string;
-        harnessOpenCode: string;
         scopeFallback: string;
         loading: string;
         loadFailed: string;
@@ -436,6 +424,10 @@ export type OnboardingDict = {
         createFailed: string;
         copyFailed: string;
         tokenOnce: string;
+        promptSetupIntro: string;
+        promptServersHeading: string;
+        promptRestartNote: string;
+        promptActionsHeading: string;
       };
     };
     /** MCP client setup: one VoiceNow server plus the two Meta-hosted servers. */
@@ -1045,26 +1037,14 @@ export const onboardingId: OnboardingDict = {
         minimax_tts: { name: 'MiniMax Speech-2.8', sub: 'Audio API key' },
       },
       mcp: {
-        blockEndpoint: 'Salin URL & Buat Token',
-        blockHarness: 'Tambahkan ke Terminal / Harness',
-        blockPrompt: 'Prompt Setup Agent (WABA & Flow)',
-        copyUrl: 'Salin URL',
-        copiedUrl: 'Tersalin',
-        copyToken: 'Salin Token',
-        copiedToken: 'Token Tersalin',
-        copyCode: 'Salin Kode',
-        copiedCode: 'Tersalin',
-        copyPrompt: 'Salin Prompt',
+        ariaLabel: 'Hubungkan VoiceNow & Meta MCP',
+        promptTitle: 'Prompt Agent (VoiceNow + Meta MCP)',
+        tokenGenerating: 'Membuat token VoiceNow…',
+        tokenReady: 'Token VoiceNow siap · 7 hari',
+        copyPrompt: 'Salin Prompt Agent',
         copiedPrompt: 'Tersalin',
-        previewShow: 'Lihat',
-        previewHide: 'Sembunyikan',
         readOnly: 'Mode read-only saja',
-        createToken: 'Buat Token',
         rotateToken: 'Token Baru',
-        matchesLlm: 'Sesuai LLM: {provider}',
-        harnessUniversal: 'Universal (.mcp.json)',
-        harnessGeminiCli: 'Gemini CLI',
-        harnessOpenCode: 'OpenCode / OpenClaw',
         scopeFallback: 'Instalasi ini hanya menawarkan cakupan read-only.',
         loading: 'Memuat penyiapan MCP…',
         loadFailed: 'Penyiapan MCP tidak bisa dimuat.',
@@ -1073,8 +1053,12 @@ export const onboardingId: OnboardingDict = {
         openSettings: 'Buka Pengaturan',
         retry: 'Coba lagi',
         createFailed: 'Token tidak dibuat. Coba lagi.',
-        copyFailed: 'Gagal menyalin. Pilih nilai dan salin manual.',
-        tokenOnce: 'Salin token ini sekarang. Hanya ditampilkan sekali dan tidak disimpan.',
+        copyFailed: 'Gagal menyalin. Pilih teks dan salin manual.',
+        tokenOnce: 'Token hanya ada di prompt ini dan tidak disimpan lagi.',
+        promptSetupIntro: 'Pertama tambahkan ketiga server HTTP MCP (voicenow, whatsapp_business_tools, meta_social_technologies) ke konfigurasi agent/harness Anda saat ini, lalu selesaikan setup WhatsApp Business & flow di bawah:',
+        promptServersHeading: '1. Tambahkan ketiga server HTTP MCP ini ke harness Anda:',
+        promptRestartNote: 'Jika harness Anda memerlukan muat ulang sesi atau login OAuth browser untuk mengaktifkan kedua server MCP Meta sebelum tool-nya dipanggil, beri tahu saya dulu sebelum menjalankan langkah 2.',
+        promptActionsHeading: '2. Jalankan setup WhatsApp & flow secara berurutan:',
       },
     },
     mcp: {

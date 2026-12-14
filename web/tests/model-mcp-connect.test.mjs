@@ -195,6 +195,27 @@ test('the one-shot prompt drives webhook, WABA binding and publishing in order',
   assert.match(en.mcp.prompt, /\{endpoint\}/);
   assert.match(en.mcp.prompt, /\{token\}/);
   assert.deepEqual(Object.keys(en.mcp).sort(), Object.keys(load('lib/i18n/dictionaries/onboarding.id.ts').onboardingId.start.mcp).sort());
+
+  const combined = snippets.buildAgentOneShotPrompt(
+    {
+      intro: en.modelWizard.mcp.promptSetupIntro,
+      serversHeading: en.modelWizard.mcp.promptServersHeading,
+      restartNote: en.modelWizard.mcp.promptRestartNote,
+      actionsHeading: en.modelWizard.mcp.promptActionsHeading,
+      setupTemplate: en.mcp.prompt,
+    },
+    'https://vps8.example/api/mcp',
+    'vn_live_987',
+    'codex',
+  );
+  assert.match(combined, /claude mcp add --transport http voicenow https:\/\/vps8\.example\/api\/mcp/);
+  assert.match(combined, /claude mcp add --transport http whatsapp_business_tools https:\/\/mcp\.facebook\.com\/whatsapp_business_tools/);
+  assert.match(combined, /claude mcp add --transport http meta_social_technologies https:\/\/mcp\.facebook\.com\/devtools/);
+  assert.match(combined, /\[mcp_servers\.voicenow\]/);
+  assert.match(combined, /Authorization: Bearer vn_live_987/);
+  assert.match(combined, /https:\/\/vps8\.example\/api\/meta\/webhook/);
+  assert.doesNotMatch(combined, /\/api\/mcp\/api\/meta\/webhook/);
+  assert.ok(combined.indexOf('[Codex') < combined.indexOf('[Claude Code CLI]'), 'preferred harness section comes first');
 });
 
 test('the MCP disclosure renders its closed section without the API', () => {

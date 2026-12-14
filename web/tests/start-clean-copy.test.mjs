@@ -205,16 +205,15 @@ test('Step 3 offers developer API keys and never a consumer OAuth option', () =>
   }
 });
 
-test('the MCP block has one copy action per value, with Copy/Check icons', () => {
+test('the MCP step has one copy button, auto-mints the VoiceNow token, and attaches VoiceNow + Meta MCP', () => {
   const step = read('components/start/model-wizard/mcp-connect-step.tsx');
   assert.match(step, /<Copy size=\{14\} aria-hidden \/>/);
   assert.match(step, /<Check size=\{14\} aria-hidden \/>/);
-  assert.equal((step.match(/copyValue\('prompt'/g) || []).length, 1, 'the setup prompt has ONE copy button');
-  assert.equal((step.match(/copyValue\('token'/g) || []).length, 1);
-  assert.equal((step.match(/copyValue\('code'/g) || []).length, 1);
-  assert.match(step, /previewShow/);
-  assert.match(step, /previewHide/);
-  assert.match(step, /aria-expanded=\{showPrompt\}/);
+  assert.equal((step.match(/navigator\.clipboard\.writeText/g) || []).length, 1, 'exactly ONE copy button on Step 3 MCP');
+  assert.equal((step.match(/<Copy size=/g) || []).length, 1, 'exactly ONE Copy icon button rendered');
+  assert.doesNotMatch(step, /copyUrl|copyToken|copyCode/);
+  assert.match(step, /createAgentToken/);
+  assert.match(step, /buildAgentOneShotPrompt/);
   assert.doesNotMatch(step, /localStorage|sessionStorage|document\.cookie|indexedDB/);
   // Logos render as plain <img> assets, never as injected SVG markup.
   for (const file of [
