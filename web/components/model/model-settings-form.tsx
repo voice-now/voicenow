@@ -188,7 +188,7 @@ export function ModelSettingsForm({ variant, forceEdit = false, onAdvance, onSav
       <div className="space-y-3">
         <p role="status" className="text-sm text-muted-foreground">{copy.modelLoading}</p>
         {variant === 'onboarding' ? (
-          <Button type="button" variant="outline" loading={advancing} disabled={advancing} onClick={() => void advance()}>
+          <Button type="button" variant="outline" className="min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:opacity-80 disabled:opacity-50" loading={advancing} disabled={advancing} onClick={() => void advance()}>
             {copy.modelSkip}
           </Button>
         ) : null}
@@ -201,9 +201,9 @@ export function ModelSettingsForm({ variant, forceEdit = false, onAdvance, onSav
       <div className="space-y-3">
         <p role="alert" className="text-sm text-destructive">{copy.modelLoadFailed}</p>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" onClick={() => void statusQuery.refetch()}>{copy.modelRetry}</Button>
+          <Button type="button" variant="outline" className="min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:opacity-80 disabled:opacity-50" onClick={() => void statusQuery.refetch()}>{copy.modelRetry}</Button>
           {variant === 'onboarding' ? (
-            <Button type="button" variant="outline" loading={advancing} onClick={() => void advance()}>
+            <Button type="button" variant="outline" className="min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:opacity-80 disabled:opacity-50" loading={advancing} onClick={() => void advance()}>
               {copy.modelSkip}
             </Button>
           ) : null}
@@ -214,13 +214,15 @@ export function ModelSettingsForm({ variant, forceEdit = false, onAdvance, onSav
 
   return (
     <div className="space-y-5 [&_button:focus-visible]:outline-none [&_button:focus-visible]:ring-2 [&_button:focus-visible]:ring-ring [&_button:focus-visible]:ring-offset-2 [&_button:active]:scale-[0.99] [&_button:disabled]:opacity-60">
-      <div className="rounded-[var(--radius-card)] border border-border bg-muted/30 px-3 py-2.5">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <p className="text-xs font-medium text-muted-foreground">{copy.modelLabel}</p>
-          <p className="min-w-0 break-words font-mono text-sm tabular-nums">
-            {status.model || copy.modelNotSet}
-          </p>
-          <span className={cn('ml-auto inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium', toneClass(stateTone))}>
+      <div className="rounded-[var(--radius-control)] border border-border bg-muted/40 px-3.5 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+            <p className="text-xs font-medium text-muted-foreground">{copy.modelLabel}</p>
+            <p className="min-w-0 break-words font-mono text-sm tabular-nums">
+              {status.model || copy.modelNotSet}
+            </p>
+          </div>
+          <span className={cn('inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-xs font-medium', toneClass(stateTone))}>
             {state}
           </span>
         </div>
@@ -240,13 +242,15 @@ export function ModelSettingsForm({ variant, forceEdit = false, onAdvance, onSav
               {presets.length === 0 ? (
                 <p role="alert" className="text-sm text-destructive">{copy.modelNoProviders}</p>
               ) : (
-                <div className="grid gap-2 sm:grid-cols-2">
+                <div className="grid gap-2.5 sm:grid-cols-3">
                   {presets.map((preset) => {
                     const Icon = providerIcons[preset.id] ?? Cloud;
                     const label = providerCopy(preset, copy);
                     return (
                       <label key={preset.id} className={cn(
-                        'vn-start-choice flex min-w-0 cursor-pointer items-start gap-2 rounded-[var(--radius-card)] border p-3',
+                        'vn-start-choice flex min-w-0 cursor-pointer items-start gap-2 rounded-[var(--radius-control)] border p-3',
+                        'has-[:focus-visible]:outline-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2',
+                        'active:scale-[0.99] has-[:disabled]:opacity-50',
                         selected?.id === preset.id ? 'border-primary bg-accent' : 'border-border bg-card hover:bg-secondary',
                       )}>
                         <input type="radio" name={`${formId}-provider`} className="sr-only"
@@ -264,38 +268,40 @@ export function ModelSettingsForm({ variant, forceEdit = false, onAdvance, onSav
               )}
             </fieldset>
 
-            <div className="space-y-1.5">
-              <Label htmlFor={`${formId}-name`} className="text-sm font-medium">{copy.modelLabel}</Label>
-              <Input id={`${formId}-name`} className="h-11 font-mono text-[13px] tabular-nums" required
-                maxLength={128} value={model} readOnly={busy} autoComplete="off" spellCheck={false}
-                placeholder={selected?.default_model || ''}
-                aria-invalid={formError !== null && errorField(formError) === 'model'}
-                aria-describedby={modelDescribedBy}
-                onChange={(event) => { setModel(event.target.value); setFormError(null); setTestResult(null); }} />
-              {variant === 'settings' ? (
-                <p id={`${formId}-help`} className="text-xs leading-relaxed text-muted-foreground">{copy.modelHelp}</p>
+            <div className={cn('grid gap-4', selected?.requires_key && 'sm:grid-cols-2')}>
+              <div className="min-w-0 space-y-1.5">
+                <Label htmlFor={`${formId}-name`} className="text-[13px] font-medium">{copy.modelLabel}</Label>
+                <Input id={`${formId}-name`} className="h-11 w-full min-w-0 font-mono text-[13px] tabular-nums" required
+                  maxLength={128} value={model} readOnly={busy} autoComplete="off" spellCheck={false}
+                  placeholder={selected?.default_model || ''}
+                  aria-invalid={formError !== null && errorField(formError) === 'model'}
+                  aria-describedby={modelDescribedBy}
+                  onChange={(event) => { setModel(event.target.value); setFormError(null); setTestResult(null); }} />
+                {variant === 'settings' ? (
+                  <p id={`${formId}-help`} className="text-xs leading-relaxed text-muted-foreground">{copy.modelHelp}</p>
+                ) : null}
+              </div>
+
+              {selected?.requires_key ? (
+                <div className="min-w-0 space-y-1.5">
+                  <Label htmlFor={`${formId}-key`} className="text-[13px] font-medium">
+                    {copy.modelKeyLabel.replace('{provider}', selectedLabel)}
+                  </Label>
+                  <Input id={`${formId}-key`} className="h-11 w-full min-w-0 font-mono text-[13px]" type="password"
+                    autoComplete="new-password" spellCheck={false} maxLength={512}
+                    value={apiKey} readOnly={busy}
+                    placeholder={savedKeyForSelection ? (status.key_hint || copy.modelKeySaved) : ''}
+                    aria-invalid={formError !== null && errorField(formError) === 'key'}
+                    aria-describedby={formError !== null && errorField(formError) === 'key'
+                      ? `${formId}-key-help ${formId}-error`
+                      : `${formId}-key-help`}
+                    onChange={(event) => { setApiKey(event.target.value); setFormError(null); setTestResult(null); }} />
+                  <p id={`${formId}-key-help`} className="text-xs leading-relaxed text-muted-foreground">
+                    {savedKeyForSelection ? copy.modelKeySaved : copy.modelKeyHelp}
+                  </p>
+                </div>
               ) : null}
             </div>
-
-            {selected?.requires_key ? (
-              <div className="space-y-1.5">
-                <Label htmlFor={`${formId}-key`} className="text-sm font-medium">
-                  {copy.modelKeyLabel.replace('{provider}', selectedLabel)}
-                </Label>
-                <Input id={`${formId}-key`} className="h-11 font-mono text-[13px]" type="password"
-                  autoComplete="new-password" spellCheck={false} maxLength={512}
-                  value={apiKey} readOnly={busy}
-                  placeholder={savedKeyForSelection ? (status.key_hint || copy.modelKeySaved) : ''}
-                  aria-invalid={formError !== null && errorField(formError) === 'key'}
-                  aria-describedby={formError !== null && errorField(formError) === 'key'
-                    ? `${formId}-key-help ${formId}-error`
-                    : `${formId}-key-help`}
-                  onChange={(event) => { setApiKey(event.target.value); setFormError(null); setTestResult(null); }} />
-                <p id={`${formId}-key-help`} className="text-xs leading-relaxed text-muted-foreground">
-                  {savedKeyForSelection ? copy.modelKeySaved : copy.modelKeyHelp}
-                </p>
-              </div>
-            ) : null}
 
             {selected?.requires_key ? (
               <p className="rounded-[var(--radius-card)] border border-border bg-muted/30 p-3 text-xs leading-relaxed text-muted-foreground">
@@ -318,20 +324,20 @@ export function ModelSettingsForm({ variant, forceEdit = false, onAdvance, onSav
           </form>
 
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-            <Button type="button" variant="outline" className="min-h-11" loading={testing}
+            <Button type="button" variant="outline" className="min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:opacity-80 disabled:opacity-50" loading={testing}
               disabled={busy || !selected || !model.trim()} onClick={() => void handleTest()}>
               {testing ? copy.modelTesting : copy.modelTest}
             </Button>
-            <Button type="submit" form={formId} className="min-h-11" loading={saving} disabled={busy || !selected || !model.trim()}>
+            <Button type="submit" form={formId} className="min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:opacity-80 disabled:opacity-50" loading={saving} disabled={busy || !selected || !model.trim()}>
               {saving ? copy.modelSaving : (variant === 'settings' ? copy.modelSaveSettings : copy.modelSave)}
             </Button>
             {variant === 'onboarding' ? (
-              <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => void advance()}>
+              <Button type="button" variant="outline" className="min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:opacity-80 disabled:opacity-50" disabled={busy} onClick={() => void advance()}>
                 {copy.modelSkip}
               </Button>
             ) : null}
             {variant === 'onboarding' && verified && editing ? (
-              <Button type="button" variant="ghost" className="min-h-11" disabled={busy} onClick={() => setEditing(false)}>
+              <Button type="button" variant="ghost" className="min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:opacity-80 disabled:opacity-50" disabled={busy} onClick={() => setEditing(false)}>
                 {copy.modelCancel}
               </Button>
             ) : null}
@@ -352,11 +358,11 @@ export function ModelSettingsForm({ variant, forceEdit = false, onAdvance, onSav
           ) : null}
           {variant === 'onboarding' ? (
             <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-              <Button className="min-h-11" loading={advancing} disabled={advancing} onClick={() => void advance()}>
+              <Button className="min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:opacity-80 disabled:opacity-50" loading={advancing} disabled={advancing} onClick={() => void advance()}>
                 {operatorManaged ? copy.modelManagedContinue : copy.modelContinue}
               </Button>
               {!operatorManaged && verified ? (
-                <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => setEditing(true)}>
+                <Button type="button" variant="outline" className="min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:opacity-80 disabled:opacity-50" disabled={busy} onClick={() => setEditing(true)}>
                   {copy.modelChange}
                 </Button>
               ) : null}
