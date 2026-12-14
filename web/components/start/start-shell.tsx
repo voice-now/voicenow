@@ -110,7 +110,7 @@ export function StartShell({
         </div>
       </header>
 
-      <main className="relative z-10 flex flex-1 flex-col justify-start px-4 py-6 sm:justify-center sm:px-8 sm:py-10">
+      <main className="relative z-10 flex flex-1 flex-col justify-start px-4 py-6 sm:px-8 sm:pt-12 sm:pb-16">
         <div className={cn(
           'mx-auto w-full rounded-[var(--radius-card)] border border-border bg-card p-5 sm:p-8',
           sheetWidth,

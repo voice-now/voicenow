@@ -143,11 +143,9 @@ export function VoiceCallStep({
                     {wizard.voice.cascade}
                   </Button>
                 </div>
-                {architecture === 'cascade' ? (
-                  <p className="text-xs leading-relaxed text-muted-foreground">
-                    {localCopy.name} · {localCopy.sub}
-                  </p>
-                ) : null}
+                <p className="min-h-4 text-xs leading-relaxed text-muted-foreground">
+                  {architecture === 'cascade' ? `${localCopy.name} · ${localCopy.sub}` : null}
+                </p>
               </div>
             </>
           ) : (
@@ -201,53 +199,57 @@ export function VoiceCallStep({
                 </div>
               </div>
 
-              {engine.requiresKey ? (
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="min-w-0 space-y-1.5">
-                    <Label htmlFor="start-voice-model" className="text-[13px] font-medium">{copy.voice.model}</Label>
-                    <Input
-                      id="start-voice-model"
-                      className="h-11 w-full min-w-0 font-mono text-[13px]"
-                      value={voiceModel}
-                      autoComplete="off"
-                      spellCheck={false}
-                      maxLength={128}
-                      placeholder={engineCopy.sub}
-                      onChange={(event) => onVoiceModel(event.target.value)}
-                    />
+              <div className="min-h-[96px]">
+                {engine.requiresKey ? (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="min-w-0 space-y-1.5">
+                      <Label htmlFor="start-voice-model" className="text-[13px] font-medium">{copy.voice.model}</Label>
+                      <Input
+                        id="start-voice-model"
+                        className="h-11 w-full min-w-0 font-mono text-[13px]"
+                        value={voiceModel}
+                        autoComplete="off"
+                        spellCheck={false}
+                        maxLength={128}
+                        placeholder={engineCopy.sub}
+                        onChange={(event) => onVoiceModel(event.target.value)}
+                      />
+                    </div>
+                    <div className="min-w-0 space-y-1.5">
+                      <Label htmlFor="start-voice-key" className="text-[13px] font-medium">{copy.voice.apiKey}</Label>
+                      <Input
+                        id="start-voice-key"
+                        className="h-11 w-full min-w-0 font-mono text-[13px]"
+                        type="password"
+                        autoComplete="new-password"
+                        spellCheck={false}
+                        maxLength={512}
+                        value={voiceApiKey}
+                        placeholder="sk-... / AIza..."
+                        onChange={(event) => onVoiceKey(event.target.value)}
+                      />
+                      <p className="text-xs leading-relaxed text-muted-foreground">{wizard.voice.keyHint}</p>
+                    </div>
                   </div>
-                  <div className="min-w-0 space-y-1.5">
-                    <Label htmlFor="start-voice-key" className="text-[13px] font-medium">{copy.voice.apiKey}</Label>
-                    <Input
-                      id="start-voice-key"
-                      className="h-11 w-full min-w-0 font-mono text-[13px]"
-                      type="password"
-                      autoComplete="new-password"
-                      spellCheck={false}
-                      maxLength={512}
-                      value={voiceApiKey}
-                      placeholder="sk-... / AIza..."
-                      onChange={(event) => onVoiceKey(event.target.value)}
-                    />
-                    <p className="text-xs leading-relaxed text-muted-foreground">{wizard.voice.keyHint}</p>
+                ) : (
+                  <div className="space-y-1">
+                    <span className="block text-[13px] font-medium">{localCopy.name}</span>
+                    <p className="text-xs leading-relaxed text-muted-foreground">{localCopy.sub}</p>
                   </div>
-                </div>
-              ) : (
-                <div className="space-y-1">
-                  <span className="block text-[13px] font-medium">{localCopy.name}</span>
-                  <p className="text-xs leading-relaxed text-muted-foreground">{localCopy.sub}</p>
-                </div>
-              )}
+                )}
+              </div>
             </>
           )}
 
-          {!storageReady ? (
-            <p role="status" className="border-l-2 border-warning bg-warning-soft p-3 text-sm leading-relaxed">
-              {copy.voice.storageMissing}
-            </p>
-          ) : null}
-          {loading ? <p role="status" className="text-xs text-muted-foreground">{copy.voice.loading}</p> : null}
-          {errorMessage ? <p role="alert" className="text-sm text-destructive">{errorMessage}</p> : null}
+          <div className="min-h-5 space-y-1">
+            {!storageReady ? (
+              <p role="status" className="border-l-2 border-warning bg-warning-soft p-3 text-sm leading-relaxed">
+                {copy.voice.storageMissing}
+              </p>
+            ) : null}
+            {loading ? <p role="status" className="text-xs text-muted-foreground">{copy.voice.loading}</p> : null}
+            {errorMessage ? <p role="alert" className="text-sm text-destructive">{errorMessage}</p> : null}
+          </div>
         </div>
       ) : null}
     </section>

@@ -211,7 +211,6 @@ export function StartModelWizard({ onSkip, onFinish }: StartModelWizardProps) {
     setTestState('idle');
     setTestMessage('');
     setErrorCode(null);
-    setCatalogState('idle');
   }
 
   function changeBaseUrl(value: string) {
@@ -225,43 +224,67 @@ export function StartModelWizard({ onSkip, onFinish }: StartModelWizardProps) {
 
   function changeApiKey(value: string) {
     setApiKey(value);
+    setFetchedModels([]);
+    setCatalogState('idle');
     setTestState('idle');
     setTestMessage('');
     setErrorCode(null);
   }
 
-  async function fetchCatalog() {
-    if (!destination.isCustom) return;
-    if (!baseUrl.trim()) {
-      fail('invalid_base_url');
+  async function fetchCatalog({ silent = false }: { silent?: boolean } = {}) {
+    if (destination.isCustom && !baseUrl.trim()) {
+      if (!silent) fail('invalid_base_url');
+      return;
+    }
+    if (destination.requiresKey && !apiKey.trim() && !savedKeyForSelection) {
+      if (!silent) fail('key_required');
       return;
     }
     setCatalogState('loading');
-    setErrorCode(null);
-    setFetchedModels([]);
+    if (!silent) setErrorCode(null);
     try {
+      const trimmedKey = apiKey.trim();
       const result = await fetchModelCatalog({
         provider_id: destination.id,
-        ...(apiKey ? { api_key: apiKey } : {}),
-        base_url: baseUrl.trim(),
+        ...(trimmedKey ? { api_key: trimmedKey } : {}),
+        ...(destination.isCustom ? { base_url: baseUrl.trim() } : {}),
       });
       const models = Array.isArray(result.models)
         ? result.models.filter((entry): entry is string => typeof entry === 'string' && entry.trim().length > 0)
         : [];
-      setFetchedModels(models);
       if (result.ok && models.length > 0) {
+        setFetchedModels(models);
         setCatalogState('ok');
-        setModel(models[0]);
-      } else {
+        if (!model.trim() || (destination.isCustom && !models.includes(model.trim()))) {
+          setModel(models[0]);
+        }
+      } else if (result.ok) {
+        setFetchedModels([]);
         setCatalogState('empty');
+      } else {
+        setCatalogState('error');
+        if (!silent) {
+          setTestState('error');
+          setTestMessage(messageForState(result.state, copy));
+        }
       }
     } catch (error) {
       const code = errorCodeFrom(error);
       setCatalogState('error');
-      setErrorCode(code);
-      const field = errorField(code);
-      if (field === 'url') focusField('url');
+      if (!silent) {
+        setErrorCode(code);
+        const field = errorField(code);
+        if (field === 'url') focusField('url');
+        if (field === 'key') focusField('key');
+      }
     }
+  }
+
+  function handleOpenModelMenu() {
+    if (operatorManaged || catalogState !== 'idle') return;
+    if (destination.isCustom && !baseUrl.trim()) return;
+    if (destination.requiresKey && !apiKey.trim() && !savedKeyForSelection) return;
+    void fetchCatalog({ silent: true });
   }
 
   async function testProvider() {
@@ -542,7 +565,7 @@ export function StartModelWizard({ onSkip, onFinish }: StartModelWizardProps) {
         </ol>
       </nav>
 
-      <div className="pt-6">
+      <div className="pt-6 sm:min-h-[452px]">
         <div className={substep === 1 ? 'block' : 'hidden'}>
           <ProviderStep
             groupId={groupId}
@@ -569,6 +592,7 @@ export function StartModelWizard({ onSkip, onFinish }: StartModelWizardProps) {
             onBaseUrl={changeBaseUrl}
             onApiKey={changeApiKey}
             onToggleKey={() => setShowKey((value) => !value)}
+            onOpenModelMenu={handleOpenModelMenu}
             onFetchCatalog={() => void fetchCatalog()}
             onTest={() => void testProvider()}
           />
@@ -663,7 +687,7 @@ function modelMessage(code: ModelErrorCode | 'unknown', copy: StartCopy): string
   }
 }
 
-function messageForState(state: ModelStatus['state'], copy: StartCopy): string {
+function messageForState(state: string, copy: StartCopy): string {
   switch (state) {
     case 'invalid_key':
       return copy.modelErrorInvalidKey;

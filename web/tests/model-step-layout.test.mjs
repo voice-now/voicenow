@@ -79,6 +79,11 @@ const ui = {
   },
   '@/components/ui/input': { Input: (props) => React.createElement('input', props) },
   '@/components/ui/label': { Label: ({ children, ...props }) => React.createElement('label', props, children) },
+  '@/components/ui/popover': {
+    Popover: ({ children }) => React.createElement('div', null, children),
+    PopoverContent: ({ children, ...props }) => React.createElement('div', props, children),
+    PopoverTrigger: ({ children }) => React.createElement(React.Fragment, null, children),
+  },
   '@/components/ui/select': {
     Select: ({ children }) => React.createElement('div', null, children),
     SelectContent: ({ children }) => React.createElement('div', null, children),
@@ -253,6 +258,33 @@ test('an operator-managed install shows a read-only badge but keeps the substeps
   assert.match(markup, /Skip to WhatsApp/);
   assert.match(markup, /disabled=""/, 'the provider controls must be read-only');
   assert.match(markup, /aria-label="AI setup substeps"/);
+});
+
+test('the model field is a clickable combobox dropdown with live fetch for every provider', () => {
+  const providerStep = read('components/start/model-wizard/provider-step.tsx');
+  assert.match(providerStep, /role="combobox"/);
+  assert.match(providerStep, /role="listbox"/);
+  assert.match(providerStep, /PopoverTrigger/);
+  assert.match(providerStep, /onFetchCatalog/);
+  assert.doesNotMatch(providerStep, /<datalist/);
+
+  const wizard = read('components/start/model-wizard/start-model-wizard.tsx');
+  assert.doesNotMatch(wizard, /if \(!destination\.isCustom\) return/);
+  assert.match(wizard, /handleOpenModelMenu/);
+
+  const markup = wizardMarkup();
+  assert.match(markup, /role="combobox"/);
+  assert.match(markup, /role="listbox"/);
+  assert.match(markup, /gpt-4\.1-mini/);
+
+  // Layout-shift stability: top-anchored StartShell, steady substep stage height,
+  // fixed harness snippet height, and reserved feedback slots.
+  const shell = read('components/start/start-shell.tsx');
+  assert.doesNotMatch(shell, /sm:justify-center/);
+  assert.match(shell, /sm:pt-12/);
+  assert.match(wizard, /sm:min-h-\[452px\]/);
+  const mcpStep = read('components/start/model-wizard/mcp-connect-step.tsx');
+  assert.match(mcpStep, /h-40 overflow-auto/);
 });
 
 test('the wizard keeps a clean loading state with a WhatsApp escape', () => {

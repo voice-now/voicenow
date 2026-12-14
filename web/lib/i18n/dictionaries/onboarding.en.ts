@@ -210,8 +210,11 @@ export const onboardingEn = {
       provider: {
         groupLabel: 'Choose LLM provider',
         modelPlaceholder: 'Exact model name',
+        modelSearchPlaceholder: 'Search or type model ID…',
+        modelUseCustom: 'Use "{model}"',
         baseUrlLabel: 'Base URL',
         fetch: 'Fetch Models',
+        fetchShort: 'Fetch',
         fetching: 'Fetching models…',
         fetchOk: '{n} models found',
         fetchEmpty: 'This endpoint lists no models. Type the model id instead.',

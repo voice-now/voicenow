@@ -1,9 +1,11 @@
 'use client';
 
-import { Check } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Check, ChevronDown, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useT } from '@/lib/i18n/use-t';
 import {
   PROVIDER_GROUPS,
@@ -40,6 +42,7 @@ export type ProviderStepProps = {
   onBaseUrl: (value: string) => void;
   onApiKey: (value: string) => void;
   onToggleKey: () => void;
+  onOpenModelMenu?: () => void;
   onFetchCatalog: () => void;
   onTest: () => void;
 };
@@ -75,12 +78,15 @@ export function ProviderStep({
   onBaseUrl,
   onApiKey,
   onToggleKey,
+  onOpenModelMenu,
   onFetchCatalog,
   onTest,
 }: ProviderStepProps) {
   const { t } = useT();
   const copy = t.onboarding.start;
   const wizard = copy.modelWizard;
+  const [modelMenuOpen, setModelMenuOpen] = useState(false);
+  const [modelQuery, setModelQuery] = useState('');
   const group = providerGroup(groupId);
   const destination = providerDestination(destinationId) ?? group.destinations[0];
   const groupCopy = wizard.providers[group.id];
@@ -90,6 +96,34 @@ export function ProviderStep({
     : catalogState === 'empty'
       ? wizard.provider.fetchEmpty
       : '';
+  const allModels = useMemo(() => {
+    const out: string[] = [];
+    for (const candidate of [...fetchedModels, ...destination.models]) {
+      if (candidate && !out.includes(candidate)) out.push(candidate);
+    }
+    return out;
+  }, [destination.models, fetchedModels]);
+  const trimmedQuery = modelQuery.trim();
+  const filteredModels = useMemo(() => {
+    if (!trimmedQuery) return allModels;
+    const needle = trimmedQuery.toLowerCase();
+    return allModels.filter((entry) => entry.toLowerCase().includes(needle));
+  }, [allModels, trimmedQuery]);
+  const showCustomChoice = Boolean(trimmedQuery) && !allModels.includes(trimmedQuery);
+
+  function handleMenuOpenChange(open: boolean) {
+    setModelMenuOpen(open);
+    if (open) {
+      setModelQuery('');
+      onOpenModelMenu?.();
+    }
+  }
+
+  function pickModelOption(nextModel: string) {
+    onModel(nextModel);
+    setModelMenuOpen(false);
+    setModelQuery('');
+  }
 
   return (
     <section className="space-y-5" aria-label={wizard.provider.groupLabel}>
@@ -200,43 +234,135 @@ export function ProviderStep({
           ) : null}
 
           <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="start-provider-model" className="text-[13px] font-medium">{copy.modelLabel}</Label>
-            {destination.isCustom && fetchedModels.length > 0 ? (
-              <select
-                aria-label={copy.modelLabel}
-                className="h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 font-mono text-[13px] tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                value={model}
-                disabled={locked}
-                onChange={(event) => onModel(event.target.value)}
-              >
-                {fetchedModels.map((option) => (
-                  <option key={option} value={option}>{option}</option>
-                ))}
-                {model && !fetchedModels.includes(model) ? <option value={model}>{model}</option> : null}
-              </select>
-            ) : null}
-            <Input
-              id="start-provider-model"
-              list="start-provider-models"
-              className="h-11 w-full min-w-0 font-mono text-[13px] tabular-nums"
-              value={model}
-              disabled={locked}
-              autoComplete="off"
-              spellCheck={false}
-              maxLength={128}
-              placeholder={wizard.provider.modelPlaceholder}
-              aria-invalid={fieldError === 'model'}
-              onChange={(event) => onModel(event.target.value)}
-            />
-            <datalist id="start-provider-models">
-              {destination.models.map((option) => <option key={option} value={option} />)}
-            </datalist>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Label htmlFor="start-provider-model" className="text-[13px] font-medium">{copy.modelLabel}</Label>
+              {!destination.isCustom && catalogMessage ? (
+                <span className="text-xs text-muted-foreground">{catalogMessage}</span>
+              ) : null}
+            </div>
+            <div className="flex gap-2">
+              <Popover open={modelMenuOpen} onOpenChange={handleMenuOpenChange}>
+                <PopoverTrigger asChild>
+                  <button
+                    id="start-provider-model"
+                    type="button"
+                    role="combobox"
+                    aria-expanded={modelMenuOpen}
+                    aria-controls="start-provider-model-list"
+                    aria-invalid={fieldError === 'model'}
+                    disabled={locked}
+                    className={cn(
+                      'flex h-11 min-w-0 flex-1 items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-left font-mono text-[13px] tabular-nums',
+                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+                      'hover:bg-secondary/50 disabled:pointer-events-none disabled:opacity-60',
+                    )}
+                  >
+                    <span className={cn('min-w-0 truncate', !model && 'text-muted-foreground')}>
+                      {model || wizard.provider.modelPlaceholder}
+                    </span>
+                    <ChevronDown size={15} aria-hidden className="shrink-0 opacity-60" />
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent
+                  id="start-provider-model-list"
+                  align="start"
+                  className="w-[var(--radix-popover-trigger-width)] min-w-[260px] space-y-2 p-2"
+                >
+                  <Input
+                    value={modelQuery}
+                    onChange={(event) => setModelQuery(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key !== 'Enter') return;
+                      event.preventDefault();
+                      if (showCustomChoice) {
+                        pickModelOption(trimmedQuery);
+                      } else if (filteredModels[0]) {
+                        pickModelOption(filteredModels[0]);
+                      }
+                    }}
+                    autoComplete="off"
+                    spellCheck={false}
+                    maxLength={128}
+                    className="h-9 font-mono text-xs"
+                    placeholder={wizard.provider.modelSearchPlaceholder}
+                    aria-label={wizard.provider.modelSearchPlaceholder}
+                  />
+                  {fetching ? (
+                    <p role="status" className="px-2 py-1 text-xs text-muted-foreground">{wizard.provider.fetching}</p>
+                  ) : null}
+                  <div role="listbox" aria-label={copy.modelLabel} className="max-h-56 space-y-0.5 overflow-y-auto">
+                    {filteredModels.map((option) => {
+                      const selected = model === option;
+                      return (
+                        <button
+                          key={option}
+                          type="button"
+                          role="option"
+                          aria-selected={selected}
+                          onClick={() => pickModelOption(option)}
+                          className={cn(
+                            'flex w-full items-center justify-between gap-2 rounded-sm px-2.5 py-2 text-left font-mono text-xs',
+                            'hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                            selected && 'bg-accent font-medium text-primary',
+                          )}
+                        >
+                          <span className="min-w-0 truncate">{option}</span>
+                          <Check size={14} aria-hidden className={selected ? 'shrink-0 opacity-100' : 'shrink-0 opacity-0'} />
+                        </button>
+                      );
+                    })}
+                    {showCustomChoice ? (
+                      <button
+                        type="button"
+                        onClick={() => pickModelOption(trimmedQuery)}
+                        className="flex w-full items-center gap-2 rounded-sm border-t border-border px-2.5 py-2 text-left font-mono text-xs text-primary hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <span className="min-w-0 truncate">
+                          {wizard.provider.modelUseCustom.replace('{model}', trimmedQuery)}
+                        </span>
+                      </button>
+                    ) : null}
+                  </div>
+                </PopoverContent>
+              </Popover>
+              {!destination.isCustom ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11 shrink-0"
+                  loading={fetching}
+                  disabled={locked || fetching}
+                  onClick={onFetchCatalog}
+                >
+                  <RefreshCw size={14} aria-hidden />
+                  <span>{wizard.provider.fetchShort}</span>
+                </Button>
+              ) : null}
+            </div>
             {!destination.isCustom ? (
               <p className="break-all font-mono text-xs leading-relaxed text-muted-foreground">{destination.endpoint}</p>
             ) : null}
           </div>
 
-          {destination.requiresKey ? (
+          {destination.isLocal ? (
+            <div className="min-w-0 space-y-1.5">
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-success">
+                <Check size={12} aria-hidden />
+                {wizard.provider.localTitle}
+              </span>
+              <p className="text-xs leading-relaxed text-muted-foreground">{wizard.provider.localLead}</p>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11"
+                loading={testing}
+                disabled={locked || testing}
+                onClick={onTest}
+              >
+                {testing ? copy.modelTesting : copy.modelTest}
+              </Button>
+            </div>
+          ) : (
             <div className="min-w-0 space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Label htmlFor="start-provider-key" className="text-[13px] font-medium">
@@ -290,72 +416,17 @@ export function ProviderStep({
                 {savedKeyForSelection ? copy.modelKeySaved : copy.modelKeyHelp}
               </p>
             </div>
-          ) : destination.isLocal ? (
-            <div className="min-w-0 space-y-1.5">
-              <span className="inline-flex items-center gap-1 text-xs font-medium text-success">
-                <Check size={12} aria-hidden />
-                {wizard.provider.localTitle}
-              </span>
-              <p className="text-xs leading-relaxed text-muted-foreground">{wizard.provider.localLead}</p>
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11"
-                loading={testing}
-                disabled={locked || testing}
-                onClick={onTest}
-              >
-                {testing ? copy.modelTesting : copy.modelTest}
-              </Button>
-            </div>
-          ) : (
-            <div className="min-w-0 space-y-1.5">
-              <Label htmlFor="start-provider-key" className="text-[13px] font-medium">
-                {copy.modelKeyLabel.replace('{provider}', wizard.destinations[destination.id])}
-              </Label>
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <Input
-                  id="start-provider-key"
-                  className="h-11 min-w-0 flex-1 font-mono text-[13px]"
-                  type={showKey ? 'text' : 'password'}
-                  autoComplete="new-password"
-                  spellCheck={false}
-                  maxLength={512}
-                  value={apiKey}
-                  disabled={locked}
-                  aria-invalid={fieldError === 'key'}
-                  placeholder={savedKeyForSelection ? (keyHint || copy.modelKeySaved) : destination.keyPlaceholder}
-                  onChange={(event) => onApiKey(event.target.value)}
-                />
-                <div className="flex shrink-0 gap-2">
-                  <Button type="button" variant="outline" className="min-h-11" disabled={locked} onClick={onToggleKey}>
-                    {showKey ? wizard.provider.hide : wizard.provider.show}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="min-h-11"
-                    loading={testing}
-                    disabled={locked || testing}
-                    onClick={onTest}
-                  >
-                    {testing ? copy.modelTesting : copy.modelTest}
-                  </Button>
-                </div>
-              </div>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                {savedKeyForSelection ? copy.modelKeySaved : copy.modelKeyHelp}
-              </p>
-            </div>
           )}
         </div>
 
-        {testMessage ? (
-          <p role="status" className={cn('text-sm', testState === 'ok' ? 'text-success' : 'text-destructive')}>
-            {testMessage}
-          </p>
-        ) : null}
-        {errorMessage ? <p role="alert" className="text-sm text-destructive">{errorMessage}</p> : null}
+        <div className="min-h-5 space-y-1">
+          {testMessage ? (
+            <p role="status" className={cn('text-sm', testState === 'ok' ? 'text-success' : 'text-destructive')}>
+              {testMessage}
+            </p>
+          ) : null}
+          {errorMessage ? <p role="alert" className="text-sm text-destructive">{errorMessage}</p> : null}
+        </div>
       </div>
     </section>
   );

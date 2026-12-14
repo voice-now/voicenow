@@ -364,8 +364,11 @@ export type OnboardingDict = {
       provider: {
         groupLabel: string;
         modelPlaceholder: string;
+        modelSearchPlaceholder: string;
+        modelUseCustom: string;
         baseUrlLabel: string;
         fetch: string;
+        fetchShort: string;
         fetching: string;
         fetchOk: string;
         fetchEmpty: string;
@@ -996,8 +999,11 @@ export const onboardingId: OnboardingDict = {
       provider: {
         groupLabel: 'Pilih provider LLM',
         modelPlaceholder: 'Nama model persis',
+        modelSearchPlaceholder: 'Cari atau ketik ID model…',
+        modelUseCustom: 'Pakai "{model}"',
         baseUrlLabel: 'Base URL',
         fetch: 'Fetch Model',
+        fetchShort: 'Muat',
         fetching: 'Mengambil model…',
         fetchOk: '{n} model ditemukan',
         fetchEmpty: 'Endpoint tidak mencantumkan model. Ketik nama model manual.',

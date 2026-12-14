@@ -313,7 +313,7 @@ export function McpConnectStep({ providerId, providerLabel, active }: McpConnect
               ))}
             </div>
 
-            <pre className="max-h-56 overflow-auto rounded-[var(--radius-control)] border border-border bg-muted/40 p-3 font-mono text-xs leading-relaxed">
+            <pre className="h-40 overflow-auto rounded-[var(--radius-control)] border border-border bg-muted/40 p-3 font-mono text-xs leading-relaxed">
               <code className="break-all">{snippet}</code>
             </pre>
             <Button
@@ -367,7 +367,9 @@ export function McpConnectStep({ providerId, providerLabel, active }: McpConnect
         </>
       ) : null}
 
-      {copyError ? <p role="alert" className="text-sm text-destructive">{copyError}</p> : null}
+      <div className="min-h-5">
+        {copyError ? <p role="alert" className="text-sm text-destructive">{copyError}</p> : null}
+      </div>
     </section>
   );
 }
