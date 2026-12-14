@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, type SyntheticEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react';
 import Link from 'next/link';
 import { ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -19,6 +19,12 @@ import {
 
 type LoadError = 'owner' | 'load' | null;
 type CopyTarget = 'endpoint' | 'token' | 'snippet' | 'prompt' | 'error' | null;
+
+/** Shared press + focus affordance for the copy and client controls. */
+const ACTION_CLASS = [
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+  'active:opacity-80 disabled:opacity-50',
+].join(' ');
 
 export type McpClient = 'claude-code' | 'claude-desktop' | 'codex' | 'cursor';
 
@@ -91,7 +97,7 @@ export function buildWhatsAppSetupPrompt(template: string, endpointUrl: string, 
  * the copy says so. The plain token stays in component state and is cleared on
  * close/unmount; it is never stored, logged or put in a URL.
  */
-export function ModelMcpConnect() {
+export function ModelMcpConnect({ defaultOpen = false }: { defaultOpen?: boolean } = {}) {
   const { t } = useT();
   const copy = t.onboarding.start.mcp;
   const [data, setData] = useState<AgentTokenList | null>(null);
@@ -110,6 +116,27 @@ export function ModelMcpConnect() {
   }, []);
 
   useEffect(() => () => setToken(''), []);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      setData(await listAgentTokens());
+    } catch (error) {
+      setLoadError(error instanceof ApiError && (error.status === 401 || error.status === 403) ? 'owner' : 'load');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  // Step 3 mounts this panel already open inside its own tab, where no native
+  // toggle event fires, so the first read happens on mount instead of on click.
+  const autoLoaded = useRef(false);
+  useEffect(() => {
+    if (!defaultOpen || autoLoaded.current) return;
+    autoLoaded.current = true;
+    if (!data && !loading && !loadError) void load();
+  }, [data, defaultOpen, load, loadError, loading]);
 
   const endpoint = useMemo(() => (
     data
@@ -135,18 +162,6 @@ export function ModelMcpConnect() {
     () => (safeEndpoint ? buildWhatsAppSetupPrompt(copy.prompt, endpointUrl, token) : ''),
     [copy.prompt, endpointUrl, safeEndpoint, token],
   );
-
-  async function load() {
-    setLoading(true);
-    setLoadError(null);
-    try {
-      setData(await listAgentTokens());
-    } catch (error) {
-      setLoadError(error instanceof ApiError && (error.status === 401 || error.status === 403) ? 'owner' : 'load');
-    } finally {
-      setLoading(false);
-    }
-  }
 
   function onToggle(event: SyntheticEvent<HTMLDetailsElement>) {
     if (!event.currentTarget.open) {
@@ -197,10 +212,17 @@ export function ModelMcpConnect() {
   ];
 
   return (
-    <details className="group border-t border-border pt-4" onToggle={onToggle} data-testid="mcp-connect">
-      <summary className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-sm font-medium text-primary hover:underline active:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
-        <span id="mcp-setup-title">{copy.title}</span>
-        <ChevronDown size={14} aria-hidden className="transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+    <details
+      open={defaultOpen || undefined}
+      onToggle={onToggle}
+      data-testid="mcp-connect"
+      className={defaultOpen ? 'group' : 'group border-t border-border pt-4'}
+    >
+      <summary className={defaultOpen
+        ? 'ml-auto flex w-fit min-h-11 list-none cursor-pointer items-center justify-end gap-1.5 rounded-[var(--radius-control)] text-muted-foreground hover:text-foreground active:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden'
+        : 'inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-sm font-medium text-primary hover:underline active:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'}>
+        <span id="mcp-setup-title" className={defaultOpen ? 'sr-only' : undefined}>{copy.title}</span>
+        <ChevronDown size={defaultOpen ? 16 : 14} aria-hidden className="transition-transform group-open:rotate-180 motion-reduce:transition-none" />
       </summary>
 
       <div className="mt-3 space-y-4">
@@ -213,7 +235,7 @@ export function ModelMcpConnect() {
         {loadError === 'load' ? (
           <div className="space-y-2">
             <p role="alert" className="text-sm text-destructive">{copy.loadFailed}</p>
-            <Button type="button" variant="outline" className="min-h-11 active:opacity-80 disabled:opacity-50" onClick={() => void load()}>
+            <Button type="button" variant="outline" className={`min-h-11 ${ACTION_CLASS}`} onClick={() => void load()}>
               {copy.retry}
             </Button>
           </div>
@@ -230,11 +252,11 @@ export function ModelMcpConnect() {
 
         {data && safeEndpoint ? (
           <>
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <p className="text-xs font-medium text-muted-foreground">{copy.endpointLabel}</p>
-              <div className="flex flex-wrap items-center gap-2">
-                <code className="min-w-0 break-all rounded bg-muted px-2 py-1 text-xs">{endpoint?.url}</code>
-                <Button type="button" variant="outline" size="sm" className="min-h-11 active:opacity-80 disabled:opacity-50"
+              <div className="flex flex-col gap-2 rounded-[var(--radius-control)] border border-border bg-muted/40 p-2.5 sm:flex-row sm:items-center sm:justify-between">
+                <code className="min-w-0 break-all font-mono text-xs leading-relaxed">{endpoint?.url}</code>
+                <Button type="button" variant="outline" size="sm" className={`shrink-0 min-h-11 ${ACTION_CLASS}`}
                   onClick={() => void copyValue(endpoint?.url ?? '', 'endpoint')}>
                   {copied === 'endpoint' ? copy.copied : copy.copy}
                 </Button>
@@ -244,33 +266,35 @@ export function ModelMcpConnect() {
 
             <fieldset className="space-y-2" disabled={creating}>
               <legend className="text-sm font-medium">{copy.scopeTitle}</legend>
-              <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-[var(--radius-card)] border border-border p-3">
-                <input type="radio" name="mcp-scope" className="mt-1 size-4 accent-[hsl(var(--primary))]"
-                  checked={preset === 'read'} onChange={() => { setPreset('read'); setToken(''); setCreateError(''); }} />
-                <span className="min-w-0">
-                  <span className="block text-sm font-medium">{copy.scopeRead}</span>
-                  <span className="block text-xs text-muted-foreground">{copy.scopeReadDesc}</span>
-                </span>
-              </label>
-              {fullScopes.length > 0 ? (
-                <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-[var(--radius-card)] border border-border p-3">
-                  <input type="radio" name="mcp-scope" className="mt-1 size-4 accent-[hsl(var(--primary))]"
-                    checked={preset === 'setup'} onChange={() => { setPreset('setup'); setToken(''); setCreateError(''); }} />
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <label className={`flex min-h-11 min-w-0 cursor-pointer items-start gap-3 rounded-[var(--radius-control)] border p-3 has-[:focus-visible]:outline-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2 active:scale-[0.99] has-[:disabled]:opacity-50 ${preset === 'read' ? 'border-primary bg-accent' : 'border-border bg-card hover:bg-muted/40'}`}>
+                  <input type="radio" name="mcp-scope" className="mt-1 size-4 shrink-0 accent-[hsl(var(--primary))]"
+                    checked={preset === 'read'} onChange={() => { setPreset('read'); setToken(''); setCreateError(''); }} />
                   <span className="min-w-0">
-                    <span className="block text-sm font-medium">{copy.scopeSetup}</span>
-                    <span className="block text-xs text-muted-foreground">{copy.scopeSetupDesc}</span>
+                    <span className="block text-sm font-medium">{copy.scopeRead}</span>
+                    <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{copy.scopeReadDesc}</span>
                   </span>
                 </label>
-              ) : (
-                <p className="text-xs text-muted-foreground">{copy.scopeUnavailable}</p>
-              )}
+                {fullScopes.length > 0 ? (
+                  <label className={`flex min-h-11 min-w-0 cursor-pointer items-start gap-3 rounded-[var(--radius-control)] border p-3 has-[:focus-visible]:outline-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2 active:scale-[0.99] has-[:disabled]:opacity-50 ${preset === 'setup' ? 'border-primary bg-accent' : 'border-border bg-card hover:bg-muted/40'}`}>
+                    <input type="radio" name="mcp-scope" className="mt-1 size-4 shrink-0 accent-[hsl(var(--primary))]"
+                      checked={preset === 'setup'} onChange={() => { setPreset('setup'); setToken(''); setCreateError(''); }} />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium">{copy.scopeSetup}</span>
+                      <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{copy.scopeSetupDesc}</span>
+                    </span>
+                  </label>
+                ) : (
+                  <p className="text-xs leading-relaxed text-muted-foreground">{copy.scopeUnavailable}</p>
+                )}
+              </div>
             </fieldset>
 
             {!token ? (
               <div className="space-y-2">
                 <p className="text-xs leading-relaxed text-muted-foreground">{copy.readOnlyExpiry}</p>
                 {selectedScopes.length > 0 ? (
-                  <Button type="button" className="min-h-11 active:opacity-80 disabled:opacity-50" loading={creating} disabled={!canCreate}
+                  <Button type="button" className={`min-h-11 ${ACTION_CLASS}`} loading={creating} disabled={!canCreate}
                     onClick={() => void create()}>
                     {creating ? copy.creating : preset === 'setup' ? copy.createSetup : copy.createReadOnly}
                   </Button>
@@ -280,16 +304,16 @@ export function ModelMcpConnect() {
                 {createError ? <p role="alert" className="text-sm text-destructive">{createError}</p> : null}
               </div>
             ) : (
-              <div role="status" className="space-y-2 rounded-[var(--radius-card)] border border-border bg-muted/30 p-3">
+              <div role="status" className="space-y-2 rounded-[var(--radius-control)] border border-border bg-muted/40 p-3">
                 <p className="text-xs leading-relaxed text-muted-foreground">{copy.tokenOnce}</p>
-                <div className="flex flex-wrap items-center gap-2">
-                  <code className="min-w-0 break-all rounded bg-background px-2 py-1 text-xs">{token}</code>
-                  <Button type="button" size="sm" className="min-h-11 active:opacity-80 disabled:opacity-50"
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <code className="min-w-0 break-all rounded-[var(--radius-control)] border border-border bg-background px-2 py-1.5 font-mono text-xs leading-relaxed">{token}</code>
+                  <Button type="button" size="sm" className={`shrink-0 min-h-11 ${ACTION_CLASS}`}
                     onClick={() => void copyValue(token, 'token')}>
                     {copied === 'token' ? copy.copied : copy.copyToken}
                   </Button>
                 </div>
-                <Link href="/settings#set-agents" className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline active:opacity-80">
+                <Link href="/settings#set-agents" className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:opacity-80">
                   {copy.revoke}
                 </Link>
               </div>
@@ -301,17 +325,17 @@ export function ModelMcpConnect() {
                 {clients.map((entry) => (
                   <Button key={entry.id} type="button" size="sm"
                     variant={client === entry.id ? 'default' : 'outline'}
-                    className="min-h-11 active:opacity-80 disabled:opacity-50"
+                    className={`min-h-11 rounded-full ${ACTION_CLASS}`}
                     aria-pressed={client === entry.id}
                     onClick={() => { setClient(entry.id); setCopied(null); }}>
                     {entry.label}
                   </Button>
                 ))}
               </div>
-              <pre className="max-h-72 overflow-auto rounded-[var(--radius-card)] border border-border bg-muted/30 p-3 text-xs leading-relaxed">
+              <pre className="max-h-56 overflow-auto rounded-[var(--radius-control)] border border-border bg-muted/40 p-3 font-mono text-xs leading-relaxed">
                 <code className="break-all">{snippet}</code>
               </pre>
-              <Button type="button" variant="outline" size="sm" className="min-h-11 active:opacity-80 disabled:opacity-50"
+              <Button type="button" variant="outline" size="sm" className={`min-h-11 ${ACTION_CLASS}`}
                 onClick={() => void copyValue(snippet, 'snippet')}>
                 {copied === 'snippet' ? copy.copied : copy.copySnippet}
               </Button>
@@ -320,10 +344,10 @@ export function ModelMcpConnect() {
             <div className="space-y-2 border-t border-border pt-4">
               <h3 className="text-sm font-semibold">{copy.promptTitle}</h3>
               <p className="text-xs leading-relaxed text-muted-foreground">{copy.promptLead}</p>
-              <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-[var(--radius-card)] border border-border bg-muted/30 p-3 text-xs leading-relaxed">
+              <pre className="max-h-56 overflow-auto whitespace-pre-wrap rounded-[var(--radius-control)] border border-border bg-muted/40 p-3 font-mono text-xs leading-relaxed">
                 <code className="break-words">{prompt}</code>
               </pre>
-              <Button type="button" variant="outline" size="sm" className="min-h-11 active:opacity-80 disabled:opacity-50"
+              <Button type="button" variant="outline" size="sm" className={`min-h-11 ${ACTION_CLASS}`}
                 onClick={() => void copyValue(prompt, 'prompt')}>
                 {copied === 'prompt' ? copy.copied : copy.copyPrompt}
               </Button>

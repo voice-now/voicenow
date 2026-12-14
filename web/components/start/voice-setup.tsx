@@ -32,6 +32,13 @@ import { cn } from '@/lib/utils';
 type LlmMode = 'use_chat_model' | 'custom';
 type Architecture = 'cascade' | 'speech_to_speech';
 
+/** DESIGN.md §5 clean underline trigger, shared by both voice sub-tabs. */
+const TAB_TRIGGER_CLASS = [
+  'inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium transition-colors',
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+  'active:opacity-80 disabled:pointer-events-none disabled:opacity-50',
+].join(' ');
+
 type NotesForm = {
   enabled: boolean;
   stt: string;
@@ -142,7 +149,7 @@ function pillTone(tone: 'success' | 'warning' | 'neutral'): string {
  * The section is fail-open: when the status read is unavailable it renders the
  * documented bundled presets and a retry, so the step never disappears.
  */
-export function VoiceSetup() {
+export function VoiceSetup({ defaultOpen = false }: { defaultOpen?: boolean } = {}) {
   const { t } = useT();
   const copy = t.onboarding.start.voice;
   const initial = withVoicePresetFallback(null);
@@ -157,6 +164,9 @@ export function VoiceSetup() {
   const [callsSaved, setCallsSaved] = useState(false);
   const [notesError, setNotesError] = useState('');
   const [callsError, setCallsError] = useState('');
+  // Both credential forms stay mounted; a switch only hides the inactive one so
+  // a half-typed key or an unsaved provider choice is never thrown away.
+  const [activeTab, setActiveTab] = useState<'notes' | 'calls'>('notes');
 
   async function load() {
     setLoading(true);
@@ -343,39 +353,88 @@ export function VoiceSetup() {
   const saveDisabled = !status.storage_ready;
 
   return (
-    <details className="group border-t border-border pt-4" data-testid="voice-setup">
-      <summary className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-sm font-medium text-primary hover:underline active:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
-        <span id="voice-setup-title">{copy.title}</span>
-        <ChevronDown size={14} aria-hidden className="transition-transform group-open:rotate-180 motion-reduce:transition-none" />
-      </summary>
+    <details open={defaultOpen || undefined} data-testid="voice-setup" className={cn('group', !defaultOpen && 'border-t border-border pt-4')}>
+      {defaultOpen ? (
+        <summary className="ml-auto flex w-fit min-h-11 list-none cursor-pointer items-center justify-end gap-1.5 rounded-[var(--radius-control)] text-muted-foreground hover:text-foreground active:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden">
+          <span className="sr-only">{copy.title}</span>
+          <ChevronDown size={16} aria-hidden className="transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+        </summary>
+      ) : (
+        <summary className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-sm font-medium text-primary hover:underline active:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+          <span id="voice-setup-title">{copy.title}</span>
+          <ChevronDown size={14} aria-hidden className="transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+        </summary>
+      )}
 
-      <div className="mt-3 space-y-5">
+      <div className={defaultOpen ? 'space-y-4' : 'mt-3 space-y-5'}>
         {loading ? <p role="status" className="text-sm text-muted-foreground">{copy.loading}</p> : null}
         {loadFailed ? (
           <div className="space-y-2">
             <p role="alert" className="text-sm text-muted-foreground">{copy.loadFailed}</p>
-            <Button type="button" variant="outline" className="min-h-11 active:opacity-80 disabled:opacity-50" onClick={() => void load()}>
+            <Button type="button" variant="outline" className="min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:opacity-80 disabled:opacity-50" onClick={() => void load()}>
               {copy.retry}
             </Button>
           </div>
         ) : null}
         {!status.storage_ready ? (
-          <p role="status" className={cn('rounded-[var(--radius-card)] border px-3 py-2 text-sm', pillTone('warning'))}>
+          <p role="status" className={cn('rounded-[var(--radius-control)] border px-3 py-2 text-sm', pillTone('warning'))}>
             {copy.storageMissing}
           </p>
         ) : null}
 
-        <form className="space-y-4" noValidate onSubmit={(event) => void submitNotes(event)}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold">{copy.notesTitle}</h3>
-            <span className={cn('inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium', pillTone(
-              notesState === 'active' ? 'success' : notesState === 'ready' ? 'neutral' : 'neutral',
-            ))}
-            >
+        <div role="tablist" aria-label={copy.title} className="flex items-center gap-2 overflow-x-auto border-b border-border">
+          <button
+            type="button"
+            role="tab"
+            id="voice-tab-notes"
+            aria-selected={activeTab === 'notes'}
+            aria-controls="voice-panel-notes"
+            onClick={() => setActiveTab('notes')}
+            className={cn(
+              TAB_TRIGGER_CLASS,
+              activeTab === 'notes'
+                ? 'border-primary text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground',
+            )}
+          >
+            <span>{copy.notesTitle}</span>
+            <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium', pillTone(
+              notesState === 'active' ? 'success' : 'neutral',
+            ))}>
               {notesState === 'active' ? copy.active : notesState === 'ready' ? copy.ready : copy.off}
             </span>
-          </div>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="voice-tab-calls"
+            aria-selected={activeTab === 'calls'}
+            aria-controls="voice-panel-calls"
+            onClick={() => setActiveTab('calls')}
+            className={cn(
+              TAB_TRIGGER_CLASS,
+              activeTab === 'calls'
+                ? 'border-primary text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground',
+            )}
+          >
+            <span>{copy.callsTitle}</span>
+            <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium', pillTone(
+              transportReady ? 'success' : 'neutral',
+            ))}>
+              {transportReady ? copy.ready : copy.off}
+            </span>
+          </button>
+        </div>
 
+        <form
+          role="tabpanel"
+          id="voice-panel-notes"
+          aria-labelledby="voice-tab-notes"
+          className={cn('space-y-4 pt-4', activeTab !== 'notes' && 'hidden')}
+          noValidate
+          onSubmit={(event) => void submitNotes(event)}
+        >
           <div className="flex items-center justify-between gap-3">
             <Label htmlFor="voice-notes-enabled" className="text-sm font-medium">{copy.notesToggle}</Label>
             <Switch
@@ -386,11 +445,11 @@ export function VoiceSetup() {
             />
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="voice-notes-stt" className="text-sm font-medium">{copy.stt}</Label>
+          <div className="grid gap-5 md:grid-cols-2">
+            <div className="min-w-0 space-y-2.5">
+              <Label htmlFor="voice-notes-stt" className="text-[13px] font-medium">{copy.stt}</Label>
               <Select value={notes.stt} onValueChange={pickStt} disabled={savingNotes}>
-                <SelectTrigger id="voice-notes-stt" className="h-11">
+                <SelectTrigger id="voice-notes-stt" className="h-11 w-full min-w-0">
                   <SelectValue placeholder={copy.select} />
                 </SelectTrigger>
                 <SelectContent>
@@ -400,8 +459,8 @@ export function VoiceSetup() {
                 </SelectContent>
               </Select>
               <Input
-                aria-label={copy.model}
-                className="h-11 font-mono text-[13px]"
+                aria-label={`${copy.stt} ${copy.model}`}
+                className="h-11 w-full min-w-0 font-mono text-[13px]"
                 value={notes.sttModel}
                 maxLength={128}
                 spellCheck={false}
@@ -410,8 +469,8 @@ export function VoiceSetup() {
               />
               {sttPreset?.requires_key ? (
                 <Input
-                  aria-label={copy.apiKey}
-                  className="h-11 font-mono text-[13px]"
+                  aria-label={`${copy.stt} ${copy.apiKey}`}
+                  className="h-11 w-full min-w-0 font-mono text-[13px]"
                   type="password"
                   autoComplete="new-password"
                   spellCheck={false}
@@ -423,10 +482,10 @@ export function VoiceSetup() {
               ) : null}
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="voice-notes-tts" className="text-sm font-medium">{copy.tts}</Label>
+            <div className="min-w-0 space-y-2.5">
+              <Label htmlFor="voice-notes-tts" className="text-[13px] font-medium">{copy.tts}</Label>
               <Select value={notes.tts} onValueChange={pickTts} disabled={savingNotes}>
-                <SelectTrigger id="voice-notes-tts" className="h-11">
+                <SelectTrigger id="voice-notes-tts" className="h-11 w-full min-w-0">
                   <SelectValue placeholder={copy.select} />
                 </SelectTrigger>
                 <SelectContent>
@@ -435,30 +494,28 @@ export function VoiceSetup() {
                   ))}
                 </SelectContent>
               </Select>
-              <div className="grid grid-cols-2 gap-2">
-                <Input
-                  aria-label={copy.model}
-                  className="h-11 font-mono text-[13px]"
-                  value={notes.ttsModel}
-                  maxLength={128}
-                  spellCheck={false}
-                  autoComplete="off"
-                  onChange={(event) => { setNotes((previous) => ({ ...previous, ttsModel: event.target.value })); setNotesSaved(false); }}
-                />
-                <Input
-                  aria-label={copy.voiceLabel}
-                  className="h-11"
-                  value={notes.ttsVoice}
-                  maxLength={64}
-                  spellCheck={false}
-                  autoComplete="off"
-                  onChange={(event) => { setNotes((previous) => ({ ...previous, ttsVoice: event.target.value })); setNotesSaved(false); }}
-                />
-              </div>
+              <Input
+                aria-label={`${copy.tts} ${copy.model}`}
+                className="h-11 w-full min-w-0 font-mono text-[13px]"
+                value={notes.ttsModel}
+                maxLength={128}
+                spellCheck={false}
+                autoComplete="off"
+                onChange={(event) => { setNotes((previous) => ({ ...previous, ttsModel: event.target.value })); setNotesSaved(false); }}
+              />
+              <Input
+                aria-label={`${copy.tts} ${copy.voiceLabel}`}
+                className="h-11 w-full min-w-0"
+                value={notes.ttsVoice}
+                maxLength={64}
+                spellCheck={false}
+                autoComplete="off"
+                onChange={(event) => { setNotes((previous) => ({ ...previous, ttsVoice: event.target.value })); setNotesSaved(false); }}
+              />
               {ttsPreset?.requires_key ? (
                 <Input
-                  aria-label={copy.apiKey}
-                  className="h-11 font-mono text-[13px]"
+                  aria-label={`${copy.tts} ${copy.apiKey}`}
+                  className="h-11 w-full min-w-0 font-mono text-[13px]"
                   type="password"
                   autoComplete="new-password"
                   spellCheck={false}
@@ -537,19 +594,19 @@ export function VoiceSetup() {
 
           {notesError ? <p role="alert" className="text-sm text-destructive">{notesError}</p> : null}
           {notesSaved ? <p role="status" className="text-sm text-[hsl(var(--success))]">{copy.saved}</p> : null}
-          <Button type="submit" variant="outline" className="min-h-11 active:opacity-80 disabled:opacity-50" loading={savingNotes} disabled={savingNotes || saveDisabled || !notes.stt || !notes.tts}>
+          <Button type="submit" variant="outline" className="min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:opacity-80 disabled:opacity-50" loading={savingNotes} disabled={savingNotes || saveDisabled || !notes.stt || !notes.tts}>
             {savingNotes ? copy.saving : copy.saveNotes}
           </Button>
         </form>
 
-        <form className="space-y-4 border-t border-border pt-4" noValidate onSubmit={(event) => void submitCalls(event)}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold">{copy.callsTitle}</h3>
-            <span className={cn('inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium', pillTone(transportReady ? 'success' : 'neutral'))}>
-              {transportReady ? copy.ready : copy.off}
-            </span>
-          </div>
-
+        <form
+          role="tabpanel"
+          id="voice-panel-calls"
+          aria-labelledby="voice-tab-calls"
+          className={cn('space-y-4 pt-4', activeTab !== 'calls' && 'hidden')}
+          noValidate
+          onSubmit={(event) => void submitCalls(event)}
+        >
           <div className="grid gap-2 sm:grid-cols-2">
             <div className="flex items-center justify-between gap-3">
               <Label htmlFor="voice-call-wa" className="text-sm">{copy.whatsappCall}</Label>
@@ -573,9 +630,11 @@ export function VoiceSetup() {
 
           <fieldset className="space-y-2" disabled={savingCalls}>
             <legend className="text-sm font-medium">{copy.architecture}</legend>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid gap-2.5 sm:grid-cols-2">
               <label className={cn(
-                'vn-start-choice flex min-w-0 cursor-pointer items-start gap-2 rounded-[var(--radius-card)] border p-3',
+                'vn-start-choice flex min-w-0 cursor-pointer items-start gap-2 rounded-[var(--radius-control)] border p-3',
+                'has-[:focus-visible]:outline-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2',
+                'active:scale-[0.99] has-[:disabled]:opacity-50',
                 calls.architecture === 'cascade' ? 'border-primary bg-accent' : 'border-border bg-card hover:bg-secondary',
               )}>
                 <input
@@ -588,7 +647,9 @@ export function VoiceSetup() {
                 <span className="min-w-0 text-sm font-medium">{copy.cascade}</span>
               </label>
               <label className={cn(
-                'vn-start-choice flex min-w-0 cursor-pointer items-start gap-2 rounded-[var(--radius-card)] border p-3',
+                'vn-start-choice flex min-w-0 cursor-pointer items-start gap-2 rounded-[var(--radius-control)] border p-3',
+                'has-[:focus-visible]:outline-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2',
+                'active:scale-[0.99] has-[:disabled]:opacity-50',
                 calls.architecture === 'speech_to_speech' ? 'border-primary bg-accent' : 'border-border bg-card hover:bg-secondary',
               )}>
                 <input
@@ -725,11 +786,11 @@ export function VoiceSetup() {
                 ) : null}
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="voice-call-stt" className="text-sm font-medium">{copy.stt}</Label>
+              <div className="grid gap-5 md:grid-cols-2">
+                <div className="min-w-0 space-y-2.5">
+                  <Label htmlFor="voice-call-stt" className="text-[13px] font-medium">{copy.stt}</Label>
                   <Select value={calls.stt} onValueChange={pickCallStt} disabled={savingCalls}>
-                    <SelectTrigger id="voice-call-stt" className="h-11">
+                    <SelectTrigger id="voice-call-stt" className="h-11 w-full min-w-0">
                       <SelectValue placeholder={copy.select} />
                     </SelectTrigger>
                     <SelectContent>
@@ -739,8 +800,8 @@ export function VoiceSetup() {
                     </SelectContent>
                   </Select>
                   <Input
-                    aria-label={copy.model}
-                    className="h-11 font-mono text-[13px]"
+                    aria-label={`${copy.stt} ${copy.model}`}
+                    className="h-11 w-full min-w-0 font-mono text-[13px]"
                     value={calls.sttModel}
                     maxLength={128}
                     spellCheck={false}
@@ -749,8 +810,8 @@ export function VoiceSetup() {
                   />
                   {callSttPreset?.requires_key ? (
                     <Input
-                      aria-label={copy.apiKey}
-                      className="h-11 font-mono text-[13px]"
+                      aria-label={`${copy.stt} ${copy.apiKey}`}
+                      className="h-11 w-full min-w-0 font-mono text-[13px]"
                       type="password"
                       autoComplete="new-password"
                       spellCheck={false}
@@ -762,10 +823,10 @@ export function VoiceSetup() {
                   ) : null}
                 </div>
 
-                <div className="space-y-1.5">
-                  <Label htmlFor="voice-call-tts" className="text-sm font-medium">{copy.tts}</Label>
+                <div className="min-w-0 space-y-2.5">
+                  <Label htmlFor="voice-call-tts" className="text-[13px] font-medium">{copy.tts}</Label>
                   <Select value={calls.tts} onValueChange={pickCallTts} disabled={savingCalls}>
-                    <SelectTrigger id="voice-call-tts" className="h-11">
+                    <SelectTrigger id="voice-call-tts" className="h-11 w-full min-w-0">
                       <SelectValue placeholder={copy.select} />
                     </SelectTrigger>
                     <SelectContent>
@@ -774,30 +835,28 @@ export function VoiceSetup() {
                       ))}
                     </SelectContent>
                   </Select>
-                  <div className="grid grid-cols-2 gap-2">
-                    <Input
-                      aria-label={copy.model}
-                      className="h-11 font-mono text-[13px]"
-                      value={calls.ttsModel}
-                      maxLength={128}
-                      spellCheck={false}
-                      autoComplete="off"
-                      onChange={(event) => { setCalls((previous) => ({ ...previous, ttsModel: event.target.value })); setCallsSaved(false); }}
-                    />
-                    <Input
-                      aria-label={copy.voiceLabel}
-                      className="h-11"
-                      value={calls.ttsVoice}
-                      maxLength={64}
-                      spellCheck={false}
-                      autoComplete="off"
-                      onChange={(event) => { setCalls((previous) => ({ ...previous, ttsVoice: event.target.value })); setCallsSaved(false); }}
-                    />
-                  </div>
+                  <Input
+                    aria-label={`${copy.tts} ${copy.model}`}
+                    className="h-11 w-full min-w-0 font-mono text-[13px]"
+                    value={calls.ttsModel}
+                    maxLength={128}
+                    spellCheck={false}
+                    autoComplete="off"
+                    onChange={(event) => { setCalls((previous) => ({ ...previous, ttsModel: event.target.value })); setCallsSaved(false); }}
+                  />
+                  <Input
+                    aria-label={`${copy.tts} ${copy.voiceLabel}`}
+                    className="h-11 w-full min-w-0"
+                    value={calls.ttsVoice}
+                    maxLength={64}
+                    spellCheck={false}
+                    autoComplete="off"
+                    onChange={(event) => { setCalls((previous) => ({ ...previous, ttsVoice: event.target.value })); setCallsSaved(false); }}
+                  />
                   {callTtsPreset?.requires_key ? (
                     <Input
-                      aria-label={copy.apiKey}
-                      className="h-11 font-mono text-[13px]"
+                      aria-label={`${copy.tts} ${copy.apiKey}`}
+                      className="h-11 w-full min-w-0 font-mono text-[13px]"
                       type="password"
                       autoComplete="new-password"
                       spellCheck={false}
@@ -829,7 +888,7 @@ export function VoiceSetup() {
 
           {callsError ? <p role="alert" className="text-sm text-destructive">{callsError}</p> : null}
           {callsSaved ? <p role="status" className="text-sm text-[hsl(var(--success))]">{copy.saved}</p> : null}
-          <Button type="submit" variant="outline" className="min-h-11 active:opacity-80 disabled:opacity-50" loading={savingCalls} disabled={savingCalls || saveDisabled}>
+          <Button type="submit" variant="outline" className="min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:opacity-80 disabled:opacity-50" loading={savingCalls} disabled={savingCalls || saveDisabled}>
             {savingCalls ? copy.saving : copy.saveCalls}
           </Button>
         </form>
