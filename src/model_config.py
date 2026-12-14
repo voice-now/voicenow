@@ -44,7 +44,7 @@ import re
 import threading
 import time
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -61,11 +61,15 @@ from src.model_binding import (
 from src.model_catalog import MAX_BODY_BYTES
 from src.model_profiles import (
     DEFAULT_PROTOCOL,
+    ModelSetupError,
     ProfileConfigError,
     ProviderPreset,
     advanced_profiles,
     advanced_profiles_enabled,
+    allow_private_custom_urls,
     anthropic_preset,
+    custom_presets,
+    validate_custom_base_url,
 )
 
 #: The endpoint gets one short attempt; a page load must not hang on it.
@@ -111,9 +115,91 @@ REASON_DESTINATION_CHANGED = "saved destination changed; reselect and verify"
 REASON_DESTINATION_UNPINNED = "saved custom destination is not pinned; reselect and verify"
 
 
-#: V1 destinations. A browser may only name one of these ids; it can never
-#: supply a URL, a header or a path, so the API is not an open proxy.
+#: Built-in fixed destinations, always available (never gated by a rollout
+#: flag). The browser may only name one of these ids (or the ``custom_*``
+#: templates); a fixed preset can never receive a browser-supplied URL.
 PRESETS: dict[str, ProviderPreset] = {
+    "openai": ProviderPreset(
+        id="openai",
+        label="OpenAI",
+        base_url="https://api.openai.com/v1",
+        requires_key=True,
+        default_model="gpt-4o-mini",
+        protocol="openai_compat",
+        catalog="openai_models",
+        is_fixed=True,
+    ),
+    "anthropic": anthropic_preset(),
+    "gemini": ProviderPreset(
+        id="gemini",
+        label="Google Gemini",
+        base_url="https://generativelanguage.googleapis.com/v1beta/openai",
+        requires_key=True,
+        default_model="gemini-2.5-flash",
+        protocol="openai_compat",
+        catalog="openai_models",
+        is_fixed=True,
+    ),
+    "opencode_go": ProviderPreset(
+        id="opencode_go",
+        label="OpenCode Go",
+        base_url="https://opencode.ai/zen/go/v1",
+        requires_key=True,
+        default_model="kimi-k2.5",
+        protocol="openai_compat",
+        catalog="openai_models",
+        is_fixed=True,
+    ),
+    "kimi_coding": ProviderPreset(
+        id="kimi_coding",
+        label="Kimi (Code Plan)",
+        base_url="https://api.moonshot.ai/coding/v1",
+        requires_key=True,
+        default_model="kimi-for-coding",
+        protocol="openai_compat",
+        catalog="openai_models",
+        is_fixed=True,
+    ),
+    "kimi_api": ProviderPreset(
+        id="kimi_api",
+        label="Kimi (Moonshot API)",
+        base_url="https://api.moonshot.ai/v1",
+        requires_key=True,
+        default_model="kimi-k2-turbo-preview",
+        protocol="openai_compat",
+        catalog="openai_models",
+        is_fixed=True,
+    ),
+    "minimax": ProviderPreset(
+        id="minimax",
+        label="MiniMax",
+        base_url="https://api.minimax.io/v1",
+        requires_key=True,
+        default_model="MiniMax-M2.5",
+        protocol="openai_compat",
+        catalog="openai_models",
+        is_fixed=True,
+    ),
+    "qwen": ProviderPreset(
+        id="qwen",
+        label="Qwen",
+        base_url="https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+        requires_key=True,
+        default_model="qwen-plus",
+        protocol="openai_compat",
+        catalog="openai_models",
+        is_fixed=True,
+    ),
+    "deepseek": ProviderPreset(
+        id="deepseek",
+        label="DeepSeek",
+        base_url="https://api.deepseek.com/v1",
+        requires_key=True,
+        default_model="deepseek-chat",
+        protocol="openai_compat",
+        catalog="openai_models",
+        is_fixed=True,
+    ),
     "bundled_ollama": ProviderPreset(
         id="bundled_ollama",
         label="Local model (bundled Ollama)",
@@ -121,14 +207,6 @@ PRESETS: dict[str, ProviderPreset] = {
         requires_key=False,
         is_bundled=True,
         default_model=BUNDLED_MODEL,
-        is_fixed=True,
-    ),
-    "openai": ProviderPreset(
-        id="openai",
-        label="OpenAI",
-        base_url="https://api.openai.com/v1",
-        requires_key=True,
-        default_model="gpt-4o-mini",
         is_fixed=True,
     ),
 }
@@ -144,6 +222,10 @@ class SavedConfig:
     api_key_ciphertext: str | None
     verified_at: str | None = None
     updated_at: str | None = None
+    #: Normalized owner-supplied URL for ``custom_*`` rows; ``None`` otherwise.
+    custom_base_url: str | None = None
+    #: Protocol recorded with the custom destination (the preset stays authoritative).
+    custom_protocol: str | None = None
 
 
 @dataclass(frozen=True)
@@ -181,16 +263,6 @@ class Readiness:
 
 class ModelStoreError(RuntimeError):
     """The saved-config store is unavailable. Safe for a log/HTTP boundary."""
-
-
-class ModelSetupError(RuntimeError):
-    """A validation refusal with a bounded, owner-safe code and sentence."""
-
-    def __init__(self, code: str, message: str, *, retryable: bool = False) -> None:
-        super().__init__(message)
-        self.code = code
-        self.message = message
-        self.retryable = retryable
 
 
 # ---------------------------------------------------------------------------
@@ -316,17 +388,45 @@ def bundled_available(environ: Mapping[str, str] | None = None) -> bool:
 
 
 def _profile_map(environ: Mapping[str, str] | None = None) -> dict[str, ProviderPreset]:
-    """Legacy presets plus advanced profiles, only when the flag is explicit."""
+    """Built-in presets plus the owner-custom templates; operator list gated."""
     merged = dict(PRESETS)
+    merged.update(custom_presets())
     if not advanced_profiles_enabled(environ):
         return merged
     try:
         merged.update(advanced_profiles(environ))
     except ProfileConfigError:
-        # A malformed operator list is refused as a whole. The official
-        # Anthropic preset does not depend on that list, so it remains.
-        merged["anthropic"] = anthropic_preset()
+        # A malformed operator list is refused as a whole; the built-ins (and
+        # the official Anthropic preset) never depend on that list.
+        pass
     return merged
+
+
+def _resolved_custom_preset(
+    preset: ProviderPreset,
+    base_url: str | None,
+    environ: Mapping[str, str] | None = None,
+) -> ProviderPreset | None:
+    """Rebuild a custom template with its validated destination, or ``None``.
+
+    The saved/given URL is re-validated on every read: a row that no longer
+    satisfies the guard (for example a private host after the server flag is
+    turned off) fails closed instead of being used.
+    """
+    if not preset.is_custom:
+        return preset
+    raw = _clean(base_url)
+    if not raw:
+        return None
+    try:
+        normalized = validate_custom_base_url(
+            raw,
+            allow_private=allow_private_custom_urls(environ),
+            protocol=preset.protocol,
+        )
+    except ModelSetupError:
+        return None
+    return replace(preset, base_url=normalized)
 
 
 def get_profile(
@@ -342,14 +442,45 @@ def saved_destination_state(
     """Classify a saved row against the current server-defined profile.
 
     The returned state is ``valid``, ``unpinned``, ``changed`` or ``missing``.
-    A custom row must carry the current pin; plain custom rows are not approved
-    retroactively. Fixed built-ins keep accepting their legacy plain id.
+    A custom row must carry the current pin and a URL that still passes the
+    SSRF guard; plain custom rows are not approved retroactively. Fixed
+    built-ins keep accepting their legacy plain id.
     """
     profile_id, _pin = parse_stored_provider_id(saved.provider_id)
     preset = get_profile(profile_id, environ)
     if preset is None:
         return "missing", None
+    preset = _resolved_custom_preset(preset, saved.custom_base_url, environ)
+    if preset is None:
+        return "missing", None
+    if preset.is_custom and saved.custom_protocol and saved.custom_protocol != preset.protocol:
+        # The stored protocol disagrees with the server template: a tampered or
+        # stale row must not be used, and the owner has to save it again.
+        return "missing", None
     return saved_binding_state(saved.provider_id, preset), preset
+
+
+def same_saved_destination(
+    saved: SavedConfig | None,
+    preset: ProviderPreset,
+    environ: Mapping[str, str] | None = None,
+) -> bool:
+    """True only when a saved credential belongs to this exact destination.
+
+    A custom destination requires the same profile id *and* the same normalized
+    custom base URL, so switching ``custom_openai`` ↔ ``custom_anthropic`` or
+    editing the URL can never reuse the previous ciphertext.
+    """
+    if saved is None:
+        return False
+    state, existing = saved_destination_state(saved, environ)
+    if state != SAVED_BINDING_VALID or existing is None:
+        return False
+    if existing.id != preset.id or existing.protocol != preset.protocol:
+        return False
+    if preset.is_custom or existing.is_custom:
+        return _clean(existing.base_url).rstrip("/") == _clean(preset.base_url).rstrip("/")
+    return True
 
 
 def provider_id_for_save(preset: ProviderPreset) -> str:
@@ -401,6 +532,8 @@ def _read_install_row() -> tuple[str | None, SavedConfig | None]:
                  'provider_id', c.provider_id,
                  'model', c.model,
                  'key_ciphertext', c.api_key_ciphertext,
+                 'custom_base_url', c.custom_base_url,
+                 'custom_protocol', c.custom_protocol,
                  'verified_at', to_char(c.verified_at at time zone 'UTC',
                                         'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
                  'updated_at', to_char(c.updated_at at time zone 'UTC',
@@ -422,6 +555,8 @@ def _read_install_row() -> tuple[str | None, SavedConfig | None]:
         api_key_ciphertext=(_clean(row.get("key_ciphertext")) or None),
         verified_at=(_clean(row.get("verified_at")) or None),
         updated_at=(_clean(row.get("updated_at")) or None),
+        custom_base_url=(_clean(row.get("custom_base_url")) or None),
+        custom_protocol=(_clean(row.get("custom_protocol")) or None),
     )
     return tenant_id, saved
 
@@ -488,26 +623,41 @@ def save_config(
     ciphertext: str | None,
     *,
     actor_id: str,
+    custom_base_url: str | None = None,
+    custom_protocol: str | None = None,
 ) -> None:
-    """Upsert the verified destination. The caller has already probed it."""
-    sql = f"""
+    """Upsert the verified destination. The caller has already probed it.
+
+    Every value is bound as a ``%s`` parameter; a custom URL is stored so the
+    runtime can rebuild the destination, and the pinned ``provider_id`` keeps
+    the credential bound to exactly that URL.
+    """
+    sql = """
         insert into public.tenant_model_config
             (tenant_id, provider_id, model, api_key_ciphertext, verified_at,
-             updated_by, updated_at)
-        values ({db.sql_literal(tenant_id)}::uuid, {db.sql_literal(provider_id)},
-                {db.sql_literal(model)}, {db.sql_literal(ciphertext)}, now(),
-                {db.sql_literal(actor_id)}::uuid, now())
+             updated_by, updated_at, custom_base_url, custom_protocol)
+        values (%s::uuid, %s, %s, %s, now(), %s::uuid, now(), %s, %s)
         on conflict (tenant_id) do update set
             provider_id = excluded.provider_id,
             model = excluded.model,
             api_key_ciphertext = excluded.api_key_ciphertext,
             verified_at = excluded.verified_at,
             updated_by = excluded.updated_by,
-            updated_at = now()
-        returning tenant_id::text
+            updated_at = now(),
+            custom_base_url = excluded.custom_base_url,
+            custom_protocol = excluded.custom_protocol
     """
+    params = (
+        tenant_id,
+        provider_id,
+        model,
+        ciphertext,
+        actor_id,
+        custom_base_url,
+        custom_protocol,
+    )
     try:
-        db.psql_service(sql)
+        db.execute_service(sql, params)
     except Exception as exc:  # noqa: BLE001 - typed boundary below
         raise ModelStoreError("model configuration store unavailable") from exc
     invalidate_config_cache()
@@ -713,12 +863,31 @@ def validate_selection(
     api_key: str | None,
     *,
     allow_missing_key: bool = False,
+    base_url: str | None = None,
+    environ: Mapping[str, str] | None = None,
 ) -> tuple[ProviderPreset, str, str | None]:
     from src.model_selection import validate_selection as _validate
 
     return _validate(
-        provider_id, model, api_key, allow_missing_key=allow_missing_key
+        provider_id,
+        model,
+        api_key,
+        allow_missing_key=allow_missing_key,
+        base_url=base_url,
+        environ=environ,
     )
+
+
+def resolve_selection_preset(
+    provider_id: str,
+    base_url: str | None = None,
+    *,
+    environ: Mapping[str, str] | None = None,
+) -> ProviderPreset:
+    """Resolve a destination for a read-only catalog fetch (no model yet)."""
+    from src.model_selection import resolve_preset as _resolve
+
+    return _resolve(provider_id, base_url, environ=environ)
 
 
 def resolution_for(
@@ -776,6 +945,8 @@ __all__ = [
     "readiness_json",
     "reset_probe_cache",
     "resolution_for",
+    "resolve_selection_preset",
+    "same_saved_destination",
     "save_config",
     "saved_destination_state",
     "store_degraded",

@@ -97,6 +97,7 @@ class VoicePreset:
     default_voice: str = ""
     protocol: str = "openai_compat"
     catalog: str = "openai_models"
+    api_version: str = ""
 
     def public(self, *, voice: bool = False) -> dict[str, Any]:
         entry: dict[str, Any] = {
@@ -124,6 +125,12 @@ STT_PRESETS: dict[str, VoicePreset] = {
         default_model="whisper-1",
         base_url="https://api.openai.com/v1",
     ),
+    "gemini_stt": VoicePreset(
+        id="gemini_stt",
+        requires_key=True,
+        default_model="gemini-2.5-flash",
+        base_url="https://generativelanguage.googleapis.com/v1beta/openai",
+    ),
 }
 
 TTS_PRESETS: dict[str, VoicePreset] = {
@@ -148,6 +155,13 @@ TTS_PRESETS: dict[str, VoicePreset] = {
         default_model="qwen-audio-3.1-tts-plus",
         base_url=DASHSCOPE_TTS_URL,
         default_voice="Cherry",
+    ),
+    "minimax_tts": VoicePreset(
+        id="minimax_tts",
+        requires_key=True,
+        default_model="speech-2.8-hd",
+        base_url="https://api.minimax.io/v1",
+        default_voice="English_expressive_narrator",
     ),
 }
 
@@ -175,7 +189,22 @@ REALTIME_PRESETS: dict[str, VoicePreset] = {
     ),
 }
 
-_CHAT_PRESET_IDS = ("bundled_ollama", "openai")
+#: Every built-in chat preset is selectable for a custom voice-note LLM. The
+#: two ``custom_*`` templates are deliberately absent: this API never accepts a
+#: browser URL, so an owner-configurable chat endpoint is chosen in the chat
+#: setup and reused through ``use_chat_model``.
+_CHAT_PRESET_IDS = (
+    "bundled_ollama",
+    "openai",
+    "anthropic",
+    "gemini",
+    "opencode_go",
+    "kimi_coding",
+    "kimi_api",
+    "minimax",
+    "qwen",
+    "deepseek",
+)
 
 
 def _chat_voice_presets(environ: Mapping[str, str] | None = None) -> dict[str, VoicePreset]:
@@ -204,6 +233,7 @@ def _voice_preset_from_provider(preset: ProviderPreset) -> VoicePreset:
         is_local=preset.is_local,
         protocol=preset.protocol,
         catalog=preset.catalog,
+        api_version=preset.api_version,
     )
 
 
@@ -961,7 +991,7 @@ def _llm_overlay(preset: VoicePreset, row: VoiceRow) -> dict[str, str]:
         "LLM_API_KEY": key,
     }
     if preset.protocol == ANTHROPIC_PROTOCOL:
-        overlay["ANTHROPIC_VERSION"] = ""
+        overlay["ANTHROPIC_VERSION"] = preset.api_version
     return overlay
 
 
