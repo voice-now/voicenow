@@ -78,7 +78,23 @@ def _clean_profile_env(monkeypatch):
     reset_registry()
 
 
-def test_flag_is_off_by_default_and_legacy_presets_are_unchanged(monkeypatch):
+BUILTIN_PRESET_IDS = [
+    "openai",
+    "anthropic",
+    "gemini",
+    "opencode_go",
+    "kimi_coding",
+    "kimi_api",
+    "minimax",
+    "qwen",
+    "deepseek",
+    "bundled_ollama",
+    "custom_openai",
+    "custom_anthropic",
+]
+
+
+def test_flag_is_off_by_default_and_builtin_presets_are_available(monkeypatch):
     monkeypatch.setenv("LLM_BASE_URL", model_config.BUNDLED_BASE_URL)
     monkeypatch.setenv("LLM_API_KEY", model_config.BUNDLED_API_KEY)
     monkeypatch.setenv("LLM_MODEL", model_config.BUNDLED_MODEL)
@@ -86,13 +102,38 @@ def test_flag_is_off_by_default_and_legacy_presets_are_unchanged(monkeypatch):
 
     assert advanced_profiles_enabled() is False
     public = model_config.presets()
-    assert [item["id"] for item in public] == ["bundled_ollama", "openai"]
+    assert [item["id"] for item in public] == BUILTIN_PRESET_IDS
     assert all("base_url" not in item for item in public)
+    custom = {item["id"]: item for item in public}
+    assert custom["custom_openai"]["is_custom"] is True
+    assert custom["custom_anthropic"]["is_custom"] is True
+    assert custom["openai"]["is_custom"] is False
     assert model_config.effective_config().source == "bundled"
 
-    with pytest.raises(model_config.ModelSetupError) as excinfo:
-        model_config.validate_selection("anthropic", "fixture-model", SECRET_KEY)
-    assert excinfo.value.code == "unknown_provider"
+    # The official Anthropic destination is a built-in, not an advanced profile.
+    preset, model, key = model_config.validate_selection(
+        "anthropic", "claude-sonnet-4-5", SECRET_KEY
+    )
+    assert preset.protocol == "anthropic_messages"
+    assert preset.catalog == "anthropic_models"
+    assert preset.api_version == "2023-06-01"
+    assert model == "claude-sonnet-4-5"
+    assert key == SECRET_KEY
+
+    # A custom template has no server URL: the browser must supply one.
+    with pytest.raises(model_config.ModelSetupError) as custom_error:
+        model_config.validate_selection("custom_openai", "fixture-model", SECRET_KEY)
+    assert custom_error.value.code == "invalid_base_url"
+
+    # A fixed built-in may never receive a browser-supplied destination.
+    with pytest.raises(model_config.ModelSetupError) as fixed_error:
+        model_config.validate_selection(
+            "openai",
+            "gpt-4o-mini",
+            SECRET_KEY,
+            base_url="https://evil.example/v1",
+        )
+    assert fixed_error.value.code == "invalid_request"
 
 
 def test_flag_on_exposes_official_anthropic_and_operator_profiles(monkeypatch):
@@ -116,7 +157,7 @@ def test_flag_on_exposes_official_anthropic_and_operator_profiles(monkeypatch):
     public = {item["id"]: item for item in model_config.presets()}
     assert {"bundled_ollama", "openai", "anthropic", "local_vllm", "local_anthropic"} <= set(public)
     assert public["anthropic"]["protocol"] == "anthropic_messages"
-    assert public["anthropic"]["default_model"] == ""
+    assert public["anthropic"]["default_model"] == "claude-sonnet-4-5"
     assert public["local_anthropic"]["protocol"] == "anthropic_messages"
     assert all("base_url" not in item for item in public.values())
 
@@ -211,7 +252,60 @@ def test_flag_off_ignores_a_bad_operator_list(monkeypatch):
     monkeypatch.setenv("MODEL_PROFILES", "{not-json")
     monkeypatch.setenv("LLM_BASE_URL", model_config.BUNDLED_BASE_URL)
     assert profile_config_error() is None
-    assert [item["id"] for item in model_config.presets()] == ["bundled_ollama", "openai"]
+    assert [item["id"] for item in model_config.presets()] == BUILTIN_PRESET_IDS
+
+
+def test_operator_profiles_remain_gated_while_builtins_do_not(monkeypatch):
+    monkeypatch.setenv("LLM_BASE_URL", model_config.BUNDLED_BASE_URL)
+    monkeypatch.setenv("MODEL_PROFILES", _profiles(_local_profile()))
+
+    ids = {item["id"] for item in model_config.presets()}
+    assert "local_vllm" not in ids
+    assert {"openai", "anthropic", "gemini", "deepseek"} <= ids
+    with pytest.raises(model_config.ModelSetupError):
+        model_config.validate_selection("local_vllm", "m", None)
+
+    monkeypatch.setenv("MODEL_ADVANCED_PROFILES", "1")
+    assert "local_vllm" in {item["id"] for item in model_config.presets()}
+
+
+def test_saved_builtin_presets_resolve_to_their_native_protocols(monkeypatch):
+    from src.providers.anthropic_messages import AnthropicMessagesProvider
+    from src.providers.openai_compat import OpenAICompatProvider
+    from src.providers.registry import ProviderRegistry, reset_registry
+
+    monkeypatch.setattr(
+        model_config,
+        "load_saved_config",
+        lambda **kwargs: _saved(provider_id="anthropic", model="claude-sonnet-4-5"),
+    )
+    anthropic = model_config.effective_config()
+    assert anthropic.source == "saved"
+    assert anthropic.provider_id == "anthropic"
+    assert anthropic.provider == "anthropic_messages"
+    assert anthropic.base_url == "https://api.anthropic.com"
+    assert anthropic.api_version == "2023-06-01"
+    assert anthropic.catalog == "anthropic_models"
+    overlay = model_config.effective_llm_env({})
+    assert overlay["LLM_PROVIDER"] == "anthropic_messages"
+    assert overlay["ANTHROPIC_VERSION"] == "2023-06-01"
+
+    reset_registry()
+    provider = ProviderRegistry().resolve("llm")
+    assert isinstance(provider, AnthropicMessagesProvider)
+    assert provider.config().model == "claude-sonnet-4-5"
+    assert provider.config().api_version == "2023-06-01"
+
+    monkeypatch.setattr(
+        model_config,
+        "load_saved_config",
+        lambda **kwargs: _saved(provider_id="deepseek", model="deepseek-chat"),
+    )
+    reset_registry()
+    resolved = ProviderRegistry().resolve("llm")
+    assert isinstance(resolved, OpenAICompatProvider)
+    assert resolved.config().base_url == "https://api.deepseek.com/v1"
+    reset_registry()
 
 
 def test_saved_legacy_row_keeps_openai_protocol_and_overlay(monkeypatch):

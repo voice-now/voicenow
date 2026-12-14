@@ -123,11 +123,16 @@ def _save_note(role_store, **overrides):
 
 def test_presets_are_server_defined_and_never_expose_a_url():
     presets = vmc.presets_public()
-    assert {item["id"] for item in presets["stt"]} == {"bundled_whisper", "openai_stt"}
+    assert {item["id"] for item in presets["stt"]} == {
+        "bundled_whisper",
+        "openai_stt",
+        "gemini_stt",
+    }
     assert {item["id"] for item in presets["tts"]} == {
         "bundled_kokoro",
         "openai_tts",
         "qwen_tts",
+        "minimax_tts",
     }
     assert {item["id"] for item in presets["realtime"]} == {
         "openai_realtime",
@@ -147,11 +152,47 @@ def test_presets_are_server_defined_and_never_expose_a_url():
         assert set(entry) == {"id", "requires_key", "default_model", "is_local"}
 
 
-def test_anthropic_and_operator_profiles_are_behind_the_flag(monkeypatch):
-    assert "anthropic" not in {item["id"] for item in vmc.presets_public()["llm"]}
-    monkeypatch.setenv("MODEL_ADVANCED_PROFILES", "1")
+def test_builtin_chat_presets_are_always_available_and_operator_profiles_are_gated(
+    monkeypatch,
+):
+    builtins = {
+        "bundled_ollama",
+        "openai",
+        "anthropic",
+        "gemini",
+        "opencode_go",
+        "kimi_coding",
+        "kimi_api",
+        "minimax",
+        "qwen",
+        "deepseek",
+    }
     ids = {item["id"] for item in vmc.presets_public()["llm"]}
-    assert {"anthropic", "use_chat_model", "bundled_ollama", "openai"} <= ids
+    assert builtins | {"use_chat_model"} <= ids
+    assert "local_voice_llm" not in ids
+
+    monkeypatch.setenv(
+        "MODEL_PROFILES",
+        json.dumps(
+            [
+                {
+                    "id": "local_voice_llm",
+                    "label": "Local voice LLM",
+                    "protocol": "openai_compat",
+                    "base_url": "http://127.0.0.1:43125/v1",
+                    "catalog": "openai_models",
+                    "requires_key": False,
+                    "allow_private_network": True,
+                }
+            ]
+        ),
+    )
+    # The operator list is still behind the explicit rollout flag.
+    assert "local_voice_llm" not in {
+        item["id"] for item in vmc.presets_public()["llm"]
+    }
+    monkeypatch.setenv("MODEL_ADVANCED_PROFILES", "1")
+    assert "local_voice_llm" in {item["id"] for item in vmc.presets_public()["llm"]}
 
 
 # ---------------------------------------------------------------------------
@@ -574,6 +615,45 @@ def test_use_chat_model_keeps_a_saved_chat_destination(monkeypatch):
     assert result["LLM_PROVIDER"] == "openai_compat"
 
 
+def test_use_chat_model_keeps_a_saved_custom_chat_destination(monkeypatch):
+    """A saved custom (URL-backed) chat destination is reused unchanged."""
+    for name in ("LLM_BASE_URL", "LLM_API_KEY", "LLM_MODEL", "LLM_PROVIDER", "LLM_CONFIG_ORIGIN"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(vmc, "load_row", lambda tenant_id, role: _note_row())
+    monkeypatch.setattr(
+        vmc.model_config,
+        "effective_llm_env",
+        lambda: {
+            "LLM_BASE_URL": "https://custom.example/v1",
+            "LLM_API_KEY": "custom-chat-key",
+            "LLM_MODEL": "fixture-model",
+            "LLM_PROVIDER": "anthropic_messages",
+            "ANTHROPIC_VERSION": "2023-06-01",
+        },
+    )
+    result = vmc.effective_voice_note_env(TENANT)
+    assert result["LLM_BASE_URL"] == "https://custom.example/v1"
+    assert result["LLM_PROVIDER"] == "anthropic_messages"
+    assert result["ANTHROPIC_VERSION"] == "2023-06-01"
+
+
+def test_custom_voice_llm_uses_the_builtin_anthropic_protocol(monkeypatch):
+    row = _note_row(
+        llm_mode="custom",
+        llm_provider_id="anthropic",
+        llm_model="claude-sonnet-4-5",
+        llm_key_ciphertext=model_credentials.encrypt_secret(SECRET1),
+    )
+    monkeypatch.setattr(vmc, "load_row", lambda tenant_id, role: row)
+    bundled = {"LLM_BASE_URL": "http://ollama:11434/v1", "LLM_API_KEY": "ollama"}
+    result = vmc.effective_voice_note_env(TENANT, environ=bundled)
+    assert result["LLM_BASE_URL"] == "https://api.anthropic.com"
+    assert result["LLM_PROVIDER"] == "anthropic_messages"
+    assert result["ANTHROPIC_VERSION"] == "2023-06-01"
+    assert result["LLM_MODEL"] == "claude-sonnet-4-5"
+    assert result["LLM_API_KEY"] == SECRET1
+
+
 def test_effective_env_is_unchanged_without_a_saved_row(monkeypatch):
     monkeypatch.setattr(vmc, "load_row", lambda tenant_id, role: None)
     env = {"STT_BASE_URL": "", "TTS_BASE_URL": ""}
@@ -733,9 +813,32 @@ def test_voice_save_is_rate_limited(monkeypatch, client, store):
 # ---------------------------------------------------------------------------
 
 
-def test_audit_middleware_treats_voice_bodies_as_private():
+def test_new_voice_presets_are_complete():
+    gemini = vmc.STT_PRESETS["gemini_stt"]
+    assert gemini.requires_key is True
+    assert gemini.default_model == "gemini-2.5-flash"
+    assert gemini.base_url == "https://generativelanguage.googleapis.com/v1beta/openai"
+
+    minimax = vmc.TTS_PRESETS["minimax_tts"]
+    assert minimax.requires_key is True
+    assert minimax.default_model == "speech-2.8-hd"
+    assert minimax.default_voice == "English_expressive_narrator"
+    assert minimax.base_url == "https://api.minimax.io/v1"
+
+
+def test_audit_middleware_treats_every_model_body_as_private():
+    from src.parts.audit.middleware import _is_private_body_path
+
     source = (Path(__file__).resolve().parent.parent / "src" / "parts" / "audit" / "middleware.py").read_text()
-    assert "/api/model/voice" in source
+    assert "/api/model/" in source
+    for path in (
+        "/api/model/voice/save",
+        "/api/model/save",
+        "/api/model/test",
+        "/api/model/catalog",
+    ):
+        assert _is_private_body_path(path) is True
+    assert _is_private_body_path("/api/settings/business") is False
 
 
 def test_migration_0013_creates_the_role_table_with_ciphertext_only():

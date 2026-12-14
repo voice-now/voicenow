@@ -40,14 +40,22 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-from src import model_config, model_credentials, voice_model_config
+from src import model_catalog, model_config, model_credentials, voice_model_config
 from src.tenant_staff_access import StaffAccess, resolve_staff_access
 
 router = APIRouter(prefix="/api/model", tags=["model"])
 
 #: Sliding window: saves are rarer than tests.
 _RATE_WINDOW_S = 60.0
-_RATE_LIMITS = {"test": 10, "save": 5, "status_refresh": 10, "voice_save": 10}
+_RATE_LIMITS = {
+    "test": 10,
+    "save": 5,
+    "status_refresh": 10,
+    "voice_save": 10,
+    "catalog": 10,
+}
+#: A browser catalog answer is capped so one endpoint cannot flood the form.
+MAX_CATALOG_MODELS = 200
 
 _RATE_LOCK = threading.Lock()
 _RATE_HITS: dict[tuple[str, str], list[float]] = {}
@@ -75,13 +83,25 @@ _STATE_MESSAGES = {
 
 
 class ModelSelectionBody(BaseModel):
-    """The whole browser payload: a preset id, a bounded model id and an optional key."""
+    """A preset id, a bounded model id, an optional key and a custom URL."""
 
     model_config = ConfigDict(extra="forbid")
 
     provider_id: str
     model: str
     api_key: str | None = None
+    #: Only ``custom_*`` templates accept this; a fixed preset refuses it.
+    base_url: str | None = None
+
+
+class ModelCatalogBody(BaseModel):
+    """The "Other" destination form: a template id, optional URL and key."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    provider_id: str
+    api_key: str | None = None
+    base_url: str | None = None
 
 
 def reset_rate_limits() -> None:
@@ -188,19 +208,11 @@ def test_model(request: Request, body: ModelSelectionBody) -> Any:
             body.model,
             body.api_key,
             allow_missing_key=True,
+            base_url=body.base_url,
         )
     except model_config.ModelSetupError as exc:
         return _refuse(exc)
-    existing_state, existing_preset = (
-        model_config.saved_destination_state(existing)
-        if existing is not None
-        else ("none", None)
-    )
-    same_destination = (
-        existing_state == "valid"
-        and existing_preset is not None
-        and existing_preset.id == preset.id
-    )
+    same_destination = model_config.same_saved_destination(existing, preset)
     existing_key = model_config.stored_key(existing) if same_destination else ""
     if existing is not None and not same_destination and not api_key:
         return _refuse(
@@ -244,19 +256,11 @@ def save_model(request: Request, body: ModelSelectionBody) -> Any:
             body.model,
             body.api_key,
             allow_missing_key=True,
+            base_url=body.base_url,
         )
     except model_config.ModelSetupError as exc:
         return _refuse(exc)
-    existing_state, existing_preset = (
-        model_config.saved_destination_state(existing)
-        if existing is not None
-        else ("none", None)
-    )
-    same_destination = (
-        existing_state == "valid"
-        and existing_preset is not None
-        and existing_preset.id == preset.id
-    )
+    same_destination = model_config.same_saved_destination(existing, preset)
     try:
         stored_provider_id = model_config.provider_id_for_save(preset)
     except ValueError:
@@ -314,6 +318,8 @@ def save_model(request: Request, body: ModelSelectionBody) -> Any:
             model,
             ciphertext,
             actor_id=actor.user_id,
+            custom_base_url=preset.base_url if preset.is_custom else None,
+            custom_protocol=preset.protocol if preset.is_custom else None,
         )
     except model_config.ModelStoreError:
         raise HTTPException(503, "model configuration store unavailable") from None
@@ -332,6 +338,96 @@ def save_model(request: Request, body: ModelSelectionBody) -> Any:
             )
         )
     return {"ok": True, "saved": True, **_payload(config, result)}
+
+
+def _catalog_state(code: str) -> str:
+    """Map one bounded catalog refusal to the shared model state vocabulary."""
+    return {
+        model_catalog.CODE_INVALID_KEY: model_config.STATE_INVALID_KEY,
+        model_catalog.CODE_LOADING: model_config.STATE_LOADING,
+        model_catalog.CODE_CATALOG_UNSUPPORTED: model_config.STATE_CATALOG_UNSUPPORTED,
+    }.get(code, model_config.STATE_UNREACHABLE)
+
+
+def _catalog_key(
+    existing: model_config.SavedConfig | None,
+    preset: model_config.ProviderPreset,
+    body: ModelCatalogBody,
+) -> str:
+    """The submitted key, or the saved one only for the exact same destination."""
+    incoming = (body.api_key or "").strip()
+    if incoming:
+        if not model_config.KEY_PATTERN.fullmatch(incoming):
+            raise model_config.ModelSetupError(
+                "invalid_key_format",
+                "The API key contains characters that cannot be sent safely.",
+            )
+        return incoming
+    if model_config.same_saved_destination(existing, preset):
+        return model_config.stored_key(existing)
+    return ""
+
+
+@router.post("/catalog")
+def model_catalog_endpoint(request: Request, body: ModelCatalogBody) -> Any:
+    """Owner-only bounded model list for the "Other" destination form.
+
+    Writes nothing. The response carries only sanitized model ids and a state;
+    the submitted custom URL, the key and the ciphertext never appear in it.
+    """
+    actor, _tenant = _owner(request)
+    if not _rate_ok(actor.user_id, "catalog"):
+        raise HTTPException(429, "too many catalog reads; try again in a minute")
+    if model_config.env_source() == "operator":
+        return _refuse(
+            model_config.ModelSetupError(
+                "operator_managed",
+                "This install's AI model is managed by the server operator.",
+            )
+        )
+    existing = model_config.load_saved_config()
+    try:
+        preset = model_config.resolve_selection_preset(
+            body.provider_id,
+            body.base_url,
+        )
+        api_key = _catalog_key(existing, preset, body)
+    except model_config.ModelSetupError as exc:
+        return _refuse(exc)
+    try:
+        listed = model_catalog.fetch_catalog(
+            preset.protocol,
+            preset.base_url,
+            api_key,
+            timeout=model_config.PROBE_TIMEOUT_SECONDS,
+            api_version=preset.api_version,
+            catalog=preset.catalog,
+        )
+    except model_catalog.CatalogError as exc:
+        state = _catalog_state(exc.code)
+        return {
+            "ok": False,
+            "state": state,
+            "models": [],
+            "message": _STATE_MESSAGES.get(state, ""),
+        }
+    models: list[str] = []
+    seen: set[str] = set()
+    for name in listed:
+        if len(models) >= MAX_CATALOG_MODELS:
+            break
+        if not isinstance(name, str) or name in seen:
+            continue
+        if not model_config.MODEL_PATTERN.fullmatch(name):
+            continue
+        seen.add(name)
+        models.append(name)
+    return {
+        "ok": True,
+        "state": model_config.STATE_VERIFIED,
+        "models": models,
+        "message": _STATE_MESSAGES.get(model_config.STATE_VERIFIED, ""),
+    }
 
 
 class VoiceNoteSaveBody(BaseModel):

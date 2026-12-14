@@ -113,6 +113,22 @@ def _is_json(headers) -> bool:
     return False
 
 
+def _is_private_body_path(path: str | None) -> bool:
+    """Routes whose request body must never be teed into an audit candidate.
+
+    Every ``/api/model/*`` request can carry an API key and (for the custom
+    "Other" destinations) a private endpoint URL, so the whole prefix is
+    private: no model route may ever fall back to the generic JSON tee. The
+    provider signup/registration bodies carry credentials too.
+    """
+    text = str(path or "")
+    return text in (
+        "/api/integrations/meta/signup/finish",
+        "/api/integrations/meta/signup/register",
+        "/api/integrations/automation-webhook",
+    ) or text.startswith("/api/model/")
+
+
 class AuditMiddleware:
     """Pure ASGI: tees at most _CAP bytes of JSON in/out and records after the response is sent."""
 
@@ -127,13 +143,7 @@ class AuditMiddleware:
             return
         req_buf, resp_buf = bytearray(), bytearray()
         status = 0
-        private_body = scope.get("path") in ("/api/integrations/meta/signup/finish",
-                        "/api/integrations/meta/signup/register", "/api/integrations/automation-webhook",
-                        # Owner model setup: the body carries an API key. Never tee it,
-                        # even if a future catalog entry adds these routes.
-                        "/api/model/save", "/api/model/test") or str(
-                            scope.get("path") or ""
-                        ).startswith("/api/model/voice")
+        private_body = _is_private_body_path(scope.get("path"))
         tee_request = not private_body and _is_json(scope.get("headers"))
 
         async def tee_receive():

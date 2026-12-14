@@ -170,6 +170,12 @@ EXCLUDED: dict[str, str] = {
     "POST /api/mcp":
         "tenant MCP endpoint: every tool call writes its own row in agent_token_audit, "
         "and agent transcript arguments must never enter the activity log",
+    # Owner model setup: bodies carry API keys (and, for "Other", a custom URL).
+    # They are never an audit detail; only the model status is owner-visible.
+    "POST /api/model/test": "read-only connection test; the API key never enters the activity log",
+    "POST /api/model/save": "owner model setup; the API key and custom URL never enter the activity log",
+    "POST /api/model/voice/save": "voice credentials; API keys never enter the activity log",
+    "POST /api/model/catalog": "read-only model list fetch; credentials stay out of activity log",
     "POST /api/elevenlabs/webhook": "signed provider post-call webhook; content and credentials never enter the activity log",
     "POST /api/demo/signed-url": "anonymous public demo signed-URL request (rate-limited, no account mutation)",
     # D-24 Adendum 7 Des 2026: transport demo Qwen (token/config/SDP/tool) tidak

@@ -7,12 +7,57 @@ so monkeypatched ``PRESETS``/``_profile_map`` and model-pattern seams still win.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
-from src.model_profiles import ProviderPreset
+from src.model_profiles import (
+    ProviderPreset,
+    allow_private_custom_urls,
+    validate_custom_base_url,
+)
 
 if TYPE_CHECKING:
     from src.model_config import EffectiveConfig
+
+
+def resolve_preset(
+    provider_id: str,
+    base_url: str | None = None,
+    *,
+    environ: Mapping[str, str] | None = None,
+) -> ProviderPreset:
+    """Resolve one server-defined destination, validating a browser custom URL.
+
+    Fixed built-in and operator profiles own their URL: a non-empty ``base_url``
+    is refused with ``invalid_request`` (422 at the route) instead of being
+    silently ignored. A ``custom_*`` template has no server URL, so its
+    normalized URL must pass :func:`validate_custom_base_url`; the returned
+    preset carries the validated destination for binding and probing.
+    """
+    from src import model_config as mc
+
+    preset = mc._profile_map(environ).get(provider_id.strip())
+    if preset is None or (preset.is_bundled and not mc.bundled_available(environ)):
+        raise mc.ModelSetupError("unknown_provider", "Choose one of the allowed providers.")
+    raw = (base_url or "").strip()
+    if preset.is_custom:
+        if not raw:
+            raise mc.ModelSetupError(
+                "invalid_base_url", "Enter a valid public HTTPS base URL."
+            )
+        normalized = validate_custom_base_url(
+            raw,
+            allow_private=allow_private_custom_urls(environ),
+            protocol=preset.protocol,
+        )
+        return replace(preset, base_url=normalized)
+    if raw:
+        raise mc.ModelSetupError(
+            "invalid_request",
+            "This provider has a fixed destination; do not send a base URL.",
+        )
+    return preset
 
 
 def validate_selection(
@@ -21,17 +66,18 @@ def validate_selection(
     api_key: str | None,
     *,
     allow_missing_key: bool = False,
+    base_url: str | None = None,
+    environ: Mapping[str, str] | None = None,
 ) -> tuple[ProviderPreset, str, str | None]:
     """Validate a browser selection without any network call.
 
-    Returns ``(preset, model, normalised_key_or_None)``. Unknown destinations are
-    refused *before* the caller can make an outbound request.
+    Returns ``(preset, model, normalised_key_or_None)``. Unknown destinations and
+    invalid custom URLs are refused *before* the caller can make an outbound
+    request.
     """
     from src import model_config as mc
 
-    preset = mc._profile_map().get(provider_id.strip())
-    if preset is None or (preset.is_bundled and not mc.bundled_available()):
-        raise mc.ModelSetupError("unknown_provider", "Choose one of the allowed providers.")
+    preset = resolve_preset(provider_id, base_url, environ=environ)
     cleaned_model = model.strip()
     if not mc.MODEL_PATTERN.fullmatch(cleaned_model):
         raise mc.ModelSetupError(
@@ -56,7 +102,7 @@ def resolution_for(
     api_key: str | None,
     *,
     existing_key: str = "",
-) -> "EffectiveConfig":
+) -> EffectiveConfig:
     """The exact destination that would be probed/saved. Server-defined URL only."""
     from src import model_config as mc
 
@@ -73,4 +119,4 @@ def resolution_for(
     )
 
 
-__all__ = ["resolution_for", "validate_selection"]
+__all__ = ["resolution_for", "resolve_preset", "validate_selection"]

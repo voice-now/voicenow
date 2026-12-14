@@ -227,13 +227,16 @@ def _fake_store(monkeypatch):
     def _read():
         return TENANT, state["row"]
 
-    def _save(tenant_id, provider_id, model, ciphertext, *, actor_id):
+    def _save(tenant_id, provider_id, model, ciphertext, *, actor_id,
+              custom_base_url=None, custom_protocol=None):
         state["row"] = model_config.SavedConfig(
             tenant_id=tenant_id,
             provider_id=provider_id,
             model=model,
             api_key_ciphertext=ciphertext,
             verified_at="2026-12-13T00:00:00Z",
+            custom_base_url=custom_base_url,
+            custom_protocol=custom_protocol,
         )
         model_config.invalidate_config_cache()
 

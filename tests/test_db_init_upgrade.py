@@ -219,6 +219,9 @@ def test_legacy_volume_with_flow_checkpoints_does_not_replay_0011(
     assert _applied_versions(calls) == [
         "0012_model_provider_config",
         "0013_voice_ai_configs",
+        # 0014 only adds columns to tenant_model_config. A table-existence probe
+        # cannot prove the columns are there, so the idempotent file is replayed.
+        "0014_custom_model_destination",
     ]
     assert ledger["0011_flow_checkpoints"] == _checksum("0011_flow_checkpoints")
 
@@ -235,9 +238,11 @@ def test_legacy_volume_with_every_object_is_recorded_without_replay(
             "public.tenant_voice_ai_configs",
         ],
     )
-    assert _applied_versions(calls) == []
+    # Every table exists, but 0014 adds columns that a to_regclass probe cannot
+    # see; it is applied once (idempotently) instead of being pre-marked.
+    assert _applied_versions(calls) == ["0014_custom_model_destination"]
     assert sorted(ledger) == _VERSIONS
-    assert "0 new migration(s)" in result.stdout
+    assert "1 new migration(s)" in result.stdout
 
 
 def test_second_run_is_a_no_op(tmp_path: Path) -> None:
@@ -288,6 +293,7 @@ def test_unknown_later_migration_is_never_pre_marked(tmp_path: Path) -> None:
         "0011_flow_checkpoints",
         "0012_model_provider_config",
         "0013_voice_ai_configs",
+        "0014_custom_model_destination",
         "0014_future_feature",
     ]
     assert ledger["0014_future_feature"] == hashlib.sha256(
