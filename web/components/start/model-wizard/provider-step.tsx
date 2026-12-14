@@ -1,11 +1,10 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { Check, ChevronDown, RefreshCw } from 'lucide-react';
+import { useMemo } from 'react';
+import { Check, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useT } from '@/lib/i18n/use-t';
 import {
   PROVIDER_GROUPS,
@@ -16,6 +15,7 @@ import {
   type ProviderGroupId,
 } from '@/lib/model/providers';
 import { cn } from '@/lib/utils';
+import { ModelCombobox } from './model-combobox';
 
 export type ProviderStepProps = {
   groupId: ProviderGroupId;
@@ -85,8 +85,6 @@ export function ProviderStep({
   const { t } = useT();
   const copy = t.onboarding.start;
   const wizard = copy.modelWizard;
-  const [modelMenuOpen, setModelMenuOpen] = useState(false);
-  const [modelQuery, setModelQuery] = useState('');
   const group = providerGroup(groupId);
   const destination = providerDestination(destinationId) ?? group.destinations[0];
   const groupCopy = wizard.providers[group.id];
@@ -103,27 +101,6 @@ export function ProviderStep({
     }
     return out;
   }, [destination.models, fetchedModels]);
-  const trimmedQuery = modelQuery.trim();
-  const filteredModels = useMemo(() => {
-    if (!trimmedQuery) return allModels;
-    const needle = trimmedQuery.toLowerCase();
-    return allModels.filter((entry) => entry.toLowerCase().includes(needle));
-  }, [allModels, trimmedQuery]);
-  const showCustomChoice = Boolean(trimmedQuery) && !allModels.includes(trimmedQuery);
-
-  function handleMenuOpenChange(open: boolean) {
-    setModelMenuOpen(open);
-    if (open) {
-      setModelQuery('');
-      onOpenModelMenu?.();
-    }
-  }
-
-  function pickModelOption(nextModel: string) {
-    onModel(nextModel);
-    setModelMenuOpen(false);
-    setModelQuery('');
-  }
 
   return (
     <section className="space-y-5" aria-label={wizard.provider.groupLabel}>
@@ -241,90 +218,21 @@ export function ProviderStep({
               ) : null}
             </div>
             <div className="flex gap-2">
-              <Popover open={modelMenuOpen} onOpenChange={handleMenuOpenChange}>
-                <PopoverTrigger asChild>
-                  <button
-                    id="start-provider-model"
-                    type="button"
-                    role="combobox"
-                    aria-expanded={modelMenuOpen}
-                    aria-controls="start-provider-model-list"
-                    aria-invalid={fieldError === 'model'}
-                    disabled={locked}
-                    className={cn(
-                      'flex h-11 min-w-0 flex-1 items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-left font-mono text-[13px] tabular-nums',
-                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-                      'hover:bg-secondary/50 disabled:pointer-events-none disabled:opacity-60',
-                    )}
-                  >
-                    <span className={cn('min-w-0 truncate', !model && 'text-muted-foreground')}>
-                      {model || wizard.provider.modelPlaceholder}
-                    </span>
-                    <ChevronDown size={15} aria-hidden className="shrink-0 opacity-60" />
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent
-                  id="start-provider-model-list"
-                  align="start"
-                  className="w-[var(--radix-popover-trigger-width)] min-w-[260px] space-y-2 p-2"
-                >
-                  <Input
-                    value={modelQuery}
-                    onChange={(event) => setModelQuery(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key !== 'Enter') return;
-                      event.preventDefault();
-                      if (showCustomChoice) {
-                        pickModelOption(trimmedQuery);
-                      } else if (filteredModels[0]) {
-                        pickModelOption(filteredModels[0]);
-                      }
-                    }}
-                    autoComplete="off"
-                    spellCheck={false}
-                    maxLength={128}
-                    className="h-9 font-mono text-xs"
-                    placeholder={wizard.provider.modelSearchPlaceholder}
-                    aria-label={wizard.provider.modelSearchPlaceholder}
-                  />
-                  {fetching ? (
-                    <p role="status" className="px-2 py-1 text-xs text-muted-foreground">{wizard.provider.fetching}</p>
-                  ) : null}
-                  <div role="listbox" aria-label={copy.modelLabel} className="max-h-56 space-y-0.5 overflow-y-auto">
-                    {filteredModels.map((option) => {
-                      const selected = model === option;
-                      return (
-                        <button
-                          key={option}
-                          type="button"
-                          role="option"
-                          aria-selected={selected}
-                          onClick={() => pickModelOption(option)}
-                          className={cn(
-                            'flex w-full items-center justify-between gap-2 rounded-sm px-2.5 py-2 text-left font-mono text-xs',
-                            'hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                            selected && 'bg-accent font-medium text-primary',
-                          )}
-                        >
-                          <span className="min-w-0 truncate">{option}</span>
-                          <Check size={14} aria-hidden className={selected ? 'shrink-0 opacity-100' : 'shrink-0 opacity-0'} />
-                        </button>
-                      );
-                    })}
-                    {showCustomChoice ? (
-                      <button
-                        type="button"
-                        onClick={() => pickModelOption(trimmedQuery)}
-                        className="flex w-full items-center gap-2 rounded-sm border-t border-border px-2.5 py-2 text-left font-mono text-xs text-primary hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        <span className="min-w-0 truncate">
-                          {wizard.provider.modelUseCustom.replace('{model}', trimmedQuery)}
-                        </span>
-                      </button>
-                    ) : null}
-                  </div>
-                </PopoverContent>
-              </Popover>
+              <ModelCombobox
+                id="start-provider-model"
+                value={model}
+                options={allModels}
+                ariaLabel={copy.modelLabel}
+                placeholder={wizard.provider.modelPlaceholder}
+                searchPlaceholder={wizard.provider.modelSearchPlaceholder}
+                useCustomTemplate={wizard.provider.modelUseCustom}
+                disabled={locked}
+                invalid={fieldError === 'model'}
+                fetching={fetching}
+                fetchingLabel={wizard.provider.fetching}
+                onChange={onModel}
+                onOpenMenu={onOpenModelMenu}
+              />
               {!destination.isCustom ? (
                 <Button
                   type="button"

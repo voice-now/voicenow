@@ -262,27 +262,36 @@ test('an operator-managed install shows a read-only badge but keeps the substeps
 
 test('the model field is a clickable combobox dropdown with live fetch for every provider', () => {
   const providerStep = read('components/start/model-wizard/provider-step.tsx');
-  assert.match(providerStep, /role="combobox"/);
-  assert.match(providerStep, /role="listbox"/);
-  assert.match(providerStep, /PopoverTrigger/);
+  const combobox = read('components/start/model-wizard/model-combobox.tsx');
+  assert.match(providerStep, /ModelCombobox/);
   assert.match(providerStep, /onFetchCatalog/);
   assert.doesNotMatch(providerStep, /<datalist/);
+  assert.match(combobox, /role="combobox"/);
+  assert.match(combobox, /role="listbox"/);
+  assert.match(combobox, /PopoverTrigger/);
 
   const wizard = read('components/start/model-wizard/start-model-wizard.tsx');
   assert.doesNotMatch(wizard, /if \(!destination\.isCustom\) return/);
   assert.match(wizard, /handleOpenModelMenu/);
 
+  const voiceStep = read('components/start/model-wizard/voice-call-step.tsx');
+  assert.match(voiceStep, /id="start-voice-model"/);
+  assert.match(voiceStep, /id="start-voice-speaker"/);
+  assert.match(voiceStep, /id="start-voice-stt-model"/);
+  assert.match(voiceStep, /id="start-voice-tts-model"/);
+
   const markup = wizardMarkup();
   assert.match(markup, /role="combobox"/);
   assert.match(markup, /role="listbox"/);
   assert.match(markup, /gpt-4\.1-mini/);
+  assert.match(markup, /gpt-4o-realtime-preview/);
 
   // Layout-shift stability: top-anchored StartShell, steady substep stage height,
   // fixed harness snippet height, and reserved feedback slots.
   const shell = read('components/start/start-shell.tsx');
   assert.doesNotMatch(shell, /sm:justify-center/);
   assert.match(shell, /sm:pt-12/);
-  assert.match(wizard, /sm:min-h-\[452px\]/);
+  assert.match(wizard, /sm:min-h-\[476px\]/);
   const mcpStep = read('components/start/model-wizard/mcp-connect-step.tsx');
   assert.match(mcpStep, /h-40 overflow-auto/);
 });

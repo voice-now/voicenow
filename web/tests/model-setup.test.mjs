@@ -206,6 +206,7 @@ test('the Step 3 wizard keeps keys in component state only', () => {
   for (const relative of [
     'components/start/model-wizard/start-model-wizard.tsx',
     'components/start/model-wizard/provider-step.tsx',
+    'components/start/model-wizard/model-combobox.tsx',
     'components/start/model-wizard/voice-call-step.tsx',
     'components/start/model-wizard/mcp-connect-step.tsx',
   ]) {

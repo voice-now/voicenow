@@ -337,6 +337,9 @@ export type VoiceEngine = {
   /** Realtime provider, or the TTS provider for the MiniMax cascade. */
   providerId: string;
   defaultModel: string;
+  models: readonly string[];
+  defaultVoice: string;
+  voices: readonly string[];
   requiresKey: boolean;
 };
 
@@ -352,6 +355,9 @@ export const VOICE_ENGINES: readonly VoiceEngine[] = [
     architecture: 'cascade',
     providerId: 'bundled_kokoro',
     defaultModel: 'whisper-large-v3-turbo + kokoro-82m',
+    models: ['whisper-large-v3-turbo + kokoro-82m'],
+    defaultVoice: 'af_heart',
+    voices: ['af_heart'],
     requiresKey: false,
   },
   {
@@ -360,6 +366,9 @@ export const VOICE_ENGINES: readonly VoiceEngine[] = [
     architecture: 'speech_to_speech',
     providerId: 'openai_realtime',
     defaultModel: 'gpt-4o-realtime-preview',
+    models: ['gpt-4o-realtime-preview', 'gpt-4o-mini-realtime-preview', 'gpt-realtime'],
+    defaultVoice: 'alloy',
+    voices: ['alloy', 'ash', 'ballad', 'coral', 'echo', 'sage', 'shimmer', 'verse'],
     requiresKey: true,
   },
   {
@@ -368,6 +377,9 @@ export const VOICE_ENGINES: readonly VoiceEngine[] = [
     architecture: 'speech_to_speech',
     providerId: 'gemini_live',
     defaultModel: 'gemini-2.0-flash-live-001',
+    models: ['gemini-2.0-flash-live-001', 'gemini-live-2.5-flash-preview'],
+    defaultVoice: 'Puck',
+    voices: ['Puck', 'Charon', 'Kore', 'Fenrir', 'Aoede'],
     requiresKey: true,
   },
   {
@@ -376,6 +388,9 @@ export const VOICE_ENGINES: readonly VoiceEngine[] = [
     architecture: 'speech_to_speech',
     providerId: 'qwen_realtime',
     defaultModel: 'qwen2.5-omni-7b',
+    models: ['qwen2.5-omni-7b', 'qwen-omni-turbo-realtime', 'qwen3-omni-flash-realtime'],
+    defaultVoice: 'Cherry',
+    voices: ['Cherry', 'Serena', 'Ethan', 'Chelsie'],
     requiresKey: true,
   },
   {
@@ -383,7 +398,10 @@ export const VOICE_ENGINES: readonly VoiceEngine[] = [
     logo: 'minimax',
     architecture: 'cascade',
     providerId: 'minimax_tts',
-    defaultModel: 'speech-2.8-turbo',
+    defaultModel: 'speech-2.8-hd',
+    models: ['speech-2.8-hd', 'speech-2.8-turbo', 'speech-02-hd', 'speech-02-turbo'],
+    defaultVoice: 'English_expressive_narrator',
+    voices: ['English_expressive_narrator', 'Calm_Woman', 'Friendly_Person'],
     requiresKey: true,
   },
 ];
@@ -392,11 +410,79 @@ export function voiceEngine(id: string | null | undefined): VoiceEngine {
   return VOICE_ENGINES.find((engine) => engine.id === id) ?? VOICE_ENGINES[0];
 }
 
-/** Realtime provider + model when Step 1 itself can speak (OpenAI/Gemini/Qwen). */
-export const NATIVE_VOICE: Record<'openai' | 'gemini' | 'qwen', { providerId: string; defaultModel: string }> = {
-  openai: { providerId: 'openai_realtime', defaultModel: 'gpt-4o-realtime-preview' },
-  gemini: { providerId: 'gemini_live', defaultModel: 'gemini-2.0-flash-live-001' },
-  qwen: { providerId: 'qwen_realtime', defaultModel: 'qwen2.5-omni-7b' },
+export type NativeVoiceProviderId = 'openai' | 'gemini' | 'qwen';
+
+export type NativeVoiceSpec = {
+  providerId: string;
+  defaultModel: string;
+  models: readonly string[];
+  defaultVoice: string;
+  voices: readonly string[];
+  cascade: {
+    sttProviderId: string;
+    sttDefaultModel: string;
+    sttModels: readonly string[];
+    ttsProviderId: string;
+    ttsDefaultModel: string;
+    ttsModels: readonly string[];
+    defaultVoice: string;
+    voices: readonly string[];
+  };
+};
+
+/** Realtime & cascade speech presets when Step 1 itself can speak (OpenAI/Gemini/Qwen). */
+export const NATIVE_VOICE: Record<NativeVoiceProviderId, NativeVoiceSpec> = {
+  openai: {
+    providerId: 'openai_realtime',
+    defaultModel: 'gpt-4o-realtime-preview',
+    models: ['gpt-4o-realtime-preview', 'gpt-4o-mini-realtime-preview', 'gpt-realtime'],
+    defaultVoice: 'alloy',
+    voices: ['alloy', 'ash', 'ballad', 'coral', 'echo', 'sage', 'shimmer', 'verse'],
+    cascade: {
+      sttProviderId: 'openai_stt',
+      sttDefaultModel: 'whisper-1',
+      sttModels: ['whisper-1', 'gpt-4o-transcribe', 'gpt-4o-mini-transcribe'],
+      ttsProviderId: 'openai_tts',
+      ttsDefaultModel: 'gpt-4o-mini-tts',
+      ttsModels: ['gpt-4o-mini-tts', 'tts-1', 'tts-1-hd'],
+      defaultVoice: 'alloy',
+      voices: ['alloy', 'ash', 'ballad', 'coral', 'echo', 'sage', 'shimmer', 'verse'],
+    },
+  },
+  gemini: {
+    providerId: 'gemini_live',
+    defaultModel: 'gemini-2.0-flash-live-001',
+    models: ['gemini-2.0-flash-live-001', 'gemini-live-2.5-flash-preview'],
+    defaultVoice: 'Puck',
+    voices: ['Puck', 'Charon', 'Kore', 'Fenrir', 'Aoede'],
+    cascade: {
+      sttProviderId: 'gemini_stt',
+      sttDefaultModel: 'gemini-2.5-flash',
+      sttModels: ['gemini-2.5-flash', 'gemini-2.5-pro'],
+      ttsProviderId: 'bundled_kokoro',
+      ttsDefaultModel: 'kokoro-82m',
+      ttsModels: ['kokoro-82m'],
+      defaultVoice: 'af_heart',
+      voices: ['af_heart', 'af_bella', 'am_adam'],
+    },
+  },
+  qwen: {
+    providerId: 'qwen_realtime',
+    defaultModel: 'qwen2.5-omni-7b',
+    models: ['qwen2.5-omni-7b', 'qwen-omni-turbo-realtime', 'qwen3-omni-flash-realtime'],
+    defaultVoice: 'Cherry',
+    voices: ['Cherry', 'Serena', 'Ethan', 'Chelsie'],
+    cascade: {
+      sttProviderId: 'bundled_whisper',
+      sttDefaultModel: 'whisper-large-v3-turbo',
+      sttModels: ['whisper-large-v3-turbo', 'whisper-1'],
+      ttsProviderId: 'qwen_tts',
+      ttsDefaultModel: 'qwen-audio-3.1-tts-plus',
+      ttsModels: ['qwen-audio-3.1-tts-plus', 'qwen3-tts-flash'],
+      defaultVoice: 'Cherry',
+      voices: ['Cherry', 'Serena', 'Ethan', 'Chelsie'],
+    },
+  },
 };
 
 /** The zero-extra-key cascade: bundled Whisper + bundled Kokoro + the chat LLM. */

@@ -862,3 +862,68 @@ def test_migration_0013_creates_the_role_table_with_ciphertext_only():
     assert "revoke all on public.tenant_voice_ai_configs from anon" in sql
     assert "grant select, insert, update, delete on public.tenant_voice_ai_configs to service_role" in sql
     assert "api_key text" not in sql
+
+
+def test_native_voice_call_reuses_matching_saved_chat_key_only(monkeypatch, client, store):
+    """Step 2 voice save reuses a saved Qwen/OpenAI/Gemini chat key across roles, never cross-vendor."""
+    from src import model_config
+
+    saved_row = model_config.SavedConfig(
+        tenant_id=TENANT,
+        provider_id="qwen",
+        model="qwen-plus",
+        api_key_ciphertext=model_credentials.encrypt_secret(SECRET1),
+    )
+    monkeypatch.setattr(model_config, "load_saved_config", lambda **_kwargs: saved_row)
+
+    _as_owner(monkeypatch)
+    # Matching vendor (qwen -> qwen_realtime) succeeds without re-sending the key.
+    qwen_resp = client.post(
+        "/api/model/voice/save",
+        json={
+            "role": "voice_call",
+            "architecture": "speech_to_speech",
+            "whatsapp_call_enabled": True,
+            "voice_call_enabled": True,
+            "llm_mode": "use_chat_model",
+            "realtime_provider_id": "qwen_realtime",
+            "realtime_model": "qwen2.5-omni-7b",
+            "realtime_voice": "Cherry",
+        },
+    )
+    assert qwen_resp.status_code == 200, qwen_resp.text
+    assert store[(TENANT, "voice_call")].realtime_key_ciphertext == saved_row.api_key_ciphertext
+    assert qwen_resp.json()["voice_call"]["realtime"]["key_saved"] is True
+
+    # Different vendor (openai_realtime) must NEVER reuse the saved qwen key.
+    openai_resp = client.post(
+        "/api/model/voice/save",
+        json={
+            "role": "voice_call",
+            "architecture": "speech_to_speech",
+            "whatsapp_call_enabled": True,
+            "voice_call_enabled": True,
+            "llm_mode": "use_chat_model",
+            "realtime_provider_id": "openai_realtime",
+            "realtime_model": "gpt-4o-realtime-preview",
+        },
+    )
+    assert openai_resp.status_code == 422
+    assert openai_resp.json()["detail"]["code"] == "key_required"
+
+    # Different tenant must NEVER reuse the install row if tenant_id differs.
+    _as_owner(monkeypatch, tenant=OTHER_TENANT)
+    other_tenant_resp = client.post(
+        "/api/model/voice/save",
+        json={
+            "role": "voice_call",
+            "architecture": "speech_to_speech",
+            "whatsapp_call_enabled": True,
+            "voice_call_enabled": True,
+            "llm_mode": "use_chat_model",
+            "realtime_provider_id": "qwen_realtime",
+            "realtime_model": "qwen2.5-omni-7b",
+        },
+    )
+    assert other_tenant_resp.status_code == 422
+    assert other_tenant_resp.json()["detail"]["code"] == "key_required"

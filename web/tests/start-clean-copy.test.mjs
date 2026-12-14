@@ -180,6 +180,7 @@ test('Step 3 offers developer API keys and never a consumer OAuth option', () =>
   const files = [
     'components/start/model-wizard/start-model-wizard.tsx',
     'components/start/model-wizard/provider-step.tsx',
+    'components/start/model-wizard/model-combobox.tsx',
     'components/start/model-wizard/voice-call-step.tsx',
     'components/start/model-wizard/mcp-connect-step.tsx',
     'lib/model/providers.ts',
@@ -294,6 +295,7 @@ test('the owned UI files keep the DESIGN.md rules', () => {
     'components/model/model-mcp-connect.tsx',
     'components/start/model-wizard/start-model-wizard.tsx',
     'components/start/model-wizard/provider-step.tsx',
+    'components/start/model-wizard/model-combobox.tsx',
     'components/start/model-wizard/voice-call-step.tsx',
     'components/start/model-wizard/mcp-connect-step.tsx',
     'components/start/voice-setup.tsx',

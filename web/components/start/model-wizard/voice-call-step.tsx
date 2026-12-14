@@ -5,25 +5,34 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useT } from '@/lib/i18n/use-t';
 import {
+  LOCAL_CASCADE,
+  NATIVE_VOICE,
   VOICE_ENGINES,
   providerLogoSrc,
   voiceEngine,
+  type NativeVoiceProviderId,
   type ProviderLogoId,
   type VoiceEngineId,
 } from '@/lib/model/providers';
 import { cn } from '@/lib/utils';
+import { ModelCombobox } from './model-combobox';
 
 export type VoiceArchitecture = 'speech_to_speech' | 'cascade';
 
 export type VoiceCallStepProps = {
   providerLabel: string;
   providerLogo: ProviderLogoId;
-  nativeVoice: boolean;
+  nativeVoiceProvider: NativeVoiceProviderId | null;
   enabled: boolean;
   architecture: VoiceArchitecture;
   engineId: VoiceEngineId;
   voiceModel: string;
+  voiceSpeaker: string;
+  cascadeSttModel: string;
+  cascadeTtsModel: string;
   voiceApiKey: string;
+  voiceKeySaved: boolean;
+  voiceKeyHint: string;
   storageReady: boolean;
   loading: boolean;
   errorMessage: string;
@@ -31,26 +40,33 @@ export type VoiceCallStepProps = {
   onArchitecture: (architecture: VoiceArchitecture) => void;
   onEngine: (engine: VoiceEngineId) => void;
   onVoiceModel: (value: string) => void;
+  onVoiceSpeaker: (value: string) => void;
+  onCascadeSttModel: (value: string) => void;
+  onCascadeTtsModel: (value: string) => void;
   onVoiceKey: (value: string) => void;
 };
 
 /**
  * Substep 2: the binary Voice Call choice and, when it is on, either the native
- * S2S/Cascade switch (Step 1 provider already speaks) or the five speech engines.
+ * S2S/Cascade switch + model selectors (Step 1 provider speaks) or the five speech engines.
  *
- * WhatsApp voice notes are deliberately absent: they remain a Settings feature.
- * Every cloud engine asks for a developer speech key; no consumer OAuth login is
- * offered anywhere.
+ * WhatsApp voice notes remain a Settings feature. Every cloud engine asks for
+ * a developer speech key (or inherits Step 1's matching vendor key on the server).
  */
 export function VoiceCallStep({
   providerLabel,
   providerLogo,
-  nativeVoice,
+  nativeVoiceProvider,
   enabled,
   architecture,
   engineId,
   voiceModel,
+  voiceSpeaker,
+  cascadeSttModel,
+  cascadeTtsModel,
   voiceApiKey,
+  voiceKeySaved,
+  voiceKeyHint,
   storageReady,
   loading,
   errorMessage,
@@ -58,11 +74,15 @@ export function VoiceCallStep({
   onArchitecture,
   onEngine,
   onVoiceModel,
+  onVoiceSpeaker,
+  onCascadeSttModel,
+  onCascadeTtsModel,
   onVoiceKey,
 }: VoiceCallStepProps) {
   const { t } = useT();
   const copy = t.onboarding.start;
   const wizard = copy.modelWizard;
+  const nativeSpec = nativeVoiceProvider ? NATIVE_VOICE[nativeVoiceProvider] : null;
   const engine = voiceEngine(engineId);
   const engineCopy = wizard.engines[engine.id];
   const localCopy = wizard.engines.local_whisper_kokoro;
@@ -105,7 +125,7 @@ export function VoiceCallStep({
 
       {enabled ? (
         <div className="space-y-4 border-t border-border pt-5">
-          {nativeVoice ? (
+          {nativeSpec ? (
             <>
               <div className="flex items-center gap-2 rounded-[var(--radius-control)] border border-success bg-success-soft px-3 py-2.5 text-sm">
                 <img
@@ -143,9 +163,76 @@ export function VoiceCallStep({
                     {wizard.voice.cascade}
                   </Button>
                 </div>
-                <p className="min-h-4 text-xs leading-relaxed text-muted-foreground">
-                  {architecture === 'cascade' ? `${localCopy.name} · ${localCopy.sub}` : null}
-                </p>
+              </div>
+
+              <div className="min-h-[96px]">
+                {architecture === 'speech_to_speech' ? (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="min-w-0 space-y-1.5">
+                      <Label htmlFor="start-voice-model" className="text-[13px] font-medium">{wizard.voice.modelLabel}</Label>
+                      <div className="flex">
+                        <ModelCombobox
+                          id="start-voice-model"
+                          value={voiceModel}
+                          options={nativeSpec.models}
+                          ariaLabel={wizard.voice.modelLabel}
+                          placeholder={nativeSpec.defaultModel}
+                          searchPlaceholder={wizard.provider.modelSearchPlaceholder}
+                          useCustomTemplate={wizard.provider.modelUseCustom}
+                          onChange={onVoiceModel}
+                        />
+                      </div>
+                    </div>
+                    <div className="min-w-0 space-y-1.5">
+                      <Label htmlFor="start-voice-speaker" className="text-[13px] font-medium">{wizard.voice.voiceLabel}</Label>
+                      <div className="flex">
+                        <ModelCombobox
+                          id="start-voice-speaker"
+                          value={voiceSpeaker}
+                          options={nativeSpec.voices}
+                          ariaLabel={wizard.voice.voiceLabel}
+                          placeholder={nativeSpec.defaultVoice}
+                          searchPlaceholder={wizard.provider.modelSearchPlaceholder}
+                          useCustomTemplate={wizard.provider.modelUseCustom}
+                          onChange={onVoiceSpeaker}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="min-w-0 space-y-1.5">
+                      <Label htmlFor="start-voice-stt-model" className="text-[13px] font-medium">{wizard.voice.sttModelLabel}</Label>
+                      <div className="flex">
+                        <ModelCombobox
+                          id="start-voice-stt-model"
+                          value={cascadeSttModel}
+                          options={nativeSpec.cascade.sttModels}
+                          ariaLabel={wizard.voice.sttModelLabel}
+                          placeholder={nativeSpec.cascade.sttDefaultModel}
+                          searchPlaceholder={wizard.provider.modelSearchPlaceholder}
+                          useCustomTemplate={wizard.provider.modelUseCustom}
+                          onChange={onCascadeSttModel}
+                        />
+                      </div>
+                    </div>
+                    <div className="min-w-0 space-y-1.5">
+                      <Label htmlFor="start-voice-tts-model" className="text-[13px] font-medium">{wizard.voice.ttsModelLabel}</Label>
+                      <div className="flex">
+                        <ModelCombobox
+                          id="start-voice-tts-model"
+                          value={cascadeTtsModel}
+                          options={nativeSpec.cascade.ttsModels}
+                          ariaLabel={wizard.voice.ttsModelLabel}
+                          placeholder={nativeSpec.cascade.ttsDefaultModel}
+                          searchPlaceholder={wizard.provider.modelSearchPlaceholder}
+                          useCustomTemplate={wizard.provider.modelUseCustom}
+                          onChange={onCascadeTtsModel}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             </>
           ) : (
@@ -203,17 +290,19 @@ export function VoiceCallStep({
                 {engine.requiresKey ? (
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="min-w-0 space-y-1.5">
-                      <Label htmlFor="start-voice-model" className="text-[13px] font-medium">{copy.voice.model}</Label>
-                      <Input
-                        id="start-voice-model"
-                        className="h-11 w-full min-w-0 font-mono text-[13px]"
-                        value={voiceModel}
-                        autoComplete="off"
-                        spellCheck={false}
-                        maxLength={128}
-                        placeholder={engineCopy.sub}
-                        onChange={(event) => onVoiceModel(event.target.value)}
-                      />
+                      <Label htmlFor="start-voice-model" className="text-[13px] font-medium">{wizard.voice.modelLabel}</Label>
+                      <div className="flex">
+                        <ModelCombobox
+                          id="start-voice-model"
+                          value={voiceModel}
+                          options={engine.models}
+                          ariaLabel={wizard.voice.modelLabel}
+                          placeholder={engine.defaultModel}
+                          searchPlaceholder={wizard.provider.modelSearchPlaceholder}
+                          useCustomTemplate={wizard.provider.modelUseCustom}
+                          onChange={onVoiceModel}
+                        />
+                      </div>
                     </div>
                     <div className="min-w-0 space-y-1.5">
                       <Label htmlFor="start-voice-key" className="text-[13px] font-medium">{copy.voice.apiKey}</Label>
@@ -225,15 +314,20 @@ export function VoiceCallStep({
                         spellCheck={false}
                         maxLength={512}
                         value={voiceApiKey}
-                        placeholder="sk-... / AIza..."
+                        placeholder={voiceKeySaved ? (voiceKeyHint || copy.voice.keySaved) : 'sk-... / AIza...'}
                         onChange={(event) => onVoiceKey(event.target.value)}
                       />
-                      <p className="text-xs leading-relaxed text-muted-foreground">{wizard.voice.keyHint}</p>
+                      <p className="text-xs leading-relaxed text-muted-foreground">
+                        {voiceKeySaved ? copy.voice.keySaved : wizard.voice.keyHint}
+                      </p>
                     </div>
                   </div>
                 ) : (
                   <div className="space-y-1">
                     <span className="block text-[13px] font-medium">{localCopy.name}</span>
+                    <p className="font-mono text-xs text-muted-foreground">
+                      {LOCAL_CASCADE.sttModel} · {LOCAL_CASCADE.ttsModel}
+                    </p>
                     <p className="text-xs leading-relaxed text-muted-foreground">{localCopy.sub}</p>
                   </div>
                 )}

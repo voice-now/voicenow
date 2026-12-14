@@ -550,7 +550,9 @@ def save_voice_config(request: Request, body: dict[str, Any]) -> Any:
     payload = parsed.model_dump(exclude_unset=True)
     existing = voice_model_config.load_row(actor.tenant_id, role)
     try:
-        values = voice_model_config.prepare_values(role, payload, existing)
+        values = voice_model_config.prepare_values(
+            role, payload, existing, tenant_id=actor.tenant_id
+        )
         voice_model_config.save_config(
             actor.tenant_id, role, values, actor_id=actor.user_id
         )

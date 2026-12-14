@@ -391,6 +391,10 @@ export type OnboardingDict = {
         cascade: string;
         textOnly: string;
         engineLabel: string;
+        modelLabel: string;
+        voiceLabel: string;
+        sttModelLabel: string;
+        ttsModelLabel: string;
         keyHint: string;
         storageNote: string;
       };
@@ -1026,6 +1030,10 @@ export const onboardingId: OnboardingDict = {
         cascade: 'Cascade (STT -> LLM -> TTS)',
         textOnly: '{provider} hanya mendukung teks. Voice Call membutuhkan API key suara developer (bukan OAuth ChatGPT/Claude) atau audio lokal Docker.',
         engineLabel: 'Pilih engine Voice Call',
+        modelLabel: 'Model Voice Call',
+        voiceLabel: 'Karakter suara',
+        sttModelLabel: 'Model Speech-to-Text (STT)',
+        ttsModelLabel: 'Model Text-to-Speech (TTS)',
         keyHint: 'Wajib Developer API key. OAuth konsumen ditolak.',
         storageNote: 'Penyimpanan kredensial suara belum siap di server ini.',
       },

@@ -13,6 +13,7 @@ import {
   providerGroup,
   supportsNativeVoice,
   voiceEngine,
+  type NativeVoiceProviderId,
   type ProviderDestination,
   type ProviderDestinationId,
   type ProviderGroupId,
@@ -90,6 +91,9 @@ export function StartModelWizard({ onSkip, onFinish }: StartModelWizardProps) {
   const [voiceArchitecture, setVoiceArchitecture] = useState<VoiceArchitecture>('speech_to_speech');
   const [voiceEngineId, setVoiceEngineId] = useState<VoiceEngineId>('local_whisper_kokoro');
   const [voiceModel, setVoiceModel] = useState(NATIVE_VOICE.openai.defaultModel);
+  const [voiceSpeaker, setVoiceSpeaker] = useState(NATIVE_VOICE.openai.defaultVoice);
+  const [cascadeSttModel, setCascadeSttModel] = useState(NATIVE_VOICE.openai.cascade.sttDefaultModel);
+  const [cascadeTtsModel, setCascadeTtsModel] = useState(NATIVE_VOICE.openai.cascade.ttsDefaultModel);
   const [voiceApiKey, setVoiceApiKey] = useState('');
   const [voiceStatus, setVoiceStatus] = useState<VoiceStatus | null>(null);
   const [voiceLoading, setVoiceLoading] = useState(false);
@@ -101,7 +105,23 @@ export function StartModelWizard({ onSkip, onFinish }: StartModelWizardProps) {
   const group = providerGroup(groupId);
   const destination = providerDestination(destinationId) ?? group.destinations[0];
   const nativeVoice = supportsNativeVoice(destination.id);
+  const nativeVoiceProvider: NativeVoiceProviderId | null = nativeVoice
+    ? (destination.id as NativeVoiceProviderId)
+    : null;
   const savedKeyForSelection = Boolean(status?.key_saved && status.provider_id === destination.id);
+  const selectedEngine = voiceEngine(voiceEngineId);
+  const fallbackVoiceKeySaved = Boolean(
+    voiceStatus?.voice_call
+    && ((selectedEngine.architecture === 'speech_to_speech'
+      && voiceStatus.voice_call.realtime.provider_id === selectedEngine.providerId
+      && voiceStatus.voice_call.realtime.key_saved)
+      || (selectedEngine.architecture === 'cascade'
+        && voiceStatus.voice_call.cascade.tts_provider_id === selectedEngine.providerId
+        && voiceStatus.voice_call.cascade.tts_key_saved)),
+  );
+  const fallbackVoiceKeyHint = selectedEngine.architecture === 'speech_to_speech'
+    ? (voiceStatus?.voice_call.realtime.key_hint ?? '')
+    : (voiceStatus?.voice_call.cascade.tts_key_hint ?? '');
   const fieldError = errorCode ? errorField(errorCode) : null;
   const errorMessage = errorCode ? modelMessage(errorCode, copy) : '';
   const busy = providerSaving || voiceSaving || finishing;
@@ -122,8 +142,12 @@ export function StartModelWizard({ onSkip, onFinish }: StartModelWizardProps) {
     // A saved custom URL is not part of `/status`; never guess it back in.
     setBaseUrl('');
     if (supportsNativeVoice(saved.id)) {
+      const nativeSpec = NATIVE_VOICE[saved.id as NativeVoiceProviderId];
       setVoiceArchitecture('speech_to_speech');
-      setVoiceModel(NATIVE_VOICE[saved.id as keyof typeof NATIVE_VOICE].defaultModel);
+      setVoiceModel(nativeSpec.defaultModel);
+      setVoiceSpeaker(nativeSpec.defaultVoice);
+      setCascadeSttModel(nativeSpec.cascade.sttDefaultModel);
+      setCascadeTtsModel(nativeSpec.cascade.ttsDefaultModel);
     }
     setVoiceDirty(true);
   }, [status]);
@@ -137,7 +161,30 @@ export function StartModelWizard({ onSkip, onFinish }: StartModelWizardProps) {
     let cancelled = false;
     setVoiceLoading(true);
     fetchVoiceStatus()
-      .then((result) => { if (!cancelled) setVoiceStatus(result); })
+      .then((result) => {
+        if (cancelled) return;
+        setVoiceStatus(result);
+        const call = result.voice_call;
+        if (call?.configured) {
+          setVoiceEnabled(call.voice_call_enabled || call.whatsapp_call_enabled);
+          setVoiceArchitecture(call.architecture);
+          if (call.architecture === 'speech_to_speech' && call.realtime.model) {
+            setVoiceModel(call.realtime.model);
+            if (call.realtime.voice) setVoiceSpeaker(call.realtime.voice);
+          } else if (call.architecture === 'cascade') {
+            if (call.cascade.stt_model) setCascadeSttModel(call.cascade.stt_model);
+            if (call.cascade.tts_model) {
+              setCascadeTtsModel(call.cascade.tts_model);
+              if (call.cascade.tts_provider_id === 'minimax_tts') {
+                setVoiceEngineId('minimax_tts');
+                setVoiceModel(call.cascade.tts_model);
+              }
+            }
+          }
+          setVoiceSavedOnce(true);
+          setVoiceDirty(false);
+        }
+      })
       .catch(() => { if (!cancelled) setVoiceStatus(null); })
       .finally(() => { if (!cancelled) setVoiceLoading(false); });
     return () => { cancelled = true; };
@@ -184,10 +231,16 @@ export function StartModelWizard({ onSkip, onFinish }: StartModelWizardProps) {
     setTestMessage('');
     setErrorCode(null);
     if (supportsNativeVoice(next.id)) {
+      const nativeSpec = NATIVE_VOICE[next.id as NativeVoiceProviderId];
       setVoiceArchitecture('speech_to_speech');
-      setVoiceModel(NATIVE_VOICE[next.id as keyof typeof NATIVE_VOICE].defaultModel);
+      setVoiceModel(nativeSpec.defaultModel);
+      setVoiceSpeaker(nativeSpec.defaultVoice);
+      setCascadeSttModel(nativeSpec.cascade.sttDefaultModel);
+      setCascadeTtsModel(nativeSpec.cascade.ttsDefaultModel);
     } else {
-      setVoiceModel(voiceEngine(voiceEngineId).defaultModel);
+      const engine = voiceEngine(voiceEngineId);
+      setVoiceModel(engine.defaultModel);
+      setVoiceSpeaker(engine.defaultVoice);
     }
     setVoiceDirty(true);
   }
@@ -362,15 +415,27 @@ export function StartModelWizard({ onSkip, onFinish }: StartModelWizardProps) {
       tts_voice: LOCAL_CASCADE.ttsVoice,
     };
     if (!voiceEnabled) return { ...base, ...localCascade };
-    if (nativeVoice) {
-      if (voiceArchitecture === 'cascade') return { ...base, ...localCascade };
-      const native = NATIVE_VOICE[destination.id as keyof typeof NATIVE_VOICE];
+    if (nativeVoiceProvider) {
+      const nativeSpec = NATIVE_VOICE[nativeVoiceProvider];
+      if (voiceArchitecture === 'cascade') {
+        return {
+          ...base,
+          architecture: 'cascade',
+          llm_mode: 'use_chat_model',
+          stt_provider_id: nativeSpec.cascade.sttProviderId,
+          stt_model: cascadeSttModel.trim() || nativeSpec.cascade.sttDefaultModel,
+          tts_provider_id: nativeSpec.cascade.ttsProviderId,
+          tts_model: cascadeTtsModel.trim() || nativeSpec.cascade.ttsDefaultModel,
+          tts_voice: nativeSpec.cascade.defaultVoice,
+        };
+      }
       return {
         ...base,
         architecture: 'speech_to_speech',
         llm_mode: 'use_chat_model',
-        realtime_provider_id: native.providerId,
-        realtime_model: native.defaultModel,
+        realtime_provider_id: nativeSpec.providerId,
+        realtime_model: voiceModel.trim() || nativeSpec.defaultModel,
+        realtime_voice: voiceSpeaker.trim() || nativeSpec.defaultVoice,
       };
     }
     const engine = voiceEngine(voiceEngineId);
@@ -384,6 +449,7 @@ export function StartModelWizard({ onSkip, onFinish }: StartModelWizardProps) {
         stt_model: LOCAL_CASCADE.sttModel,
         tts_provider_id: engine.providerId,
         tts_model: voiceModel.trim() || engine.defaultModel,
+        tts_voice: engine.defaultVoice,
         ...(voiceApiKey ? { tts_api_key: voiceApiKey } : {}),
       };
     }
@@ -393,6 +459,7 @@ export function StartModelWizard({ onSkip, onFinish }: StartModelWizardProps) {
       llm_mode: 'use_chat_model',
       realtime_provider_id: engine.providerId,
       realtime_model: voiceModel.trim() || engine.defaultModel,
+      realtime_voice: engine.defaultVoice,
       ...(voiceApiKey ? { realtime_api_key: voiceApiKey } : {}),
     };
   }
@@ -458,19 +525,50 @@ export function StartModelWizard({ onSkip, onFinish }: StartModelWizardProps) {
 
   function pickArchitecture(architecture: VoiceArchitecture) {
     setVoiceArchitecture(architecture);
+    if (nativeVoiceProvider) {
+      const nativeSpec = NATIVE_VOICE[nativeVoiceProvider];
+      if (architecture === 'speech_to_speech') {
+        setVoiceModel(nativeSpec.defaultModel);
+        setVoiceSpeaker(nativeSpec.defaultVoice);
+      } else {
+        setCascadeSttModel(nativeSpec.cascade.sttDefaultModel);
+        setCascadeTtsModel(nativeSpec.cascade.ttsDefaultModel);
+        setVoiceSpeaker(nativeSpec.cascade.defaultVoice);
+      }
+    }
     setVoiceDirty(true);
     setVoiceError('');
   }
 
   function pickEngine(id: VoiceEngineId) {
+    const nextEngine = voiceEngine(id);
     setVoiceEngineId(id);
-    setVoiceModel(voiceEngine(id).defaultModel);
+    setVoiceModel(nextEngine.defaultModel);
+    setVoiceSpeaker(nextEngine.defaultVoice);
     setVoiceDirty(true);
     setVoiceError('');
   }
 
   function changeVoiceModel(value: string) {
     setVoiceModel(value);
+    setVoiceDirty(true);
+    setVoiceError('');
+  }
+
+  function changeVoiceSpeaker(value: string) {
+    setVoiceSpeaker(value);
+    setVoiceDirty(true);
+    setVoiceError('');
+  }
+
+  function changeCascadeSttModel(value: string) {
+    setCascadeSttModel(value);
+    setVoiceDirty(true);
+    setVoiceError('');
+  }
+
+  function changeCascadeTtsModel(value: string) {
+    setCascadeTtsModel(value);
     setVoiceDirty(true);
     setVoiceError('');
   }
@@ -565,7 +663,7 @@ export function StartModelWizard({ onSkip, onFinish }: StartModelWizardProps) {
         </ol>
       </nav>
 
-      <div className="pt-6 sm:min-h-[452px]">
+      <div className="pt-6 sm:min-h-[476px]">
         <div className={substep === 1 ? 'block' : 'hidden'}>
           <ProviderStep
             groupId={groupId}
@@ -602,12 +700,17 @@ export function StartModelWizard({ onSkip, onFinish }: StartModelWizardProps) {
           <VoiceCallStep
             providerLabel={wizard.providers[group.id].name}
             providerLogo={group.logo}
-            nativeVoice={nativeVoice}
+            nativeVoiceProvider={nativeVoiceProvider}
             enabled={voiceEnabled}
             architecture={voiceArchitecture}
             engineId={voiceEngineId}
             voiceModel={voiceModel}
+            voiceSpeaker={voiceSpeaker}
+            cascadeSttModel={cascadeSttModel}
+            cascadeTtsModel={cascadeTtsModel}
             voiceApiKey={voiceApiKey}
+            voiceKeySaved={fallbackVoiceKeySaved}
+            voiceKeyHint={fallbackVoiceKeyHint}
             storageReady={voiceReady}
             loading={voiceLoading}
             errorMessage={voiceError}
@@ -615,6 +718,9 @@ export function StartModelWizard({ onSkip, onFinish }: StartModelWizardProps) {
             onArchitecture={pickArchitecture}
             onEngine={pickEngine}
             onVoiceModel={changeVoiceModel}
+            onVoiceSpeaker={changeVoiceSpeaker}
+            onCascadeSttModel={changeCascadeSttModel}
+            onCascadeTtsModel={changeCascadeTtsModel}
             onVoiceKey={changeVoiceKey}
           />
         </div>

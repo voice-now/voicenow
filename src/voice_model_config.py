@@ -465,8 +465,42 @@ def _reject_voice(value: str) -> None:
         )
 
 
+#: Mapped chat provider ids whose verified saved key may satisfy matching
+#: native speech presets when saving voice credentials without re-typing it.
+_SHARED_CHAT_PROVIDER: dict[str, str] = {
+    "openai_realtime": "openai",
+    "openai_stt": "openai",
+    "openai_tts": "openai",
+    "gemini_live": "gemini",
+    "gemini_stt": "gemini",
+    "qwen_realtime": "qwen",
+    "qwen_tts": "qwen",
+}
+
+
+def _saved_chat_ciphertext(tenant_id: str | None, chat_provider_id: str) -> str:
+    """Return encrypted chat key only when the saved chat preset matches vendor and tenant."""
+    try:
+        saved = model_config.load_saved_config()
+    except Exception:  # noqa: BLE001 - network/DB-free callers treat store outage as absent
+        return ""
+    if saved is None or not _clean(saved.api_key_ciphertext):
+        return ""
+    if tenant_id and _clean(saved.tenant_id) != _clean(tenant_id):
+        return ""
+    chat_id, _ = model_config.parse_stored_provider_id(saved.provider_id)
+    if chat_id != chat_provider_id:
+        return ""
+    return _clean(saved.api_key_ciphertext)
+
+
 def _resolve_key(
-    *, preset: VoicePreset, existing: VoiceRow | None, prefix: str, raw_key: object
+    *,
+    preset: VoicePreset,
+    existing: VoiceRow | None,
+    prefix: str,
+    raw_key: object,
+    tenant_id: str | None = None,
 ) -> str:
     """Ciphertext for one destination; reuses only the same destination's key."""
     incoming = _clean(raw_key)
@@ -481,6 +515,12 @@ def _resolve_key(
     saved = _clean(_existing_field(existing, f"{prefix}_key_ciphertext"))
     if same_destination and saved:
         return saved
+    if preset.requires_key and prefix in ("realtime", "stt", "tts"):
+        shared_chat = _SHARED_CHAT_PROVIDER.get(preset.id)
+        if shared_chat:
+            inherited = _saved_chat_ciphertext(tenant_id, shared_chat)
+            if inherited:
+                return inherited
     if preset.requires_key:
         raise VoiceConfigError("key_required", "Enter an API key for this provider.")
     # A switched destination never inherits the previous ciphertext.
@@ -496,6 +536,7 @@ def _group(
     label: str,
     required: bool,
     voice: bool = False,
+    tenant_id: str | None = None,
 ) -> dict[str, Any]:
     provider_id = _clean(payload.get(f"{prefix}_provider_id"))
     if not provider_id:
@@ -533,6 +574,7 @@ def _group(
             existing=existing,
             prefix=prefix,
             raw_key=payload.get(f"{prefix}_api_key"),
+            tenant_id=tenant_id,
         ),
     }
     if voice:
@@ -607,12 +649,16 @@ def prepare_values(
     payload: Mapping[str, Any],
     existing: VoiceRow | None = None,
     environ: Mapping[str, str] | None = None,
+    *,
+    tenant_id: str | None = None,
 ) -> dict[str, Any]:
     """Validate a save payload and return the complete row values.
 
     Raises :class:`VoiceConfigError` before anything is written. A blank key
-    reuses the saved ciphertext only for the same provider id.
+    reuses the saved ciphertext only for the same provider id (or matching
+    saved chat provider for native speech presets).
     """
+    owner_tenant = tenant_id or (_clean(existing.tenant_id) if existing is not None else "") or None
     if role not in ROLES:
         raise VoiceConfigError("invalid_role", "Choose the voice note or voice call role.")
     k = (
@@ -673,6 +719,7 @@ def prepare_values(
                 existing=existing,
                 label="speech-to-text",
                 required=True,
+                tenant_id=owner_tenant,
             )
         )
         values.update(
@@ -684,6 +731,7 @@ def prepare_values(
                 label="text-to-speech",
                 required=True,
                 voice=True,
+                tenant_id=owner_tenant,
             )
         )
         _require_complete(role, values)
@@ -702,6 +750,7 @@ def prepare_values(
                 label="realtime speech-to-speech",
                 required=True,
                 voice=True,
+                tenant_id=owner_tenant,
             )
         )
     elif _clean(payload.get("realtime_provider_id")):
@@ -714,6 +763,7 @@ def prepare_values(
                 label="realtime speech-to-speech",
                 required=True,
                 voice=True,
+                tenant_id=owner_tenant,
             )
         )
     if architecture == ARCHITECTURE_CASCADE:
@@ -725,6 +775,7 @@ def prepare_values(
                 existing=existing,
                 label="speech-to-text",
                 required=False,
+                tenant_id=owner_tenant,
             )
         )
         values.update(
@@ -736,6 +787,7 @@ def prepare_values(
                 label="text-to-speech",
                 required=False,
                 voice=True,
+                tenant_id=owner_tenant,
             )
         )
     elif _clean(payload.get("stt_provider_id")):
@@ -747,6 +799,7 @@ def prepare_values(
                 existing=existing,
                 label="speech-to-text",
                 required=False,
+                tenant_id=owner_tenant,
             )
         )
     _require_complete(role, values)
