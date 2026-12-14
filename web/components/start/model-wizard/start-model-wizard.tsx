@@ -829,14 +829,14 @@ export function StartModelWizard({ onSkip, onFinish }: StartModelWizardProps) {
 
       <footer className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
         {substep === 1 ? (
-          <Button asChild variant="ghost" className="min-h-11">
+          <Button asChild variant="ghost" className="h-10 px-3">
             <Link href="/start/template">{wizard.backTemplate}</Link>
           </Button>
         ) : (
           <Button
             type="button"
             variant="ghost"
-            className="min-h-11"
+            className="h-10 px-3"
             disabled={busy}
             onClick={() => setSubstep((value) => (value === 3 ? 2 : 1))}
           >
@@ -844,10 +844,10 @@ export function StartModelWizard({ onSkip, onFinish }: StartModelWizardProps) {
           </Button>
         )}
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="outline" className="min-h-11" disabled={finishing} onClick={() => void onSkip()}>
+          <Button type="button" variant="outline" className="h-10 px-4" disabled={finishing} onClick={() => void onSkip()}>
             {wizard.skip}
           </Button>
-          <Button type="button" className="min-h-11" loading={providerSaving || voiceSaving || finishing} disabled={busy} onClick={() => void handleNext()}>
+          <Button type="button" className="h-10 px-4" loading={providerSaving || voiceSaving || finishing} disabled={busy} onClick={() => void handleNext()}>
             {primaryLabel}
           </Button>
         </div>

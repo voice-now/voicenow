@@ -89,6 +89,7 @@ export function ProviderStep({
   const destination = providerDestination(destinationId) ?? group.destinations[0];
   const groupCopy = wizard.providers[group.id];
   const locked = disabled || operatorManaged;
+  const keyProviderName = group.id === 'other' ? wizard.destinations[destination.id] : groupCopy.name;
   const catalogMessage = catalogState === 'ok'
     ? wizard.provider.fetchOk.replace('{n}', String(fetchedModels.length))
     : catalogState === 'empty'
@@ -165,7 +166,7 @@ export function ProviderStep({
                 variant={entry.id === destination.id ? 'default' : 'outline'}
                 aria-pressed={entry.id === destination.id}
                 disabled={locked}
-                className="min-h-11"
+                className="h-9 px-3.5"
                 onClick={() => onPickDestination(entry.id)}
               >
                 {wizard.destinations[entry.id]}
@@ -183,7 +184,7 @@ export function ProviderStep({
               <div className="flex flex-col gap-2 sm:flex-row">
                 <Input
                   id="start-provider-url"
-                  className="h-11 min-w-0 flex-1 font-mono text-[13px]"
+                  className="h-10 min-w-0 flex-1 font-mono text-[13px]"
                   value={baseUrl}
                   disabled={locked}
                   spellCheck={false}
@@ -196,7 +197,7 @@ export function ProviderStep({
                 <Button
                   type="button"
                   variant="outline"
-                  className="min-h-11 shrink-0"
+                  className="h-10 shrink-0 px-4"
                   loading={fetching}
                   disabled={locked || fetching}
                   onClick={onFetchCatalog}
@@ -211,13 +212,13 @@ export function ProviderStep({
           ) : null}
 
           <div className="min-w-0 space-y-1.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-h-5 flex-wrap items-center justify-between gap-2">
               <Label htmlFor="start-provider-model" className="text-[13px] font-medium">{copy.modelLabel}</Label>
               {!destination.isCustom && catalogMessage ? (
-                <span className="text-xs text-muted-foreground">{catalogMessage}</span>
+                <span className="text-xs text-muted-foreground tabular-nums">{catalogMessage}</span>
               ) : null}
             </div>
-            <div className="flex gap-2">
+            <div className="flex items-center gap-2">
               <ModelCombobox
                 id="start-provider-model"
                 value={model}
@@ -237,7 +238,7 @@ export function ProviderStep({
                 <Button
                   type="button"
                   variant="outline"
-                  className="min-h-11 shrink-0"
+                  className="h-10 shrink-0 px-3"
                   loading={fetching}
                   disabled={locked || fetching}
                   onClick={onFetchCatalog}
@@ -254,15 +255,17 @@ export function ProviderStep({
 
           {destination.isLocal ? (
             <div className="min-w-0 space-y-1.5">
-              <span className="inline-flex items-center gap-1 text-xs font-medium text-success">
-                <Check size={12} aria-hidden />
-                {wizard.provider.localTitle}
-              </span>
+              <div className="flex min-h-5 items-center">
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-primary">
+                  <Check size={12} aria-hidden />
+                  {wizard.provider.localTitle}
+                </span>
+              </div>
               <p className="text-xs leading-relaxed text-muted-foreground">{wizard.provider.localLead}</p>
               <Button
                 type="button"
                 variant="outline"
-                className="min-h-11"
+                className="h-10 px-4"
                 loading={testing}
                 disabled={locked || testing}
                 onClick={onTest}
@@ -272,22 +275,22 @@ export function ProviderStep({
             </div>
           ) : (
             <div className="min-w-0 space-y-1.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex min-h-5 flex-wrap items-center justify-between gap-2">
                 <Label htmlFor="start-provider-key" className="text-[13px] font-medium">
-                  {copy.modelKeyLabel.replace('{provider}', wizard.destinations[destination.id])}
+                  {copy.modelKeyLabel.replace('{provider}', keyProviderName)}
                 </Label>
                 <span className={cn(
                   'inline-flex items-center gap-1 text-xs',
-                  testState === 'ok' ? 'text-success' : 'text-muted-foreground',
+                  testState === 'ok' ? 'font-medium text-primary' : 'text-muted-foreground',
                 )}>
-                  <Check size={12} aria-hidden />
+                  {testState === 'ok' ? <Check size={12} aria-hidden /> : null}
                   {testState === 'ok' ? wizard.provider.verified : wizard.provider.notVerified}
                 </span>
               </div>
-              <div className="flex flex-col gap-2 sm:flex-row">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                 <Input
                   id="start-provider-key"
-                  className="h-11 min-w-0 flex-1 font-mono text-[13px]"
+                  className="h-10 min-w-0 flex-1 font-mono text-[13px]"
                   type={showKey ? 'text' : 'password'}
                   autoComplete="new-password"
                   spellCheck={false}
@@ -298,11 +301,11 @@ export function ProviderStep({
                   placeholder={savedKeyForSelection ? (keyHint || copy.modelKeySaved) : destination.keyPlaceholder}
                   onChange={(event) => onApiKey(event.target.value)}
                 />
-                <div className="flex shrink-0 gap-2">
+                <div className="flex shrink-0 items-center gap-2">
                   <Button
                     type="button"
                     variant="outline"
-                    className="min-h-11"
+                    className="h-10 px-3"
                     disabled={locked}
                     onClick={onToggleKey}
                   >
@@ -311,7 +314,7 @@ export function ProviderStep({
                   <Button
                     type="button"
                     variant="outline"
-                    className="min-h-11"
+                    className="h-10 px-3.5"
                     loading={testing}
                     disabled={locked || testing}
                     onClick={onTest}

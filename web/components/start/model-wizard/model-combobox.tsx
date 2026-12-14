@@ -79,9 +79,9 @@ export function ModelCombobox({
           aria-invalid={invalid}
           disabled={disabled}
           className={cn(
-            'flex h-11 min-w-0 flex-1 items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-left font-mono text-[13px] tabular-nums',
+            'flex h-10 min-w-0 flex-1 items-center justify-between gap-2 rounded-md border border-input bg-card px-3 text-left font-mono text-[13px] tabular-nums',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-            'hover:bg-secondary/50 disabled:pointer-events-none disabled:opacity-60',
+            'hover:bg-secondary/60 disabled:pointer-events-none disabled:opacity-60',
           )}
         >
           <span className={cn('min-w-0 truncate', !value && 'text-muted-foreground')}>

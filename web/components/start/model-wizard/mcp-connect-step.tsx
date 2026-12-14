@@ -299,11 +299,11 @@ export function McpConnectStep({ providerId, providerLabel, active }: McpConnect
       {data && usable ? (
         <>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <span className="text-[13px] font-semibold">{mcp.promptHeading}</span>
+            <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+              <span className="text-sm font-semibold">{mcp.promptHeading}</span>
               <span
                 className={cn(
-                  'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[11px] tabular-nums',
+                  'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[11px] tabular-nums',
                   token ? 'border-accent-border bg-accent text-primary' : 'border-border bg-muted/40 text-muted-foreground',
                 )}
               >
@@ -315,7 +315,7 @@ export function McpConnectStep({ providerId, providerLabel, active }: McpConnect
             <Button
               type="button"
               variant="outline"
-              className={`min-h-11 shrink-0 ${ACTION_CLASS}`}
+              className={`h-10 shrink-0 px-4 ${ACTION_CLASS}`}
               loading={creating}
               disabled={!usable || selectedScopes.length === 0 || creating}
               onClick={() => void handleCopyPrompt()}
@@ -326,16 +326,16 @@ export function McpConnectStep({ providerId, providerLabel, active }: McpConnect
           </div>
 
           <div className="space-y-3 border-t border-border pt-5">
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <span className="text-[13px] font-semibold">{mcp.blockHarness}</span>
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <div className="flex min-w-0 flex-wrap items-baseline gap-2">
+                <span className="text-sm font-semibold">{mcp.blockHarness}</span>
                 {harness === recommended ? (
                   <span className="text-xs text-muted-foreground">{mcp.matchesLlm.replace('{provider}', providerLabel)}</span>
                 ) : null}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="inline-flex h-9 cursor-pointer items-center gap-2 text-xs text-muted-foreground">
                   <input
                     type="checkbox"
                     className="size-4 accent-[hsl(var(--primary))]"
@@ -349,7 +349,7 @@ export function McpConnectStep({ providerId, providerLabel, active }: McpConnect
                   type="button"
                   variant="outline"
                   size="sm"
-                  className={`min-h-11 shrink-0 ${ACTION_CLASS}`}
+                  className={`h-9 shrink-0 px-3 text-xs ${ACTION_CLASS}`}
                   loading={creating}
                   disabled={!canMint}
                   onClick={() => (data ? void mintWithData(data, origin, scope) : undefined)}
@@ -364,40 +364,53 @@ export function McpConnectStep({ providerId, providerLabel, active }: McpConnect
               <p className="text-xs leading-relaxed text-muted-foreground">{mcp.scopeFallback}</p>
             ) : null}
 
-            <div role="group" aria-label={mcp.blockHarness} className="flex flex-wrap gap-2">
-              {HARNESS_IDS.map((id) => (
-                <Button
-                  key={id}
-                  type="button"
-                  size="sm"
-                  variant={harness === id ? 'default' : 'outline'}
-                  aria-pressed={harness === id}
-                  className={`min-h-11 ${ACTION_CLASS}`}
-                  onClick={() => {
-                    setUserHarness(id);
-                    if (copied === 'snippet') setCopied(null);
-                  }}
-                >
-                  {harnessLabels[id]}
-                </Button>
-              ))}
-            </div>
+            <div className="overflow-hidden rounded-[var(--radius-control)] border border-border bg-card">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/40 px-2.5 py-1.5">
+                <div role="tablist" aria-label={mcp.blockHarness} className="flex flex-wrap items-center gap-1">
+                  {HARNESS_IDS.map((id) => {
+                    const selected = harness === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        role="tab"
+                        aria-selected={selected}
+                        onClick={() => {
+                          setUserHarness(id);
+                          if (copied === 'snippet') setCopied(null);
+                        }}
+                        className={cn(
+                          'rounded-[6px] px-2.5 py-1.5 text-xs font-medium transition-colors',
+                          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
+                          'active:opacity-80',
+                          selected
+                            ? 'border border-border bg-card text-foreground'
+                            : 'border border-transparent text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        {harnessLabels[id]}
+                      </button>
+                    );
+                  })}
+                </div>
 
-            <div className="relative">
-              <pre className="h-44 overflow-auto rounded-[var(--radius-control)] border border-border bg-muted/40 p-3 pr-14 font-mono text-xs leading-relaxed">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label={copied === 'snippet' ? copy.mcp.copied : copy.mcp.copySnippet}
+                  title={copied === 'snippet' ? copy.mcp.copied : copy.mcp.copySnippet}
+                  className={`h-8 shrink-0 gap-1.5 px-2.5 text-xs ${ACTION_CLASS}`}
+                  onClick={() => void copyText('snippet', snippet)}
+                >
+                  {copied === 'snippet' ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
+                  <span>{copied === 'snippet' ? copy.mcp.copied : copy.mcp.copySnippet}</span>
+                </Button>
+              </div>
+
+              <pre className="h-44 overflow-auto bg-muted/20 p-3.5 font-mono text-xs leading-relaxed">
                 <code className="break-all">{snippet}</code>
               </pre>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                aria-label={copied === 'snippet' ? copy.mcp.copied : copy.mcp.copySnippet}
-                title={copied === 'snippet' ? copy.mcp.copied : copy.mcp.copySnippet}
-                className={`absolute right-2 top-2 min-h-11 min-w-11 bg-background/90 ${ACTION_CLASS}`}
-                onClick={() => void copyText('snippet', snippet)}
-              >
-                {copied === 'snippet' ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
-              </Button>
             </div>
 
             {token ? (

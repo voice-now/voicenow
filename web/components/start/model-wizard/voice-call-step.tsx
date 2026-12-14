@@ -166,7 +166,7 @@ export function VoiceCallStep({
         <div className="space-y-4 border-t border-border pt-5">
           {nativeSpec ? (
             <>
-              <div className="flex items-center gap-2 rounded-[var(--radius-control)] border border-success bg-success-soft px-3 py-2.5 text-sm">
+              <div className="flex items-center gap-2 rounded-[var(--radius-control)] border border-accent-border bg-accent px-3 py-2.5 text-sm">
                 <img
                   src={providerLogoSrc(providerLogo)}
                   alt=""
@@ -183,20 +183,18 @@ export function VoiceCallStep({
                 <div className="flex flex-wrap gap-2">
                   <Button
                     type="button"
-                    size="sm"
                     variant={architecture === 'speech_to_speech' ? 'default' : 'outline'}
                     aria-pressed={architecture === 'speech_to_speech'}
-                    className="min-h-11"
+                    className="h-10 px-4"
                     onClick={() => onArchitecture('speech_to_speech')}
                   >
                     {wizard.voice.s2s}
                   </Button>
                   <Button
                     type="button"
-                    size="sm"
                     variant={architecture === 'cascade' ? 'default' : 'outline'}
                     aria-pressed={architecture === 'cascade'}
-                    className="min-h-11"
+                    className="h-10 px-4"
                     onClick={() => onArchitecture('cascade')}
                   >
                     {wizard.voice.cascade}
@@ -349,10 +347,12 @@ export function VoiceCallStep({
                       onFetch={onFetchVoiceCatalog}
                     />
                     <div className="min-w-0 space-y-1.5">
-                      <Label htmlFor="start-voice-key" className="text-[13px] font-medium">{copy.voice.apiKey}</Label>
+                      <div className="flex min-h-5 items-center justify-between gap-2">
+                        <Label htmlFor="start-voice-key" className="text-[13px] font-medium">{copy.voice.apiKey}</Label>
+                      </div>
                       <Input
                         id="start-voice-key"
-                        className="h-11 w-full min-w-0 font-mono text-[13px]"
+                        className="h-10 w-full min-w-0 font-mono text-[13px]"
                         type="password"
                         autoComplete="new-password"
                         spellCheck={false}
@@ -432,13 +432,13 @@ function VoiceModelField({
 }: VoiceModelFieldProps) {
   return (
     <div className="min-w-0 space-y-1.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex min-h-5 flex-wrap items-center justify-between gap-2">
         <Label htmlFor={id} className="text-[13px] font-medium">{label}</Label>
         {catalogMessage ? (
-          <span className="text-xs text-muted-foreground">{catalogMessage}</span>
+          <span className="text-xs text-muted-foreground tabular-nums">{catalogMessage}</span>
         ) : null}
       </div>
-      <div className="flex gap-2">
+      <div className="flex items-center gap-2">
         <ModelCombobox
           id={id}
           value={value}
@@ -456,7 +456,7 @@ function VoiceModelField({
           <Button
             type="button"
             variant="outline"
-            className="min-h-11 shrink-0"
+            className="h-10 shrink-0 px-3"
             loading={fetching}
             disabled={fetching}
             onClick={onFetch}
