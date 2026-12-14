@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Check, Copy, KeyRound, RefreshCw } from 'lucide-react';
+import { Check, Copy, KeyRound } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api';
 import { useT } from '@/lib/i18n/use-t';
@@ -18,8 +18,11 @@ import {
   type OnboardingScopePreset,
 } from '@/lib/mcp/agent-tokens';
 import {
+  HARNESS_IDS,
   buildAgentOneShotPrompt,
+  buildMcpClientSnippet,
   defaultHarnessForProvider,
+  type HarnessId,
 } from '@/lib/mcp/snippets';
 import type { ProviderDestinationId } from '@/lib/model/providers';
 import { cn } from '@/lib/utils';
@@ -39,14 +42,13 @@ export type McpConnectStepProps = {
 };
 
 /**
- * Substep 3: one-click copy prompt for Claude Code, Codex, or any agent harness.
+ * Substep 3: one-click copy prompt (without rendering a long prompt wall)
+ * paired with concise CLI/config commands and a Create Token control for
+ * technical users.
  *
- * Opening the substep automatically loads the public MCP origin and mints one
- * VoiceNow token into the ready-to-paste prompt containing all three HTTP MCP
- * servers (`voicenow`, `whatsapp_business_tools`, `meta_social_technologies`).
  * The plaintext token stays strictly in memory and is cleared on unmount.
  */
-export function McpConnectStep({ providerId, active }: McpConnectStepProps) {
+export function McpConnectStep({ providerId, providerLabel, active }: McpConnectStepProps) {
   const { t } = useT();
   const copy = t.onboarding.start;
   const mcp = copy.modelWizard.mcp;
@@ -60,6 +62,7 @@ export function McpConnectStep({ providerId, active }: McpConnectStepProps) {
   const [copyError, setCopyError] = useState('');
   const [origin, setOrigin] = useState('');
   const [scope, setScope] = useState<OnboardingScopePreset>('setup');
+  const [userHarness, setUserHarness] = useState<HarnessId | null>(null);
   const loaded = useRef(false);
 
   useEffect(() => () => setToken(''), []);
@@ -196,7 +199,12 @@ export function McpConnectStep({ providerId, active }: McpConnectStepProps) {
   const canMint = usable && selectedScopes.length > 0 && !creating && !loading;
 
   const endpointUrl = endpoint?.url ?? '';
-  const preferredHarness = defaultHarnessForProvider(providerId);
+  const recommended = defaultHarnessForProvider(providerId);
+  const harness = userHarness ?? recommended;
+  const snippet = useMemo(
+    () => (usable ? buildMcpClientSnippet(harness, endpointUrl, token) : ''),
+    [harness, endpointUrl, token, usable],
+  );
   const promptCopy = useMemo(() => ({
     intro: mcp.promptSetupIntro,
     serversHeading: mcp.promptServersHeading,
@@ -210,10 +218,6 @@ export function McpConnectStep({ providerId, active }: McpConnectStepProps) {
     mcp.promptServersHeading,
     mcp.promptSetupIntro,
   ]);
-  const prompt = useMemo(
-    () => (usable ? buildAgentOneShotPrompt(promptCopy, endpointUrl, token, preferredHarness) : ''),
-    [endpointUrl, preferredHarness, promptCopy, token, usable],
-  );
 
   function pickScope(readOnly: boolean) {
     const nextScope: OnboardingScopePreset = readOnly ? 'read' : 'setup';
@@ -235,7 +239,7 @@ export function McpConnectStep({ providerId, active }: McpConnectStepProps) {
       activeToken = await mintWithData(data, origin, scope);
       if (!activeToken) return;
     }
-    const valueToCopy = buildAgentOneShotPrompt(promptCopy, endpointUrl, activeToken, preferredHarness);
+    const valueToCopy = buildAgentOneShotPrompt(promptCopy, endpointUrl, activeToken, harness);
     try {
       await navigator.clipboard.writeText(valueToCopy);
       setCopied(true);
@@ -245,10 +249,18 @@ export function McpConnectStep({ providerId, active }: McpConnectStepProps) {
     }
   }
 
+  const harnessLabels: Record<HarnessId, string> = {
+    universal: mcp.harnessUniversal,
+    'claude-code': copy.mcp.clientClaudeCode,
+    codex: copy.mcp.clientCodex,
+    'gemini-cli': mcp.harnessGeminiCli,
+    'opencode-openclaw': mcp.harnessOpenCode,
+  };
+
   const initialPending = active && !data && !loadError;
 
   return (
-    <section className="space-y-4" aria-label={mcp.ariaLabel}>
+    <section className="space-y-5" aria-label={mcp.ariaLabel}>
       {loading || initialPending ? <p role="status" className="text-xs text-muted-foreground">{mcp.loading}</p> : null}
 
       {loadError === 'owner' ? (
@@ -280,9 +292,9 @@ export function McpConnectStep({ providerId, active }: McpConnectStepProps) {
 
       {data && usable ? (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <span className="text-[13px] font-semibold">{mcp.promptTitle}</span>
+              <span className="text-[13px] font-semibold">{mcp.promptHeading}</span>
               <span
                 className={cn(
                   'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[11px] tabular-nums',
@@ -294,44 +306,10 @@ export function McpConnectStep({ providerId, active }: McpConnectStepProps) {
               </span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-xs text-muted-foreground">
-                <input
-                  type="checkbox"
-                  className="size-4 accent-[hsl(var(--primary))]"
-                  checked={scope === 'read'}
-                  disabled={creating}
-                  onChange={(event) => pickScope(event.target.checked)}
-                />
-                <span>{mcp.readOnly}</span>
-              </label>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className={`min-h-11 ${ACTION_CLASS}`}
-                disabled={!canMint}
-                onClick={() => (data ? void mintWithData(data, origin, scope) : undefined)}
-              >
-                <RefreshCw size={14} aria-hidden />
-                {mcp.rotateToken}
-              </Button>
-            </div>
-          </div>
-
-          {!readScopesAvailable || (scope === 'setup' && fullScopes.length === 0) ? (
-            <p className="text-xs leading-relaxed text-muted-foreground">{mcp.scopeFallback}</p>
-          ) : null}
-
-          <pre className="h-64 overflow-auto whitespace-pre-wrap rounded-[var(--radius-control)] border border-border bg-muted/40 p-3.5 font-mono text-xs leading-relaxed">
-            <code className="break-words">{prompt}</code>
-          </pre>
-
-          <div className="flex flex-wrap items-center justify-between gap-3">
             <Button
               type="button"
               variant="outline"
-              className={`min-h-11 ${ACTION_CLASS}`}
+              className={`min-h-11 shrink-0 ${ACTION_CLASS}`}
               loading={creating}
               disabled={!usable || selectedScopes.length === 0 || creating}
               onClick={() => void handleCopyPrompt()}
@@ -339,9 +317,69 @@ export function McpConnectStep({ providerId, active }: McpConnectStepProps) {
               {copied ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
               <span>{creating ? copy.mcp.creating : copied ? mcp.copiedPrompt : mcp.copyPrompt}</span>
             </Button>
+          </div>
+
+          <div className="space-y-3 border-t border-border pt-5">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <span className="text-[13px] font-semibold">{mcp.blockHarness}</span>
+                {harness === recommended ? (
+                  <span className="text-xs text-muted-foreground">{mcp.matchesLlm.replace('{provider}', providerLabel)}</span>
+                ) : null}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+                  <input
+                    type="checkbox"
+                    className="size-4 accent-[hsl(var(--primary))]"
+                    checked={scope === 'read'}
+                    disabled={creating}
+                    onChange={(event) => pickScope(event.target.checked)}
+                  />
+                  <span>{mcp.readOnly}</span>
+                </label>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className={`min-h-11 shrink-0 ${ACTION_CLASS}`}
+                  loading={creating}
+                  disabled={!canMint}
+                  onClick={() => (data ? void mintWithData(data, origin, scope) : undefined)}
+                >
+                  <KeyRound size={14} aria-hidden />
+                  <span>{token ? mcp.createNewToken : mcp.createToken}</span>
+                </Button>
+              </div>
+            </div>
+
+            {!readScopesAvailable || (scope === 'setup' && fullScopes.length === 0) ? (
+              <p className="text-xs leading-relaxed text-muted-foreground">{mcp.scopeFallback}</p>
+            ) : null}
+
+            <div role="group" aria-label={mcp.blockHarness} className="flex flex-wrap gap-2">
+              {HARNESS_IDS.map((id) => (
+                <Button
+                  key={id}
+                  type="button"
+                  size="sm"
+                  variant={harness === id ? 'default' : 'outline'}
+                  aria-pressed={harness === id}
+                  className={`min-h-11 ${ACTION_CLASS}`}
+                  onClick={() => setUserHarness(id)}
+                >
+                  {harnessLabels[id]}
+                </Button>
+              ))}
+            </div>
+
+            <pre className="h-44 overflow-auto rounded-[var(--radius-control)] border border-border bg-muted/40 p-3 font-mono text-xs leading-relaxed">
+              <code className="break-all">{snippet}</code>
+            </pre>
 
             {token ? (
-              <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                 <span>{mcp.tokenOnce}</span>
                 <Link
                   href="/settings#set-agents"

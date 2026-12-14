@@ -407,13 +407,19 @@ export type OnboardingDict = {
       };
       mcp: {
         ariaLabel: string;
-        promptTitle: string;
-        tokenGenerating: string;
-        tokenReady: string;
+        promptHeading: string;
         copyPrompt: string;
         copiedPrompt: string;
+        blockHarness: string;
+        tokenGenerating: string;
+        tokenReady: string;
         readOnly: string;
-        rotateToken: string;
+        createToken: string;
+        createNewToken: string;
+        matchesLlm: string;
+        harnessUniversal: string;
+        harnessGeminiCli: string;
+        harnessOpenCode: string;
         scopeFallback: string;
         loading: string;
         loadFailed: string;
@@ -1038,13 +1044,19 @@ export const onboardingId: OnboardingDict = {
       },
       mcp: {
         ariaLabel: 'Hubungkan VoiceNow & Meta MCP',
-        promptTitle: 'Prompt Agent (VoiceNow + Meta MCP)',
-        tokenGenerating: 'Membuat token VoiceNow…',
-        tokenReady: 'Token VoiceNow siap · 7 hari',
+        promptHeading: 'Hubungkan via Agent AI',
         copyPrompt: 'Salin Prompt Agent',
-        copiedPrompt: 'Tersalin',
+        copiedPrompt: 'Prompt Tersalin',
+        blockHarness: 'Perintah CLI / Konfigurasi MCP',
+        tokenGenerating: 'Membuat token…',
+        tokenReady: 'Token siap · 7 hari',
         readOnly: 'Mode read-only saja',
-        rotateToken: 'Token Baru',
+        createToken: 'Buat Token',
+        createNewToken: 'Buat Token Baru',
+        matchesLlm: 'Sesuai LLM: {provider}',
+        harnessUniversal: 'Universal (.mcp.json)',
+        harnessGeminiCli: 'Gemini CLI',
+        harnessOpenCode: 'OpenCode / OpenClaw',
         scopeFallback: 'Instalasi ini hanya menawarkan cakupan read-only.',
         loading: 'Memuat penyiapan MCP…',
         loadFailed: 'Penyiapan MCP tidak bisa dimuat.',
@@ -1053,8 +1065,8 @@ export const onboardingId: OnboardingDict = {
         openSettings: 'Buka Pengaturan',
         retry: 'Coba lagi',
         createFailed: 'Token tidak dibuat. Coba lagi.',
-        copyFailed: 'Gagal menyalin. Pilih teks dan salin manual.',
-        tokenOnce: 'Token hanya ada di prompt ini dan tidak disimpan lagi.',
+        copyFailed: 'Gagal menyalin. Gunakan perintah CLI di bawah.',
+        tokenOnce: 'Token di atas hanya dibuat sekali dan tidak disimpan ulang.',
         promptSetupIntro: 'Pertama tambahkan ketiga server HTTP MCP (voicenow, whatsapp_business_tools, meta_social_technologies) ke konfigurasi agent/harness Anda saat ini, lalu selesaikan setup WhatsApp Business & flow di bawah:',
         promptServersHeading: '1. Tambahkan ketiga server HTTP MCP ini ke harness Anda:',
         promptRestartNote: 'Jika harness Anda memerlukan muat ulang sesi atau login OAuth browser untuk mengaktifkan kedua server MCP Meta sebelum tool-nya dipanggil, beri tahu saya dulu sebelum menjalankan langkah 2.',

@@ -205,7 +205,7 @@ test('Step 3 offers developer API keys and never a consumer OAuth option', () =>
   }
 });
 
-test('the MCP step has one copy button, auto-mints the VoiceNow token, and attaches VoiceNow + Meta MCP', () => {
+test('the MCP step has one copy button, auto-mints or rotates a token, shows CLI config, and hides prompt text', () => {
   const step = read('components/start/model-wizard/mcp-connect-step.tsx');
   assert.match(step, /<Copy size=\{14\} aria-hidden \/>/);
   assert.match(step, /<Check size=\{14\} aria-hidden \/>/);
@@ -213,7 +213,12 @@ test('the MCP step has one copy button, auto-mints the VoiceNow token, and attac
   assert.equal((step.match(/<Copy size=/g) || []).length, 1, 'exactly ONE Copy icon button rendered');
   assert.doesNotMatch(step, /copyUrl|copyToken|copyCode/);
   assert.match(step, /createAgentToken/);
+  assert.match(step, /createToken/);
+  assert.match(step, /createNewToken/);
+  assert.match(step, /buildMcpClientSnippet/);
+  assert.match(step, /<code className="break-all">\{snippet\}<\/code>/);
   assert.match(step, /buildAgentOneShotPrompt/);
+  assert.doesNotMatch(step, /<code[^>]*>\{prompt\}<\/code>/, 'do not render long prompt text wall on screen');
   assert.doesNotMatch(step, /localStorage|sessionStorage|document\.cookie|indexedDB/);
   // Logos render as plain <img> assets, never as injected SVG markup.
   for (const file of [
