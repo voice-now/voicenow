@@ -28,6 +28,7 @@ import type { ProviderDestinationId } from '@/lib/model/providers';
 import { cn } from '@/lib/utils';
 
 type LoadError = 'owner' | 'load' | null;
+type CopyTarget = 'prompt' | 'snippet' | null;
 
 const ACTION_CLASS = [
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
@@ -58,7 +59,7 @@ export function McpConnectStep({ providerId, providerLabel, active }: McpConnect
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState('');
   const [token, setToken] = useState('');
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<CopyTarget>(null);
   const [copyError, setCopyError] = useState('');
   const [origin, setOrigin] = useState('');
   const [scope, setScope] = useState<OnboardingScopePreset>('setup');
@@ -82,7 +83,7 @@ export function McpConnectStep({ providerId, providerLabel, active }: McpConnect
     if (scopes.length === 0) return '';
     setCreating(true);
     setCreateError('');
-    setCopied(false);
+    setCopied(null);
     try {
       const readOnly = scopes.length === 1 && scopes[0] === 'read';
       const minted = await createAgentToken({
@@ -225,9 +226,20 @@ export function McpConnectStep({ providerId, providerLabel, active }: McpConnect
     setToken('');
     setCreateError('');
     setCopyError('');
-    setCopied(false);
+    setCopied(null);
     if (data && !creating) {
       void mintWithData(data, origin, nextScope);
+    }
+  }
+
+  async function copyText(target: Exclude<CopyTarget, null>, value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(target);
+      setCopyError('');
+    } catch {
+      setCopied(null);
+      setCopyError(mcp.copyFailed);
     }
   }
 
@@ -240,13 +252,7 @@ export function McpConnectStep({ providerId, providerLabel, active }: McpConnect
       if (!activeToken) return;
     }
     const valueToCopy = buildAgentOneShotPrompt(promptCopy, endpointUrl, activeToken, harness);
-    try {
-      await navigator.clipboard.writeText(valueToCopy);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-      setCopyError(mcp.copyFailed);
-    }
+    await copyText('prompt', valueToCopy);
   }
 
   const harnessLabels: Record<HarnessId, string> = {
@@ -314,8 +320,8 @@ export function McpConnectStep({ providerId, providerLabel, active }: McpConnect
               disabled={!usable || selectedScopes.length === 0 || creating}
               onClick={() => void handleCopyPrompt()}
             >
-              {copied ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
-              <span>{creating ? copy.mcp.creating : copied ? mcp.copiedPrompt : mcp.copyPrompt}</span>
+              {copied === 'prompt' ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
+              <span>{creating ? copy.mcp.creating : copied === 'prompt' ? mcp.copiedPrompt : mcp.copyPrompt}</span>
             </Button>
           </div>
 
@@ -367,16 +373,32 @@ export function McpConnectStep({ providerId, providerLabel, active }: McpConnect
                   variant={harness === id ? 'default' : 'outline'}
                   aria-pressed={harness === id}
                   className={`min-h-11 ${ACTION_CLASS}`}
-                  onClick={() => setUserHarness(id)}
+                  onClick={() => {
+                    setUserHarness(id);
+                    if (copied === 'snippet') setCopied(null);
+                  }}
                 >
                   {harnessLabels[id]}
                 </Button>
               ))}
             </div>
 
-            <pre className="h-44 overflow-auto rounded-[var(--radius-control)] border border-border bg-muted/40 p-3 font-mono text-xs leading-relaxed">
-              <code className="break-all">{snippet}</code>
-            </pre>
+            <div className="relative">
+              <pre className="h-44 overflow-auto rounded-[var(--radius-control)] border border-border bg-muted/40 p-3 pr-14 font-mono text-xs leading-relaxed">
+                <code className="break-all">{snippet}</code>
+              </pre>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label={copied === 'snippet' ? copy.mcp.copied : copy.mcp.copySnippet}
+                title={copied === 'snippet' ? copy.mcp.copied : copy.mcp.copySnippet}
+                className={`absolute right-2 top-2 min-h-11 min-w-11 bg-background/90 ${ACTION_CLASS}`}
+                onClick={() => void copyText('snippet', snippet)}
+              >
+                {copied === 'snippet' ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
+              </Button>
+            </div>
 
             {token ? (
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">

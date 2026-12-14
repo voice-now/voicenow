@@ -205,12 +205,12 @@ test('Step 3 offers developer API keys and never a consumer OAuth option', () =>
   }
 });
 
-test('the MCP step has one copy button, auto-mints or rotates a token, shows CLI config, and hides prompt text', () => {
+test('the MCP step pairs the agent prompt copy button with a CLI snippet copy icon, create token, and no prompt wall', () => {
   const step = read('components/start/model-wizard/mcp-connect-step.tsx');
   assert.match(step, /<Copy size=\{14\} aria-hidden \/>/);
   assert.match(step, /<Check size=\{14\} aria-hidden \/>/);
-  assert.equal((step.match(/navigator\.clipboard\.writeText/g) || []).length, 1, 'exactly ONE copy button on Step 3 MCP');
-  assert.equal((step.match(/<Copy size=/g) || []).length, 1, 'exactly ONE Copy icon button rendered');
+  assert.equal((step.match(/copyText\(/g) || []).length, 3, 'one shared copy helper plus two copy actions (prompt and snippet icon)');
+  assert.equal((step.match(/<Copy size=/g) || []).length, 2, 'prompt button and snippet corner icon button');
   assert.doesNotMatch(step, /copyUrl|copyToken|copyCode/);
   assert.match(step, /createAgentToken/);
   assert.match(step, /createToken/);
