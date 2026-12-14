@@ -24,15 +24,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { MetaHubConnect, type HubMetaStatus } from '@/components/integrations/meta-hub-connect';
 
-type MetaStatus = {
-  connected?: boolean;
-  enabled?: boolean;
-  byo_enabled?: boolean;
-  app_id?: string | null;
-  waba_id?: string | null;
-  phone_number_id?: string | null;
-};
+type MetaStatus = HubMetaStatus;
 
 type SaveResponse = MetaStatus & {
   saved: boolean;
@@ -375,6 +369,21 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
         origin,
         getApiBase(),
       );
+
+  if (status.data?.hub_configured) {
+    return (
+      <MetaHubConnect
+        status={status.data}
+        compact={compact}
+        onRefresh={async () => {
+          await Promise.all([
+            status.refetch(),
+            queryClient.invalidateQueries({ queryKey: ['meta-channel'] }),
+          ]);
+        }}
+      />
+    );
+  }
 
   return (
     <Card className="shadow-none" data-testid="guided-meta-wizard">

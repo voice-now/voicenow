@@ -82,6 +82,10 @@ const imports = {
   ...ui,
   '@/components/onboarding/wizard-parts': wizardParts,
   '@/lib/onboarding': onboardingLib,
+  '@/components/integrations/meta-hub-connect': {
+    MetaHubConnect: ({ status }) =>
+      React.createElement('div', { 'data-testid': 'meta-hub-connect-stub' }, status?.connected ? 'hub-connected' : 'hub-ready'),
+  },
 };
 
 for (const name of ['connect-app-check', 'connect-values', 'connect-account', 'connect-link-webhook', 'connect-number-proof']) {
@@ -264,6 +268,16 @@ test('the embedded wizard leaves the onboarding shell heading in charge', () => 
   assert.equal(html.includes('<h1'), false);
   assert.ok(html.includes(wizard.later));
   assert.ok(html.includes(wizard.intro.title));
+});
+
+test('/connect renders the Hub 1-click flow without the BYO stepper when hub_configured is true', () => {
+  const html = wizardMarkup({
+    initialHub: { hub_configured: true, connected: false, coexistence_enabled: true },
+    fromStart: true,
+  });
+  assert.ok(html.includes('meta-hub-connect-stub'));
+  assert.ok(html.includes('hub-ready'));
+  assert.equal(html.includes(wizard.steps.appCheck), false);
 });
 
 // ---------------------------------------------------------------------------

@@ -26,7 +26,9 @@ export default function StepWhatsapp({ tenant }: { tenant?: { name?: string | nu
   const tp = t.onboarding.publish;
   const status = useMetaSignupStatus();
   const channel = useWaStatus();
-  const bound = status.isSuccess && status.data.bound === true && channel.binding !== 'reconnect';
+  const bound =
+    (channel.binding === 'linked' || (status.isSuccess && status.data.bound === true)) &&
+    channel.binding !== 'reconnect';
   const bizName = tenant?.name || 'Voice Now';
 
   if (bound) {

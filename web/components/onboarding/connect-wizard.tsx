@@ -18,6 +18,8 @@ import { AccountScreen } from '@/components/onboarding/connect-account';
 import { LinkScreen, WebhookScreen } from '@/components/onboarding/connect-link-webhook';
 import { NumberScreen, ProofScreen } from '@/components/onboarding/connect-number-proof';
 import { InlineProblem, Stepper } from '@/components/onboarding/wizard-parts';
+import { MetaHubConnect, type HubMetaStatus } from '@/components/integrations/meta-hub-connect';
+import { apiFetch } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
 /**
@@ -56,11 +58,13 @@ export function screenForStage(stage: OnboardingStage, numberRegistered: boolean
 
 export function ConnectWizard({
   initial = null,
+  initialHub = null,
   fromStart = false,
   embedded = false,
   initialScreen = 'auto',
 }: {
   initial?: OnboardingState | null;
+  initialHub?: HubMetaStatus | null;
   fromStart?: boolean;
   /** The onboarding shell already renders the page title and lead. */
   embedded?: boolean;
@@ -71,15 +75,21 @@ export function ConnectWizard({
   const w = t.onboarding.wizard;
   const router = useRouter();
   const [state, setState] = useState<OnboardingState | null>(initial);
+  const [hubStatus, setHubStatus] = useState<HubMetaStatus | null>(initialHub);
   const [screen, setScreen] = useState<WizardScreen>(initialScreen);
   const [problem, setProblem] = useState<WizardProblem | null>(null);
-  const [loading, setLoading] = useState(!initial);
+  const [loading, setLoading] = useState(!initial && !initialHub?.hub_configured);
 
   const refresh = useCallback(async () => {
     setLoading(true);
     setProblem(null);
     try {
-      setState(await fetchOnboardingState());
+      const [nextState, nextHub] = await Promise.all([
+        fetchOnboardingState(),
+        apiFetch<HubMetaStatus>('/api/integrations/meta').catch(() => null),
+      ]);
+      setState(nextState);
+      setHubStatus(nextHub);
       setScreen('auto');
     } catch (error) {
       setProblem(problemFrom(error));
@@ -89,8 +99,8 @@ export function ConnectWizard({
   }, []);
 
   useEffect(() => {
-    if (!initial) void refresh();
-  }, [initial, refresh]);
+    if (!initial && !initialHub?.hub_configured) void refresh();
+  }, [initial, initialHub?.hub_configured, refresh]);
 
   const stepLabels = useMemo(
     () => [
@@ -218,7 +228,7 @@ export function ConnectWizard({
             ) : null}
           </div>
         ) : null}
-        {!embedded ? (
+        {!embedded && !hubStatus?.hub_configured ? (
           <div className="mt-4">
             <Stepper steps={stepLabels} current={current} blocked={blocked} />
           </div>
@@ -227,6 +237,8 @@ export function ConnectWizard({
       <div className={embeddedStageClass}>
         {loading ? (
           <p role="status" className="text-sm text-muted-foreground">{w.loading}</p>
+        ) : hubStatus?.hub_configured ? (
+          <MetaHubConnect status={hubStatus} flat={embedded} onRefresh={refresh} />
         ) : !state ? (
           <div className="space-y-3">
             <InlineProblem problem={problem ?? { message: w.loadFailed, nextStep: '', kind: 'load_failed' }} />

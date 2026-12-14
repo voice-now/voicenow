@@ -1017,3 +1017,16 @@ def test_hub_handoff_is_404_when_unconfigured(monkeypatch):
         monkeypatch.delenv(name, raising=False)
     client, _routes = _client(monkeypatch)
     assert client.get("/api/integrations/meta/hub-handoff").status_code == 404
+
+
+def test_public_status_exposes_hub_capabilities_even_when_byo_is_off(
+    hub_env, monkeypatch
+):
+    monkeypatch.setenv("META_BYO_ENABLED", "0")
+    monkeypatch.setenv("META_COEXISTENCE_ENABLED", "1")
+    monkeypatch.setattr(meta_channel, "query", lambda sql: "")
+    status = meta_channel.public_status(TENANT_ID)
+    assert status["enabled"] is True
+    assert status["byo_enabled"] is False
+    assert status["hub_configured"] is True
+    assert status["coexistence_enabled"] is True

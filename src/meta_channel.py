@@ -135,6 +135,7 @@ def public_status(tenant_id: str) -> dict[str, Any]:
         'phone_number_id',phone_number_id,
         'waba_id',waba_id,
         'app_id',to_jsonb(meta_channels)->>'app_id',
+        'source',to_jsonb(meta_channels)->>'onboarding_source',
         'onboarding_mode',to_jsonb(meta_channels)->>'onboarding_mode',
         'active',(SELECT coalesce(bool_or(b.status='active'),false) FROM public.channel_bindings b
                   WHERE b.tenant_id=meta_channels.tenant_id AND b.channel='whatsapp'),
@@ -152,14 +153,19 @@ def public_status(tenant_id: str) -> dict[str, Any]:
     mode = row.pop("onboarding_mode", None)
     mode = (mode or "standard") if row.get("connected") else None
     connected = bool(row.get("connected"))
+    from src import meta_hub
+
+    hub_ready = meta_hub.hub_configured()
     return {
         **row,
         "mode": mode,
         # A coexistence number keeps calls on the WhatsApp Business app, so the
         # Cloud API calling capability belongs to the standard path only.
         "calling": (mode == "standard") if mode else None,
-        "enabled": meta_enabled() or byo_enabled(),
+        "enabled": meta_enabled() or byo_enabled() or hub_ready,
         "byo_enabled": byo_enabled(),
+        "hub_configured": hub_ready,
+        "coexistence_enabled": coexistence_enabled(),
         "official": True,
         "credentials_ready": credential_storage_ready(),
         # Kompatibilitas UI lama: sistem sekarang 100% official, tidak ada QR.
