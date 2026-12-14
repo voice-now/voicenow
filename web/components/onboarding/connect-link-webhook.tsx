@@ -48,7 +48,7 @@ export function LinkScreen({
       lead={w.lead}
       footer={
         done ? null : (
-          <Button type="button" className="min-h-11" loading={saving} disabled={saving} onClick={() => void submit()}>
+          <Button type="button" className="h-10 px-4" loading={saving} disabled={saving} onClick={() => void submit()}>
             {saving ? w.saving : w.submit}
           </Button>
         )
@@ -134,17 +134,17 @@ export function WebhookScreen({
       footer={
         blocked ? (
           <>
-            <Button type="button" className="min-h-11" loading={busy} disabled={busy} onClick={() => void check()}>
+            <Button type="button" className="h-10 px-4" loading={busy} disabled={busy} onClick={() => void check()}>
               {busy ? w.checking : w.checkNow}
             </Button>
-            <Button type="button" variant="outline" className="min-h-11" onClick={onSkip}>
+            <Button type="button" variant="outline" className="h-10 px-4" onClick={onSkip}>
               {w.skip}
             </Button>
           </>
         ) : null
       }
     >
-      <div className="max-w-xl space-y-4">
+      <div className="min-h-[180px] max-w-xl space-y-4">
         {busy && !report ? <p role="status" className="text-sm text-muted-foreground">{w.checking}</p> : null}
 
         {report?.ok ? (

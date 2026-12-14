@@ -6,11 +6,13 @@ import { ConnectWizard } from '@/components/onboarding/connect-wizard';
 import { ConsentDialog } from '@/components/consent/consent-dialog';
 import { usePrelaunch } from '@/components/prelaunch-state';
 import { ComingSoon } from '@/components/marketing/prelaunch';
+import { Button } from '@/components/ui/button';
 import { useT } from '@/lib/i18n/use-t';
 import { getSupabase } from '@/lib/supabase';
 import { hasCurrentWhatsAppConsent } from '@/lib/start/consent';
 import { resolveConnectGate, type ConnectGate } from '@/lib/start/connect-gate';
 import { loadMyTenant } from '@/lib/start/tenant';
+import { cn } from '@/lib/utils';
 
 /**
  * Shared WhatsApp gate + engine. `/connect` renders it in the console shell;
@@ -81,23 +83,31 @@ export function ConnectFlow({
 
   if (prelaunch) return <ComingSoon resume />;
 
+  const stageWrap = embedded ? 'mx-auto w-full max-w-[840px] min-h-[360px] sm:min-h-[420px]' : undefined;
+
   if (gate.status === 'error') {
     return (
-      <div className="space-y-3" role="alert">
-        <p className="text-sm text-muted-foreground">{t.onboarding.connect.gateError}</p>
-        <button
-          type="button"
-          className="btn btn--sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:translate-y-px disabled:pointer-events-none disabled:opacity-50"
-          onClick={retry}
-        >
-          {t.common.actions.retry}
-        </button>
+      <div className={cn(stageWrap, 'space-y-4')} role="alert">
+        {embedded && fromStart ? <div aria-hidden className="min-h-10" /> : null}
+        <div className={cn(embedded && 'border-t border-border pt-5', 'space-y-3')}>
+          <p className="text-sm text-muted-foreground">{t.onboarding.connect.gateError}</p>
+          <Button type="button" variant="outline" className="h-10 px-4" onClick={retry}>
+            {t.common.actions.retry}
+          </Button>
+        </div>
       </div>
     );
   }
 
   if (gate.status !== 'ready') {
-    return <p role="status" className="text-sm text-muted-foreground">{t.onboarding.wizard.loading}</p>;
+    return (
+      <div className={cn(stageWrap, 'space-y-4')}>
+        {embedded && fromStart ? <div aria-hidden className="min-h-10" /> : null}
+        <div className={cn(embedded && 'border-t border-border pt-5')}>
+          <p role="status" className="text-sm text-muted-foreground">{t.onboarding.wizard.loading}</p>
+        </div>
+      </div>
+    );
   }
 
   return (

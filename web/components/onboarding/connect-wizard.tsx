@@ -18,6 +18,7 @@ import { AccountScreen } from '@/components/onboarding/connect-account';
 import { LinkScreen, WebhookScreen } from '@/components/onboarding/connect-link-webhook';
 import { NumberScreen, ProofScreen } from '@/components/onboarding/connect-number-proof';
 import { InlineProblem, Stepper } from '@/components/onboarding/wizard-parts';
+import { cn } from '@/lib/utils';
 
 /**
  * The stepper D2 and D3 describe: App check, Values, Account, Link, Webhook,
@@ -122,87 +123,81 @@ export function ConnectWizard({
     router.push('/dashboard');
   }
 
-  if (loading) {
-    return <p role="status" className="text-sm text-muted-foreground">{w.loading}</p>;
-  }
-
-  if (!state) {
-    return (
-      <div className="space-y-3">
-        <InlineProblem problem={problem ?? { message: w.loadFailed, nextStep: '', kind: 'load_failed' }} />
-        <Button type="button" variant="outline" className="min-h-11" onClick={() => void refresh()}>
-          {w.retry}
-        </Button>
-      </div>
-    );
-  }
-
-  const total = TOTAL;
-  let body: React.ReactNode;
-  if (screen === 'checklist') {
-    body = <MetaChecklist onDone={() => setScreen('values')} />;
-  } else if (screen === 'values') {
-    body = <ValuesScreen initial={undefined} total={total} onSaved={(next) => apply(next)} />;
-  } else {
-    switch (state.stage) {
-      case 'idle':
-        body = (
-          <AppCheckScreen
-            onAnswer={(hasMetaApp) => setScreen(hasMetaApp ? 'values' : 'checklist')}
-          />
-        );
-        break;
-      case 'secrets_saved':
-      case 'token_verified':
-        body = <AccountScreen total={total} onBound={(next) => apply(next)} />;
-        break;
-      case 'waba_resolved':
-        body = <LinkScreen total={total} onLinked={(next) => apply(next)} />;
-        break;
-      case 'app_linked':
-        body = (
-          <WebhookScreen
-            total={total}
-            value={state.verify_token ?? ''}
-            onRegistered={(next) => apply(next)}
-            onSkip={() => void later()}
-          />
-        );
-        break;
-      case 'webhook_registered':
-        body = state.number_registered ? (
-          <ProofScreen
-            total={total}
-            number={state.display_phone_number || state.phone_number_id || ''}
-            initial={state.proof}
-            onReplied={(next) => apply(next)}
-          />
-        ) : (
-          <NumberScreen total={total} onRegistered={(next) => apply(next)} />
-        );
-        break;
-      default:
-        body = (
-          <ProofScreen
-            total={total}
-            number={state.display_phone_number || state.phone_number_id || ''}
-            initial={state.proof}
-            onReplied={(next) => apply(next)}
-          />
-        );
-    }
-  }
-
   function apply(next: OnboardingState) {
     setState(next);
     setScreen('auto');
   }
 
+  const total = TOTAL;
+  let body: React.ReactNode = null;
+  if (!loading && state) {
+    if (screen === 'checklist') {
+      body = <MetaChecklist onDone={() => setScreen('values')} />;
+    } else if (screen === 'values') {
+      body = <ValuesScreen initial={undefined} total={total} onSaved={(next) => apply(next)} />;
+    } else {
+      switch (state.stage) {
+        case 'idle':
+          body = (
+            <AppCheckScreen
+              onAnswer={(hasMetaApp) => setScreen(hasMetaApp ? 'values' : 'checklist')}
+            />
+          );
+          break;
+        case 'secrets_saved':
+        case 'token_verified':
+          body = <AccountScreen total={total} onBound={(next) => apply(next)} />;
+          break;
+        case 'waba_resolved':
+          body = <LinkScreen total={total} onLinked={(next) => apply(next)} />;
+          break;
+        case 'app_linked':
+          body = (
+            <WebhookScreen
+              total={total}
+              value={state.verify_token ?? ''}
+              onRegistered={(next) => apply(next)}
+              onSkip={() => void later()}
+            />
+          );
+          break;
+        case 'webhook_registered':
+          body = state.number_registered ? (
+            <ProofScreen
+              total={total}
+              number={state.display_phone_number || state.phone_number_id || ''}
+              initial={state.proof}
+              onReplied={(next) => apply(next)}
+            />
+          ) : (
+            <NumberScreen total={total} onRegistered={(next) => apply(next)} />
+          );
+          break;
+        default:
+          body = (
+            <ProofScreen
+              total={total}
+              number={state.display_phone_number || state.phone_number_id || ''}
+              initial={state.proof}
+              onReplied={(next) => apply(next)}
+            />
+          );
+      }
+    }
+  }
+
+  const embeddedStageClass = embedded
+    ? 'border-t border-border pt-5 min-h-[300px] sm:min-h-[360px]'
+    : undefined;
+
   return (
-    <div className="space-y-4" data-testid="connect-wizard">
+    <div
+      className={cn('space-y-4', embedded && 'mx-auto w-full max-w-[840px] min-h-[360px] sm:min-h-[420px]')}
+      data-testid="connect-wizard"
+    >
       <header className={embedded ? 'space-y-3' : 'panel panel-pad'}>
         {!embedded || fromStart ? (
-          <div className={embedded ? 'flex justify-end' : 'flex flex-wrap items-start justify-between gap-3'}>
+          <div className={embedded ? 'flex min-h-10 items-center justify-end' : 'flex flex-wrap items-start justify-between gap-3'}>
             {!embedded ? (
               <div className="min-w-0">
                 <h1 className="text-xl font-semibold tracking-tight">{w.title}</h1>
@@ -210,7 +205,12 @@ export function ConnectWizard({
               </div>
             ) : null}
             {fromStart ? (
-              <Button type="button" variant="outline" className="min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[hsl(var(--ring))]" onClick={() => void later()}>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-10 px-4"
+                onClick={() => void later()}
+              >
                 {w.later}
               </Button>
             ) : null}
@@ -222,7 +222,20 @@ export function ConnectWizard({
           </div>
         ) : null}
       </header>
-      <div data-testid={`connect-screen-${screen === 'auto' ? state.stage : screen}`}>{body}</div>
+      <div className={embeddedStageClass}>
+        {loading ? (
+          <p role="status" className="text-sm text-muted-foreground">{w.loading}</p>
+        ) : !state ? (
+          <div className="space-y-3">
+            <InlineProblem problem={problem ?? { message: w.loadFailed, nextStep: '', kind: 'load_failed' }} />
+            <Button type="button" variant="outline" className="h-10 px-4" onClick={() => void refresh()}>
+              {w.retry}
+            </Button>
+          </div>
+        ) : (
+          <div data-testid={`connect-screen-${screen === 'auto' ? state.stage : screen}`}>{body}</div>
+        )}
+      </div>
     </div>
   );
 }

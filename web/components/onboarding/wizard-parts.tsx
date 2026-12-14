@@ -104,7 +104,7 @@ export function Field({
       <Label htmlFor={id}>{label}</Label>
       <Input
         id={id}
-        className="h-11"
+        className="h-10 font-mono text-[13px]"
         type={type}
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -153,8 +153,8 @@ export function StepFrame({
     <section className="panel panel-pad">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs text-muted-foreground">{stepLabel}</p>
-          <h2 className="panel-title mt-1 text-balance">{title}</h2>
+          <p className="text-xs font-medium text-muted-foreground tabular-nums">{stepLabel}</p>
+          <h2 className="panel-title mt-1 text-lg font-semibold tracking-[-0.015em] text-foreground text-balance">{title}</h2>
           {lead ? <p className="mt-2 max-w-prose text-sm leading-relaxed text-muted-foreground">{lead}</p> : null}
         </div>
         {illustration ? <div className="shrink-0">{illustration}</div> : null}
@@ -184,13 +184,13 @@ export function CopyValue({ label, value }: { label: string; value: string }) {
   const w = t.onboarding.wizard.webhook;
   const { copied, copy } = useCopy();
   return (
-    <div className="space-y-1">
+    <div className="space-y-1.5">
       <p className="text-xs text-muted-foreground">{label}</p>
       <div className="flex flex-wrap items-center gap-2">
-        <code className="min-w-0 break-all rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--muted))] px-2 py-1 text-xs">
+        <code className="min-w-0 break-all rounded-md border border-border bg-muted/40 px-2.5 py-1.5 font-mono text-xs">
           {value}
         </code>
-        <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => void copy(value)}>
+        <Button type="button" variant="outline" size="sm" className="h-9 px-3" onClick={() => void copy(value)}>
           <Copy aria-hidden />
           {copied ? w.copied : w.copy}
         </Button>
@@ -205,10 +205,10 @@ export function CommandBlock({ command }: { command: string }) {
   const { copied, copy } = useCopy();
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <pre className="min-w-0 flex-1 whitespace-pre-wrap break-words rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--muted))] px-2 py-2 text-xs">
+      <pre className="min-w-0 flex-1 whitespace-pre-wrap break-words rounded-md border border-border bg-muted/40 px-3 py-2 font-mono text-xs">
         <code>{command}</code>
       </pre>
-      <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => void copy(command)}>
+      <Button type="button" variant="outline" size="sm" className="h-9 shrink-0 px-3" onClick={() => void copy(command)}>
         <Copy aria-hidden />
         {copied ? w.copied : w.copy}
       </Button>

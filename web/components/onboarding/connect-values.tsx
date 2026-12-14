@@ -101,7 +101,7 @@ export function ValuesScreen({
               {w.expiringLink}
               <ExternalLink className="size-4" aria-hidden />
             </a>
-            <Button type="button" className="min-h-11" onClick={() => onSaved(saved)}>
+            <Button type="button" className="h-10 px-4" onClick={() => onSaved(saved)}>
               {w.continueAnyway}
             </Button>
           </>
@@ -121,7 +121,7 @@ export function ValuesScreen({
       title={w.title}
       lead={w.lead}
       footer={
-        <Button type="button" className="min-h-11" loading={saving} disabled={saving} onClick={() => void submit()}>
+        <Button type="button" className="h-10 px-4" loading={saving} disabled={saving} onClick={() => void submit()}>
           {saving ? w.saving : w.submit}
         </Button>
       }

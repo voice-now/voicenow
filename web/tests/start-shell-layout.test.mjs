@@ -281,7 +281,7 @@ test('step 2 tiles and controls carry focus, active and disabled states', () => 
 // Step 4 — WhatsApp
 // ---------------------------------------------------------------------------
 
-test('step 4 keeps the wide shell, the progress strip and the exact flow props', () => {
+test('step 4 keeps the wide shell, the progress strip, the exact flow props, and zero-CLS containers', () => {
   const page = read('app/(auth)/start/whatsapp/page.tsx');
   assert.match(page, /<StartShell/);
   assert.match(page, /size="wide"/);
@@ -292,4 +292,24 @@ test('step 4 keeps the wide shell, the progress strip and the exact flow props',
   assert.doesNotMatch(page, /lead=|whatsappLead/);
   assert.doesNotMatch(page, /#[0-9a-fA-F]{3,8}\b/);
   assert.doesNotMatch(page, /\brgba?\s*\(/);
+
+  const flow = read('components/onboarding/connect-flow.tsx');
+  assert.match(flow, /max-w-\[840px\]/);
+  assert.match(flow, /sm:min-h-\[420px\]/);
+  assert.doesNotMatch(flow, /className="btn/);
+
+  const wizard = read('components/onboarding/connect-wizard.tsx');
+  assert.match(wizard, /sm:min-h-\[420px\]/);
+  assert.match(wizard, /sm:min-h-\[360px\]/);
+  assert.match(wizard, /min-h-10/);
+
+  const appCheck = read('components/onboarding/connect-app-check.tsx');
+  assert.match(appCheck, /aspect-\[266\/400\]/);
+  assert.match(appCheck, /text-lg font-semibold/);
+
+  const account = read('components/onboarding/connect-account.tsx');
+  assert.match(account, /min-h-\[168px\]/);
+
+  const webhook = read('components/onboarding/connect-link-webhook.tsx');
+  assert.match(webhook, /min-h-\[180px\]/);
 });

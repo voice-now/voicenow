@@ -96,59 +96,61 @@ export function AccountScreen({
       title={w.title}
       lead={w.lead}
       footer={
-        <Button type="button" className="min-h-11" loading={saving} disabled={saving || loading} onClick={() => void submit()}>
+        <Button type="button" className="h-10 px-4" loading={saving} disabled={saving || loading} onClick={() => void submit()}>
           {saving ? w.saving : w.submit}
         </Button>
       }
     >
       <div className="max-w-xl space-y-5">
-        {loading ? <p role="status" className="text-sm text-muted-foreground">{w.loading}</p> : null}
+        <div className="min-h-[168px]">
+          {loading ? <p role="status" className="text-sm text-muted-foreground">{w.loading}</p> : null}
 
-        {!loading && candidates.length ? (
-          <fieldset className="space-y-2">
-            <legend className="text-sm font-medium">{w.foundTitle}</legend>
-            {candidates.map((candidate) => (
-              <label
-                key={candidate.waba_id}
-                className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border border-[hsl(var(--border))] px-3 py-2 text-sm"
+          {!loading && candidates.length ? (
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium">{w.foundTitle}</legend>
+              {candidates.map((candidate) => (
+                <label
+                  key={candidate.waba_id}
+                  className="flex min-h-10 cursor-pointer items-center gap-3 rounded-md border border-border bg-card px-3 py-2 text-sm hover:bg-secondary/50"
+                >
+                  <input
+                    type="radio"
+                    name="waba"
+                    value={candidate.waba_id}
+                    checked={waba === candidate.waba_id}
+                    onChange={() => setWaba(candidate.waba_id)}
+                    className="size-4 accent-[hsl(var(--primary))]"
+                  />
+                  <span className="min-w-0">
+                    <span className="block font-medium">{candidate.name || candidate.masked_id}</span>
+                    <span className="block text-xs text-muted-foreground">{candidate.masked_id}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          ) : null}
+
+          {!loading && manual ? (
+            <div className="space-y-2">
+              <p className="text-sm font-medium">{w.emptyTitle}</p>
+              <p className="text-sm text-muted-foreground">{w.emptyBody}</p>
+              <Field id={wabaField} label={w.manualLabel} hint={w.manualHint} value={waba} onChange={setWaba} inputMode="numeric" />
+              <a
+                href={WHATSAPP_MANAGER}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex h-9 items-center gap-1.5 text-sm font-medium text-primary hover:underline"
               >
-                <input
-                  type="radio"
-                  name="waba"
-                  value={candidate.waba_id}
-                  checked={waba === candidate.waba_id}
-                  onChange={() => setWaba(candidate.waba_id)}
-                  className="size-4 accent-[hsl(var(--primary))]"
-                />
-                <span className="min-w-0">
-                  <span className="block font-medium">{candidate.name || candidate.masked_id}</span>
-                  <span className="block text-xs text-muted-foreground">{candidate.masked_id}</span>
-                </span>
-              </label>
-            ))}
-          </fieldset>
-        ) : null}
-
-        {!loading && manual ? (
-          <div className="space-y-2">
-            <p className="text-sm font-medium">{w.emptyTitle}</p>
-            <p className="text-sm text-muted-foreground">{w.emptyBody}</p>
-            <Field id={wabaField} label={w.manualLabel} hint={w.manualHint} value={waba} onChange={setWaba} inputMode="numeric" />
-            <a
-              href={WHATSAPP_MANAGER}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary hover:underline"
-            >
-              {w.openManager}
-              <ExternalLink className="size-4" aria-hidden />
-            </a>
-          </div>
-        ) : null}
+                {w.openManager}
+                <ExternalLink className="size-4" aria-hidden />
+              </a>
+            </div>
+          ) : null}
+        </div>
 
         <div className="space-y-2">
           <Field id={phoneField} label={w.phoneLabel} hint={w.phoneHint} value={phone} onChange={setPhone} inputMode="numeric" />
-          <Button type="button" variant="outline" className="min-h-11" disabled={loading || !phone.trim()} onClick={() => void findWithNumber()}>
+          <Button type="button" variant="outline" className="h-10 px-4" disabled={loading || !phone.trim()} onClick={() => void findWithNumber()}>
             {w.findWithNumber}
           </Button>
         </div>

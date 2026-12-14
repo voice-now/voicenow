@@ -58,6 +58,7 @@ const ui = {
   '@/components/vn/console-state': { ConsoleIllustration: () => React.createElement('img', { alt: '' }) },
   '@/lib/api': { apiFetch: async () => ({}), ApiError: class ApiError extends Error {} },
   '@/lib/install': { fetchInstallState: async () => null },
+  '@/lib/utils': { cn: (...values) => values.filter(Boolean).join(' ') },
 };
 
 const wizardParts = load('components/onboarding/wizard-parts.tsx', ui);

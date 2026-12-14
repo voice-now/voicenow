@@ -28,7 +28,7 @@ export default function StartWhatsAppPage() {
       footer={
         <Link
           href="/start/model"
-          className="inline-flex min-h-11 items-center rounded-sm text-sm text-muted-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          className="inline-flex h-10 items-center rounded-sm px-2 text-sm text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >
           {copy.back}
         </Link>

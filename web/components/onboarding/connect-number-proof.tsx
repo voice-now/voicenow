@@ -60,7 +60,7 @@ export function NumberScreen({
       title={w.title}
       lead={w.lead}
       footer={
-        <Button type="button" className="min-h-11" loading={saving} disabled={saving} onClick={() => void submit()}>
+        <Button type="button" className="h-10 px-4" loading={saving} disabled={saving} onClick={() => void submit()}>
           {saving ? w.saving : w.submit}
         </Button>
       }
@@ -134,12 +134,12 @@ export function ProofScreen({
       footer={
         stage === 'replied' ? (
           <>
-            <Link href="/inbox" className="btn btn--primary min-h-11">
-              {w.openInbox}
-            </Link>
-            <Link href="/dashboard" className="btn btn--quiet min-h-11">
-              {w.openDashboard}
-            </Link>
+            <Button asChild className="h-10 px-4">
+              <Link href="/inbox">{w.openInbox}</Link>
+            </Button>
+            <Button asChild variant="outline" className="h-10 px-4">
+              <Link href="/dashboard">{w.openDashboard}</Link>
+            </Button>
           </>
         ) : null
       }

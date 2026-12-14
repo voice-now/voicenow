@@ -16,19 +16,21 @@ export function AppCheckScreen({ onAnswer }: { onAnswer: (hasMetaApp: boolean) =
   const w = t.onboarding.wizard;
   return (
     <section className="panel panel-pad">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+      <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
         <div className="min-w-0 flex-1">
-          <h2 className="panel-title mt-1 text-balance">{w.intro.title}</h2>
+          <h2 className="panel-title mt-1 text-lg font-semibold tracking-[-0.015em] text-foreground text-balance">{w.intro.title}</h2>
           <div className="mt-5 flex flex-wrap items-center gap-3">
-            <Button type="button" className="min-h-11" onClick={() => onAnswer(true)}>
+            <Button type="button" className="h-10 px-4" onClick={() => onAnswer(true)}>
               {w.intro.yes}
             </Button>
-            <Button type="button" variant="outline" className="min-h-11" onClick={() => onAnswer(false)}>
+            <Button type="button" variant="outline" className="h-10 px-4" onClick={() => onAnswer(false)}>
               {w.intro.no}
             </Button>
           </div>
         </div>
-        <ConsoleIllustration kind="connect" className="w-28 self-end sm:self-auto" />
+        <div className="aspect-[266/400] w-28 shrink-0 self-end sm:self-auto">
+          <ConsoleIllustration kind="connect" className="w-28" />
+        </div>
       </div>
     </section>
   );
@@ -39,7 +41,7 @@ export function MetaChecklist({ onDone }: { onDone: () => void }) {
   const c = t.onboarding.wizard.checklist;
   return (
     <section className="panel panel-pad">
-      <h2 className="panel-title text-balance">{c.title}</h2>
+      <h2 className="panel-title text-lg font-semibold tracking-[-0.015em] text-foreground text-balance">{c.title}</h2>
       <ol className="mt-5 space-y-4">
         {c.items.map((item, index) => (
           <li key={item.title} className="flex gap-3">
@@ -53,7 +55,7 @@ export function MetaChecklist({ onDone }: { onDone: () => void }) {
                 href={item.href}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+                className="mt-2 inline-flex h-9 items-center gap-1.5 text-sm font-medium text-primary hover:underline"
               >
                 {item.action}
                 <ExternalLink className="size-4" aria-hidden />
@@ -63,7 +65,7 @@ export function MetaChecklist({ onDone }: { onDone: () => void }) {
         ))}
       </ol>
       <div className="mt-6">
-        <Button type="button" className="min-h-11" onClick={onDone}>
+        <Button type="button" className="h-10 px-4" onClick={onDone}>
           {c.done}
         </Button>
       </div>
