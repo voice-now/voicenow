@@ -294,7 +294,7 @@ test('step 4 keeps the wide shell, the progress strip, the exact flow props, and
   assert.doesNotMatch(page, /\brgba?\s*\(/);
 
   const flow = read('components/onboarding/connect-flow.tsx');
-  assert.match(flow, /max-w-\[840px\]/);
+  assert.match(flow, /w-full min-h-\[360px\]/);
   assert.match(flow, /sm:min-h-\[420px\]/);
   assert.doesNotMatch(flow, /className="btn/);
 
@@ -305,6 +305,7 @@ test('step 4 keeps the wide shell, the progress strip, the exact flow props, and
 
   const appCheck = read('components/onboarding/connect-app-check.tsx');
   assert.match(appCheck, /aspect-\[266\/400\]/);
+  assert.match(appCheck, /items-center justify-center/);
   assert.match(appCheck, /text-lg font-semibold/);
 
   const account = read('components/onboarding/connect-account.tsx');

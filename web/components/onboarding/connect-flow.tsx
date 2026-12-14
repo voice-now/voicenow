@@ -83,12 +83,17 @@ export function ConnectFlow({
 
   if (prelaunch) return <ComingSoon resume />;
 
-  const stageWrap = embedded ? 'mx-auto w-full max-w-[840px] min-h-[360px] sm:min-h-[420px]' : undefined;
+  const stageWrap = embedded ? 'w-full min-h-[360px] sm:min-h-[420px]' : undefined;
 
   if (gate.status === 'error') {
     return (
       <div className={cn(stageWrap, 'space-y-4')} role="alert">
-        {embedded && fromStart ? <div aria-hidden className="min-h-10" /> : null}
+        {embedded && fromStart ? (
+          <div className="flex min-h-10 items-center justify-between gap-3">
+            <p className="text-sm text-muted-foreground">{t.onboarding.wizard.lead}</p>
+            <span aria-hidden className="h-9 shrink-0" />
+          </div>
+        ) : null}
         <div className={cn(embedded && 'border-t border-border pt-5', 'space-y-3')}>
           <p className="text-sm text-muted-foreground">{t.onboarding.connect.gateError}</p>
           <Button type="button" variant="outline" className="h-10 px-4" onClick={retry}>
@@ -102,7 +107,12 @@ export function ConnectFlow({
   if (gate.status !== 'ready') {
     return (
       <div className={cn(stageWrap, 'space-y-4')}>
-        {embedded && fromStart ? <div aria-hidden className="min-h-10" /> : null}
+        {embedded && fromStart ? (
+          <div className="flex min-h-10 items-center justify-between gap-3">
+            <p className="text-sm text-muted-foreground">{t.onboarding.wizard.lead}</p>
+            <span aria-hidden className="h-9 shrink-0" />
+          </div>
+        ) : null}
         <div className={cn(embedded && 'border-t border-border pt-5')}>
           <p role="status" className="text-sm text-muted-foreground">{t.onboarding.wizard.loading}</p>
         </div>

@@ -192,23 +192,25 @@ export function ConnectWizard({
 
   return (
     <div
-      className={cn('space-y-4', embedded && 'mx-auto w-full max-w-[840px] min-h-[360px] sm:min-h-[420px]')}
+      className={cn('space-y-4', embedded && 'w-full min-h-[360px] sm:min-h-[420px]')}
       data-testid="connect-wizard"
     >
       <header className={embedded ? 'space-y-3' : 'panel panel-pad'}>
         {!embedded || fromStart ? (
-          <div className={embedded ? 'flex min-h-10 items-center justify-end' : 'flex flex-wrap items-start justify-between gap-3'}>
+          <div className={embedded ? 'flex min-h-10 flex-wrap items-center justify-between gap-3' : 'flex flex-wrap items-start justify-between gap-3'}>
             {!embedded ? (
               <div className="min-w-0">
                 <h1 className="text-xl font-semibold tracking-tight">{w.title}</h1>
                 <p className="mt-1 max-w-prose text-sm text-muted-foreground">{w.lead}</p>
               </div>
-            ) : null}
+            ) : (
+              <p className="min-w-0 text-sm text-muted-foreground">{w.lead}</p>
+            )}
             {fromStart ? (
               <Button
                 type="button"
                 variant="outline"
-                className="h-10 px-4"
+                className="h-9 shrink-0 px-4"
                 onClick={() => void later()}
               >
                 {w.later}

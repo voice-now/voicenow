@@ -16,20 +16,18 @@ export function AppCheckScreen({ onAnswer }: { onAnswer: (hasMetaApp: boolean) =
   const w = t.onboarding.wizard;
   return (
     <section className="panel panel-pad">
-      <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
-        <div className="min-w-0 flex-1">
-          <h2 className="panel-title mt-1 text-lg font-semibold tracking-[-0.015em] text-foreground text-balance">{w.intro.title}</h2>
-          <div className="mt-5 flex flex-wrap items-center gap-3">
-            <Button type="button" className="h-10 px-4" onClick={() => onAnswer(true)}>
-              {w.intro.yes}
-            </Button>
-            <Button type="button" variant="outline" className="h-10 px-4" onClick={() => onAnswer(false)}>
-              {w.intro.no}
-            </Button>
-          </div>
+      <div className="mx-auto flex min-h-[280px] max-w-lg flex-col items-center justify-center px-4 py-6 text-center sm:min-h-[320px]">
+        <div className="mb-5 aspect-[266/400] h-36 w-24 shrink-0">
+          <ConsoleIllustration kind="connect" className="h-36 w-24 sm:w-24" />
         </div>
-        <div className="aspect-[266/400] w-28 shrink-0 self-end sm:self-auto">
-          <ConsoleIllustration kind="connect" className="w-28" />
+        <h2 className="panel-title text-lg font-semibold tracking-[-0.015em] text-foreground text-balance">{w.intro.title}</h2>
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+          <Button type="button" className="h-10 px-5" onClick={() => onAnswer(true)}>
+            {w.intro.yes}
+          </Button>
+          <Button type="button" variant="outline" className="h-10 px-5" onClick={() => onAnswer(false)}>
+            {w.intro.no}
+          </Button>
         </div>
       </div>
     </section>
