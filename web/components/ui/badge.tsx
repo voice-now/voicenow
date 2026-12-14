@@ -15,6 +15,11 @@ const badgeVariants = cva(
         destructive:
           "border-transparent bg-destructive text-destructive-foreground shadow hover:bg-destructive/80",
         outline: "text-foreground",
+        // Sales Lite lead tags: tinted, token-only, never a raw colour.
+        hot: "border-transparent bg-accent text-primary",
+        warm: "border-transparent bg-warning-soft text-warning",
+        neutral: "border-transparent bg-secondary text-muted-foreground",
+        qualified: "border-transparent bg-success-soft text-brand-strong",
       },
     },
     defaultVariants: {

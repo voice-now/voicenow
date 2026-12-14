@@ -30,6 +30,9 @@ create table if not exists public.inbox_threads (
   waiting_since   timestamptz,
   closed_at       timestamptz,
   last_handoff_at timestamptz,
+  lead_tag        text
+                  check (lead_tag is null or lead_tag in ('hot','warm','not_interested','qualified')),
+  lead_context    jsonb not null default '{}'::jsonb,
   last_inbound_at timestamptz,
   last_message_at timestamptz,
   created_at      timestamptz not null default now(),
@@ -38,6 +41,9 @@ create table if not exists public.inbox_threads (
 );
 create index if not exists inbox_threads_recent
   on public.inbox_threads (tenant_id, last_message_at desc nulls last);
+create index if not exists inbox_threads_lead_tag_recent
+  on public.inbox_threads (tenant_id, lead_tag, last_message_at desc nulls last)
+  where lead_tag is not null;
 
 create table if not exists public.inbox_messages (
   id                  uuid primary key default gen_random_uuid(),

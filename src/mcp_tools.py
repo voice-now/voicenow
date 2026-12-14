@@ -72,7 +72,9 @@ from src.mcp_tools_parts.data import (  # noqa: F401 - re-exported namespace
 )
 from src.mcp_tools_parts.read_tools import (  # noqa: F401 - re-exported namespace
     channel_status,
+    classify_lead_intent,
     inbox_wa,
+    lead_triage,
     list_conversations,
     meta_webhook_tokens,
     webhook_settings,
@@ -80,6 +82,7 @@ from src.mcp_tools_parts.read_tools import (  # noqa: F401 - re-exported namespa
 from src.mcp_tools_parts.write_tools import (  # noqa: F401 - re-exported namespace
     bind_whatsapp,
     publish_flow,
+    set_lead_tag,
     token_link,
 )
 from src.mcp_tools_parts.scopes import (  # noqa: F401 - re-exported namespace

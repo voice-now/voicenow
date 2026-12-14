@@ -10,6 +10,7 @@ Split layout (``src/unified_server_meta_routes_parts/``), imported in this order
   common   router, auth helpers, webhook URL/secret resolution, Graph transport
   byo      BYO credential save/verify and the structured setup report endpoints
   panel    provider/channel status panel and the Meta webhook callback
+  hub      optional Hub-forwarded binding + owner handoff link
 
 This module is a monkeypatch seam: tests patch ``_owner``, ``_actor``,
 ``_graph_transport``, ``_fetch_phone_profile``, ``get_registry``,
@@ -42,6 +43,7 @@ from src.unified_server_meta_routes_parts.common import (  # noqa: F401 - re-exp
     _json_object,
     _owner,
     _public_base_url,
+    _raw_body,
     _verify_token,
     _verify_token_check,
     _webhook_env_ready,
@@ -76,10 +78,10 @@ from src.unified_server_meta_routes_parts.panel import (  # noqa: F401 - re-expo
     channel_catalog,
     channels,
     gate,
-    hashlib,
     inbox_wa,
     json,
     meta_events,
+    meta_hub,
     meta_voice,
     pending,
     providers_status,
@@ -88,4 +90,8 @@ from src.unified_server_meta_routes_parts.panel import (  # noqa: F401 - re-expo
     verify_callback,
     webhook,
     webhook_token,
+)
+from src.unified_server_meta_routes_parts.hub import (  # noqa: F401 - re-exported namespace
+    hub_bind,
+    hub_handoff,
 )

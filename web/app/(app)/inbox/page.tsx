@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
@@ -13,6 +13,7 @@ import {
   UserRound,
   X,
 } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/vn/status-badge';
 import { ConsoleEmptyIllustration } from '@/components/vn/console-state';
@@ -30,6 +31,9 @@ import {
   contactLabel,
   handoffCategoryLabel,
   initialsOf,
+  leadTagAriaLabel,
+  leadTagLabel,
+  leadTagTone,
   matchesChannel,
   matchesSearch,
   nextIndex,
@@ -121,6 +125,30 @@ function contactDetail(conversation: InboxConversation): string {
   }
   if (conversation.channel === 'webchat') return conversation.conversation_id;
   return conversation.conversation_id;
+}
+
+function leadContextSummary(
+  context: Record<string, unknown> | null | undefined,
+): [string, string][] {
+  if (!context || typeof context !== 'object') return [];
+  const rows: [string, string][] = [];
+  const goal = typeof context.goal === 'string' ? context.goal.trim() : '';
+  if (goal) rows.push(['Goal', goal]);
+  const volume = typeof context.message_volume === 'number' ? context.message_volume : 0;
+  if (volume > 0) {
+    rows.push([
+      'Messages',
+      `${volume.toLocaleString('en-US')} / ${String(context.message_period ?? 'month')}`,
+    ]);
+  }
+  const scale = typeof context.site_scale === 'number' ? context.site_scale : 0;
+  if (scale > 0) {
+    rows.push(['Scale', `${scale.toLocaleString('en-US')} ${String(context.site_unit ?? 'units')}`]);
+  }
+  if (typeof context.meta_ready === 'boolean') {
+    rows.push(['Meta readiness', context.meta_ready ? 'Ready' : 'Not ready']);
+  }
+  return rows;
 }
 
 function replyError(error: unknown): string {
@@ -695,6 +723,8 @@ function ConversationRow({
   onOpenThread: () => void;
 }) {
   const waiting = waitingLabel(conversation.waiting_since);
+  const leadLabel = leadTagLabel(conversation.lead_tag);
+  const leadTone = leadTagTone(conversation.lead_tag);
   return (
     <button
       ref={buttonRef}
@@ -729,6 +759,16 @@ function ConversationRow({
           <StatusBadge variant={stateTone(conversation.state)} aria-label={stateAriaLabel(conversation.state)}>
             {stateLabel(conversation.state)}
           </StatusBadge>
+          {leadLabel && leadTone && (
+            <Badge
+              variant={leadTone}
+              className="rounded-full"
+              aria-label={leadTagAriaLabel(conversation.lead_tag)}
+              data-testid={`inbox-lead-tag-${conversation.conversation_id}`}
+            >
+              {leadLabel}
+            </Badge>
+          )}
         </span>
         {conversation.last_message && (
           <span className="inbox-ai-row-preview">
@@ -794,6 +834,16 @@ function ThreadHeader({
             <StatusBadge variant={stateTone(conversation.state)} aria-label={stateAriaLabel(conversation.state)}>
               {stateLabel(conversation.state)}
             </StatusBadge>
+            {leadTagLabel(conversation.lead_tag) && leadTagTone(conversation.lead_tag) && (
+              <Badge
+                variant={leadTagTone(conversation.lead_tag) ?? 'secondary'}
+                className="rounded-full"
+                aria-label={leadTagAriaLabel(conversation.lead_tag)}
+                data-testid="inbox-thread-lead-tag"
+              >
+                {leadTagLabel(conversation.lead_tag)}
+              </Badge>
+            )}
           </div>
           <p className="inbox-ai-thread-sub">
             <span className="inbox-ai-channel-chip" data-channel={conversation.channel}>
@@ -1036,6 +1086,37 @@ function ConversationContext({
         </dl>
         {conversation.opt_out && <p className="inbox-ai-flag">Customer asked to stop. AI stays silent.</p>}
         {conversation.ai_disabled && <p className="inbox-ai-flag">AI replies are off for this conversation.</p>}
+      </section>
+
+      <section>
+        <h3 className="inbox-ai-context-heading">Lead</h3>
+        {leadTagLabel(conversation.lead_tag) && leadTagTone(conversation.lead_tag) ? (
+          <p className="flex flex-wrap items-center gap-2 text-sm">
+            <Badge
+              variant={leadTagTone(conversation.lead_tag) ?? 'secondary'}
+              className="rounded-full"
+              aria-label={leadTagAriaLabel(conversation.lead_tag)}
+              data-testid="inbox-context-lead-tag"
+            >
+              {leadTagLabel(conversation.lead_tag)}
+            </Badge>
+            <span className="text-muted-foreground">Sales Lite</span>
+          </p>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Not classified yet. The first message can be triaged automatically.
+          </p>
+        )}
+        {leadContextSummary(conversation.lead_context).length > 0 && (
+          <dl className="inbox-ai-kv">
+            {leadContextSummary(conversation.lead_context).map(([label, value]) => (
+              <Fragment key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </Fragment>
+            ))}
+          </dl>
+        )}
       </section>
 
       <section>

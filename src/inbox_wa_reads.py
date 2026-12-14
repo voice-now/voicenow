@@ -40,7 +40,7 @@ def thread(tenant_id: str, conversation: str, *, channel: str = CHANNEL) -> dict
         f"""SELECT coalesce(to_jsonb(t)::text,'null') FROM (
         SELECT conversation_id,channel,display_name,mode,state,generation,ai_disabled,
                opted_out,handoff_reason,assignee_id,waiting_since,closed_at,
-               last_handoff_at,last_inbound_at,last_message_at,updated_at
+               last_handoff_at,lead_tag,lead_context,last_inbound_at,last_message_at,updated_at
         FROM public.inbox_threads WHERE tenant_id='{tid}' AND channel={literal(channel)}
         AND conversation_id={literal(conversation)}) t""",
         None,
@@ -55,7 +55,7 @@ def thread_any(tenant_id: str, conversation: str) -> dict[str, Any] | None:
         f"""SELECT coalesce(to_jsonb(t)::text,'null') FROM (
         SELECT conversation_id,channel,display_name,mode,state,generation,ai_disabled,
                opted_out,handoff_reason,assignee_id,waiting_since,closed_at,
-               last_handoff_at,last_inbound_at,last_message_at,updated_at
+               last_handoff_at,lead_tag,lead_context,last_inbound_at,last_message_at,updated_at
         FROM public.inbox_threads WHERE tenant_id='{tid}'
         AND conversation_id={literal(conversation)}
         ORDER BY last_message_at DESC NULLS LAST LIMIT 1) t""",
@@ -125,22 +125,42 @@ def has_ai_reply(tenant_id: str, inbound_event_id: str, *, channel: str = CHANNE
     return bool((raw or "").strip())
 
 
+def first_inbound_text(
+    tenant_id: str, conversation: str, *, channel: str = CHANNEL
+) -> str | None:
+    """Earliest customer message in a thread (the pre-filled intro, usually)."""
+    tid = tenant_uuid(tenant_id)
+    raw = _pkg._query(
+        f"""SELECT coalesce(body,'') FROM public.inbox_messages
+        WHERE tenant_id='{tid}' AND channel={literal(channel)}
+          AND conversation_id={literal(conversation)}
+          AND direction='inbound' AND sender='customer'
+          AND coalesce(body,'') <> ''
+        ORDER BY created_at ASC LIMIT 1"""
+    )
+    text = (raw or "").strip()
+    return text or None
+
+
 def list_threads(
     tenant_id: str,
     *,
     limit: int = 100,
     channel: str | None = CHANNEL,
+    lead_tag: str | None = None,
 ) -> dict[str, Any]:
     """Newest threads for the Human Inbox, across every channel by default."""
     tid = tenant_uuid(tenant_id)
     size = max(1, min(int(limit), 200))
     channel_filter = f"AND t.channel={literal(channel)}" if channel else ""
+    tag_filter = f"AND t.lead_tag={literal(lead_tag)}" if lead_tag else ""
     rows = _pkg._json(
         f"""SELECT coalesce(jsonb_agg(row_to_json(q) ORDER BY q.last_message_at DESC NULLS LAST),'[]'::jsonb)
         FROM (
           SELECT t.conversation_id, t.channel, t.display_name, t.mode, t.state, t.generation,
                  t.ai_disabled, t.opted_out, t.handoff_reason, t.assignee_id,
                  t.waiting_since, t.closed_at, t.last_handoff_at,
+                 t.lead_tag, t.lead_context,
                  t.last_message_at, t.last_inbound_at,
                  (SELECT m.body FROM public.inbox_messages m
                    WHERE m.tenant_id=t.tenant_id AND m.channel=t.channel
@@ -153,7 +173,7 @@ def list_threads(
                      AND coalesce(m.body,'') <> ''
                    ORDER BY m.created_at DESC LIMIT 1) AS last_sender
           FROM public.inbox_threads t
-          WHERE t.tenant_id='{tid}' {channel_filter}
+          WHERE t.tenant_id='{tid}' {channel_filter} {tag_filter}
           ORDER BY t.last_message_at DESC NULLS LAST LIMIT {size}) q""",
         [],
     )

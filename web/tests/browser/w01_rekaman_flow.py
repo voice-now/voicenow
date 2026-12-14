@@ -313,7 +313,7 @@ def run(out_dir: Path) -> int:
         pub_clickable = pg.locator("[data-testid=rekaman-publish]").is_enabled()
         e_ok = False
         if pub_clickable:
-            row_before_pub = fixture_row({"slug": "demo-alkes-01"})
+            fixture_row({"slug": "demo-alkes-01"})
             log_mark = len(fixture_log())
             pg.locator("[data-testid=rekaman-publish]").click()
             try:

@@ -16,6 +16,8 @@ Split layout (``src/routes/inbox/``), imported in this order:
   status         /status, /capabilities
   conversations  /conversations, /messages
   controls       mode/reply/ai-switch/channels/state/assign/reconcile
+  leads          Sales Lite: GET /api/inbox?lead_tag=…, PATCH …/lead-tag,
+                 POST …/lead-triage
 
 The parts are ordinary modules; this module imports them in registration order
 and re-exports every name, so it stays the single public namespace.  Handlers
@@ -92,4 +94,11 @@ from src.routes.inbox.controls import (  # noqa: F401 - re-exported namespace
     reconcile,
     staff_reply,
     uuid,
+)
+from src.routes.inbox.leads import (  # noqa: F401 - re-exported namespace
+    LeadTagChange,
+    LeadTriageRequest,
+    change_lead_tag,
+    inbox_list,
+    triage_lead,
 )
