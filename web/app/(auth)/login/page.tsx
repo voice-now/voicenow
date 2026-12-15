@@ -136,7 +136,7 @@ function LoginScreen({ install }: { install: InstallFacts }) {
             </header>
 
             <div className="my-auto py-8 sm:py-10">
-              <div className="grid grid-cols-1 gap-x-12 gap-y-8 md:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] md:items-start lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] lg:gap-x-16">
+              <div className="grid grid-cols-1 gap-x-12 gap-y-8 md:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] md:items-stretch lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] lg:gap-x-16">
                 <div className="min-w-0 md:col-span-2">
                   <h1 className="max-w-[38rem] text-pretty break-words text-[1.625rem] font-medium leading-[1.15] tracking-tight text-foreground sm:text-[1.75rem]">
                     {firstRunCopy.lead}

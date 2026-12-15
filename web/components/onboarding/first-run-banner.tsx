@@ -243,7 +243,7 @@ export function FirstRunBanner({
     <section data-testid="first-run-banner">
       <h2 className="break-words text-pretty text-xl font-medium leading-tight tracking-tight text-foreground">{b.title}</h2>
       <Button asChild className="mt-5 h-11 w-full">
-        <Link href="/signup">{b.action}</Link>
+        <Link href="/signup" data-hero-cta>{b.action}</Link>
       </Button>
       {children}
       {showChecks ? <InstallChecks state={state} containers={containers} className="mt-6" /> : null}
