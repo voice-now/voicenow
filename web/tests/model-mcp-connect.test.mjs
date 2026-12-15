@@ -223,7 +223,14 @@ test('the one-shot prompt drives webhook, WABA binding and publishing in order',
   assert.match(combined, /Gemini CLI \(VoiceNow only\)/);
   assert.match(combined, /OpenCode \/ OpenClaw \/ Hermes \(VoiceNow only\)/);
   assert.doesNotMatch(combined, /Meta MCP URLs:/);
-  assert.match(combined, /Meta OAuth will reject automatic registration/i);
+  assert.match(combined, /Meta OAuth rejects automatic client registration/i);
+  assert.match(combined, /codex mcp login whatsapp_business_tools/);
+  assert.match(combined, /codex mcp login meta_social_technologies/);
+  assert.match(combined, /read-only child `codex exec` probe/i);
+  assert.match(combined, /ask my explicit permission before/i);
+  assert.match(combined, /claude mcp login whatsapp_business_tools/);
+  assert.match(combined, /\/mcp` -> Authenticate/);
+  assert.doesNotMatch(combined, /unset CLAUDECODE/i);
   assert.ok(combined.indexOf('[Codex') < combined.indexOf('[Claude Code CLI]'), 'preferred harness section comes first');
 
   const id = load('lib/i18n/dictionaries/onboarding.id.ts').onboardingId.start;
@@ -243,7 +250,13 @@ test('the one-shot prompt drives webhook, WABA binding and publishing in order',
   );
   assert.match(combinedId, /browser control atau computer use/i);
   assert.match(combinedId, /chatgpt\.com atau claude\.ai/i);
-  assert.match(combinedId, /OAuth Meta akan menolak registrasi otomatis/i);
+  assert.match(combinedId, /OAuth Meta menolak registrasi otomatis/i);
+  assert.match(combinedId, /codex mcp login whatsapp_business_tools/);
+  assert.match(combinedId, /child process read-only lewat `codex exec`/i);
+  assert.match(combinedId, /minta izin eksplisit saya sebelum/i);
+  assert.match(combinedId, /claude mcp login whatsapp_business_tools/);
+  assert.match(combinedId, /\/mcp` -> Authenticate/);
+  assert.doesNotMatch(combinedId, /unset CLAUDECODE/i);
   assert.match(id.modelWizard.mcp.promptLocalHint, /Claude \/ Codex/i);
   assert.match(en.modelWizard.mcp.promptLocalHint, /Claude \/ Codex/i);
   assert.match(id.modelWizard.mcp.voiceNowOnlyHint, /Claude \/ Codex/i);
