@@ -280,7 +280,7 @@ export default function DashboardPage() {
   if (teamQ.data?.actor?.role === 'staff') return <StaffDashboard business={teamQ.data.business} />;
   if (activation.setup) {
     return (
-      <div className="min-w-0 space-y-4">
+      <div id="dash-overview" className="min-w-0 w-full scroll-mt-4 space-y-5">
         {showFinishSetup ? <FinishSetupReminder kind={finishSetupKind} href={finishSetupHref} /> : null}
         <InstallBusinessCard />
         <ModelStatusCard />
@@ -346,9 +346,9 @@ export default function DashboardPage() {
     : (en ? `Swipe over a bar to see that day` : 'Arahkan ke batang untuk melihat angka harian');
 
   return (
-    <div className="min-w-0 space-y-4">
+    <div className="min-w-0 w-full space-y-5">
       {/* Kepala konteks operasional + pemilih periode */}
-      <div className="page-head">
+      <div className="page-head scroll-mt-4" id="dash-overview">
         <div className="page-head__text">
           <h2 className="page-head__title">
             {agentMe?.name || v3.businessFallback}
@@ -390,9 +390,10 @@ export default function DashboardPage() {
 
       <InstallBusinessCard />
 
-      <WhatsappStatusCard showAction={!showFinishSetup} />
-
-      <ModelStatusCard />
+      <div id="dash-channels" className="grid w-full scroll-mt-4 gap-4 lg:grid-cols-2">
+        <WhatsappStatusCard showAction={!showFinishSetup} />
+        <ModelStatusCard />
+      </div>
 
       <Dialog
         open={pauseOpen}
@@ -695,7 +696,7 @@ export default function DashboardPage() {
 
       {/* Pekerjaan turunan: aktivitas, pengetahuan, otomasi, janji. */}
       <div className="grid-2">
-        <section className="panel" data-testid="dash-activity">
+        <section className="panel scroll-mt-4" id="dash-activity" data-testid="dash-activity">
           <div className="panel-head">
             <div className="panel-head__text">
               <h2 className="panel-title">{v3.activityTitle}</h2>
@@ -740,7 +741,7 @@ export default function DashboardPage() {
         </section>
 
         <div className="space-y-4">
-          <section className="panel" id="usage" data-testid="dash-usage">
+          <section className="panel scroll-mt-4" id="dash-usage" data-testid="dash-usage">
             <div className="panel-head">
               <div className="panel-head__text">
                 <h2 className="panel-title">{v3.usageTitle}</h2>

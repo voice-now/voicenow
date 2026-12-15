@@ -408,15 +408,21 @@ test('the model loading state keeps a skip escape without claiming readiness', (
   assert.match(page, /markModelStep/);
 });
 
-test('settings keeps the model tab owner-only without a setState effect', () => {
+test('settings keeps the model section owner-only without a setState effect or tabs', () => {
   const source = read('app/(app)/settings/page.tsx');
+  const nav = read('components/app-shell/settings-nav-pane.tsx');
   assert.doesNotMatch(source, /if \(!canManageModel && active === 'model'\) setActive/);
   assert.match(source, /const section = active === 'model' && !canManageModel \? 'business' : active/);
-  // Clean Underline Tabs stay the one navigation pattern (DESIGN.md §5).
-  assert.match(source, /<Tabs value=\{section\}/);
-  assert.match(source, /<TabsContent value="model"/);
+  // Tab-free Settings: Panel 2 vertical navigation, active section only in Panel 3.
+  assert.doesNotMatch(source, /from '@\/components\/ui\/tabs'/);
+  assert.doesNotMatch(source, /TabsList|TabsTrigger|TabsContent/);
+  assert.match(source, /\{section === 'model' && \(/);
   assert.match(source, /id="set-model"/);
-  assert.doesNotMatch(source, /settings-nav/);
+  assert.doesNotMatch(source, /\.settings-nav\b/, 'legacy .settings-nav left rail CSS must not return');
   assert.match(source, /actor\?\.role === 'owner'/);
   assert.match(source, /if \(canManageModel\) \{/);
+  assert.match(nav, /export function SettingsNavPane/);
+  assert.match(nav, /queryKey: \['team-self'\]/);
+  assert.match(nav, /vn-settings-section/);
+  assert.match(nav, /'model'/);
 });
