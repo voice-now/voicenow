@@ -104,9 +104,11 @@ test('label nav resolve di kamus ID dan EN tanpa menambah kunci', () => {
   assert.equal(V.navItemLabel(agents, commonId.nav), 'Agent Studio');
 });
 
-test('hasSecondaryPane hanya aktif untuk /inbox dan turunannya', () => {
-  assert.equal(V.hasSecondaryPane('/inbox'), true);
-  assert.equal(V.hasSecondaryPane('/inbox/thread'), true);
+test('hasSecondaryPane tidak aktif di rute mana pun, termasuk /inbox', () => {
+  // Inbox memakai filter bar tunggal di dalam workspace; pane kedua menduplikasi
+  // chip filter dengan key lama (`needs_human` vs `needs_you`).
+  assert.equal(V.hasSecondaryPane('/inbox'), false);
+  assert.equal(V.hasSecondaryPane('/inbox/thread'), false);
 
   // Agent Studio dan Pengaturan memakai Clean Underline Tabs mendatar; pane
   // vertikal tidak boleh menduplikasi sub-navigasi yang sama.
@@ -230,4 +232,25 @@ test('sumber rail memakai Tooltip shadcn dan tidak mengiklankan panggilan', () =
   assert.doesNotMatch(sidebar, /calls/);
   assert.doesNotMatch(mobile, /TAB_IDS:\s*NavId\[\]\s*=\s*\[[^\]]*'calls'/);
   assert.match(mobile, /data-testid="mobile-tab-bar"/);
+});
+
+test('rail dan drawer memakai Logo VoiceNow resmi, bukan teks placeholder VN', () => {
+  const sidebar = fs.readFileSync(path.join(WEB_DIR, 'components', 'app-shell', 'app-sidebar.tsx'), 'utf8');
+  assert.match(sidebar, /import\s*\{\s*Logo\s*\}\s*from\s*['"]@\/components\/brand\/logo['"]/);
+  const logos = sidebar.match(/<Logo\s+variant="symbol"\s+tone="white"/g) ?? [];
+  assert.equal(logos.length, 2, 'rail desktop dan drawer mobile sama-sama merender symbol putih');
+  assert.doesNotMatch(sidebar, />\s*VN\s*</, 'tidak boleh ada teks placeholder VN di sidebar');
+  assert.match(sidebar, /Voice Now — \{nav\.fallback\}/);
+});
+
+test('console shell merender /inbox sebagai workspace flush edge-to-edge', () => {
+  const shell = fs.readFileSync(
+    path.join(WEB_DIR, 'components', 'app-shell', 'console-shell.tsx'),
+    'utf8',
+  );
+  assert.match(
+    shell,
+    /const workspaceRoute =[\s\S]*?pathname === '\/inbox'[\s\S]*?pathname\.startsWith\('\/inbox\/'\)/,
+  );
+  assert.match(shell, /vn-main-inner--flush/);
 });

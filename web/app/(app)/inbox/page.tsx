@@ -74,6 +74,13 @@ type AccessStatus = { entitled: boolean; consent_accepted: boolean; reason: stri
 
 const STATES = new Set(['ai_handling', 'needs_human', 'human', 'closed']);
 const CHANNELS = new Set(['webchat', 'whatsapp', 'messenger', 'instagram', 'tiktok']);
+const FILTER_KEYS = new Set<InboxFilter>(['all', 'needs_you', 'mine', 'ai_handling', 'closed']);
+
+function filterFromParam(value: string | null): InboxFilter {
+  if (value === 'needs_human') return 'needs_you';
+  if (value && FILTER_KEYS.has(value as InboxFilter)) return value as InboxFilter;
+  return 'all';
+}
 
 function validConversation(value: unknown): value is InboxConversation {
   if (!value || typeof value !== 'object') return false;
@@ -199,7 +206,11 @@ export default function InboxPage() {
 function InboxWorkspace({ identity }: { identity: AuthIdentity }) {
   const team = useQuery({ queryKey: ['team-self'], queryFn: fetchTeamSelf, retry: false });
   if (!team.data?.actor) {
-    return <p role="status">{team.isPending ? 'Loading inbox…' : "The inbox isn't available for this account."}</p>;
+    return (
+      <p role="status" className="p-4 text-sm text-muted-foreground sm:p-5">
+        {team.isPending ? 'Loading inbox…' : "The inbox isn't available for this account."}
+      </p>
+    );
   }
   return <OperationalInbox identity={identity} actor={team.data.actor} />;
 }
@@ -212,7 +223,7 @@ function OperationalInbox({ identity, actor }: { identity: AuthIdentity; actor: 
   const client = useQueryClient();
   const auth: AuthHeader = { Authorization: `Bearer ${identity.accessToken}` };
   const [selectedId, setSelectedId] = useState<string | null>(() => sp.get('c'));
-  const [filter, setFilter] = useState<InboxFilter>('all');
+  const [filter, setFilter] = useState<InboxFilter>(() => filterFromParam(sp.get('filter')));
   const [channel, setChannel] = useState<InboxChannel | 'all'>('all');
   const [query, setQuery] = useState('');
   const [notice, setNotice] = useState('');
@@ -225,7 +236,11 @@ function OperationalInbox({ identity, actor }: { identity: AuthIdentity; actor: 
   const select = (id: string | null) => {
     setNotice('');
     setSelectedId(id);
-    window.history.replaceState(null, '', id ? `/inbox?c=${encodeURIComponent(id)}` : '/inbox');
+    const params = new URLSearchParams();
+    if (id) params.set('c', id);
+    if (filter !== 'all') params.set('filter', filter);
+    const qs = params.toString();
+    window.history.replaceState(null, '', qs ? `/inbox?${qs}` : '/inbox');
   };
 
   const capability = useQuery({
@@ -426,10 +441,16 @@ function OperationalInbox({ identity, actor }: { identity: AuthIdentity; actor: 
       'whatsapp',
     );
 
-  if (capability.isPending) return <p role="status">Loading inbox…</p>;
+  if (capability.isPending) {
+    return (
+      <p role="status" className="p-4 text-sm text-muted-foreground sm:p-5">
+        Loading inbox…
+      </p>
+    );
+  }
   if (capability.isError) {
     return (
-      <div role="alert" className="rounded-xl border bg-white p-6">
+      <div role="alert" className="m-4 rounded-xl border border-border bg-card p-6 sm:m-5">
         <p role="alert">The inbox couldn&apos;t be loaded.</p>
         <Button variant="outline" className="mt-3 min-h-11" onClick={() => capability.refetch()}>
           <RefreshCw aria-hidden /> Try again
@@ -439,7 +460,7 @@ function OperationalInbox({ identity, actor }: { identity: AuthIdentity; actor: 
   }
   if (!ready) {
     return (
-      <section className="rounded-xl border bg-white p-6">
+      <section className="m-4 rounded-xl border border-border bg-card p-6 sm:m-5">
         <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
           <ConsoleEmptyIllustration kind="empty" />
           <div>
@@ -465,9 +486,9 @@ function OperationalInbox({ identity, actor }: { identity: AuthIdentity; actor: 
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex h-full min-h-0 flex-col bg-card">
       {consentMissing && whatsappBound && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-warning-solid/30 bg-warning-soft px-4 py-3 text-sm">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-warning-solid/30 bg-warning-soft px-5 py-3 text-sm">
           <p>
             <strong className="font-medium">WhatsApp AI Inbox consent is not recorded.</strong>{' '}
             WhatsApp messages wait for a teammate until you accept the current notice. Web chat keeps working.
@@ -478,8 +499,15 @@ function OperationalInbox({ identity, actor }: { identity: AuthIdentity; actor: 
         </div>
       )}
 
-      <section className="panel inbox-ai-workspace" data-testid="inbox-ai-workspace">
-        <div className="inbox-ai" data-mobile={selected ? 'thread' : 'list'}>
+      <section
+        className="inbox-ai-workspace flex min-h-0 flex-1 flex-col"
+        data-testid="inbox-ai-workspace"
+      >
+        <div
+          className="inbox-ai min-h-0 flex-1"
+          data-mobile={selected ? 'thread' : 'list'}
+          data-has-selection={selected ? 'true' : 'false'}
+        >
           {/* Left: filters, search, conversation list */}
           <section className="inbox-ai-pane inbox-ai-list" aria-label="Conversations">
             <div className="inbox-ai-list-head">
@@ -673,25 +701,66 @@ function OperationalInbox({ identity, actor }: { identity: AuthIdentity; actor: 
                   onSend={(text) => send.mutate(text)}
                 />
               </>
+            ) : items.length === 0 ? (
+              <div className="inbox-ai-thread-placeholder inbox-ai-thread-placeholder--ready" role="status">
+                <ConsoleEmptyIllustration
+                  kind="empty"
+                  className="h-[120px] w-auto sm:h-[136px] sm:w-auto"
+                />
+                <div className="max-w-md space-y-1.5">
+                  <h2 className="inbox-ai-placeholder-title">Inbox ready for conversations</h2>
+                  <p className="inbox-ai-placeholder-body">
+                    When customers message a connected channel, the conversation appears here. The AI
+                    answers until a teammate takes over.
+                  </p>
+                </div>
+                {channelStatuses.length > 0 && (
+                  <div className="inbox-ai-readiness" aria-label="Channel readiness">
+                    {channelStatuses.map((row) => (
+                      <Badge
+                        key={row.channel}
+                        variant={row.ready ? 'qualified' : 'secondary'}
+                        className="rounded-full font-medium"
+                        data-testid={`inbox-readiness-${row.channel}`}
+                      >
+                        {row.label}
+                        <span className="ml-1 font-normal">
+                          {row.ready ? 'Ready' : 'Not connected'}
+                        </span>
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+                {owner && channelStatuses.some((row) => !row.ready) && (
+                  <Button asChild variant="outline" size="sm" className="min-h-11">
+                    <Link href="/connect">Connect a channel</Link>
+                  </Button>
+                )}
+                {!owner && channelStatuses.some((row) => !row.ready) && (
+                  <p className="text-xs">Ask a workspace owner to connect a channel.</p>
+                )}
+              </div>
             ) : (
               <div className="inbox-ai-thread-placeholder" role="status">
                 <MessageSquare className="size-6" aria-hidden />
-                <p>Select a conversation to read it and reply.</p>
+                <p className="inbox-ai-placeholder-title">Select a conversation to read it and reply.</p>
                 <p className="text-xs">Keyboard: ↑ ↓ to move, → to open the thread, ← to return to the list.</p>
               </div>
             )}
           </section>
 
-          {/* Right: context. Hidden below 1280px, never used as the only home for controls. */}
-          <aside className="inbox-ai-pane inbox-ai-context" aria-label="Conversation details">
-            <ConversationContext
-              conversation={selected}
-              messages={messages.data}
-              businessHours={business?.business_hours ?? null}
-              channelStatuses={channelStatuses}
-              fmt={fmt}
-            />
-          </aside>
+          {/* Right: context inspector only when a conversation is selected. Hidden below 1280px. */}
+          {selected && (
+            <aside className="inbox-ai-pane inbox-ai-context" aria-label="Conversation details">
+              <ConversationContext
+                conversation={selected}
+                messages={messages.data}
+                businessHours={business?.business_hours ?? null}
+                channelStatuses={channelStatuses}
+                fmt={fmt}
+              />
+            </aside>
+          )}
         </div>
       </section>
 
@@ -1044,19 +1113,12 @@ function ConversationContext({
   channelStatuses,
   fmt,
 }: {
-  conversation: InboxConversation | null;
+  conversation: InboxConversation;
   messages?: MessagesResponse;
   businessHours: string | null;
   channelStatuses: ChannelStatus[];
   fmt: ReturnType<typeof useFmt>;
 }) {
-  if (!conversation) {
-    return (
-      <div className="inbox-ai-context-body">
-        <p className="text-sm text-muted-foreground">Pick a conversation to see contact details, hours and handoff context.</p>
-      </div>
-    );
-  }
   const channelState = channelStatuses.find((row) => row.channel === conversation.channel);
   const ticket = messages?.ticket_id ?? null;
   return (

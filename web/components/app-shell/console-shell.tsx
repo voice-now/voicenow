@@ -22,11 +22,13 @@ const SHELL_BREAKPOINT = '(min-width: 901px)';
  *
  * Desktop (>900px):
  * 1. `58px` slim icon rail (`AppSidebar`) di kiri.
- * 2. Contextual secondary pane `248px` (`SecondaryPane`) — hanya pada
- *    `/inbox`, `/agents/*` (kecuali editor graf), dan `/settings`. Pane
- *    diciutkan/dibuka dengan `⌘B` / `Ctrl+B`; pada route single-canvas
- *    (`/dashboard`, `/setup`, `/agents/alur/graf`, `/console`) pane tidak ada.
+ * 2. Contextual secondary pane `248px` (`SecondaryPane`) tersedia lewat
+ *    `hasSecondaryPane`, tetapi saat ini tidak ada rute yang memakainya:
+ *    `/inbox` sudah punya filter bar sendiri di workspace. Pane diciutkan/dibuka
+ *    dengan `⌘B` / `Ctrl+B`.
  * 3. Workspace `1fr`: header 48px + kolom `.vn-main` yang menggulir sendiri.
+ *    `/agents/alur/graf` dan `/inbox` (beserta turunannya) merender flush
+ *    edge-to-edge tanpa padding kartu di `.vn-main-inner--flush`.
  *
  * ≤900px: rail pindah ke shadcn `Sheet` (`280px`) dari tombol menu di header,
  * navigasi utama pindah ke `MobileTabBar` (64 + safe area). Tambah/lebar
@@ -65,7 +67,8 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [secondaryRoute]);
 
-  const workspaceRoute = pathname === '/agents/alur/graf';
+  const workspaceRoute =
+    pathname === '/agents/alur/graf' || pathname === '/inbox' || pathname.startsWith('/inbox/');
 
   if (team.isPending) return <p role="status" className="p-5">{'Checking workspace access…'}</p>;
   if (team.isError) return <div className="mx-auto max-w-md space-y-4 p-6">
