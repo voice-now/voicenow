@@ -1,10 +1,9 @@
 /**
- * Klien Agent Studio (gelombang ELEVENAGENTS-13-ADOPTION).
+ * Klien REST Agent Studio untuk instalasi self-hosted VoiceNow.
  *
- * Satu tempat untuk seluruh REST API studio yang dikontrakkan di
- * `runs/ELEVENAGENTS-13-ADOPTION/CONTRACTS.md` §4/§5.2. Semua panggilan lewat
- * `apiFetch` (auth bearer, base URL, error bertipe) supaya halaman tidak pernah
- * menyusun URL sendiri.
+ * Satu tempat untuk seluruh panggilan Agent Studio (`/api/agents/*`) supaya
+ * halaman tidak pernah menyusun URL sendiri. Semua panggilan lewat `apiFetch`
+ * (auth bearer, base URL, error bertipe).
  *
  * Aturan yang dipegang berkas ini:
  * - Tidak pernah mencatat respons atau payload ke konsol; nilai kunci akses
@@ -12,7 +11,7 @@
  * - Tipe di sini mengikuti bentuk JSON backend apa adanya (snake_case), karena
  *   kontrak REST adalah sumber kebenaran — bukan preferensi penamaan frontend.
  * - Kegagalan dibiarkan sebagai `ApiError`; halaman menerjemahkannya lewat
- *   `apiErrorMessage()` supaya pesan tetap Bahasa Indonesia yang ramah.
+ *   `apiErrorMessage()` supaya pesan tetap ramah.
  */
 import { apiFetch } from './api';
 
@@ -130,7 +129,7 @@ export type TenantTool = {
   notify_target?: string;
 };
 
-/** Bentuk `blueprint` pada `PUT /api/agents/me/blueprint` (§4.8). */
+/** Bentuk `blueprint` pada `PUT /api/agents/me/blueprint`. */
 export type Blueprint = {
   template_id?: string | null;
   agent_name: string;
@@ -205,7 +204,7 @@ export type TemplateDetail = {
   preview_turns: TemplatePreviewTurn[];
 };
 
-// ---------------------------------------------------------- suara & model --
+// ------------------------------------------------------------ agen & model --
 
 export type LlmPreset = {
   code: string;
@@ -223,26 +222,6 @@ export type ToolCatalogItem = {
   description: string;
   available: boolean;
   requires_plan: string;
-};
-
-// -------------------------------------------------------------- pengetahuan --
-
-export type KnowledgeDocument = {
-  document_id: string;
-  name: string;
-  kind: 'file' | 'url' | 'text' | 'crawl' | string;
-  status: 'diproses' | 'siap' | 'gagal' | string;
-  size_bytes?: number | null;
-  source_url?: string | null;
-  synced_at?: string | null;
-};
-
-export type KnowledgeListResponse = {
-  documents: KnowledgeDocument[];
-  limit: number | null;
-  used: number;
-  crawl_allowed: boolean;
-  note: string;
 };
 
 // ------------------------------------------------------------------ insight --
@@ -454,75 +433,6 @@ export function saveWebhookSecret(body: {
     method: 'PUT',
     body: JSON.stringify(body),
   });
-}
-
-// --------------------------------------------------------------- pengetahuan --
-
-export function fetchKnowledgeBase(): Promise<KnowledgeListResponse> {
-  return apiFetch('/api/agents/knowledge-base');
-}
-
-export function addKnowledgeText(
-  name: string,
-  text: string,
-): Promise<{ document: KnowledgeDocument; documents: KnowledgeDocument[] }> {
-  return apiFetch('/api/agents/knowledge-base/text', {
-    method: 'POST',
-    body: JSON.stringify({ name, text }),
-  });
-}
-
-export function addKnowledgeUrl(
-  name: string,
-  url: string,
-): Promise<{ document: KnowledgeDocument; documents: KnowledgeDocument[] }> {
-  return apiFetch('/api/agents/knowledge-base/url', {
-    method: 'POST',
-    body: JSON.stringify({ name, url }),
-  });
-}
-
-export function addKnowledgeFile(
-  file: File,
-  name?: string,
-): Promise<{ document: KnowledgeDocument; documents: KnowledgeDocument[] }> {
-  const form = new FormData();
-  form.append('file', file);
-  if (name) form.append('name', name);
-  return apiFetch('/api/agents/knowledge-base/file', {
-    method: 'POST',
-    body: form as unknown as BodyInit,
-  });
-}
-
-export function crawlKnowledgeUrl(
-  url: string,
-  name?: string,
-): Promise<{ job: { status: string }; documents: KnowledgeDocument[] }> {
-  return apiFetch('/api/agents/knowledge-base/crawl', {
-    method: 'POST',
-    body: JSON.stringify({ url, name: name || undefined }),
-  });
-}
-
-export function deleteKnowledgeDocument(
-  documentId: string,
-): Promise<{ deleted: boolean; documents: KnowledgeDocument[] }> {
-  return apiFetch(`/api/agents/knowledge-base/${enc(documentId)}`, { method: 'DELETE' });
-}
-
-export function resyncKnowledgeDocument(documentId: string): Promise<{ document: KnowledgeDocument }> {
-  return apiFetch(`/api/agents/knowledge-base/${enc(documentId)}/resync`, { method: 'POST' });
-}
-
-export function fetchKnowledgeSize(): Promise<{
-  used_bytes: number | null;
-  document_count: number | null;
-  limit: number | null;
-  indexed: boolean | null;
-  note: string;
-}> {
-  return apiFetch('/api/agents/knowledge-base/size');
 }
 
 // ------------------------------------------------------------------ insight --

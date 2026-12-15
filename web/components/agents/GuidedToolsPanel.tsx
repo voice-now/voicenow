@@ -30,10 +30,10 @@ import { qk } from '@/lib/queries';
 /**
  * Aksi & integrasi (fitur 8).
  *
- * Kartu aksi terkelola dengan badge paket; konektor CRM & webhook hanya untuk
- * Bisnis dan memakai form yang jelas: nama, alamat tujuan HTTPS, periksa alamat,
- * lalu kunci akses. Kunci akses dikirim sekali saat simpan, tidak pernah
- * ditampilkan kembali, dan tidak disimpan di state setelah berhasil.
+ * Kartu aksi terkelola mengikuti katalog server; konektor CRM & webhook memakai
+ * form yang jelas: nama, alamat tujuan HTTPS, periksa alamat, lalu kunci akses.
+ * Kunci akses dikirim sekali saat simpan, tidak pernah ditampilkan kembali,
+ * dan tidak disimpan di state setelah berhasil.
  */
 
 const ORDER = ['handoff', 'note', 'booking', 'notify', 'webhook'];

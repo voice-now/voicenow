@@ -125,3 +125,30 @@ test('handoff reasons map to the four labels shown in the context column', () =>
   assert.equal(V.handoffCategoryLabel('error'), 'Agent error');
   assert.equal(V.handoffCategoryLabel(null), 'Agent error');
 });
+
+test('inbox page flush tanpa panel bersarang dan merender inspector hanya saat ada seleksi', () => {
+  const page = fs.readFileSync(
+    path.join(WEB_DIR, 'app', '(app)', 'inbox', 'page.tsx'),
+    'utf8',
+  );
+  assert.doesNotMatch(page, /className="panel inbox-ai-workspace"/, 'workspace inbox tidak boleh dibungkus .panel');
+  assert.doesNotMatch(page, /Pick a conversation to see contact details/i);
+  assert.match(page, /<div className="flex h-full min-h-0 flex-col bg-card">/);
+  assert.match(page, /data-testid="inbox-ai-workspace"/);
+  assert.match(page, /data-has-selection=\{selected \? 'true' : 'false'\}/);
+  assert.match(
+    page,
+    /\{selected && \(\s*<aside className="inbox-ai-pane inbox-ai-context"/,
+    'aside.inbox-ai-context hanya dirender saat selected ada',
+  );
+  assert.match(page, /<ConsoleEmptyIllustration\s+kind="empty"/);
+});
+
+test('inbox page menghormati ?filter= dan memetakan legacy needs_human ke needs_you', () => {
+  const page = fs.readFileSync(
+    path.join(WEB_DIR, 'app', '(app)', 'inbox', 'page.tsx'),
+    'utf8',
+  );
+  assert.match(page, /sp\.get\('filter'\)/);
+  assert.match(page, /value === 'needs_human'[\s\S]{0,40}return 'needs_you'/);
+});

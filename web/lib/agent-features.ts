@@ -1,16 +1,10 @@
 /**
- * Fitur Agent Studio per paket — cermin `PLAN_FEATURES_D24` backend
- * (`src/commercial/catalog_d24.py`) dan CONTRACTS.md §1.
+ * Batas kemampuan Agent Studio untuk build self-hosted OSS.
  *
- * Modul murni: tanpa React, tanpa fetch, tanpa state. Dipakai untuk badge paket,
- * batas jumlah, empty state "terkunci", dan diuji
- * `web/tests/elevenagents-studio.test.mjs` supaya angka di UI tidak pernah
- * berbeda dari katalog backend tanpa ketahuan.
- *
- * The pricing/credit catalogue (`lib/d24.ts`) was removed with the credit meter;
- * this matrix is still the frozen Agent Studio capability map the panels read
- * their limits from. Replacing these gates with operator configuration is a
- * follow-up that needs a backend contract for self-hosted limits.
+ * Modul murni: tanpa React, tanpa fetch, tanpa state. Matriks `PLAN_FEATURES_D24`
+ * dipertahankan sebagai kontrak kompatibilitas API dengan backend self-hosted;
+ * tidak ada paket berbayar, kredit, atau funnel pendaftaran yang dijual di sini.
+ * Nilai bawaan (termasuk kode yang tidak dikenal) memakai batas Starter.
  */
 
 import type { PlanCode } from './elevenagents-api';
@@ -127,7 +121,7 @@ export const PLAN_LABEL: Record<PlanCode, string> = {
   trial: 'Trial',
 };
 
-/** Urutan tampil paket (tanpa trial, yang bukan paket berbayar). */
+/** Urutan tampil kode paket kompatibilitas (tanpa trial). */
 export const PAID_PLAN_ORDER: PlanCode[] = ['starter', 'pro', 'business'];
 
 export function planLabel(code: string | null | undefined): string {
@@ -136,15 +130,15 @@ export function planLabel(code: string | null | undefined): string {
 }
 
 /**
- * Fitur untuk kode paket. Paket tak dikenal (termasuk `null`) memakai fitur Starter,
- * sama dengan `plan_features()` backend — kartu terkunci tampil jujur, bukan kosong.
+ * Fitur untuk kode paket kompatibilitas. Kode tak dikenal (termasuk `null`)
+ * memakai fitur bawaan Starter, sama dengan backend — batas tampil jujur, bukan kosong.
  */
 export function planFeatures(code: string | null | undefined): PlanFeatures {
   if (code && code in PLAN_FEATURES_D24) return { ...PLAN_FEATURES_D24[code as PlanCode] };
   return { ...PLAN_FEATURES_D24.starter };
 }
 
-/** Paket minimum yang sudah memuat fitur boolean; `null` bila tak ada paket yang memuat. */
+/** Kode paket kompatibilitas minimum yang memuat fitur boolean; `null` bila tidak ada. */
 export function minimumPlanFor(
   check: (features: PlanFeatures) => boolean,
 ): PlanCode | null {
@@ -164,17 +158,17 @@ export function formatLimit(value: number | null | undefined, unit: string): str
 export type AgentStudioTab = { href: string; label: string; match: string[] };
 
 // OPS-24 — sembilan tab konsisten, urut kerja: pilih template, tentukan
-// identitas, susun alur, atur suara/antrean, pasang pagar, sambungkan aksi,
+// identitas, susun alur, atur suara/antrean, pasang pagar, sambungkan alat,
 // isi pengetahuan, evaluasi, lalu uji. Label sentence case; tidak ada tab
-// yang hanya ada di satu halaman.
+// yang hanya ada di satu halaman. `/agents/aksi` dialihkan ke `/agents/tools`
+// sehingga tidak lagi menjadi tab terpisah.
 export const AGENT_STUDIO_TABS: AgentStudioTab[] = [
   { href: '/agents/galeri', label: 'Template', match: ['/agents/galeri'] },
   { href: '/agents/config', label: 'Identitas & sapaan', match: ['/agents/config'] },
   { href: '/agents/alur', label: 'Alur & SOP', match: ['/agents/alur'] },
   { href: '/agents/suara', label: 'Suara & antrean', match: ['/agents/suara'] },
   { href: '/agents/pengaman', label: 'Pagar pengaman', match: ['/agents/pengaman'] },
-  { href: '/agents/aksi', label: 'Aksi & integrasi', match: ['/agents/aksi'] },
-  { href: '/agents/tools', label: 'Alat', match: ['/agents/tools'] },
+  { href: '/agents/tools', label: 'Alat', match: ['/agents/tools', '/agents/aksi'] },
   { href: '/agents/pengetahuan', label: 'Pengetahuan', match: ['/agents/pengetahuan', '/knowledge'] },
   { href: '/agents/evaluasi', label: 'Evaluasi & topik', match: ['/agents/evaluasi'] },
   { href: '/agents/uji', label: 'Uji otomatis', match: ['/agents/uji'] },
@@ -211,7 +205,7 @@ export const TEST_STATUS_LABELS: Record<TestStatus, TestStatusMeta> = {
   menunggu: {
     label: 'Menunggu',
     tone: 'neutral',
-    hint: 'Simulasi belum berjalan karena agen belum terhubung ke layanan suara.',
+    hint: 'Simulasi belum berjalan; periksa kesiapan agen lalu jalankan ulang.',
   },
 };
 

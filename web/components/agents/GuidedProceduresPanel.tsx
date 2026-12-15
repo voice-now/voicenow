@@ -30,10 +30,9 @@ import { useT } from '@/lib/i18n/use-t';
 /**
  * Panel SOP (fitur 3) — kartu prosedur bahasa bisnis, bukan editor naskah.
  *
- * Batas jumlah mengikuti paket (`procedures_max`). Bila paket belum memuat SOP,
- * panel menampilkan kartu terkunci dengan penjelasan — bukan menyembunyikan
- * fitur. "Terapkan ke agen" memakai kompilasi server; bila agen belum terhubung,
- * status jujur yang tampil adalah "tersimpan, menunggu agen terhubung".
+ * Batas jumlah mengikuti konfigurasi server (`limit`). "Terapkan ke agen"
+ * memakai kompilasi server; bila agen belum terhubung, status jujur yang tampil
+ * adalah "tersimpan, menunggu agen terhubung".
  */
 
 const MAX_STEPS = 8;
@@ -258,7 +257,7 @@ export function GuidedProceduresPanel() {
       if (result.synced) {
         toast.success('SOP diterapkan ke agen.');
       } else {
-        toast.warning('SOP tersimpan, menunggu agen terhubung ke layanan suara.');
+        toast.warning('SOP tersimpan, menunggu agen terhubung.');
       }
       if (warnings.length) toast.message(warnings[0]);
     } catch (e) {
@@ -322,7 +321,7 @@ export function GuidedProceduresPanel() {
             <span className="font-medium tabular-nums text-foreground">{procedures.length}</span> dari {limit} SOP
           </p>
           <p className="text-[11px] text-muted-foreground">
-            {synced ? 'Sudah terhubung ke agen suara.' : 'Tersimpan di VoiceNow; menunggu agen terhubung ke layanan suara.'}
+            {synced ? 'Sudah terhubung ke agen.' : 'Tersimpan di VoiceNow; menunggu agen terhubung.'}
           </p>
         </div>
         <Progress
@@ -358,7 +357,7 @@ export function GuidedProceduresPanel() {
             </Button>
             {limitReached ? (
               <p className="text-[11px] text-muted-foreground">
-                You have reached the SOP limit ({limit}).
+                Batas {limit} SOP sudah tercapai.
               </p>
             ) : null}
             <Button variant="ghost" size="sm" onClick={() => void load()}>

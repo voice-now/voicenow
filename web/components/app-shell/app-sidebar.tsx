@@ -12,6 +12,7 @@ import { useT } from '@/lib/i18n/use-t';
 import type { CommonDict } from '@/lib/i18n/dictionaries/common.id';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Logo } from '@/components/brand/logo';
 import { cn } from '@/lib/utils';
 
 /**
@@ -104,9 +105,9 @@ export function AppSidebar({
         <div className="flex items-center gap-3 border-b border-border py-3 pl-4 pr-12">
           <span
             aria-hidden
-            className="inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[8px] bg-primary text-[13px] font-semibold tracking-[-0.02em] text-primary-foreground"
+            className="inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[8px] bg-primary"
           >
-            VN
+            <Logo variant="symbol" tone="white" className="h-5 w-5 object-contain" />
           </span>
           <span className="min-w-0">
             <span className="block truncate text-sm font-semibold" title={businessName}>{businessName}</span>
@@ -189,10 +190,10 @@ export function AppSidebar({
             <Link
               href="/dashboard"
               onClick={onNavigate}
-              className="mb-2 inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[8px] bg-primary text-[13px] font-semibold tracking-[-0.02em] text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className="mb-2 inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[8px] bg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
-              VN
-              <span className="sr-only"> — {nav.fallback}</span>
+              <Logo variant="symbol" tone="white" className="h-5 w-5 object-contain" />
+              <span className="sr-only">Voice Now — {nav.fallback}</span>
             </Link>
           </TooltipTrigger>
           <TooltipContent side="right">{nav.items.dashboard}</TooltipContent>

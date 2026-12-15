@@ -3352,16 +3352,28 @@
 
 /* --- AI-first Inbox: list | thread | context ----------------------------- */
 .vn-console .inbox-ai-workspace {
-  height: calc(100dvh - 128px);
-  min-height: 600px;
+  height: 100%;
+  min-height: 0;
   overflow: hidden;
 }
 .vn-console .inbox-ai {
   display: grid;
-  grid-template-columns: minmax(300px, 360px) minmax(0, 1fr) minmax(260px, 320px);
+  grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
   height: 100%;
   min-height: 0;
   background: hsl(var(--card));
+}
+/* Tanpa percakapan terpilih, inspector kanan tidak dirender: daftar + kanvas
+   tunggal mengisi lebar penuh alih-alih menyisakan kolom kosong. */
+@media (min-width: 901px) {
+  .vn-console .inbox-ai[data-has-selection='false'] {
+    grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
+  }
+}
+@media (min-width: 1280px) {
+  .vn-console .inbox-ai[data-has-selection='true'] {
+    grid-template-columns: minmax(300px, 340px) minmax(0, 1fr) minmax(260px, 300px);
+  }
 }
 .vn-console .inbox-ai-pane {
   display: flex;
@@ -3536,6 +3548,16 @@
   font-size: var(--text-sm);
   color: hsl(var(--muted-foreground));
 }
+.vn-console .inbox-ai-thread-placeholder--ready { gap: var(--space-4); }
+.vn-console .inbox-ai-placeholder-title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: hsl(var(--foreground));
+}
+.vn-console .inbox-ai-placeholder-body { max-width: 28rem; line-height: 1.55; }
+.vn-console .inbox-ai-readiness { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-2); }
 .vn-console .inbox-ai-thread-placeholder-text { padding: var(--space-4) 0; text-align: center; font-size: var(--text-sm); color: hsl(var(--muted-foreground)); }
 .vn-console .inbox-ai-composer { flex: 0 0 auto; display: flex; flex-direction: column; gap: var(--space-2); border-top: var(--rule) solid hsl(var(--border)); padding: var(--space-3); }
 .vn-console .inbox-ai-composer-hint { font-size: var(--text-xs); color: hsl(var(--muted-foreground)); }
@@ -3560,12 +3582,12 @@
 .vn-console .inbox-ai-kv dd { color: hsl(var(--foreground)); overflow-wrap: anywhere; }
 .vn-console .inbox-ai-flag { margin-top: var(--space-2); border-radius: 6px; background: hsl(var(--warning-soft)); padding: 6px 8px; font-size: var(--text-2xs); color: hsl(var(--warning)); }
 
-@media (max-width: 1280px) {
+@media (max-width: 1279px) {
   .vn-console .inbox-ai { grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); }
   .vn-console .inbox-ai-context { display: none; }
 }
 @media (max-width: 900px) {
-  .vn-console .inbox-ai-workspace { height: auto; min-height: 0; }
+  .vn-console .inbox-ai-workspace { height: auto; min-height: 0; overflow: visible; }
   .vn-console .inbox-ai { grid-template-columns: minmax(0, 1fr); height: auto; min-height: 560px; }
   .vn-console .inbox-ai-thread { display: none; }
   .vn-console .inbox-ai[data-mobile='thread'] .inbox-ai-list { display: none; }
