@@ -5,11 +5,13 @@ operator reading a dashboard. It lists the exact calls to make, what each
 response has to contain before the next call is allowed, and the conditions
 under which the agent must stop and hand control back to a human.
 
-Two MCP servers can be connected at once: **Meta's WhatsApp Business Tools**
-server (the agent configures Meta as the operator, over OAuth) and **Voice
-Now's own server** at `/api/mcp` (the agent binds the channel and publishes the
-flow). Voice Now's tools never accept, return or log the WhatsApp access
-token; the human pastes it into a one-time dashboard link.
+This setup uses two MCP servers: **Meta's WhatsApp Business Tools** server (the
+agent configures Meta as the operator, over OAuth) and **Voice Now's own
+server** at `/api/mcp` (the agent binds the channel and publishes the flow).
+Meta's optional Social Technologies server can be connected alongside them for
+inspecting developer configuration, but the procedure below needs only these
+two. Voice Now's tools never accept, return or log the WhatsApp access token;
+the human pastes it into a one-time dashboard link.
 
 The human-facing version of the same setup, with the exact Meta pages and the
 error table, is [`meta-app-checklist.md`](meta-app-checklist.md).
@@ -245,8 +247,10 @@ vna_…`) exposes these tools; use them by name and do not look for others:
 | `voicenow_webhook_settings` | `read` | Step 0: callback URL and verify token |
 | `voicenow_channel_status` | `read` | Step 7: bound channels and provider readiness |
 | `voicenow_list_conversations` | `read` | Step 7: confirm the test message landed |
+| `voicenow_classify_lead_intent` | `read` | Not required for setup; optional read-only lead classification |
 | `voicenow_bind_whatsapp` | `channels:write` | Step 5: bind the three ids; refuses with a one-time link |
 | `voicenow_token_link` | `channels:write` | Step 5: a fresh one-time link when the old one expired |
+| `voicenow_set_lead_tag` | `channels:write` | Not required for setup; optional lead tag write |
 | `voicenow_publish_flow` | `flows:publish` | Step 6: publish the draft |
 
 `tools/list` is static and carries no tenant data. A token without a tool's

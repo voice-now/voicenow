@@ -242,8 +242,9 @@ provider — is in [`docs/providers.md`](docs/providers.md).
 
 ## Bring your own Meta app
 
-Open **`/setup`** and use the **“Connect your Meta Business portfolio”** card
-(also linked from `/connect`). You supply the App ID, WABA ID, Phone Number ID,
+Open **`/setup`** and use the **“Meta Business portfolio”** card (the setup
+sidebar on `/connect` also links to it; the same wizard is in
+**Settings → Channels**). You supply the App ID, WABA ID, Phone Number ID,
 webhook verify token and a System User token; the token is encrypted at rest with
 `META_TOKEN_ENCRYPTION_KEY` (Fernet) and never returned by the API. The wizard
 shows the webhook URL (`<your public origin>/api/meta/webhook`) and, after you
@@ -282,11 +283,11 @@ Meta ships a beta WhatsApp Business Tools MCP server
 ChatGPT and the Codex CLI/app can connect to. Your agent can then configure the
 Meta webhook for you instead of you filling Meta's forms by hand.
 
-`/setup` and `/connect` show a **Set up with your AI agent (Meta MCP)** panel
-with the callback URL and a per-business, rotatable verify token to copy. The
-manual wizard above is unchanged, and the operator env token keeps working as a
-fallback. Prerequisites, the three copy-paste prompts, the System User token
-deep link and troubleshooting are in
+The setup page **`/setup`** shows a **Set up with your AI agent (Meta MCP)**
+panel with the callback URL and a per-business, rotatable verify token to copy.
+The manual wizard above is unchanged, and the operator env token keeps working
+as a fallback. Prerequisites, the three copy-paste prompts, the System User
+token deep link and troubleshooting are in
 [`docs/setup/whatsapp-mcp.md`](docs/setup/whatsapp-mcp.md).
 
 ### Finish the setup from that same agent (VoiceNow MCP)

@@ -43,28 +43,43 @@ never reads the saved row. Only the process registry does, through
 ## Destinations are server-defined
 
 The API accepts a typed `provider_id`, a bounded model id and an optional API
-key. It never accepts a URL, a path, a header, a tenant id or an owner id.
+key. For the two `custom_*` templates only, it also accepts an owner-supplied
+`base_url`, validated server-side. It never accepts a header, tenant id or owner
+id, and a fixed built-in refuses a `base_url`.
 
-| `provider_id` | URL | Key |
+| `provider_id` | URL | Key / notes |
 |---|---|---|
+| `openai` | `https://api.openai.com/v1` | required |
+| `anthropic` | `https://api.anthropic.com` | required; native Messages wire (`anthropic_messages`) |
+| `gemini` | `https://generativelanguage.googleapis.com/v1beta/openai` | required |
+| `opencode_go` | `https://opencode.ai/zen/go/v1` | required |
+| `kimi_coding` | `https://api.moonshot.ai/coding/v1` | required |
+| `kimi_api` | `https://api.moonshot.ai/v1` | required |
+| `minimax` | `https://api.minimax.io/v1` | required |
+| `qwen` | `https://dashscope-intl.aliyuncs.com/compatible-mode/v1` | required |
+| `deepseek` | `https://api.deepseek.com/v1` | required |
 | `bundled_ollama` | `http://ollama:11434/v1` | not needed (the Compose placeholder `ollama` is used) |
-| `openai` | `https://api.openai.com/v1` | required, your own key |
+| `custom_openai` | owner-supplied `base_url` | required; validated HTTPS URL |
+| `custom_anthropic` | owner-supplied `base_url` | required; validated HTTPS URL, path empty or `/v1` |
 
 `bundled_ollama` is offered only when the process actually points at the bundled
 target. An operator-configured custom endpoint stays on the environment path and
 appears as read-only (`source: operator`); it is not selectable from the browser
 and cannot be overwritten in-app.
 
-Adding a legacy destination is a server change: add a `ProviderPreset` in
-`src/model_config.py` (and, if it needs a new id, widen the migration's check).
-A browser can never introduce one.
+Adding a fixed destination is a server change: add a `ProviderPreset` in
+`src/model_config.py` (or `src/model_profiles.py`). Custom destinations store a
+destination pin (`<profile-id>@<16-hex>`) over protocol, canonical URL, catalog,
+API version and key requirement; reusing an id for another URL cannot reuse the
+old key. A browser can never introduce a URL except through the validated
+`custom_*` templates.
 
-### Advanced destinations (flag-gated)
+### Advanced operator profiles (flag-gated)
 
-`MODEL_ADVANCED_PROFILES=1` enables the first-party Anthropic Messages adapter
-(`LLM_PROVIDER=anthropic_messages`, native `/v1/messages` wire) and any
-operator-defined destinations. It is off by default, so legacy behaviour is
-unchanged.
+`MODEL_ADVANCED_PROFILES=1` gates only the operator-supplied `MODEL_PROFILES`
+list (default off, so the list is ignored unless enabled). Built-in
+destinations, including the first-party Anthropic Messages adapter
+(`anthropic_messages`, native `/v1/messages` wire), are always available.
 
 `MODEL_PROFILES` is a JSON list interpreted by the server only:
 
@@ -86,10 +101,10 @@ unchanged.
   `allow_private_network: true`; metadata and link-local addresses are refused.
 - One malformed, duplicate or reserved entry refuses the whole list (the form
   reports it) rather than silently skipping entries.
-- A saved custom destination is stored with a destination pin
-  (`<profile-id>@<16-hex>`) over protocol, canonical URL, catalog, API version
-  and key requirement. Reusing an id for another URL therefore cannot reuse the
-  old key; the owner must reselect and save.
+- The `custom_*` templates use the same pinning and validation: public HTTPS
+  only unless the operator sets `MODEL_ALLOW_PRIVATE_CUSTOM_URLS=1`; userinfo,
+  query strings, fragments, metadata/link-local hosts and endpoint suffixes
+  (`/chat/completions`, `/messages`, `/models`) are refused.
 
 ## What "verified" means
 
@@ -99,6 +114,7 @@ Saving and testing perform a bounded `GET {base}/models` catalog read:
 - 200 + the model absent → `model_missing`
 - 401/403 → `invalid_key`
 - 408/425/429/503 → `loading` (retryable)
+- catalog not published (for example `catalog: "none"`) → `catalog_unsupported`
 - connection failure, timeout, other status, unparseable body → `unreachable`
 - no endpoint → `not_configured`
 
@@ -149,7 +165,7 @@ so switching providers cannot forward the old key to a new host.
 
 ## API
 
-All three routes require a verified session and the **owner** of the install
+All model routes require a verified session and the **owner** of the install
 tenant. Staff, anonymous and cross-tenant callers are refused before any read,
 write or outbound request. Tenant and user ids come from the bearer token, never
 from the body (`extra="forbid"`).
@@ -160,6 +176,8 @@ from the body (`extra="forbid"`).
   to the exact destination (changing the key changes the fingerprint).
 - `POST /api/model/test` — same validation and probe, writes nothing.
 - `POST /api/model/save` — validate, probe, then upsert ciphertext only.
+- `POST /api/model/catalog` — non-writing catalog read for built-in, voice and
+  custom destinations; returns sanitized model ids and a state only.
 
 No response contains the endpoint URL, the key, the ciphertext, the request
 body or upstream/exception text. FastAPI's default 422 echoes the submitted
@@ -197,10 +215,10 @@ Presets (server-defined):
 
 | Kind | Presets |
 |---|---|
-| STT | `bundled_whisper` (`http://stt:8080/v1`, key optional), `openai_stt` (key required) |
-| TTS | `bundled_kokoro` (`http://tts:8880/v1`, key optional), `openai_tts` (key required), `qwen_tts` (DashScope, key required) |
+| STT | `bundled_whisper` (`http://stt:8080/v1`, key optional), `openai_stt` (key required), `gemini_stt` (key required) |
+| TTS | `bundled_kokoro` (`http://tts:8880/v1`, key optional), `openai_tts` (key required), `qwen_tts` (DashScope, key required), `minimax_tts` (key required) |
 | Realtime | `openai_realtime`, `gemini_live`, `qwen_realtime` (all key required) |
-| Voice LLM | `use_chat_model`, `bundled_ollama`, `openai`, `anthropic` (flag-gated) plus advanced profiles |
+| Voice LLM | `use_chat_model`, `bundled_ollama`, `openai`, `anthropic`, `gemini`, `opencode_go`, `kimi_coding`, `kimi_api`, `minimax`, `qwen`, `deepseek`; operator profiles when `MODEL_ADVANCED_PROFILES=1` |
 
 Honesty about calls: live WhatsApp Calling audio is **not implemented**.
 `voice_call` stores configuration only, and the status payload reports
@@ -216,7 +234,8 @@ are replaced.
 
 ## What this does not do
 
-- No auto-download, console access, billing call or live provider request.
-- No arbitrary browser URL, headers or proxy behaviour.
+- No auto-download, console access, billing call or inference request.
+- No arbitrary browser URL beyond the validated `custom_*` templates, no custom
+  headers and no proxy behaviour.
 - No change to STT/TTS/realtime providers or consent policy.
 - No WhatsApp connection from this step; the post-consent routing is unchanged.

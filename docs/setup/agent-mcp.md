@@ -8,8 +8,8 @@ at the same time: Meta gets the webhook configured and the WABA subscribed, and
 VoiceNow finishes the binding and publishes the flow — one prompt, one
 conversation.
 
-This is an optional path. The manual wizard on `/setup` and `/connect` keeps
-working exactly as before.
+This is an optional path. The manual wizard on `/setup` (also in
+**Settings → Channels**) keeps working exactly as before.
 
 ## The rule that shapes this feature
 
@@ -44,8 +44,10 @@ Dashboard → **Settings → Agents & API**.
 1. Name the token after the client that will use it (`Claude Code`, `Codex`,
    `ChatGPT`). The name is for you; it is never shown to the agent.
 2. Choose scopes:
-   - `read` — webhook settings, channel status, conversation list.
-   - `channels:write` — bind WhatsApp, create a one-time token link.
+   - `read` — webhook settings, channel status, conversation list, lead
+     classification.
+   - `channels:write` — bind WhatsApp, create a one-time token link, tag
+     conversations.
    - `flows:publish` — publish the current agent flow draft.
 
    A new token gets `read` + `channels:write`. Add `flows:publish` only if you
@@ -125,11 +127,11 @@ replace the WhatsApp Business Tools server: only that one subscribes the WABA
 and confirms the phone number.
 
 ```bash
-claude mcp add --transport http social_technologies \
+claude mcp add --transport http meta_social_technologies \
   https://mcp.facebook.com/devtools
 ```
 
-Approve the OAuth prompt as you did for the other two. All three servers stay
+Approve the OAuth prompt as you did for WhatsApp Business Tools. All three servers stay
 independent: VoiceNow never receives your Meta login, and VoiceNow's own tools
 never call Meta's MCP servers. Use the Social Technologies server only when you
 want to inspect or manage Meta developer configuration in the same conversation;
@@ -138,7 +140,7 @@ VoiceNow's `/api/mcp` (a VoiceNow agent token, never a Meta login).
 
 ## 3. One prompt for the whole setup
 
-With both servers connected, paste:
+With VoiceNow and Meta's WhatsApp Business Tools connected, paste:
 
 ```text
 Read VoiceNow's webhook settings, configure my Meta WhatsApp webhook with that
@@ -175,8 +177,10 @@ You never paste the access token into the chat with the agent.
 | `voicenow_webhook_settings` | `read` | Callback URL for Meta and the tenant verify token |
 | `voicenow_channel_status` | `read` | Bound channels, provider readiness, last inbound/outbound timestamps |
 | `voicenow_list_conversations` | `read` | Bounded conversation list with a short preview, never full bodies |
+| `voicenow_classify_lead_intent` | `read` | Classify one inbound message into a Sales Lite lead tag without writing it |
 | `voicenow_bind_whatsapp` | `channels:write` | Bind `app_id` + `waba_id` + `phone_number_id`; refuses with a one-time link without a stored token |
 | `voicenow_token_link` | `channels:write` | Create a one-time link to paste the access token beforehand |
+| `voicenow_set_lead_tag` | `channels:write` | Attach or clear a Sales Lite lead tag with optional JSON evidence |
 | `voicenow_publish_flow` | `flows:publish` | Publish the current draft; returns the prompt length only |
 
 A token without the tool's scope gets a refusal that names the missing scope;

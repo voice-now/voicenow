@@ -1,8 +1,8 @@
 # Finish the WhatsApp setup inside the app (Graph API verify)
 
-After the business wizard on `/setup` (also linked from `/connect`) has saved
-your own Meta app, three things still have to be true before WhatsApp messages
-reach this install:
+After the business wizard on `/setup` (also in **Settings → Channels**; the
+setup sidebar on `/connect` links to it) has saved your own Meta app, three
+things still have to be true before WhatsApp messages reach this install:
 
 1. **Your app is subscribed to the WhatsApp Business Account (WABA).** Meta only
    sends webhooks to apps it lists under `subscribed_apps`.
@@ -24,8 +24,9 @@ extra tooling, and it shows the two values Meta asks for.
 
 ## 1. Verify connection
 
-Open `/connect`, complete the wizard's **Prepare → Credentials** steps, save, and
-stay on the **Verify** tab. Press **Verify connection**. The backend then runs
+Open `/setup` (or **Settings → Channels**), complete the wizard's **Prepare →
+Credentials** steps, save, and stay on the **Verify** tab. Press **Verify
+connection**. The backend then runs
 four Graph API calls with the encrypted System User token of your business — the
 token never leaves the server, is sent only in an `Authorization` header, and is
 never written to a log or returned to the browser:
@@ -66,8 +67,9 @@ The **Webhook values for Meta** block shows both values with copy buttons:
   `PUBLIC_BASE_URL` when set, else the origin you opened the dashboard on.
 * **Verify token** — generated per business the first time the panel opens.
   Reveal it, copy it, and paste it into Meta's webhook configuration. Rotating it
-  happens under **Settings → Integrations**; update Meta right after, because the
-  old value stops matching immediately.
+  is available in the **Set up with your AI agent (Meta MCP)** panel on `/setup`
+  (or via `POST /api/integrations/meta/webhook-token/rotate`); update Meta right
+  after, because the old value stops matching immediately.
 
 Paste both in **Meta app dashboard → Webhooks** (`/apps/<APP_ID>/use_cases/customize/webhooks/`),
 select the **Whatsapp Business Account** product tab, then **Verify and save**. There is no
