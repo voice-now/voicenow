@@ -6,10 +6,11 @@ import { usePathname } from 'next/navigation';
 import { isNavActive, navItemLabel, navItems, type NavId, type NavItem } from '@/lib/nav-config';
 import { useT } from '@/lib/i18n/use-t';
 
-// Lima tujuan kanonik yang sama dengan slim rail. `/calls` sengaja tidak ada:
-// panggilan suara belum tersedia dan tidak boleh tampil seolah aktif. Urutan:
-// Inbox · Agents · Flows · Meta Setup · Settings.
-const TAB_IDS: NavId[] = ['inbox', 'agents', 'flows', 'setup', 'settings'];
+// Empat tujuan kanonik yang sama dengan slim rail. `/calls` sengaja tidak ada:
+// panggilan suara belum tersedia dan tidak boleh tampil seolah aktif. Flows dan
+// Knowledge Base hidup di dalam Agent Studio, bukan tab terpisah. Urutan:
+// Inbox · Agent Studio · Meta Setup · Settings.
+const TAB_IDS: NavId[] = ['inbox', 'agents', 'setup', 'settings'];
 
 const TABS: NavItem[] = TAB_IDS.flatMap((id) => {
   const item = navItems.find((navItem) => navItem.id === id);
@@ -23,9 +24,10 @@ const TABS: NavItem[] = TAB_IDS.flatMap((id) => {
  * pernah memakainya. Visibilitas diatur CSS (`.vn-mobile-tabbar`), bukan
  * breakpoint JS: SSR dan layar sentuh mendapat markup yang sama.
  *
- * `isNavActive` dipakai supaya alias route (mis. `/operations` untuk Inbox)
- * tetap menyorot tab induknya. Label berasal dari `navConfig` + kamus, sehingga
- * Flows dan Meta Setup ikut punya label tanpa menambah kunci kamus.
+ * `isNavActive` dipakai supaya alias route (mis. `/operations` untuk Inbox,
+ * `/agents/alur` untuk Agent Studio) tetap menyorot tab induknya. Label berasal
+ * dari `navConfig` + kamus, sehingga Meta Setup ikut punya label tanpa menambah
+ * kunci kamus.
  */
 export function MobileTabBar() {
   const pathname = usePathname() || '/dashboard';

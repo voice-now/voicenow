@@ -53,6 +53,9 @@ export function AppHeader({
     '/analytics': 'analytics',
     '/automations': 'automations',
     '/activity': 'activity',
+    // Flows tetap di Agent Studio; pengetahuan memakai label Knowledge Base.
+    '/agents/alur': 'agents',
+    '/agents/pengetahuan': 'knowledge',
     '/knowledge': 'knowledge',
     '/connect': 'whatsapp',
     '/integrations': 'integrations',

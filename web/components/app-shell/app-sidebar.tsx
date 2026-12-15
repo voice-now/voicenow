@@ -18,9 +18,12 @@ import { cn } from '@/lib/utils';
 /**
  * Navigasi console — 58px slim icon rail (DESIGN.md §4) dan drawer mobile.
  *
- * Rail hanya memuat enam tujuan kanonik (`navConfig`) sebagai ikon 38px di
- * atas `bg-muted`, dengan shadcn `Tooltip` sebagai label hover. Route lama
- * tidak pernah dirender di sini; lihat `lib/nav-config.ts` untuk aliasnya.
+ * Rail memuat empat tujuan kanonik (`navConfig`) sebagai ikon 38px di atas
+ * `bg-muted`, dengan shadcn `Tooltip` sebagai label hover. Tile logo VoiceNow
+ * memakai latar hitam `bg-foreground` (Zinc 950) di rail maupun drawer. Flows
+ * dan Knowledge Base hidup di dalam Agent Studio, bukan ikon rail terpisah.
+ * Route lama tidak pernah dirender di sini; lihat `lib/nav-config.ts` untuk
+ * aliasnya.
  *
  * `variant="drawer"` dipakai di dalam shadcn `Sheet` ≤900px: baris penuh
  * ikon + label agar target sentuh tetap nyaman, bukan ikon sempit.
@@ -105,7 +108,7 @@ export function AppSidebar({
         <div className="flex items-center gap-3 border-b border-border py-3 pl-4 pr-12">
           <span
             aria-hidden
-            className="inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[8px] bg-primary"
+            className="inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[8px] bg-foreground"
           >
             <Logo variant="symbol" tone="white" className="h-5 w-5 object-contain" />
           </span>
@@ -190,7 +193,7 @@ export function AppSidebar({
             <Link
               href="/dashboard"
               onClick={onNavigate}
-              className="mb-2 inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[8px] bg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className="mb-2 inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[8px] bg-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
               <Logo variant="symbol" tone="white" className="h-5 w-5 object-contain" />
               <span className="sr-only">Voice Now: {nav.fallback}</span>

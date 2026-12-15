@@ -1,15 +1,17 @@
 import type { LucideIcon } from 'lucide-react';
-import { BookOpen, Bot, Inbox, LayoutDashboard, Plug, Settings, Workflow } from 'lucide-react';
+import { Bot, Inbox, LayoutDashboard, Plug, Settings } from 'lucide-react';
 
 import type { CommonDict, NavKey } from '@/lib/i18n/dictionaries/common.id';
 
 /**
  * Navigasi console — 58px slim icon rail (DESIGN.md §4).
  *
- * Hanya enam tujuan yang aktif di produk ini: Inbox, Agent Studio (Agents),
- * Flows, Knowledge, Meta Setup, dan Settings. `/dashboard` tetap hidup sebagai
- * monogram workspace (bukan ikon rail), karena dashboard adalah titik masuk,
- * bukan tujuan kerja harian.
+ * Empat tujuan aktif tanpa duplikasi: Inbox, Agent Studio, Meta Setup, dan
+ * Settings. Flows (`/agents/alur`) dan Knowledge Base (`/agents/pengetahuan`)
+ * hidup sebagai sub-bagian Agent Studio di Panel 2, bukan ikon rail terpisah.
+ * `/dashboard` tetap hidup sebagai monogram workspace (logo hitam → `/dashboard`),
+ * bukan ikon rail, karena dashboard adalah titik masuk, bukan tujuan kerja
+ * harian.
  *
  * Route lama (panggilan, broadcast, reservasi, operasional, analitik, otomasi,
  * aktivitas) TIDAK dihapus dan tetap dirender oleh `app/(app)` — hanya tidak
@@ -19,7 +21,7 @@ import type { CommonDict, NavKey } from '@/lib/i18n/dictionaries/common.id';
  */
 
 /** Identitas tujuan navigasi — stabil dan tidak diterjemahkan (dipakai tes/badge). */
-export type NavId = 'dashboard' | 'inbox' | 'agents' | 'flows' | 'knowledge' | 'setup' | 'settings';
+export type NavId = 'dashboard' | 'inbox' | 'agents' | 'setup' | 'settings';
 
 export type NavItem = {
   id: NavId;
@@ -27,7 +29,7 @@ export type NavItem = {
   icon: LucideIcon;
   /**
    * Key kamus `nav.items` bila label memang ada di kamus bersama. Untuk tujuan
-   * kanonik yang belum punya `NavKey` (Flows, Meta Setup) field ini kosong dan
+   * kanonik yang belum punya `NavKey` (Meta Setup) field ini kosong dan
    * `fallbackLabel` yang dipakai — kamus tidak perlu diubah untuk itu.
    */
   key?: NavKey;
@@ -48,11 +50,13 @@ export const homeNavItem: NavItem = {
 };
 
 /**
- * Enam tujuan kanonik slim rail, dalam urutan DESIGN.md §4:
- * Inbox · Agents · Flows · Knowledge · Meta Setup · Settings.
+ * Empat tujuan kanonik slim rail, dalam urutan DESIGN.md §4:
+ * Inbox · Agent Studio · Meta Setup · Settings.
  *
  * `agents` sengaja menunjuk `/agents/config` (halaman konfigurasi penuh),
- * bukan `/agents` yang hanya redirect ke galeri template.
+ * bukan `/agents` yang hanya redirect ke galeri template. Flows
+ * (`/agents/alur`), Pengetahuan (`/agents/pengetahuan`), dan seluruh
+ * `/agents/*` lain berbagi ikon rail ini lewat `canonicalNavHref`.
  */
 export const navConfig: NavGroup[] = [
   {
@@ -60,8 +64,6 @@ export const navConfig: NavGroup[] = [
     items: [
       { id: 'inbox', key: 'inbox', href: '/inbox', icon: Inbox },
       { id: 'agents', key: 'agents', href: '/agents/config', icon: Bot },
-      { id: 'flows', href: '/agents/alur', icon: Workflow, fallbackLabel: 'Flows' },
-      { id: 'knowledge', key: 'knowledge', href: '/agents/pengetahuan', icon: BookOpen },
     ],
   },
   {
@@ -98,10 +100,10 @@ export const NAV_ALIASES: Record<string, string> = {
   // Analitik & feed aktivitas adalah turunan dashboard, bukan tujuan rail.
   '/analytics': '/inbox',
   '/activity': '/inbox',
-  // Otomasi = Flows.
-  '/automations': '/agents/alur',
-  // Basis pengetahuan kini satu permukaan dengan Agent Studio.
-  '/knowledge': '/agents/pengetahuan',
+  // Otomasi = Flows di dalam Agent Studio.
+  '/automations': '/agents/config',
+  // Basis pengetahuan menyatu dengan Agent Studio.
+  '/knowledge': '/agents/config',
   // Kanal, integrasi, dan bantuan menyatu di Pengaturan.
   '/connect': '/settings',
   '/integrations': '/settings',
@@ -135,9 +137,9 @@ export function navItemLabel(item: NavItem, nav: CommonDict['nav']): string {
 
 /**
  * Href kanonik untuk sebuah pathname: alias lama lebih dulu, lalu href nav
- * terpanjang yang cocok. Semua rute `/agents/*` yang tidak punya ikon sendiri
- * (uji, suara, pagar pengaman, …) menyorot Agents. `null` = tidak ada rail aktif
- * (mis. `/dashboard`, yang diwakili monogram).
+ * terpanjang yang cocok. Semua rute `/agents/*` (termasuk Flows `/agents/alur`,
+ * grafik alur, Pengetahuan `/agents/pengetahuan`, dan Uji) menyorot Agent
+ * Studio. `null` = tidak ada rail aktif (mis. `/dashboard`, yang diwakili logo).
  */
 export function canonicalNavHref(pathname: string): string | null {
   const aliased = aliasTarget(pathname);
@@ -196,27 +198,33 @@ export function navLabelForPath(pathname: string, nav: CommonDict['nav']): strin
 }
 
 /**
- * Key kamus untuk pathname. Flows meminjam label Agent Studio karena kamus
- * belum punya `NavKey` "flows" — lihat `navItemLabel` untuk label tampilannya.
+ * Key kamus untuk pathname. Basis Pengetahuan (`/agents/pengetahuan` dan
+ * `/knowledge`) memakai key `knowledge`; seluruh `/agents/*` lain memakai key
+ * `agents`. Tidak ada NavKey "flows" — label Flows memakai Agent Studio.
  */
 export function navKeyForPath(pathname: string): NavKey | null {
+  if (
+    pathname === '/knowledge' ||
+    pathname.startsWith('/knowledge/') ||
+    pathname === '/agents/pengetahuan' ||
+    pathname.startsWith('/agents/pengetahuan/')
+  ) {
+    return 'knowledge';
+  }
   const item = navItemForPath(pathname);
   if (!item) return null;
-  if (item.key) return item.key;
-  return item.id === 'flows' ? 'agents' : null;
+  return item.key ?? null;
 }
 
 /**
- * Apakah rute ini punya contextual secondary pane (240–260px).
+ * Apakah rute ini punya contextual secondary pane (DESIGN.md §4).
  *
- * Tidak ada rute yang memakai pane vertikal kedua: `/inbox` sudah memiliki
- * filter bar tunggal di dalam workspace (pane antrean terpisah menduplikasi
- * chip filter dengan key yang berbeda), sedangkan Agent Studio dan Pengaturan
- * memakai Clean Underline Tabs mendatar. Semua rute — termasuk `/dashboard`,
- * `/setup`, `/settings`, `/agents/*`, `/inbox/*`, `/console`, dan route lama —
- * adalah kanvas tunggal. Signature dipertahankan untuk kompatibilitas.
+ * Universal 3-pane shell: setiap rute console yang terautentikasi (pathname
+ * tidak kosong) menampilkan Panel 2 di samping rail — antrean Inbox, navigasi
+ * Agent Studio, navigasi Settings, atau ringkasan setup/dashboard — tanpa tab
+ * mendatar di bagian atas workspace.
  */
 export function hasSecondaryPane(pathname: string): boolean {
-  void pathname;
-  return false;
+  if (!pathname) return false;
+  return true;
 }

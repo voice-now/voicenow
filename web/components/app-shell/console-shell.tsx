@@ -12,23 +12,29 @@ import { AppSidebar } from '@/components/app-shell/app-sidebar';
 import { AppHeader } from '@/components/app-shell/app-header';
 import { MobileTabBar } from '@/components/app-shell/mobile-tab-bar';
 import { SecondaryPane } from '@/components/app-shell/secondary-pane';
+import { InboxWorkspaceProvider } from '@/components/inbox/inbox-workspace-store';
 import { SupportWidget } from '@/components/support/support-widget';
 
 /** Ambang shell tunggal (OPS-24). >900px = rail 58 + pane kontekstual + workspace. */
 const SHELL_BREAKPOINT = '(min-width: 901px)';
 
 /**
- * Cangkang console — 3-pane minimalist SaaS (DESIGN.md §4).
+ * Cangkang console — universal 3-pane minimalist SaaS (DESIGN.md §4).
  *
  * Desktop (>900px):
- * 1. `58px` slim icon rail (`AppSidebar`) di kiri.
- * 2. Contextual secondary pane `248px` (`SecondaryPane`) tersedia lewat
- *    `hasSecondaryPane`, tetapi saat ini tidak ada rute yang memakainya:
- *    `/inbox` sudah punya filter bar sendiri di workspace. Pane diciutkan/dibuka
- *    dengan `⌘B` / `Ctrl+B`.
- * 3. Workspace `1fr`: header 48px + kolom `.vn-main` yang menggulir sendiri.
- *    `/agents/alur/graf` dan `/inbox` (beserta turunannya) merender flush
- *    edge-to-edge tanpa padding kartu di `.vn-main-inner--flush`.
+ * 1. `58px` slim icon rail (`AppSidebar`) di kiri dengan tile logo hitam.
+ * 2. Contextual secondary pane (`SecondaryPane`) di semua rute console:
+ *    antrean Inbox 300px, atau `AgentsNavPane` / `SettingsNavPane` /
+ *    `OverviewNavPane` 248px. Pane diciutkan/dibuka dengan `⌘B` / `Ctrl+B`.
+ * 3. Workspace `1fr`: header 48px + kolom `.vn-main` penuh selebar Panel 3
+ *    (`max-width: none`) yang menggulir sendiri. `/inbox` (beserta turunannya)
+ *    dan `/agents/alur/graf` merender flush edge-to-edge tanpa padding kartu
+ *    di `.vn-main-inner--flush`.
+ *
+ * Whole authenticated tree (SecondaryPane + main) is wrapped in
+ * `InboxWorkspaceProvider active={isInboxRoute}` so Panel 2 `InboxQueuePane`
+ * and Panel 3 `InboxPage` share live selection/filter state without polling
+ * Inbox endpoints on non-inbox routes.
  *
  * ≤900px: rail pindah ke shadcn `Sheet` (`280px`) dari tombol menu di header,
  * navigasi utama pindah ke `MobileTabBar` (64 + safe area). Tambah/lebar
@@ -44,6 +50,7 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
   const [paneCollapsed, setPaneCollapsed] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
   const secondaryRoute = hasSecondaryPane(pathname);
+  const isInboxRoute = pathname === '/inbox' || pathname.startsWith('/inbox/');
 
   // Sheet adalah navigasi ≤900px. Bila viewport melewati ambang itu saat drawer
   // terbuka, tutup supaya overlay tidak menutupi rail desktop.
@@ -68,7 +75,9 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
   }, [secondaryRoute]);
 
   const workspaceRoute =
-    pathname === '/agents/alur/graf' || pathname === '/inbox' || pathname.startsWith('/inbox/');
+    isInboxRoute ||
+    pathname === '/agents/alur/graf' ||
+    pathname.startsWith('/agents/alur/graf/');
 
   if (team.isPending) return <p role="status" className="p-5">{'Checking workspace access…'}</p>;
   if (team.isError) return <div className="mx-auto max-w-md space-y-4 p-6">
@@ -104,22 +113,24 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
         </SheetContent>
       </Sheet>
 
-      <div className="flex min-h-0 min-w-0 flex-1">
-        {secondaryRoute && <SecondaryPane pathname={pathname} collapsed={paneCollapsed} />}
-        <div className="vn-shell-main">
-          <AppHeader
-            onOpenDrawer={() => setDrawerOpen(true)}
-            drawerOpen={drawerOpen}
-            menuButtonRef={menuButtonRef}
-            canToggleSecondaryPane={secondaryRoute}
-            secondaryPaneOpen={!paneCollapsed}
-            onToggleSecondaryPane={() => setPaneCollapsed((value) => !value)}
-          />
-          <main className="vn-main print:!bg-white">
-            <div className={workspaceRoute ? 'vn-main-inner vn-main-inner--flush' : 'vn-main-inner'}>{children}</div>
-          </main>
+      <InboxWorkspaceProvider active={isInboxRoute}>
+        <div className="flex min-h-0 min-w-0 flex-1">
+          {secondaryRoute && <SecondaryPane pathname={pathname} collapsed={paneCollapsed} />}
+          <div className="vn-shell-main">
+            <AppHeader
+              onOpenDrawer={() => setDrawerOpen(true)}
+              drawerOpen={drawerOpen}
+              menuButtonRef={menuButtonRef}
+              canToggleSecondaryPane={secondaryRoute}
+              secondaryPaneOpen={!paneCollapsed}
+              onToggleSecondaryPane={() => setPaneCollapsed((value) => !value)}
+            />
+            <main className="vn-main print:!bg-white">
+              <div className={workspaceRoute ? 'vn-main-inner vn-main-inner--flush' : 'vn-main-inner'}>{children}</div>
+            </main>
+          </div>
         </div>
-      </div>
+      </InboxWorkspaceProvider>
 
       <MobileTabBar />
       {/* EMPTY-STATE-20261117: chat support di semua halaman konsol. */}

@@ -843,7 +843,7 @@
    sejajar topbar 48; target ikon 38×38 radius 8, item aktif #ECFDF9 dengan
    garis #99F6E4. Drawer ≤900px tetap lebar dengan label. Topbar 48: judul
    halaman, satu pil status koneksi, pencarian cepat, aksi sekunder. Navigasi
-   bawah lima tab pada ≤900px.
+   bawah empat tab pada ≤900px (Inbox, Agent Studio, Meta Setup, Settings).
 
    Model gulir: kolom utama yang menggulir (`.vn-main`), bukan dokumen, jadi
    sidebar dan topbar tidak perlu dua `sticky` pada tepi atas yang sama. Pada
@@ -1467,17 +1467,21 @@
   min-height: 0;
   overflow-y: auto;
   overflow-x: clip;
+  background: hsl(var(--card));
   scrollbar-color: hsl(var(--input)) transparent;
 }
+/* Panel 3 selalu selebar penuh — tanpa kotak terpusat 1320px yang meninggalkan
+   strip kosong di kiri/kanan layar lebar. */
 .vn-console .vn-main-inner {
   width: 100%;
-  max-width: 1320px;
-  margin-inline: auto;
+  max-width: none;
   padding: var(--space-5);
   padding-bottom: var(--space-8);
 }
 .vn-console .vn-main-inner--flush {
   max-width: none;
+  width: 100%;
+  min-height: 0;
   padding: 0;
   height: 100%;
 }
@@ -1527,7 +1531,7 @@
 }
 .vn-drawer-side .vn-brand > img { display: none; }
 
-/* --- Navigasi bawah (≤900px): lima tab, target 44, safe area ------------ */
+/* --- Navigasi bawah (≤900px): empat tab, target 44, safe area ------------ */
 .vn-console .vn-mobile-tabbar { display: none; }
 
 @media (max-width: 900px) {
@@ -1563,7 +1567,7 @@
   }
   .vn-console .vn-mobile-tabbar {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     position: fixed;
     inset-inline: 0;
     bottom: 0;
@@ -3352,6 +3356,10 @@
 
 /* --- AI-first Inbox: list | thread | context ----------------------------- */
 .vn-console .inbox-ai-workspace {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  width: 100%;
   height: 100%;
   min-height: 0;
   overflow: hidden;
@@ -3518,7 +3526,18 @@
   color: hsl(var(--muted-foreground));
 }
 .vn-console .inbox-ai-partial { padding: 6px var(--space-3); border-top: var(--rule) solid hsl(var(--border)); font-size: var(--text-2xs); color: hsl(var(--muted-foreground)); }
-.vn-console .inbox-ai-thread { background: hsl(var(--vn-chat-canvas)); }
+/* Panel 3 Thread mengisi 100% lebar & tinggi di dalam .vn-main-inner--flush
+   tanpa track grid kosong; garis pemisah kiri sudah dibawa Panel 2. */
+.vn-console .inbox-ai-thread {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  border-inline-start: 0;
+  background: hsl(var(--vn-chat-canvas));
+}
 .vn-console .inbox-ai-thread:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; }
 .vn-console .inbox-ai-thread-head {
   display: flex;
