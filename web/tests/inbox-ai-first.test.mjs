@@ -126,29 +126,107 @@ test('handoff reasons map to the four labels shown in the context column', () =>
   assert.equal(V.handoffCategoryLabel(null), 'Agent error');
 });
 
-test('inbox page flush tanpa panel bersarang dan merender inspector hanya saat ada seleksi', () => {
+test('inbox 3-pane: shared provider, Panel 2 queue pane, and Panel 3 workspace split cleanly', () => {
   const page = fs.readFileSync(
     path.join(WEB_DIR, 'app', '(app)', 'inbox', 'page.tsx'),
     'utf8',
   );
+  const store = fs.readFileSync(
+    path.join(WEB_DIR, 'components', 'inbox', 'inbox-workspace-store.tsx'),
+    'utf8',
+  );
+  const queue = fs.readFileSync(
+    path.join(WEB_DIR, 'components', 'inbox', 'inbox-queue-pane.tsx'),
+    'utf8',
+  );
+  assert.match(store, /export function InboxWorkspaceProvider/, 'provider must be exported');
+  assert.match(store, /export function useInboxWorkspaceOptional\(\)/, 'optional hook must be exported');
+  assert.match(store, /export function useInboxWorkspace\(\)/, 'strict hook must be exported');
+  assert.match(store, /enabled: active &&/, 'active must gate Inbox API queries');
+
   assert.doesNotMatch(page, /className="panel inbox-ai-workspace"/, 'workspace inbox tidak boleh dibungkus .panel');
   assert.doesNotMatch(page, /Pick a conversation to see contact details/i);
   assert.match(page, /<div className="flex h-full min-h-0 flex-col bg-card">/);
   assert.match(page, /data-testid="inbox-ai-workspace"/);
   assert.match(page, /data-has-selection=\{selected \? 'true' : 'false'\}/);
-  assert.match(
-    page,
-    /\{selected && \(\s*<aside className="inbox-ai-pane inbox-ai-context"/,
-    'aside.inbox-ai-context hanya dirender saat selected ada',
-  );
-  assert.match(page, /<ConsoleEmptyIllustration\s+kind="empty"/);
+  assert.match(page, /\{selected && detailsOpen && \(/, 'inspector hanya dirender saat selected dan details terbuka');
+  assert.match(page, /inbox-ai-context/, 'aside.inbox-ai-context harus tersedia');
+  assert.match(page, /<ConsoleEmptyIllustration kind="empty"/);
+  assert.match(page, /<InboxWorkspaceProvider active>/, 'page needs a standalone provider fallback');
+  assert.match(page, /min-\[901px\]:hidden/, 'mobile queue fallback must hide at desktop width');
+  assert.match(page, /data-testid="inbox-details-toggle"/, 'details drawer toggle lives in the thread header');
+
+  assert.match(queue, /export function InboxQueuePane/, 'queue pane must be exported for Panel 2');
+  assert.match(queue, /role="listbox"/);
+  assert.match(queue, /ArrowDown[\s\S]{0,120}moveInList\(1\)/);
+  assert.match(queue, /data-testid=\{`inbox-filter-\$\{tab\.key\}`\}/);
+  assert.match(queue, /data-testid="inbox-channel-all"/);
+  assert.match(queue, /data-testid=\{`inbox-channel-\$\{value\}`\}/);
 });
 
-test('inbox page menghormati ?filter= dan memetakan legacy needs_human ke needs_you', () => {
-  const page = fs.readFileSync(
-    path.join(WEB_DIR, 'app', '(app)', 'inbox', 'page.tsx'),
+test('inbox menghormati ?filter= dan memetakan legacy needs_human ke needs_you', () => {
+  const store = fs.readFileSync(
+    path.join(WEB_DIR, 'components', 'inbox', 'inbox-workspace-store.tsx'),
     'utf8',
   );
-  assert.match(page, /sp\.get\('filter'\)/);
-  assert.match(page, /value === 'needs_human'[\s\S]{0,40}return 'needs_you'/);
+  assert.match(store, /readLocationParam\('filter'\)/);
+  assert.match(store, /readLocationParam\('c'\)/);
+  assert.match(store, /value === 'needs_human'[\s\S]{0,40}return 'needs_you'/);
+  assert.match(store, /window\.history\.replaceState/, 'selection keeps the URL shareable');
+});
+
+test('settings is tab-free with a vertical Panel 2 nav and mobile-only select', () => {
+  const settings = fs.readFileSync(
+    path.join(WEB_DIR, 'app', '(app)', 'settings', 'page.tsx'),
+    'utf8',
+  );
+  const nav = fs.readFileSync(
+    path.join(WEB_DIR, 'components', 'app-shell', 'settings-nav-pane.tsx'),
+    'utf8',
+  );
+  assert.doesNotMatch(settings, /from '@\/components\/ui\/tabs'/);
+  assert.doesNotMatch(settings, /<Tabs[\s>]/);
+  assert.doesNotMatch(settings, /TabsList|TabsTrigger|TabsContent/);
+  assert.match(settings, /min-\[901px\]:hidden/);
+  assert.match(settings, /data-testid="settings-section-select"/);
+  for (const key of ['business', 'channels', 'agents', 'model', 'team', 'privacy', 'help']) {
+    assert.match(settings, new RegExp(`id="set-${key}"`));
+    assert.match(settings, new RegExp(`data-section="${key}"`));
+  }
+  assert.match(nav, /export function SettingsNavPane/);
+  assert.match(nav, /queryKey: \['team-self'\]/);
+  assert.match(nav, /vn-settings-section/);
+  assert.match(nav, /hashchange/);
+  assert.match(nav, /if \(isOwner\) \{/);
+});
+
+test('overview nav pane and pages provide dashboard/setup anchors and setup quick links', () => {
+  const pane = fs.readFileSync(
+    path.join(WEB_DIR, 'components', 'dashboard', 'overview-nav-pane.tsx'),
+    'utf8',
+  );
+  const dashboard = fs.readFileSync(
+    path.join(WEB_DIR, 'app', '(app)', 'dashboard', 'page.tsx'),
+    'utf8',
+  );
+  const setup = fs.readFileSync(
+    path.join(WEB_DIR, 'app', '(app)', 'setup', 'page.tsx'),
+    'utf8',
+  );
+  assert.match(pane, /export function OverviewNavPane/);
+  assert.match(pane, /mode: 'dashboard' \| 'setup'/);
+  assert.match(pane, /useActivation\(\)/);
+  assert.match(pane, /useAgentMe\(\)/);
+  for (const label of ['Workspace & Agent', 'AI Model & MCP', 'Meta & WhatsApp', 'Publish & Test']) {
+    assert.match(pane, new RegExp(label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  }
+  for (const href of ['/start/model', '/setup#meta-wizard', '/setup#mcp-setup', '/agents/config']) {
+    assert.match(pane, new RegExp(href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  }
+  for (const anchor of ['dash-overview', 'dash-channels', 'dash-activity', 'dash-usage']) {
+    assert.match(pane, new RegExp(`#${anchor}`));
+    assert.match(dashboard, new RegExp(`id="${anchor}"`));
+  }
+  assert.match(setup, /id="meta-wizard"/);
+  assert.match(setup, /id="mcp-setup"/);
 });
