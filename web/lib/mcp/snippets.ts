@@ -2,10 +2,11 @@
  * Copyable MCP client snippets shared by `/start/model` Step 3 and the
  * `agent-tokens-panel` used in Settings.
  *
- * Three servers are always listed together: the VoiceNow server (bearer token)
- * and the two Meta-hosted servers, which authenticate with client-side OAuth
- * and therefore cannot be proxied by this install. The token is never stored
- * here; it is interpolated into the text the owner copies.
+ * `voicenow` (`/api/mcp` with bearer auth) works across every local harness.
+ * The two Meta-hosted servers authenticate with client-side OAuth Dynamic
+ * Client Registration and only accept Meta-supported clients out-of-the-box
+ * (Claude Code, Claude Desktop, ChatGPT, Codex CLI/app; Cursor for devtools).
+ * The token is never stored here; it is interpolated into the text copied.
  */
 
 import type { ProviderDestinationId } from '@/lib/model/providers';
@@ -84,11 +85,7 @@ export function buildMcpClientSnippet(client: McpClient, endpointUrl: string, to
     ].join('\n');
   }
   if (client === 'gemini-cli') {
-    return [
-      `gemini mcp add --transport http --header "Authorization: Bearer ${bearer}" voicenow ${voicenow}`,
-      `gemini mcp add --transport http whatsapp_business_tools ${whatsapp}`,
-      `gemini mcp add --transport http meta_social_technologies ${meta}`,
-    ].join('\n');
+    return `gemini mcp add --transport http --header "Authorization: Bearer ${bearer}" voicenow ${voicenow}`;
   }
   if (client === 'opencode-openclaw') {
     return [
@@ -97,8 +94,25 @@ export function buildMcpClientSnippet(client: McpClient, endpointUrl: string, to
       `hermes mcp add voicenow --url ${voicenow} --header "Authorization: Bearer ${bearer}"`,
     ].join('\n');
   }
-  // Universal JSON, also used by Claude Desktop and Cursor: one shape every
-  // JSON-configured MCP client accepts (`.mcp.json`, Cursor, Windsurf, Cline).
+  if (client === 'claude-desktop' || client === 'cursor') {
+    return JSON.stringify(
+      {
+        mcpServers: {
+          voicenow: {
+            type: 'http',
+            url: voicenow,
+            headers: { Authorization: `Bearer ${bearer}` },
+          },
+          whatsapp_business_tools: { type: 'http', url: whatsapp },
+          meta_social_technologies: { type: 'http', url: meta },
+        },
+      },
+      null,
+      2,
+    );
+  }
+  // Universal `.mcp.json` snippet: keep VoiceNow only because Meta OAuth
+  // rejects unlisted clients unless manually configured with a custom App ID.
   return JSON.stringify(
     {
       mcpServers: {
@@ -107,8 +121,6 @@ export function buildMcpClientSnippet(client: McpClient, endpointUrl: string, to
           url: voicenow,
           headers: { Authorization: `Bearer ${bearer}` },
         },
-        whatsapp_business_tools: { type: 'http', url: whatsapp },
-        meta_social_technologies: { type: 'http', url: meta },
       },
     },
     null,
@@ -142,9 +154,10 @@ const ALL_HARNESS_ORDER: readonly HarnessId[] = [
 ];
 
 /**
- * Build ONE self-contained prompt that instructs the user's agent (Claude Code,
- * Codex, Gemini CLI, OpenCode/OpenClaw/Hermes, or JSON-based MCP clients) to
- * register VoiceNow + both Meta MCP servers and run WABA/flow setup.
+ * Build ONE self-contained prompt that instructs the user's agent to register
+ * MCP servers appropriately for its harness (3 servers for Meta-trusted clients
+ * like Claude Code / Codex / Claude Desktop, `voicenow` only for unlisted CLI/JSON
+ * harnesses) and execute or guide WhatsApp & flow setup.
  */
 export function buildAgentOneShotPrompt(
   copy: AgentPromptCopy,
@@ -155,7 +168,6 @@ export function buildAgentOneShotPrompt(
   const bearer = token || TOKEN_PLACEHOLDER;
   const voicenow = endpointUrl || `${'https://your-public-origin.example'}/api/mcp`;
   const originUrl = voicenow.replace(/\/api\/mcp\/?$/, '');
-  const { whatsapp_business_tools: whatsapp, meta_social_technologies: meta } = META_MCP_SERVERS;
 
   const sections: Record<HarnessId, { title: string; body: string }> = {
     'claude-code': {
@@ -167,18 +179,15 @@ export function buildAgentOneShotPrompt(
       body: buildMcpClientSnippet('codex', voicenow, bearer),
     },
     'gemini-cli': {
-      title: 'Gemini CLI',
+      title: 'Gemini CLI (VoiceNow only)',
       body: buildMcpClientSnippet('gemini-cli', voicenow, bearer),
     },
     'opencode-openclaw': {
-      title: 'OpenCode / OpenClaw / Hermes',
-      body: [
-        buildMcpClientSnippet('opencode-openclaw', voicenow, bearer),
-        `Meta MCP URLs: whatsapp_business_tools=${whatsapp} , meta_social_technologies=${meta}`,
-      ].join('\n'),
+      title: 'OpenCode / OpenClaw / Hermes (VoiceNow only)',
+      body: buildMcpClientSnippet('opencode-openclaw', voicenow, bearer),
     },
     universal: {
-      title: 'Universal MCP JSON (.mcp.json / Cursor / Claude Desktop)',
+      title: 'Universal MCP JSON (.mcp.json - VoiceNow only)',
       body: buildMcpClientSnippet('universal', voicenow, bearer),
     },
   };
@@ -205,6 +214,9 @@ export function buildAgentOneShotPrompt(
     '',
     copy.serversHeading,
     ...ordered.flatMap((id) => [`[${sections[id].title}]`, sections[id].body, '']),
+    '[Claude Desktop / Cursor (.mcp.json)]',
+    buildMcpClientSnippet('claude-desktop', voicenow, bearer),
+    '',
     copy.restartNote,
     '',
     copy.actionsHeading,

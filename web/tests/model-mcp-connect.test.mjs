@@ -155,19 +155,18 @@ test('the five harness tabs cover universal, Claude, Codex, Gemini and OpenCode'
   }
 
   const universal = JSON.parse(mcp.buildMcpClientSnippet('universal', endpoint, 'vn_live_123'));
-  assert.deepEqual(Object.keys(universal.mcpServers).sort(), [
-    'meta_social_technologies', 'voicenow', 'whatsapp_business_tools',
-  ]);
+  assert.deepEqual(Object.keys(universal.mcpServers), ['voicenow']);
   assert.equal(universal.mcpServers.voicenow.headers.Authorization, 'Bearer vn_live_123');
 
   const gemini = mcp.buildMcpClientSnippet('gemini-cli', endpoint);
   assert.match(gemini, /gemini mcp add --transport http --header "Authorization: Bearer <token>" voicenow https:\/\/vps8\.example\/api\/mcp/);
-  assert.match(gemini, /whatsapp_business_tools/);
+  assert.doesNotMatch(gemini, /whatsapp_business_tools|meta_social_technologies/);
 
   const opencode = mcp.buildMcpClientSnippet('opencode-openclaw', endpoint);
   assert.match(opencode, /opencode mcp add voicenow --url/);
   assert.match(opencode, /openclaw mcp add voicenow --url/);
   assert.match(opencode, /hermes mcp add voicenow --url/);
+  assert.doesNotMatch(opencode, /whatsapp_business_tools|meta_social_technologies/);
 });
 
 test('the one-shot prompt drives webhook, WABA binding and publishing in order', () => {
@@ -220,6 +219,11 @@ test('the one-shot prompt drives webhook, WABA binding and publishing in order',
   assert.match(combined, /browser control or computer use/i);
   assert.match(combined, /after my approval/i);
   assert.match(combined, /chatgpt\.com or claude\.ai/i);
+  assert.match(combined, /Claude Desktop \/ Cursor/);
+  assert.match(combined, /Gemini CLI \(VoiceNow only\)/);
+  assert.match(combined, /OpenCode \/ OpenClaw \/ Hermes \(VoiceNow only\)/);
+  assert.doesNotMatch(combined, /Meta MCP URLs:/);
+  assert.match(combined, /Meta OAuth will reject automatic registration/i);
   assert.ok(combined.indexOf('[Codex') < combined.indexOf('[Claude Code CLI]'), 'preferred harness section comes first');
 
   const id = load('lib/i18n/dictionaries/onboarding.id.ts').onboardingId.start;
@@ -239,8 +243,11 @@ test('the one-shot prompt drives webhook, WABA binding and publishing in order',
   );
   assert.match(combinedId, /browser control atau computer use/i);
   assert.match(combinedId, /chatgpt\.com atau claude\.ai/i);
-  assert.match(id.modelWizard.mcp.promptLocalHint, /cloud/i);
-  assert.match(en.modelWizard.mcp.promptLocalHint, /cloud/i);
+  assert.match(combinedId, /OAuth Meta akan menolak registrasi otomatis/i);
+  assert.match(id.modelWizard.mcp.promptLocalHint, /Claude \/ Codex/i);
+  assert.match(en.modelWizard.mcp.promptLocalHint, /Claude \/ Codex/i);
+  assert.match(id.modelWizard.mcp.voiceNowOnlyHint, /Claude \/ Codex/i);
+  assert.match(en.modelWizard.mcp.voiceNowOnlyHint, /Claude \/ Codex/i);
 });
 
 test('the MCP disclosure renders its closed section without the API', () => {

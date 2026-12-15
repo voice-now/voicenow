@@ -420,6 +420,8 @@ export type OnboardingDict = {
         harnessUniversal: string;
         harnessGeminiCli: string;
         harnessOpenCode: string;
+        metaTrustedHint: string;
+        voiceNowOnlyHint: string;
         scopeFallback: string;
         loading: string;
         loadFailed: string;
@@ -1060,6 +1062,8 @@ export const onboardingId: OnboardingDict = {
         harnessUniversal: 'Universal (.mcp.json)',
         harnessGeminiCli: 'Gemini CLI',
         harnessOpenCode: 'OpenCode / OpenClaw',
+        metaTrustedHint: 'Menyertakan VoiceNow + Meta MCP (didukung langsung oleh Claude / Codex).',
+        voiceNowOnlyHint: 'Hanya VoiceNow MCP. Meta MCP hanya menerima Claude / Codex; atur Meta via browser atau pakai Claude / Codex.',
         scopeFallback: 'Instalasi ini hanya menawarkan cakupan read-only.',
         loading: 'Memuat penyiapan MCP…',
         loadFailed: 'Penyiapan MCP tidak bisa dimuat.',
@@ -1070,11 +1074,11 @@ export const onboardingId: OnboardingDict = {
         createFailed: 'Token tidak dibuat. Coba lagi.',
         copyFailed: 'Gagal menyalin. Gunakan perintah CLI di bawah.',
         tokenOnce: 'Token di atas hanya dibuat sekali dan tidak disimpan ulang.',
-        promptLocalHint: 'Untuk agent CLI lokal (Claude Code, Codex, OpenClaw); chat web cloud tidak dapat menjalankan tool lokal.',
-        promptSetupIntro: 'Pertama tambahkan ketiga server HTTP MCP (voicenow, whatsapp_business_tools, meta_social_technologies) ke konfigurasi agent/harness Anda saat ini, lalu selesaikan setup WhatsApp Business & flow di bawah:',
-        promptServersHeading: '1. Tambahkan ketiga server HTTP MCP ini ke harness Anda:',
-        promptRestartNote: 'Jika harness Anda memerlukan muat ulang sesi atau login OAuth browser untuk mengaktifkan kedua server MCP Meta sebelum tool-nya dipanggil, beri tahu saya dulu sebelum menjalankan langkah 2.',
-        promptActionsHeading: '2. Jalankan setup WhatsApp & flow secara berurutan:',
+        promptLocalHint: 'Untuk agent CLI lokal; Meta MCP hanya terhubung di Claude / Codex (chat web cloud tidak bisa menjalankan tool lokal).',
+        promptSetupIntro: 'Pertama tambahkan VoiceNow MCP (serta kedua server Meta MCP jika Anda memakai klien yang dipercaya Meta seperti Claude Code, Claude Desktop, atau Codex) ke konfigurasi agent/harness Anda, lalu selesaikan setup WhatsApp Business & flow di bawah:',
+        promptServersHeading: '1. Tambahkan server MCP ke harness Anda (Meta MCP hanya otomatis berjalan di Claude Code, Claude Desktop, Codex, dan Cursor/ChatGPT):',
+        promptRestartNote: 'Jika harness Anda memerlukan muat ulang sesi atau login OAuth browser untuk mengaktifkan kedua server MCP Meta sebelum tool-nya dipanggil, beri tahu saya dulu sebelum menjalankan langkah 2. Jika Anda TIDAK memakai Claude Code, Claude Desktop, atau Codex (misalnya Gemini CLI, OpenCode, OpenClaw, Hermes, atau klien lain di luar daftar), OAuth Meta akan menolak registrasi otomatis: cukup daftarkan voicenow MCP saja, lewati langkah Meta MCP di bawah, lalu tawarkan kontrol browser atau panduan manual pada langkah 3.',
+        promptActionsHeading: '2. Jalankan setup WhatsApp & flow secara berurutan (untuk harness non-Claude/Codex, gunakan tool voicenow MCP dan ikuti langkah 3 untuk sisi Meta):',
         promptBrowserHeading: '3. Tawarkan bantuan browser control / computer use (khusus agent lokal):',
         promptBrowserNote: [
           '- Jika Anda berjalan di mesin lokal saya (Claude Code, Codex CLI, OpenCode/OpenClaw, Gemini CLI) dan ada langkah yang memerlukan UI browser (login OAuth Meta MCP, membuka Meta Developers / Business Settings untuk App ID / App Secret / System User Access Token, membuka /connect/whatsapp-token, atau melengkapi /start/whatsapp), tawarkan dulu apakah saya ingin Anda memakai browser control atau computer use (memakai profil browser saya yang sudah login bila tersedia), atau memasang MCP/harness browser control yang kompatibel setelah saya menyetujuinya. Jangan menginstall tool atau melewati login/2FA tanpa izin, dan biarkan saya menangani login, 2FA, serta menempelkan token/secret langsung di browser.',

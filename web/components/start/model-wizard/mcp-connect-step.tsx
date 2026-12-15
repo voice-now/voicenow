@@ -371,6 +371,10 @@ export function McpConnectStep({ providerId, providerLabel, active }: McpConnect
               <p className="text-xs leading-relaxed text-muted-foreground">{mcp.scopeFallback}</p>
             ) : null}
 
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {harness === 'claude-code' || harness === 'codex' ? mcp.metaTrustedHint : mcp.voiceNowOnlyHint}
+            </p>
+
             <div className="overflow-hidden rounded-[var(--radius-control)] border border-border bg-background">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/40 px-2.5 py-1.5">
                 <div role="tablist" aria-label={mcp.blockHarness} className="flex flex-wrap items-center gap-1">
