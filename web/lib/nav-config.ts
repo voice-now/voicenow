@@ -209,15 +209,13 @@ export function navKeyForPath(pathname: string): NavKey | null {
 /**
  * Apakah rute ini punya contextual secondary pane (240–260px).
  *
- * Kontekstual: `/inbox`, seluruh `/agents/*` kecuali editor graf
- * (`/agents/alur/graf`), dan `/settings`. Single-canvas: `/dashboard`, `/setup`,
- * editor graf, `/console`, dan seluruh route lama.
+ * Hanya `/inbox` (dan turunannya) yang memakai pane kedua untuk filter antrean.
+ * Agent Studio dan Pengaturan sudah punya Clean Underline Tabs mendatar di
+ * dalam workspace, jadi pane vertikal tidak boleh menduplikasi navigasi mereka.
+ * Semua rute lain (`/dashboard`, `/setup`, `/settings`, `/agents/*`, `/console`,
+ * dan route lama) adalah kanvas tunggal tanpa secondary pane.
  */
 export function hasSecondaryPane(pathname: string): boolean {
   if (!pathname) return false;
-  if (pathname === '/agents/alur/graf' || pathname.startsWith('/agents/alur/graf/')) return false;
-  if (pathname === '/inbox' || pathname.startsWith('/inbox/')) return true;
-  if (pathname === '/agents' || pathname.startsWith('/agents/')) return true;
-  if (pathname === '/settings' || pathname.startsWith('/settings/')) return true;
-  return false;
+  return pathname === '/inbox' || pathname.startsWith('/inbox/');
 }

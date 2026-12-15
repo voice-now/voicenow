@@ -25,11 +25,11 @@ const STATUS_BADGE_TONE: Record<'active' | 'suspended' | 'draft', string> = {
 /**
  * Kepala Agent Studio (OPS-24).
  *
- * Satu identitas agen untuk sembilan tab: nama, status layanan suara dari
- * kesiapan nyata (`readiness`), waktu terbit, aksi `Uji suara`, dan satu tombol
- * terbit. Skala tipografinya mengikuti DESIGN.md: nama agen pada skala H1,
- * garis rambut 1px dari `Card` (tanpa bayangan berat), dan waktu terbit
- * memakai `tabular-nums` supaya angka tidak menggeser baris.
+ * Satu identitas agen untuk sembilan tab: nama, status publikasi dari data
+ * agen nyata, waktu terbit, aksi `Uji suara`, dan satu tombol terbit. Skala
+ * tipografinya mengikuti DESIGN.md: nama agen pada skala H1, garis rambut 1px
+ * dari `Card` (tanpa bayangan berat), dan waktu terbit memakai `tabular-nums`
+ * supaya angka tidak menggeser baris.
  *
  * Catatan penting soal tombol terbit: halaman `Identitas & sapaan` memiliki
  * SATU tombol "Terbitkan perubahan" yang lebih dulu mem-flush edit lokal lewat
@@ -46,9 +46,9 @@ export function AgentStudioHeader() {
   const { data: me } = useAgentMe();
 
   const displayName = me?.name || (en ? 'Your agent' : 'Agen Anda');
-  const voiceLabel = me?.provider_published_at
-    ? (en ? 'Published to voice service' : 'Terbit di layanan suara')
-    : (en ? 'Voice publication unconfirmed' : 'Publikasi suara belum terkonfirmasi');
+  const publicationLabel = me?.provider_published_at
+    ? (en ? 'Published' : 'Terbit')
+    : (en ? 'Draft — not published yet' : 'Draf — belum diterbitkan');
   const statusTone = me?.status === 'active'
     ? STATUS_BADGE_TONE.active
     : me?.status === 'suspended'
@@ -75,9 +75,9 @@ export function AgentStudioHeader() {
             ) : null}
           </div>
           <p className="text-sm text-muted-foreground tabular-nums">
-            {voiceLabel}
-            {me?.provider_published_at ? `, ${en ? 'Published' : 'Terbit'} ${fmt.dateTime(me.provider_published_at)}` : `, ${en ? 'Awaiting confirmation' : 'Menunggu konfirmasi'}`}
-            {me?.dirty ? `, ${en ? 'Unpublished changes' : 'Perubahan belum terbit'}` : ''}
+            {publicationLabel}
+            {me?.provider_published_at ? ` · ${fmt.dateTime(me.provider_published_at)}` : ''}
+            {me?.dirty ? ` · ${en ? 'Unpublished changes' : 'Perubahan belum terbit'}` : ''}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -108,8 +108,8 @@ export function AgentStudioHeader() {
         <CardFooter className="flex-wrap justify-between gap-3 border-t border-border px-4 py-3">
           <p className="text-xs text-muted-foreground">
             {en
-              ? 'This agent has never been published, so it does not answer calls yet. Finish Identity & greeting, then publish there.'
-              : 'Agen ini belum pernah terbit, jadi belum menjawab panggilan. Lengkapi Identitas & sapaan lalu terbitkan di sana.'}
+              ? 'This agent has never been published, so it is not serving conversations yet. Finish Identity & greeting, then publish there.'
+              : 'Agen ini belum pernah terbit, jadi belum melayani percakapan. Lengkapi Identitas & sapaan lalu terbitkan di sana.'}
           </p>
           <Button asChild variant="outline" size="sm" className="border-border bg-card text-foreground shadow-none focus-visible:ring-2">
             <Link href="/agents/config">{en ? 'Open identity' : 'Buka identitas'}</Link>

@@ -104,13 +104,18 @@ test('label nav resolve di kamus ID dan EN tanpa menambah kunci', () => {
   assert.equal(V.navItemLabel(agents, commonId.nav), 'Agent Studio');
 });
 
-test('hasSecondaryPane aktif pada rute kontekstual dan mati pada kanvas tunggal', () => {
+test('hasSecondaryPane hanya aktif untuk /inbox dan turunannya', () => {
   assert.equal(V.hasSecondaryPane('/inbox'), true);
   assert.equal(V.hasSecondaryPane('/inbox/thread'), true);
-  assert.equal(V.hasSecondaryPane('/agents/config'), true);
-  assert.equal(V.hasSecondaryPane('/agents/suara'), true);
-  assert.equal(V.hasSecondaryPane('/agents/alur'), true);
-  assert.equal(V.hasSecondaryPane('/settings'), true);
+
+  // Agent Studio dan Pengaturan memakai Clean Underline Tabs mendatar; pane
+  // vertikal tidak boleh menduplikasi sub-navigasi yang sama.
+  assert.equal(V.hasSecondaryPane('/agents/config'), false);
+  assert.equal(V.hasSecondaryPane('/agents/suara'), false);
+  assert.equal(V.hasSecondaryPane('/agents/alur'), false);
+  assert.equal(V.hasSecondaryPane('/agents/galeri'), false);
+  assert.equal(V.hasSecondaryPane('/agents/aksi'), false);
+  assert.equal(V.hasSecondaryPane('/settings'), false);
 
   assert.equal(V.hasSecondaryPane('/dashboard'), false);
   assert.equal(V.hasSecondaryPane('/setup'), false);
@@ -119,6 +124,43 @@ test('hasSecondaryPane aktif pada rute kontekstual dan mati pada kanvas tunggal'
   assert.equal(V.hasSecondaryPane('/agents/alur/graf/node-1'), false);
   assert.equal(V.hasSecondaryPane('/calls'), false);
   assert.equal(V.hasSecondaryPane(''), false);
+});
+
+test('/agents/aksi tidak lagi menjadi tab Agent Studio dan dialihkan ke /agents/tools', () => {
+  const features = loadTs('lib/agent-features.ts');
+  const tabs = features.AGENT_STUDIO_TABS;
+  assert.ok(Array.isArray(tabs), 'AGENT_STUDIO_TABS harus tersedia');
+  assert.equal(tabs.length, 9, 'Agent Studio harus punya sembilan tab bersih');
+  assert.ok(
+    !tabs.some((tab) => tab.href === '/agents/aksi'),
+    '/agents/aksi tidak boleh kembali menjadi tab terpisah',
+  );
+  const tools = tabs.find((tab) => tab.href === '/agents/tools');
+  assert.ok(tools, 'Tab Alat harus ada');
+  assert.deepEqual(tools.match, ['/agents/tools', '/agents/aksi']);
+  assert.match(features.TEST_STATUS_LABELS.menunggu.hint, /./);
+  assert.doesNotMatch(features.TEST_STATUS_LABELS.menunggu.hint, /layanan suara/i);
+
+  const aksiPage = fs.readFileSync(
+    path.join(WEB_DIR, 'app', '(app)', 'agents', 'aksi', 'page.tsx'),
+    'utf8',
+  );
+  assert.match(aksiPage, /redirect\(['"]\/agents\/tools['"]\)/, 'halaman /agents/aksi harus redirect ke /agents/tools');
+  assert.doesNotMatch(aksiPage, /GuidedToolsPanel/, 'halaman /agents/aksi tidak boleh merender panel duplikat');
+});
+
+test('secondary pane tidak menduplikasi tab Agent Studio atau bagian Pengaturan', () => {
+  const pane = fs.readFileSync(
+    path.join(WEB_DIR, 'components', 'app-shell', 'secondary-pane.tsx'),
+    'utf8',
+  );
+  assert.match(pane, /data-testid="secondary-pane"/);
+  assert.match(pane, /w-\[248px\]/);
+  assert.match(pane, /w-0/);
+  assert.doesNotMatch(pane, /AGENT_STUDIO_TABS/, 'pane tidak boleh merender ulang tab Agent Studio');
+  assert.doesNotMatch(pane, /#set-business/, 'pane tidak boleh merender ulang anchor Pengaturan');
+  assert.doesNotMatch(pane, /#set-/, 'pane tidak boleh memuat anchor Pengaturan');
+  assert.match(pane, /\/inbox\?filter=all/, 'pane tetap mengurus filter antrean inbox');
 });
 
 test('canonicalNavHref dan isNavActive menangani alias tanpa merusak rute langsung', () => {
