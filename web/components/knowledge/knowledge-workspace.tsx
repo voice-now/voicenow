@@ -36,7 +36,7 @@ function DocRow({ kind, name, meta, status, label, hint, children }: {
 }) {
   const Icon = KIND_ICON[kind as Kind] ?? FileText;
   return (
-    <li className="flex items-center gap-3 px-5 py-3.5 xl:px-6">
+    <li className="flex items-center gap-3 px-4 py-3 xl:px-5">
       <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-[10px] bg-accent text-primary">
         <Icon className="size-[18px]" />
       </span>
@@ -53,7 +53,7 @@ function DocRow({ kind, name, meta, status, label, hint, children }: {
   );
 }
 
-/** Potongan dokumen diawali "Judul — Bagian" lalu baris kosong (chunk_document backend). */
+/** Potongan dokumen diawali "Judul - Bagian" lalu baris kosong (chunk_document backend). */
 function Snippet({ body }: { body: string }) {
   const [head, ...rest] = (body || '').split('\n\n');
   const text = rest.length ? rest.join('\n\n') : head;
@@ -189,7 +189,7 @@ export function KnowledgeWorkspace() {
   });
 
   return (
-    <div className="min-w-0 space-y-4 xl:space-y-5" data-testid="knowledge-workspace">
+    <div className="flex w-full min-w-0 flex-col gap-3" data-testid="knowledge-workspace">
       {/* Kepala sub-permukaan ringkas + CTA tambah dokumen. */}
       <PageHeader
         title={k.title}
@@ -198,7 +198,7 @@ export function KnowledgeWorkspace() {
       />
 
       <Card className="shadow-none">
-        <CardContent className="space-y-4 p-5 xl:p-6">
+        <CardContent className="space-y-4 p-4 xl:p-5">
           <div>
             <h2 className="text-[17px] font-semibold">{k.hours.title}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{k.hours.hint}</p>
@@ -220,10 +220,10 @@ export function KnowledgeWorkspace() {
         </CardContent>
       </Card>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_270px] xl:grid-cols-[minmax(0,1fr)_300px] xl:gap-5">
+      <div className="grid w-full items-start gap-3 lg:grid-cols-[minmax(0,1fr)_280px] xl:grid-cols-[minmax(0,1fr)_320px] xl:gap-4">
         <Card className="min-w-0 shadow-none">
           <CardContent className="p-0">
-            <div className="px-5 pb-3 pt-5 xl:px-6 xl:pt-6">
+            <div className="px-4 pb-3 pt-4 xl:px-5 xl:pt-5">
               <h2 className="text-[17px] font-semibold">{k.docs.title}{list.data ? ` (${docs.length})` : ''}</h2>
               {list.data ? (
                 <p className="mt-1 text-xs text-muted-foreground" data-testid="kb-count">
@@ -233,7 +233,7 @@ export function KnowledgeWorkspace() {
             </div>
             {list.data ? (
               !hasDocs && !pending ? (
-                <div className="mx-5 mb-5 flex items-start gap-3 rounded-lg border border-dashed p-4 xl:mx-6">
+                <div className="mx-4 mb-4 flex items-start gap-3 rounded-lg border border-dashed p-4 xl:mx-5">
                   <BookOpen className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
                   <div>
                     <p className="text-sm font-semibold">{k.docs.emptyTitle}</p>
@@ -277,18 +277,18 @@ export function KnowledgeWorkspace() {
                 </ul>
               )
             ) : list.isError ? (
-              <div className="px-5 pb-5 xl:px-6">
+              <div className="px-4 pb-4 xl:px-5">
                 <ErrorState message={apiErrorMessage(list.error, http)} onRetry={() => list.refetch()} />
               </div>
             ) : (
-              <div className="space-y-2 px-5 pb-5 xl:px-6"><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div>
+              <div className="space-y-2 px-4 pb-4 xl:px-5"><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div>
             )}
           </CardContent>
         </Card>
 
         <aside className="min-w-0" aria-labelledby="kb-ask-title">
           <Card className="shadow-none">
-            <CardContent className="space-y-3 p-5 xl:p-6">
+            <CardContent className="space-y-3 p-4 xl:p-5">
               <div>
                 <h2 id="kb-ask-title" className="text-[17px] font-semibold">{k.ask.title}</h2>
                 <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{k.ask.desc}</p>
@@ -333,11 +333,11 @@ export function KnowledgeWorkspace() {
           <form noValidate onSubmit={submitAdd} className="min-w-0 space-y-4">
             <fieldset disabled={upload.isPending} className="min-w-0 space-y-4">
               <Tabs value={kind} onValueChange={(v) => { setKind(v as Kind); setFormError(''); }}>
-                <TabsList aria-label={k.add.methodLabel} className="grid h-auto w-full grid-cols-3 gap-1 rounded-xl bg-secondary/60 p-1.5">
+                <TabsList aria-label={k.add.methodLabel} className="grid h-auto w-full grid-cols-3 gap-1 p-0">
                   {KINDS.map((v) => {
                     const Icon = KIND_ICON[v];
                     return (
-                      <TabsTrigger key={v} value={v} className="min-h-11 gap-1.5 rounded-lg data-[state=active]:bg-card data-[state=active]:shadow-sm">
+                      <TabsTrigger key={v} value={v} className="min-h-11 gap-1.5 px-2 py-2">
                         <Icon className="size-4" aria-hidden />{k.source[v]}
                       </TabsTrigger>
                     );

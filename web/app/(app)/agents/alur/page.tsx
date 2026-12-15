@@ -1,7 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import {
   AlertTriangle,
@@ -49,7 +50,7 @@ import type { FieldType, Flow, FlowField, FlowPayload, FlowNeed, FlowTemplate, N
 /**
  * Alur agen (K19, K22, K20).
  *
- * Pemilik mengatur *apa* — kebutuhan, data bertipe, tindak lanjut, jalur bawaan —
+ * Pemilik mengatur *apa*: kebutuhan, data bertipe, tindak lanjut, jalur bawaan.
  * bukan naskah. Instruksi agen disusun backend dari alur ini, dan pratinjau di
  * panel "Instruksi untuk agen" adalah keluaran renderer backend, bukan salinan.
  *
@@ -58,6 +59,7 @@ import type { FieldType, Flow, FlowField, FlowPayload, FlowNeed, FlowTemplate, N
  */
 
 type PathKey = string; // `need:<id>` atau `default:<id>`
+type AlurView = 'langkah' | 'alur' | 'sop';
 
 const DEFAULT_PATHS = [
   { id: 'faq', title: 'General questions', opening: 'What time do you open?' },
@@ -96,8 +98,12 @@ function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
 
-export default function AlurAgenPage() {
+function AlurAgenContent() {
   const { t } = useT();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const rawView = searchParams?.get('view');
+  const view: AlurView = rawView === 'langkah' || rawView === 'sop' ? rawView : 'alur';
   const [payload, setPayload] = useState<FlowPayload | null>(null);
   const [flow, setFlow] = useState<Flow | null>(null);
   const [loading, setLoading] = useState(true);
@@ -116,7 +122,18 @@ export default function AlurAgenPage() {
   const [rulesOpen, setRulesOpen] = useState(false);
   const [mobilePane, setMobilePane] = useState<'settings' | 'inspector' | null>(null);
   const [needPreset, setNeedPreset] = useState('');
-  const [view, setView] = useState<'langkah' | 'alur' | 'sop'>('langkah');
+
+  function changeView(next: string) {
+    if (next === 'graf') {
+      router.push('/agents/alur/graf');
+      return;
+    }
+    const params = new URLSearchParams(searchParams?.toString() ?? '');
+    if (next === 'langkah' || next === 'sop') params.set('view', next);
+    else params.delete('view');
+    const query = params.toString();
+    router.push(query ? `/agents/alur?${query}` : '/agents/alur');
+  }
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -164,7 +181,7 @@ export default function AlurAgenPage() {
   const catalogue = payload?.catalog;
   const selectedDefault = selected.startsWith('default:') ? selected.slice(8) : null;
 
-  // §6.5 — data NYATA, bukan contoh karangan: otomasi tenant dibaca dari API yang
+  // §6.5: data NYATA, bukan contoh karangan. Otomasi tenant dibaca dari API yang
   // sama dengan halaman Otomasi, dan jam layanan diurai dari Pengetahuan.
   const [automations, setAutomations] = useState<Automation[]>([]);
   const agentQ = useAgentMe();
@@ -207,7 +224,7 @@ export default function AlurAgenPage() {
       tenant: {
         name: payload?.context.name || 'Your business',
         greeting: ownGreeting,
-        // Jam nyata dari Pengetahuan; bila belum diisi, contoh memakai 10.00–22.00
+        // Jam nyata dari Pengetahuan; bila belum diisi, contoh memakai 10.00-22.00
         // dan halaman menyatakannya (lihat `hoursNote`).
         hours: hoursForSample,
       },
@@ -443,41 +460,19 @@ export default function AlurAgenPage() {
   const warns = payload.checks.filter((c) => c.level === 'warn');
 
   return (
-    <div className="flex min-h-0 flex-col gap-4 xl:h-[calc(100dvh-104px)] xl:overflow-hidden" data-testid="alur-workspace">
+    <div className="flex min-h-0 flex-1 flex-col gap-4 xl:h-[calc(100dvh-76px)] xl:overflow-hidden" data-testid="alur-workspace">
       <h2 className="sr-only">Agent flow &amp; SOPs</h2>
-      <div className="flex shrink-0 flex-wrap items-center gap-1.5" role="group" aria-label="Flow page view">
-        <button
-          type="button"
-          aria-pressed={view === 'langkah'}
-          onClick={() => setView('langkah')}
-          className={view === 'langkah'
-            ? 'inline-flex min-h-9 items-center gap-1.5 rounded-[10px] border border-[hsl(var(--primary))] bg-[hsl(var(--accent))] px-2.5 text-xs font-semibold text-[hsl(var(--accent-foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2'
-            : 'inline-flex min-h-9 items-center gap-1.5 rounded-[10px] border border-[hsl(var(--border))] px-2.5 text-xs text-muted-foreground hover:bg-[hsl(var(--secondary))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2'}
-        >
-          Flow steps
-        </button>
-        <button
-          type="button"
-          aria-pressed={view === 'alur'}
-          onClick={() => setView('alur')}
-          className={view === 'alur'
-            ? 'inline-flex min-h-9 items-center gap-1.5 rounded-[10px] border border-[hsl(var(--primary))] bg-[hsl(var(--accent))] px-2.5 text-xs font-semibold text-[hsl(var(--accent-foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2'
-            : 'inline-flex min-h-9 items-center gap-1.5 rounded-[10px] border border-[hsl(var(--border))] px-2.5 text-xs text-muted-foreground hover:bg-[hsl(var(--secondary))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2'}
-        >
-          Conversation flow
-        </button>
-        <button
-          type="button"
-          aria-pressed={view === 'sop'}
-          onClick={() => setView('sop')}
-          className={view === 'sop'
-            ? 'inline-flex min-h-9 items-center gap-1.5 rounded-[10px] border border-[hsl(var(--primary))] bg-[hsl(var(--accent))] px-2.5 text-xs font-semibold text-[hsl(var(--accent-foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2'
-            : 'inline-flex min-h-9 items-center gap-1.5 rounded-[10px] border border-[hsl(var(--border))] px-2.5 text-xs text-muted-foreground hover:bg-[hsl(var(--secondary))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2'}
-        >
-          SOP
-        </button>
-        <Link href="/agents/alur/graf" className="inline-flex min-h-9 items-center gap-1.5 rounded-[10px] border border-[hsl(var(--border))] px-2.5 text-xs text-muted-foreground hover:bg-[hsl(var(--secondary))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2">{t.graphEditor.tab}</Link>
-      </div>
+      <select
+        aria-label="Flow page view"
+        value={view}
+        onChange={(event) => changeView(event.target.value)}
+        className="h-9 w-full shrink-0 rounded-[8px] border border-input bg-card px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:opacity-80 disabled:cursor-not-allowed disabled:opacity-60 min-[901px]:hidden"
+      >
+        <option value="langkah">Flow steps</option>
+        <option value="alur">Conversation flow</option>
+        <option value="sop">SOP</option>
+        <option value="graf">{t.graphEditor.tab}</option>
+      </select>
       {view === 'langkah' ? (
         <div className="min-h-0 flex-1 overflow-y-auto pr-0.5" data-testid="alur-langkah-view">
           <GuidedWorkflowPanel />
@@ -604,7 +599,7 @@ export default function AlurAgenPage() {
                   <button
                     key={`${item.level}-${index}`}
                     type="button"
-                    className="flex w-full items-start gap-2 rounded-lg px-1 py-1 text-left text-xs text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--secondary))]"
+                    className="flex w-full items-start gap-2 rounded-lg px-1 py-1 text-left text-xs text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--secondary))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2 active:opacity-80"
                     onClick={() => {
                       const targetNeed = item.need ? flow.needs.find((n) => n.id === item.need || n.name === item.need) : null;
                       if (targetNeed) {
@@ -683,7 +678,7 @@ export default function AlurAgenPage() {
             </div>
             <p className="text-xs leading-relaxed text-[hsl(var(--muted-foreground))]" data-testid="alur-evidence">
               This is a sample conversation, not a real call. To try the real model, open <Link className="underline" href="/agents/uji">Test agent</Link>.
-              {hoursForSample ? ` Business hours: ${hoursForSample.open}–${hoursForSample.close}.` : ' Business hours are not set; the sample uses 10.00–22.00.'}
+              {hoursForSample ? ` Business hours: ${hoursForSample.open} to ${hoursForSample.close}.` : ' Business hours are not set; the sample uses 10.00 to 22.00.'}
             </p>
 
             <AgentFlowDiagram steps={diagramSteps} active={activeStep} branch={branch} onSelect={setActiveStep} />
@@ -873,6 +868,21 @@ export default function AlurAgenPage() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+export default function AlurAgenPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex flex-col gap-3" aria-busy="true">
+          <Skeleton className="h-10 w-64" />
+          <Skeleton className="h-40 w-full" />
+        </div>
+      }
+    >
+      <AlurAgenContent />
+    </Suspense>
   );
 }
 

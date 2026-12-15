@@ -158,6 +158,93 @@ test('TemplateGallerySplitPane applies templates, refreshes agent queries, and k
   assert.match(source, /preview_turns/);
 });
 
+test('Agent Studio panel 2 renders a vertical section nav with nested flow and test views', () => {
+  const source = read('components/agents/agents-nav-pane.tsx');
+  assert.match(source, /export function AgentsNavPane\(\{ pathname, onNavigate \}: \{ pathname: string; onNavigate\?: \(\) => void \}\)/);
+  assert.match(source, /useSearchParams\(\)/);
+  assert.match(source, /<Suspense fallback=\{null\}>/);
+  assert.match(source, /aria-label="Agent Studio"/);
+  assert.match(source, /p-2 flex-1 overflow-y-auto/);
+  assert.match(source, /data-testid="studio-publish"/);
+  assert.match(source, /me\?\.dirty && !pathname\.startsWith\('\/agents\/config'\)/);
+  for (const href of [
+    '/agents/galeri',
+    '/agents/config',
+    '/agents/alur',
+    '/agents/alur?view=langkah',
+    '/agents/alur?view=sop',
+    '/agents/alur/graf',
+    '/agents/suara',
+    '/agents/pengaman',
+    '/agents/tools',
+    '/agents/pengetahuan',
+    '/agents/evaluasi',
+    '/agents/uji',
+    '/agents/uji?view=otomatis',
+  ]) {
+    assert.ok(source.includes(href), `nav pane is missing ${href}`);
+  }
+  assert.match(source, /pathname\.startsWith\('\/knowledge'\)/, 'Knowledge Base must stay active on /knowledge');
+  assert.doesNotMatch(source, /AgentsTabs|agents-tabs|from '@\/components\/ui\/tabs'/, 'panel 2 must not render horizontal tabs');
+});
+
+test('Agent Studio layout drops header and tabs and offers a mobile-only section switcher', () => {
+  const source = read('app/(app)/agents/layout.tsx');
+  assert.doesNotMatch(source, /AgentStudioHeader/, 'tall studio header card must not be mounted');
+  assert.doesNotMatch(source, /AgentsTabs|agents-tabs/, 'horizontal studio tabs must not be mounted');
+  assert.match(source, /min-\[901px\]:hidden/);
+  assert.match(source, /aria-label="Agent Studio section"/);
+  assert.match(source, /router\.push\(event\.target\.value\)/);
+  for (const value of [
+    '/agents/galeri',
+    '/agents/config',
+    '/agents/alur',
+    '/agents/alur?view=langkah',
+    '/agents/alur?view=sop',
+    '/agents/alur/graf',
+    '/agents/suara',
+    '/agents/pengaman',
+    '/agents/tools',
+    '/agents/pengetahuan',
+    '/agents/evaluasi',
+    '/agents/uji',
+    '/agents/uji?view=otomatis',
+  ]) {
+    assert.ok(source.includes(`value: '${value}'`), `mobile switcher is missing ${value}`);
+  }
+});
+
+test('Agent Studio flow and test pages read their view from the URL with no desktop pill row', () => {
+  const alur = read('app/(app)/agents/alur/page.tsx');
+  assert.match(alur, /useSearchParams\(\)/);
+  assert.match(alur, /<Suspense/);
+  assert.match(alur, /rawView === 'langkah' \|\| rawView === 'sop' \? rawView : 'alur'/);
+  assert.match(alur, /min-\[901px\]:hidden/);
+  assert.match(alur, /flex min-h-0 flex-1 flex-col[^"]*xl:h-\[calc\(100dvh-76px\)\]/);
+  assert.doesNotMatch(alur, /xl:h-\[calc\(100dvh-104px\)\]/);
+  assert.doesNotMatch(alur, /role="group" aria-label="Flow page view"/, 'flow view switches belong to the mobile select and panel 2');
+
+  const uji = read('app/(app)/agents/uji/page.tsx');
+  assert.match(uji, /useSearchParams\(\)/);
+  assert.match(uji, /<Suspense/);
+  assert.match(uji, /rawView === 'otomatis' \? 'otomatis' : 'uji'/);
+  assert.match(uji, /min-\[901px\]:hidden/);
+  assert.match(uji, /xl:h-\[calc\(100dvh-76px\)\]/);
+  assert.doesNotMatch(uji, /aria-pressed=\{view ===/, 'desktop view pills are gone');
+  assert.doesNotMatch(uji, /rounded-lg border border-\[hsl\(var\(--primary\)\)\]/, 'mode switch must not use a pill track');
+});
+
+test('Tools page renders the real HTTP tools workspace without placeholder tabs', () => {
+  const source = read('app/(app)/agents/tools/page.tsx');
+  assert.doesNotMatch(source, /from '@\/components\/ui\/tabs'|TabsList|TabsTrigger|TabsContent|<Tabs\b|ToolKindNotBuilt/);
+  assert.match(source, /ToolsTable/);
+  assert.match(source, /ToolEditor/);
+  assert.match(source, /xl:grid-cols-\[minmax\(0,1fr\)_380px\]/);
+  assert.match(source, /data-testid="tools-active-count"/);
+  assert.match(source, /data-testid="add-tool"/);
+  assert.match(source, /testId="tools-list"/);
+});
+
 test('agent studio panels and shared knowledge workspace obey DESIGN.md static rules', () => {
   const files = [
     ...walk(path.join(WEB_DIR, 'components', 'agents')),

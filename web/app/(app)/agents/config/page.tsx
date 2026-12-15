@@ -38,7 +38,7 @@ import {
 /**
  * Agent settings (Run 4b): ElevenLabs' two-column shape with this build's real
  * fields. The left column is what the agent says, the right column is how it
- * sounds and behaves, and one button publishes them together — the behaviour
+ * sounds and behaves, and one button publishes them together. The behaviour
  * and the API calls are the ones the page already had.
  */
 export default function AgentConfigPage() {
@@ -220,7 +220,7 @@ export default function AgentConfigPage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-3">
       <ProviderStatusPanel />
       {saveErr ? (
         <div className="panel panel-pad">
@@ -248,18 +248,25 @@ export default function AgentConfigPage() {
         <div className="panel panel-pad space-y-3 text-sm text-muted-foreground">
           <p>{isNoTenant ? c.empty.noTenant : c.empty.loadError}</p>
           {isNoTenant ? (
-            <Link href="/onboarding" className="btn btn--sm">
+            <Link
+              href="/onboarding"
+              className="btn btn--sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:translate-y-px"
+            >
               {t.common.shell.createBusiness}
             </Link>
           ) : (
-            <button type="button" className="btn btn--sm" onClick={() => void refetch()}>
+            <button
+              type="button"
+              className="btn btn--sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
+              onClick={() => void refetch()}
+            >
               {t.common.actions.refresh}
             </button>
           )}
         </div>
       ) : (
         <>
-          <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="grid w-full min-w-0 gap-3 xl:grid-cols-[minmax(0,1fr)_360px]">
             <ConfigPromptColumn
               persona={personaVal}
               greeting={greetingVal}

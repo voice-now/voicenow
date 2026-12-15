@@ -1,7 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Loader2, MessageSquare, PanelRight, Phone, RefreshCw, Send, SlidersHorizontal, X } from 'lucide-react';
 import { OrbCallCard } from '@/components/vn/orb-call-card';
 import { Pane, PaneBody, PaneHeader, Workspace } from '@/components/layout/prototype-workspace';
@@ -15,6 +16,7 @@ import { apiErrorMessage } from '@/lib/i18n/errors';
 import { useT } from '@/lib/i18n/use-t';
 import { fetchFlow, testFlow } from '@/lib/flow/api';
 import type { FlowPayload, UjiResult, UjiTurn } from '@/lib/flow/types';
+import { cn } from '@/lib/utils';
 
 /**
  * Uji agen dengan jejak keputusan dari runtime (F8).
@@ -26,7 +28,7 @@ import type { FlowPayload, UjiResult, UjiTurn } from '@/lib/flow/types';
  *
  * Batas bukti ditulis di layar: tidak ada STT, TTS, atau model bahasa di sini.
  * Ucapan pelanggan diketik, bukan diucapkan, dan agen tidak benar-benar
- * bersuara — yang diperiksa adalah keputusan dan kalimat tanya yang akan
+ * bersuara; yang diperiksa adalah keputusan dan kalimat tanya yang akan
  * diinstruksikan runtime.
  */
 
@@ -43,7 +45,7 @@ function TurnTrace({ turn }: { turn: UjiTurn }) {
   if (turn.need_name) items.push({ label: 'Need selected', value: turn.need_name });
   for (const read of turn.read ?? []) items.push({ label: 'Data read', value: read });
   if (turn.asked_label) {
-    items.push({ label: 'Asked', value: `${turn.asked_label} — “${turn.question ?? ''}”` });
+    items.push({ label: 'Asked', value: `${turn.asked_label}: “${turn.question ?? ''}”` });
   }
   if (turn.stopped) {
     items.push({ label: 'Stop rule', value: STOP_LABEL[turn.stopped] ?? turn.stopped });
@@ -61,8 +63,12 @@ function TurnTrace({ turn }: { turn: UjiTurn }) {
   );
 }
 
-export default function UjiAgenPage() {
+function UjiAgenContent() {
   const { t } = useT();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const rawView = searchParams?.get('view');
+  const view: 'uji' | 'otomatis' = rawView === 'otomatis' ? 'otomatis' : 'uji';
   const [payload, setPayload] = useState<FlowPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -71,14 +77,18 @@ export default function UjiAgenPage() {
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [started, setStarted] = useState(false);
-  // §6.4 — dua mode di satu halaman: mengetik (chat) atau benar-benar bicara (panggilan).
-  const [mode, setMode] = useState<'chat' | 'call'>('chat');
+  // §6.4: dua mode di satu halaman, mengetik (chat) atau benar-benar bicara (panggilan).
+  const [modeChoice, setMode] = useState<'chat' | 'call' | null>(null);
+  const mode: 'chat' | 'call' = modeChoice ?? (searchParams?.get('mode') === 'voice' ? 'call' : 'chat');
   const [mobilePane, setMobilePane] = useState<'settings' | 'inspector' | null>(null);
-  const [view, setView] = useState<'uji' | 'otomatis'>('uji');
 
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('mode') === 'voice') setMode('call');
-  }, []);
+  function changeView(next: 'uji' | 'otomatis') {
+    const params = new URLSearchParams(searchParams?.toString() ?? '');
+    if (next === 'otomatis') params.set('view', 'otomatis');
+    else params.delete('view');
+    const query = params.toString();
+    router.push(query ? `/agents/uji?${query}` : '/agents/uji');
+  }
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -160,30 +170,17 @@ export default function UjiAgenPage() {
   const needs = payload.draft.needs.filter((need) => need.on);
 
   return (
-    <div className="flex min-h-0 flex-col gap-3 xl:h-[calc(100dvh-104px)] xl:overflow-hidden" data-testid="uji-workspace">
+    <div className="flex min-h-0 flex-1 flex-col gap-3 xl:h-[calc(100dvh-76px)] xl:overflow-hidden" data-testid="uji-workspace">
       <h2 className="sr-only">Test agent</h2>
-      <div className="flex shrink-0 flex-wrap items-center gap-1.5" role="group" aria-label="Test page view">
-        <button
-          type="button"
-          aria-pressed={view === 'uji'}
-          onClick={() => setView('uji')}
-          className={view === 'uji'
-            ? 'inline-flex min-h-9 items-center gap-1.5 rounded-[10px] border border-[hsl(var(--primary))] bg-[hsl(var(--accent))] px-2.5 text-xs font-semibold text-[hsl(var(--accent-foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2'
-            : 'inline-flex min-h-9 items-center gap-1.5 rounded-[10px] border border-[hsl(var(--border))] px-2.5 text-xs text-muted-foreground hover:bg-[hsl(var(--secondary))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2'}
-        >
-          Conversation test
-        </button>
-        <button
-          type="button"
-          aria-pressed={view === 'otomatis'}
-          onClick={() => setView('otomatis')}
-          className={view === 'otomatis'
-            ? 'inline-flex min-h-9 items-center gap-1.5 rounded-[10px] border border-[hsl(var(--primary))] bg-[hsl(var(--accent))] px-2.5 text-xs font-semibold text-[hsl(var(--accent-foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2'
-            : 'inline-flex min-h-9 items-center gap-1.5 rounded-[10px] border border-[hsl(var(--border))] px-2.5 text-xs text-muted-foreground hover:bg-[hsl(var(--secondary))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2'}
-        >
-          Automated test
-        </button>
-      </div>
+      <select
+        aria-label="Test page view"
+        value={view}
+        onChange={(event) => changeView(event.target.value === 'otomatis' ? 'otomatis' : 'uji')}
+        className="h-9 w-full shrink-0 rounded-[8px] border border-input bg-card px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:opacity-80 disabled:cursor-not-allowed disabled:opacity-60 min-[901px]:hidden"
+      >
+        <option value="uji">Conversation test</option>
+        <option value="otomatis">Automated test</option>
+      </select>
       {view === 'uji' ? (
       <>
       {mobilePane ? <button type="button" aria-label="Close panel" className="fixed inset-0 z-40 bg-black/30 xl:hidden" onClick={() => setMobilePane(null)} /> : null}
@@ -200,8 +197,8 @@ export default function UjiAgenPage() {
           />
           <PaneBody className="space-y-4 p-3">
             <div className="space-y-1.5">
-              <p className="px-1 text-xs font-semibold text-[hsl(var(--muted-foreground))]">Test mode</p>
-              <div className="flex gap-1">
+              <p id="uji-mode-label" className="px-1 text-xs font-semibold text-[hsl(var(--muted-foreground))]">Test mode</p>
+              <div className="flex flex-col gap-1.5" role="radiogroup" aria-labelledby="uji-mode-label">
                 {[
                   { key: 'chat' as const, label: 'Chat', icon: MessageSquare },
                   { key: 'call' as const, label: 'Call', icon: Phone },
@@ -209,17 +206,23 @@ export default function UjiAgenPage() {
                   const ModeIcon = item.icon;
                   const active = mode === item.key;
                   return (
-                    <button
+                    <Button
                       key={item.key}
                       type="button"
-                      aria-pressed={active}
+                      variant="outline"
+                      size="sm"
+                      role="radio"
+                      aria-checked={active}
                       onClick={() => setMode(item.key)}
-                      className={active
-                        ? 'inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[hsl(var(--primary))] bg-[hsl(var(--accent))] text-xs font-semibold text-[hsl(var(--primary))]'
-                        : 'inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[hsl(var(--border))] bg-card text-xs text-muted-foreground hover:bg-[hsl(var(--secondary))]'}
+                      className={cn(
+                        'h-9 w-full justify-start gap-2 rounded-[8px] shadow-none focus-visible:ring-2 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60',
+                        active
+                          ? 'border-[hsl(var(--accent-border))] bg-accent text-primary hover:bg-accent'
+                          : 'border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground',
+                      )}
                     >
                       <ModeIcon size={14} aria-hidden /> {item.label}
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
@@ -236,7 +239,7 @@ export default function UjiAgenPage() {
                 {suggestions.length ? (
                   <div className="flex flex-col gap-1">
                     {suggestions.map((text) => (
-                      <button key={text} type="button" onClick={() => { setStarted(true); setDraft(text); }} className="rounded-lg px-2 py-2 text-left text-xs text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--secondary))]">
+                      <button key={text} type="button" onClick={() => { setStarted(true); setDraft(text); }} className="rounded-lg px-2 py-2 text-left text-xs text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--secondary))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2 active:opacity-80">
                         {text}
                       </button>
                     ))}
@@ -350,7 +353,7 @@ export default function UjiAgenPage() {
           />
           <PaneBody className="space-y-3 p-4">
             <div className="space-y-2 text-sm">
-              <p className="text-muted-foreground">Greeting: “{result?.greeting || '—'}”</p>
+              <p className="text-muted-foreground">Greeting: “{result?.greeting || 'No greeting yet'}”</p>
               <p className="text-muted-foreground">Active needs: {needs.length}{result?.vertical_label ? ' · ' + result.vertical_label : ''}.</p>
               <p className="text-xs leading-relaxed text-muted-foreground">
                 {payload.dirty ? 'This flow is still a draft; customer calls use the published version.' : 'The draft matches the published version.'}
@@ -375,5 +378,20 @@ export default function UjiAgenPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function UjiAgenPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex flex-col gap-3" aria-busy="true">
+          <Skeleton className="h-10 w-56" />
+          <Skeleton className="h-64 w-full" />
+        </div>
+      }
+    >
+      <UjiAgenContent />
+    </Suspense>
   );
 }

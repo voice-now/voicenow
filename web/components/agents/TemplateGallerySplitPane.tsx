@@ -40,7 +40,7 @@ import { cn } from '@/lib/utils';
  *
  * Kiri: cari + filter vertikal + kartu template Indonesia. Kanan: diagram alur
  * yang hanya bisa dibaca atau preview percakapan, lalu "Gunakan template".
- * Diagram sengaja tidak bisa diseret dan tidak punya tombol tambah langkah —
+ * Diagram sengaja tidak bisa diseret dan tidak punya tombol tambah langkah;
  * pengguna menyunting lewat form di halaman Alur & SOP (Full Guided).
  */
 
@@ -287,7 +287,7 @@ export function TemplateGallerySplitPane() {
 
   if (listLoading) {
     return (
-      <div className="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]" aria-busy="true">
+      <div className="grid min-h-0 w-full flex-1 gap-3 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)]" aria-busy="true">
         <div className="flex flex-col gap-2">
           <Skeleton className="h-10 w-full" />
           <Skeleton className="h-64 w-full" />
@@ -302,9 +302,9 @@ export function TemplateGallerySplitPane() {
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]" data-testid="template-gallery">
-      <Card className="min-w-0">
-        <CardContent className="flex flex-col gap-3 p-3">
+    <div className="grid min-h-0 w-full flex-1 gap-3 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)]" data-testid="template-gallery">
+      <Card className="flex min-h-0 min-w-0 flex-col">
+        <CardContent className="flex min-h-0 flex-1 flex-col gap-3 p-3">
           <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
             <Input
@@ -358,7 +358,7 @@ export function TemplateGallerySplitPane() {
                 className="border-0"
               />
             ) : (
-              <div className="flex max-h-[52vh] flex-col gap-1 overflow-y-auto pr-0.5">
+              <div className="flex min-h-0 max-h-[52vh] flex-1 flex-col gap-1 overflow-y-auto pr-0.5 xl:max-h-none">
                 {visible.map((item) => (
                   <TemplateCard
                     key={item.template_id}
@@ -378,8 +378,8 @@ export function TemplateGallerySplitPane() {
         </CardContent>
       </Card>
 
-      <Card className="min-w-0">
-        <CardContent className="flex min-h-[420px] flex-col gap-3 p-4">
+      <Card className="flex min-h-0 min-w-0 flex-col">
+        <CardContent className="flex min-h-0 flex-1 flex-col gap-3 p-4">
           {detailLoading ? (
             <div className="flex flex-col gap-3" aria-busy="true">
               <Skeleton className="h-8 w-2/3" />
@@ -401,31 +401,37 @@ export function TemplateGallerySplitPane() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex rounded-[10px] border border-[hsl(var(--border))] p-0.5" role="group" aria-label="Tampilan template">
-                  <button
+                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Tampilan template">
+                  <Button
                     type="button"
+                    variant="outline"
+                    size="sm"
                     onClick={() => setView('diagram')}
                     aria-pressed={view === 'diagram'}
                     className={cn(
-                      'inline-flex min-h-9 items-center gap-1.5 rounded-[8px] px-2.5 text-xs font-medium',
-                      view === 'diagram' ? 'bg-[hsl(var(--accent))] text-[hsl(var(--accent-foreground))]' : 'text-muted-foreground hover:bg-[hsl(var(--secondary))]',
-                      FOCUS_RING,
+                      'h-8 gap-1.5 rounded-[8px] shadow-none focus-visible:ring-2 active:translate-y-px',
+                      view === 'diagram'
+                        ? 'border-primary bg-accent text-primary hover:bg-accent'
+                        : 'border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground',
                     )}
                   >
                     <Workflow className="size-3.5" aria-hidden /> Diagram alur
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
+                    variant="outline"
+                    size="sm"
                     onClick={() => setView('preview')}
                     aria-pressed={view === 'preview'}
                     className={cn(
-                      'inline-flex min-h-9 items-center gap-1.5 rounded-[8px] px-2.5 text-xs font-medium',
-                      view === 'preview' ? 'bg-[hsl(var(--accent))] text-[hsl(var(--accent-foreground))]' : 'text-muted-foreground hover:bg-[hsl(var(--secondary))]',
-                      FOCUS_RING,
+                      'h-8 gap-1.5 rounded-[8px] shadow-none focus-visible:ring-2 active:translate-y-px',
+                      view === 'preview'
+                        ? 'border-primary bg-accent text-primary hover:bg-accent'
+                        : 'border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground',
                     )}
                   >
                     <MessagesSquare className="size-3.5" aria-hidden /> Preview percakapan
-                  </button>
+                  </Button>
                 </div>
                 <span className="text-[11px] text-muted-foreground">
                   {flow.nodes.length} langkah, {detail.industries.join(', ')}
