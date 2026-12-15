@@ -15,7 +15,7 @@
 [extend]
 useDefault = true
 
-[allowlist]
+[[allowlists]]
 description = "Voice Now local-development demo credentials (public by design)"
 paths = [
   '''^\.env$''',
@@ -46,3 +46,22 @@ regexes = [
   '''max_bytes=64_000''',
   '''vn_outreach_visit_v1''',
 ]
+
+# Historical false positives from the generic-api-key heuristic: Python
+# keyword-argument tokens, not credentials. Scoped to the exact file and
+# secret text so the default rule stays strict everywhere else.
+[[allowlists]]
+targetRules = ["generic-api-key"]
+description = "Python keyword argument now=signed_at in test_meta_hub.py history"
+condition = "AND"
+paths = ['''^tests/test_meta_hub\.py$''']
+regexTarget = "secret"
+regexes = ['''^now=signed_at$''']
+
+[[allowlists]]
+targetRules = ["generic-api-key"]
+description = "Python keyword argument allow_missing_key in model_config.py history"
+condition = "AND"
+paths = ['''^src/model_config\.py$''']
+regexTarget = "secret"
+regexes = ['''^allow_missing_key=allow_missing_key$''']
