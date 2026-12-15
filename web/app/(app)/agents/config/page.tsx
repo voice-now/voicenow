@@ -42,7 +42,7 @@ import {
  * and the API calls are the ones the page already had.
  */
 export default function AgentConfigPage() {
-  const { t } = useT();
+  const { t, locale } = useT();
   const c = t.agentConfig;
   const { data: agentMe, isLoading, isError, error, refetch } = useAgentMe();
   const isNoTenant = error instanceof ApiError && error.status === 403;
@@ -275,10 +275,14 @@ export default function AgentConfigPage() {
             />
             <ConfigSettingsColumn
               previewName={voiceLabel}
-              previewGreeting={greetingOf({
-                name: String(agentMe?.name || draft.agent_name || ''),
-                greeting: greetingVal,
-              })}
+              previewGreeting={greetingOf(
+                {
+                  name: String(agentMe?.name || draft.agent_name || ''),
+                  greeting: greetingVal,
+                },
+                undefined,
+                locale === 'en' ? 'en' : 'id',
+              )}
               style={voiceStyle}
               onStyle={(value) => setEdits((previous) => ({ ...previous, voice: { ...previous.voice, style: value } }))}
               voices={voices}

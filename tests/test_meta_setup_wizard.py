@@ -212,6 +212,13 @@ def _client(monkeypatch, *, role: str = "owner"):
         "_actor",
         lambda request: SimpleNamespace(tenant_id=TENANT_ID, user_id="operator", role=role),
     )
+    marks: list[tuple[str, bool]] = []
+    monkeypatch.setattr(
+        routes.meta_channel,
+        "mark_binding_verified",
+        lambda tenant_id, *, verified: marks.append((tenant_id, verified)),
+    )
+    routes._test_verified_marks = marks
     app = FastAPI()
     app.include_router(routes.router)
     return TestClient(app), routes
@@ -284,6 +291,7 @@ def test_verify_endpoint_success(monkeypatch):
     assert body["webhook_ready"] is True
     assert body["verify_token_match"] is True
     assert ACCESS_TOKEN not in response.text
+    assert routes._test_verified_marks == [(TENANT_ID, True)]
 
 
 def test_verify_endpoint_reports_graph_401(monkeypatch):
@@ -305,6 +313,7 @@ def test_verify_endpoint_reports_graph_401(monkeypatch):
     assert body["verified"] is False
     assert "401" in body["detail"]
     assert ACCESS_TOKEN not in response.text
+    assert routes._test_verified_marks == [(TENANT_ID, False)]
 
 
 def test_verify_endpoint_reports_network_failure(monkeypatch):

@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { Skeleton } from '@/components/ui/skeleton';
 import { MessageCircle, Mic } from 'lucide-react';
 import { GuidedMetaWizard } from '@/components/integrations/guided-meta-wizard';
-import { MetaSignup, useMetaSignupStatus } from '@/components/integrations/meta-signup';
 import { WebhookSettings } from '@/components/integrations/webhook-settings';
 import { ErrorState } from '@/components/ui/error-state';
 import { StatusBadge, type StatusBadgeVariant } from '@/components/vn/status-badge';
@@ -66,11 +65,10 @@ export function SettingsChannelsSection({ layout = 'settings' }: { layout?: 'set
   const en = locale === 'en';
   const i = t.account.integrations;
   const w = t.common.waStatus;
-  const meta = useMetaSignupStatus();
   const wa = useWaStatus();
   const reconnect = wa.binding === 'reconnect';
   const metaLabel = (key: MetaSignupLabel) => metaSignupLabel(key, locale);
-  const activeMode = !reconnect && meta.data?.bound ? meta.data.mode ?? null : null;
+  const activeMode = !reconnect && wa.waStatus === 'logged_in' ? wa.mode : null;
 
   if (isPending) {
     return (
@@ -115,12 +113,6 @@ export function SettingsChannelsSection({ layout = 'settings' }: { layout?: 'set
           </Link>
         }
       />
-
-      {!reconnect && meta.data?.bound === true ? (
-        <div className="border-b border-border py-4">
-          <MetaSignup mode={meta.data.mode} />
-        </div>
-      ) : null}
 
       <ChannelRow
         icon={Mic}

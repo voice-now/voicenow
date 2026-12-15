@@ -506,7 +506,7 @@ function pageMarkup(overrides = {}) {
 
 test('the model page renders the 3-substep wizard without a browser', () => {
   const markup = pageMarkup();
-  assert.match(markup, /Model LLM, Voice Call &amp; MCP/);
+  assert.match(markup, /Model LLM, Speech &amp; MCP/);
   assert.match(markup, /Step 3 of 4 · AI &amp; Connections/);
   assert.match(markup, /data-testid="model-wizard"/);
   assert.doesNotMatch(markup, /Chat &amp; Inbox model/);

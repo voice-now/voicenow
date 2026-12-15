@@ -193,7 +193,7 @@ test('the rendered page hands the AI card to the wizard', () => {
   assert.match(markup, /data-wide="shell"/);
   assert.match(markup, /data-active-step="3"/);
   assert.match(markup, /Step 3 of 4 · AI &amp; Connections/);
-  assert.match(markup, /Model LLM, Voice Call &amp; MCP/);
+  assert.match(markup, /Model LLM, Speech &amp; MCP/);
   assert.match(markup, /data-testid="model-wizard"/);
 });
 
@@ -233,7 +233,7 @@ test('the wizard renders the provider grid, the substep strip and the card foote
   const markup = wizardMarkup();
   assert.match(markup, /aria-label="AI setup substeps"/);
   assert.equal((markup.match(/aria-current="step"/g) || []).length, 1);
-  for (const label of ['Choose LLM Provider', 'Voice Call', 'Connect MCP']) {
+  for (const label of ['Choose LLM Provider', 'Speech &amp; voice notes', 'Connect MCP']) {
     assert.match(markup, new RegExp(label), `missing substep ${label}`);
   }
   for (const brand of ['OpenAI', 'Claude', 'Gemini', 'OpenCode Go', 'Kimi', 'MiniMax', 'Qwen', 'DeepSeek', 'Other']) {
@@ -245,7 +245,8 @@ test('the wizard renders the provider grid, the substep strip and the card foote
   // Native voice still reuses the Step 1 key inside the hidden (mounted) panel.
   assert.match(markup, /Reusing the OpenAI API key from Step 1/);
   assert.match(markup, /Realtime Speech-to-Speech \(S2S\)/);
-  assert.match(markup, /Next: Voice Call -&gt;/);
+  assert.match(markup, /Live phone calls are not available in this build yet/);
+  assert.match(markup, /Next: Speech &amp; voice notes -&gt;/);
   assert.match(markup, /Skip to WhatsApp/);
   assert.match(markup, /&lt;- Back to Template/);
   assert.equal((markup.match(/class="hidden"/g) || []).length >= 2, true, 'both later panels stay hidden, not unmounted');
@@ -254,7 +255,7 @@ test('the wizard renders the provider grid, the substep strip and the card foote
 test('an operator-managed install shows a read-only badge but keeps the substeps usable', () => {
   const markup = wizardMarkup({ status: { ...readyStatus, operator_managed: true, state: 'not_configured' } });
   assert.match(markup, /Operator managed/);
-  assert.match(markup, /Next: Voice Call -&gt;/);
+  assert.match(markup, /Next: Speech &amp; voice notes -&gt;/);
   assert.match(markup, /Skip to WhatsApp/);
   assert.match(markup, /disabled=""/, 'the provider controls must be read-only');
   assert.match(markup, /aria-label="AI setup substeps"/);

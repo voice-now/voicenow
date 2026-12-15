@@ -68,6 +68,8 @@ export type JourneyContext = {
     services?: string[];
   };
   personaName?: string;
+  /** Bahasa tampilan untuk sapaan bawaan; data tenant tetap dipakai apa adanya. */
+  locale?: 'id' | 'en';
   /** Jam untuk contoh. Bawaan tengah jam layanan supaya hasil tidak bergantung jam nyata. */
   now?: Date;
   automations?: {
@@ -129,9 +131,17 @@ export function askText(f: FlowField): string {
 }
 
 /** Sapaan yang benar-benar diucapkan (sama dengan Atur agen). */
-export function greetingOf(tenant: JourneyContext['tenant'], personaName = 'agen'): string {
+export function greetingOf(
+  tenant: JourneyContext['tenant'],
+  personaName = 'agen',
+  locale: JourneyContext['locale'] = 'id',
+): string {
   const own = (tenant.greeting || '').trim();
   if (own) return own;
+  if (locale === 'en') {
+    const name = personaName === 'agen' ? 'agent' : personaName;
+    return `Hello, thank you for contacting ${tenant.name || 'us'}. I'm ${name}, how can I help?`;
+  }
   return `Halo, terima kasih sudah menghubungi ${tenant.name || 'kami'}. Saya ${personaName}, ada yang bisa saya bantu?`;
 }
 
@@ -536,7 +546,7 @@ const END_OUTCOME: Record<string, string> = {
  * Tahap yang dilewati tetap tampil dengan alasannya ("Tidak ditanya", "Dilewati").
  */
 export function stages(j: Journey, ctx: JourneyContext): Stage[] {
-  const greeting = greetingOf(ctx.tenant, ctx.personaName);
+  const greeting = greetingOf(ctx.tenant, ctx.personaName, ctx.locale);
   const closing = j.end === 'spam'
     ? 'Menutup panggilan penawaran dengan sopan.'
     : `Terima kasih sudah menghubungi ${ctx.tenant.name || 'kami'}. Sampai jumpa.`;

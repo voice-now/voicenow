@@ -1,11 +1,9 @@
 'use client';
 
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { useCallSession } from '@/hooks/use-call-session';
-import { setTurnstileRequired } from '@/lib/turnstile';
-import { getApiBase } from '@/lib/env';
 import {
   LANDING_SCREEN_SECTIONS,
   demoContextForPath,
@@ -63,7 +61,10 @@ export function CallSessionProvider({ children }: { children: ReactNode }) {
   const onSurface = isDemoSurface(pathname);
   const cs = useCallSession({ idle: !onSurface });
   const router = useRouter();
-  const [demoEnabled, setDemoEnabled] = useState<boolean | null>(true);
+  // No /api/demo/status probe in this build: the commercial demo service is not
+  // part of the OSS app, and an unauthenticated probe returns 401 on every
+  // public page. Call starts still fail closed through the API's own endpoints.
+  const demoEnabled: boolean | null = true;
   // MIR-01: dedupe — jangan kirim page_view untuk konteks yang sama berulang.
   const lastCtxRef = useRef<string | null>(null);
   const lastScreenRef = useRef<DemoScreen | null>(null);
@@ -129,30 +130,6 @@ export function CallSessionProvider({ children }: { children: ReactNode }) {
       io.disconnect();
     };
   }, [callState, pathname, sendScreen]);
-
-  // ponytail: gate fetched once per demo surface visit; no live push, so it settles on reload.
-  // Fails open — a demo that is not configured answers 503/404 from /api/demo/signed-url,
-  // which the hook surfaces as `demo_unconfigured` instead of a fake call.
-  // Readiness metadata never blocks microphone permission; the signed-url endpoint enforces admission.
-  useEffect(() => {
-    if (!onSurface) return;
-    const base = getApiBase();
-    const abort = new AbortController();
-    const timer = setTimeout(() => abort.abort(), 4000);
-    fetch(`${base}/api/demo/status`, { signal: abort.signal })
-      .then((r) => (r.ok ? r.json() : { enabled: true }))
-      .then((j) => {
-        setDemoEnabled(Boolean(j.enabled));
-        // DEMO-V2-SPEED: server tanpa verifikasi Turnstile → signed-url tidak menunggu token.
-        if (typeof j.turnstile_required === 'boolean') setTurnstileRequired(j.turnstile_required);
-      })
-      .catch(() => setDemoEnabled(true))
-      .finally(() => clearTimeout(timer));
-    return () => {
-      clearTimeout(timer);
-      abort.abort();
-    };
-  }, [onSurface]);
 
   // DEMO-V2: agen menunjukkan bagian situs. Halaman sama → gulir + sorot tanpa
   // pindah route; halaman lain → router.push (panggilan tetap hidup karena

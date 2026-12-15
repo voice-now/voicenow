@@ -101,6 +101,8 @@ from src.orchestrator.parts.whatsapp.settings import (  # noqa: F401 - re-export
     CHAT_RULES_ID,
     FLOW_TURNS,
     LLM_TURNS,
+    LOCAL_TEXT_BUDGET_S,
+    LOCAL_VOICE_BUDGET_S,
     MAX_REPLY_CHARS,
     MAX_TOOL_RESULT_CHARS,
     MAX_TOOL_ROUNDS,
@@ -114,6 +116,7 @@ from src.orchestrator.parts.whatsapp.settings import (  # noqa: F401 - re-export
     _TENANT_UUID,
     _URL,
     log,
+    turn_budget_s,
 )
 from src.orchestrator.parts.whatsapp.sources import (  # noqa: F401 - re-exported namespace
     booking_lookup,
@@ -147,6 +150,8 @@ from src.orchestrator.parts.whatsapp.voice import (  # noqa: F401 - re-exported 
 
 __all__ = [
     "CHAT_RULES",
+    "LOCAL_TEXT_BUDGET_S",
+    "LOCAL_VOICE_BUDGET_S",
     "MAX_TOOL_ROUNDS",
     "TEXT_BUDGET_S",
     "TOOL_NAMES",
@@ -166,4 +171,5 @@ __all__ = [
     "standalone_active",
     "system_prompt",
     "tool_specs",
+    "turn_budget_s",
 ]

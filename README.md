@@ -50,6 +50,13 @@ the default model (`llama3.2`) on the first start, so there is no manual
 want the very first message answered. Until the model is ready the turn fails
 with a typed, retryable error instead of a dead conversation.
 
+On a CPU-only machine the first Ollama turn can take a few minutes (model load
+plus evaluating the full tenant prompt). The API allows a 180-second local text
+turn budget (240 s for voice notes) and a 240-second model read timeout; override
+them with `AGENT_TEXT_BUDGET_S`, `AGENT_VOICE_BUDGET_S` and `LLM_READ_TIMEOUT_S`.
+If a turn still exceeds the budget, the conversation moves to the Human Inbox
+with a retryable handoff: click **Return to AI**, then send the message again.
+
 Drop the flag for the leaner stack and supply your own provider keys instead:
 
 ```bash
@@ -185,7 +192,7 @@ handoff — without a Meta account:
    “Optional: knowledge base” below) and, unless you use `--profile local`,
    configure an OpenAI-compatible model (`LLM_BASE_URL`, `LLM_API_KEY`,
    `LLM_MODEL`). Without a model the visitor gets a neutral message and the
-   thread lands in the inbox with `ai_seam_unavailable` as the handoff reason.
+   thread lands in the Human Inbox with a typed `ai_*` handoff reason (`ai_provider_error` for a provider failure, `ai_orchestrator_timeout` for a slow local model).
 2. Start the stack and sign in. Open **`/console`** for the web chat console:
    it sends a visitor message, shows the streamed reply, shows the inbox thread
    with `customer` / `ai` / `human` sender labels, and lets staff take over and
@@ -193,7 +200,8 @@ handoff — without a Meta account:
    The AI replies only after the install has an accepted AI Inbox consent;
    onboarding records it when the wizard is completed, and **Settings → Privacy
    & data → WhatsApp AI consent** does it later. If the assistant is still
-   starting up, the console says so and keeps the message ready to send again.
+   starting up, the console explains that the thread moved to your team and keeps
+   the draft so you can click **Return to AI** and send the message again.
 3. Open **`/webchat-demo.html`** to test the embeddable widget. To embed it on
    another site, add that origin to the allow-list and copy the snippet:
 
@@ -372,7 +380,7 @@ src/                 FastAPI API, agents, inbox, automations, providers, plugins
 src/providers/       LLM / STT / TTS / realtime contracts + adapters
 src/plugins/         manifest, HMAC signing, HTTP client, registry
 web/                 Next.js 16 dashboard (App Router, shadcn/ui) — the whole UI
-migrations/          Migration files (0001 baseline → 0011: 0001_init.sql through 0010_meta_onboarding.sql, plus the 0011_flow_checkpoints.sql flow-checkpoints migration), applied once by docker/db-init.sh
+migrations/          Migration files (0001 baseline → 0015: 15 files, including 0012_model_provider_config.sql, 0013_voice_ai_configs.sql, 0014_custom_model_destination.sql and 0015_sales_lite_lead_tags.sql), applied once by docker/db-init.sh
 docker/              Kong config, the migration ledger runner and the API entrypoint
 Dockerfile           API image (python:3.13-slim, uv, non-root)
 web/Dockerfile       Dashboard image (node:22-alpine, standalone)
@@ -393,16 +401,21 @@ tests/               pytest suite (providers, plugins, inbox, Meta, RAG, …)
 
 1. **Create the first account** at `/signup`. Signups auto-confirm locally
    (`GOTRUE_MAILER_AUTOCONFIRM=true`) so no SMTP is needed.
-2. **Onboarding** asks for the business profile, language and agent persona. The
-   baseline schema creates the tenant, consent evidence and a profile row
-   (`auth.users` → `public.profiles` trigger).
+2. **Onboarding** walks through the first-run wizard: `/start` collects the
+   business name and vertical, `/start/template` picks an agent template and the
+   admin phone number, `/start/model` configures the LLM, speech and MCP
+   settings, and `/start/whatsapp` connects the WhatsApp channel through the
+   scoped consent gate. The baseline schema creates the tenant, consent evidence
+   and a profile row (`auth.users` → `public.profiles` trigger).
 3. **Open the setup guide** at `/setup` (also linked from the dashboard). It
-   tracks what is still missing: provider configuration, channel binding, first
-   automation.
-4. **Connect your Meta business** with the guided wizard.
-5. **Send a test message** to the bound WhatsApp number. Voice notes are
-   transcribed, answered by the agent, and (when TTS is configured) answered with
-   a voice note. Everything is visible in the inbox.
+   tracks the draft checklist: job and voice, knowledge, agent flow, test,
+   publish, and connect WhatsApp.
+4. **Connect your Meta business** with the guided wizard in `/connect` (or
+   **Settings → Channels & Meta**).
+5. **Publish and test** the agent, then send a test message to the bound
+   WhatsApp number. Voice notes are transcribed, answered by the agent, and
+   (when TTS is configured) answered with a voice note. Everything is visible in
+   the inbox.
 
 ## Optional: knowledge base
 

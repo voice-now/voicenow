@@ -94,8 +94,28 @@ export function metaSignupPublicError(error: unknown) {
 
 /** Status Embedded Signup dipakai halaman Integrasi untuk pemilih mode + badge mode aktif. */
 export function useMetaSignupStatus() {
-  return useQuery({queryKey:['meta-signup-status'], queryFn: () => apiFetch<Status>(root+'/signup/status'),
-    retry: false});
+  return useQuery({
+    queryKey: ['meta-signup-status'],
+    queryFn: async (): Promise<Status> => {
+      // Embedded Signup is not part of the OSS backend. Read the existing
+      // owner Meta status instead of calling a removed /signup/status route.
+      const current = await apiFetch<{
+        connected?: boolean | null;
+        verified?: boolean | null;
+        mode?: MetaSignupMode | null;
+      }>(root);
+      return {
+        available: false,
+        bound: current?.connected === true && current?.verified !== false,
+        mode: current?.mode ?? null,
+        checks: null,
+        calling_supported: false,
+        sync: null,
+        next_required_action: null,
+      };
+    },
+    retry: false,
+  });
 }
 
 export function MetaSignup({ mode, prepared, compact = false, reconnect = false }: {

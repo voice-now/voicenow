@@ -44,7 +44,7 @@ export function SetupGuide({
         <div className="flex items-center justify-between gap-4">
           <div className="min-w-0">
             <h2 className="text-xl font-semibold leading-tight tracking-[-0.015em]">
-              {en ? 'Finish setup' : 'Selesaikan penyiapan'}
+              {en ? 'Setup checklist' : 'Daftar penyiapan'}
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
               {en ? 'Bring your WhatsApp receptionist online.' : 'Aktifkan resepsionis WhatsApp Anda.'}

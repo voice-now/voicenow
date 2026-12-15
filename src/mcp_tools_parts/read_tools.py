@@ -59,6 +59,9 @@ def webhook_settings() -> str:
 def channel_status() -> str:
     tenant = current_call().identity.tenant_id
     status = meta_channel.public_status(tenant)
+    connected = bool(status.get("connected"))
+    verified = bool(status.get("verified"))
+    provider_ready = verified and bool(status.get("credentials_ready"))
     try:
         channels = inbox_wa.channel_statuses(tenant)
     except Exception:  # noqa: BLE001 - the WhatsApp vault answer still stands
@@ -66,15 +69,20 @@ def channel_status() -> str:
     stamps = _facade._channel_timestamps(tenant)
     whatsapp = {
         "channel": "whatsapp",
-        "bound": bool(status.get("connected")),
+        "bound": connected,
+        "verified": verified,
         "phone_number_id": status.get("phone_number_id"),
         "waba_id": status.get("waba_id"),
         "app_id": status.get("app_id"),
         "mode": status.get("mode"),
-        "provider_ready": bool(status.get("credentials_ready")),
-        "readiness": next(
-            (row.get("reason") for row in channels if row.get("channel") == "whatsapp"),
-            None,
+        "provider_ready": provider_ready,
+        "readiness": status.get("readiness")
+        or (
+            "ready"
+            if provider_ready
+            else "verification_required"
+            if connected
+            else "channel_unbound"
         ),
     }
     return _json(
@@ -85,7 +93,8 @@ def channel_status() -> str:
                 for row in channels
                 if row.get("channel") != "whatsapp"
             ],
-            "provider_ready": bool(status.get("credentials_ready")),
+            "provider_ready": provider_ready,
+            "readiness": whatsapp["readiness"],
             "byo_enabled": bool(status.get("byo_enabled")),
             "last_inbound_at": stamps.get("last_inbound_at"),
             "last_outbound_at": stamps.get("last_outbound_at"),
@@ -156,7 +165,7 @@ def list_conversations(limit: int = 20, channel: str = "", lead_tag: str = "") -
     structured_output=False,
 )
 @_guarded("voicenow_classify_lead_intent", "read")
-def classify_lead_intent(conversation_id: str = "", text: str = "", channel: str = "") -> str:
+def classify_lead_intent(conversation_id: str, text: str = "", channel: str = "") -> str:
     tenant = current_call().identity.tenant_id
     conversation = str(conversation_id or "").strip()
     if not conversation:

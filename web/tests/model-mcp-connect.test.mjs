@@ -257,10 +257,10 @@ test('the one-shot prompt drives webhook, WABA binding and publishing in order',
   assert.match(combinedId, /claude mcp login whatsapp_business_tools/);
   assert.match(combinedId, /\/mcp` -> Authenticate/);
   assert.doesNotMatch(combinedId, /unset CLAUDECODE/i);
-  assert.match(id.modelWizard.mcp.promptLocalHint, /Claude \/ Codex/i);
-  assert.match(en.modelWizard.mcp.promptLocalHint, /Claude \/ Codex/i);
-  assert.match(id.modelWizard.mcp.voiceNowOnlyHint, /Claude \/ Codex/i);
-  assert.match(en.modelWizard.mcp.voiceNowOnlyHint, /Claude \/ Codex/i);
+  assert.match(id.modelWizard.mcp.promptLocalHint, /Claude Code[\s\S]*ChatGPT[\s\S]*Codex[\s\S]*Cursor/i);
+  assert.match(en.modelWizard.mcp.promptLocalHint, /Claude Code[\s\S]*ChatGPT[\s\S]*Codex[\s\S]*Cursor/i);
+  assert.match(id.modelWizard.mcp.voiceNowOnlyHint, /Claude Code[\s\S]*ChatGPT[\s\S]*Codex[\s\S]*Cursor/i);
+  assert.match(en.modelWizard.mcp.voiceNowOnlyHint, /Claude Code[\s\S]*ChatGPT[\s\S]*Codex[\s\S]*Cursor/i);
 });
 
 test('the MCP disclosure renders its closed section without the API', () => {

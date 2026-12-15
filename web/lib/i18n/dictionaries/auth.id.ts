@@ -118,7 +118,7 @@ export type AuthDict = {
 
 export const authId: AuthDict = {
   brand: {
-    tagline: 'AI Calls for Your Business',
+    tagline: 'Resepsionis AI WhatsApp',
     googleLogin: 'Masuk dengan Google',
     googleSignup: 'Daftar dengan Google',
     googleRedirecting: 'Mengalihkan ke Google…',
@@ -126,8 +126,8 @@ export const authId: AuthDict = {
     divider: 'atau lanjut dengan email',
   },
   step: {
-    label: 'Langkah 1 dari 3',
-    trail: 'Akun → Bisnis → WhatsApp',
+    label: 'Langkah 1 dari 4',
+    trail: 'Akun → Bisnis → Template → AI & WhatsApp',
   },
   callback: {
     finishing: 'Menyelesaikan masuk…',
@@ -139,9 +139,9 @@ export const authId: AuthDict = {
     asideLabel: 'Tentang Voice Now',
     asideHeadline: 'Resepsionis WhatsApp Anda, berjalan di infrastruktur sendiri.',
     features: [
-      'Agen AI menjawab panggilan WhatsApp bisnis Anda.',
+      'Agen AI menjawab chat dan voice note WhatsApp bisnis Anda.',
       'Membalas dalam Bahasa Indonesia, English, atau bahasa tamu Anda.',
-      'Reservasi tercatat dan diteruskan ke tim Anda, siapa pun yang menelepon.',
+      'Reservasi tercatat dan diteruskan ke tim Anda dari setiap chat.',
     ],
     trust: 'Apache-2.0, dihosting sendiri',
     title: 'Masuk ke Voice Now',

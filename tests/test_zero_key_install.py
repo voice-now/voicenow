@@ -71,12 +71,17 @@ def test_dotenv_example_does_not_override_the_local_model_back_to_empty() -> Non
 # ---------------------------------------------------------------------------
 def test_local_profile_read_timeout_fits_a_cold_cpu_model() -> None:
     env = _load(COMPOSE)["services"]["api"]["environment"]
-    assert int(_interpolation_default(env["LLM_READ_TIMEOUT_S"])) >= 60
+    assert int(_interpolation_default(env["LLM_READ_TIMEOUT_S"])) >= 180
 
     # .env.example wins over the Compose default after `cp`, so it must agree.
     env_example = (REPO_ROOT / ".env.example").read_text(encoding="utf-8")
     match = re.search(r"^LLM_READ_TIMEOUT_S=(\d+)$", env_example, re.MULTILINE)
-    assert match and int(match.group(1)) >= 60
+    assert match and int(match.group(1)) >= 180
+
+
+def test_compose_passes_meta_graph_base_url_to_the_api() -> None:
+    env = _load(COMPOSE)["services"]["api"]["environment"]
+    assert _interpolation_default(env["META_GRAPH_BASE_URL"]) == ""
 
 
 def test_local_profile_pulls_the_default_model() -> None:

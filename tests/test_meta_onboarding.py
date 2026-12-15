@@ -477,6 +477,12 @@ def test_bind_twice_writes_one_binding(monkeypatch):
         "save_byo_binding",
         lambda *a, **k: calls.append(k) or {"connected": True},
     )
+    verified_calls: list[bool] = []
+    monkeypatch.setattr(
+        service_steps.meta_channel,
+        "mark_binding_verified",
+        lambda tenant, *, verified: verified_calls.append(verified),
+    )
 
     first = service.bind(fake.current.tenant_id, "111", "555")
     assert first["ok"] is True and first["stage"] == "waba_resolved"
@@ -490,6 +496,7 @@ def test_bind_twice_writes_one_binding(monkeypatch):
     second = service.bind(fake.current.tenant_id, "111", "555")
     assert second.get("reused") is True
     assert len(calls) == 1, "a repeated bind must not write a second binding"
+    assert verified_calls == [True]
 
 
 # ---------------------------------------------------------------------------
@@ -552,10 +559,20 @@ def test_the_pin_is_never_logged_and_is_validated(monkeypatch, caplog):
 
 
 def test_status_card_reports_the_three_states(monkeypatch):
+    from src import meta_channel
+
     fake = _FakeState(stage="number_ready", payload={"token_expiry": {"state": "ok"}})
     _patch_state(monkeypatch, fake)
     monkeypatch.setattr(onboarding_store, "binding_for", lambda tenant: {"waba_id": "111", "phone_number_id": "555"})
+    monkeypatch.setattr(meta_channel, "public_status", lambda tenant: {"connected": True, "verified": True})
     assert service.status(fake.current.tenant_id)["state"] == "connected"
+
+    # Saved credentials that have not passed Verify connection must not show Connected.
+    monkeypatch.setattr(meta_channel, "public_status", lambda tenant: {"connected": True, "verified": False})
+    assert service.status(fake.current.tenant_id)["state"] == "not_connected"
+    assert service.status(fake.current.tenant_id)["connected"] is False
+
+    monkeypatch.setattr(meta_channel, "public_status", lambda tenant: {"connected": True, "verified": True})
 
     fake.current = state_mod.OnboardingState(
         tenant_id=fake.current.tenant_id,

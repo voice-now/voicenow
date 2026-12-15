@@ -130,6 +130,9 @@ export function VoiceCallStep({
     <section className="space-y-5" aria-label={wizard.substeps.voice}>
       <div className="space-y-1.5">
         <p className="text-[13px] font-medium">{wizard.voice.choiceLabel}</p>
+        <p className="rounded-[var(--radius-control)] border border-border bg-secondary px-3 py-2 text-xs leading-relaxed text-muted-foreground" data-testid="voice-calls-unavailable">
+          {wizard.voice.callsUnavailableNote}
+        </p>
         <div className="grid gap-2 sm:grid-cols-2">
           <button
             type="button"

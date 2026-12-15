@@ -121,19 +121,39 @@ export type WizardProblem = {
 /** Turn an ApiError body into the sentence the server wrote for this step. */
 export function problemFrom(error: unknown): WizardProblem {
   if (error instanceof ApiError) {
-    try {
-      const parsed = JSON.parse(error.detail) as ProblemBody;
-      if (parsed && typeof parsed.detail === 'string') {
-        return {
-          message: parsed.detail,
-          nextStep: parsed.next_step ?? '',
-          kind: parsed.kind ?? 'error',
-          field: parsed.field,
-        };
+    let parsed: unknown = error.body;
+    const usable = (value: unknown): value is ProblemBody =>
+      Boolean(value) && typeof value === 'object' && !Array.isArray(value) &&
+      typeof (value as ProblemBody).detail === 'string';
+    if (!usable(parsed) && error.detail) {
+      try {
+        parsed = JSON.parse(error.detail);
+      } catch {
+        // Not a JSON problem body: fall through to the readable fallback.
       }
-    } catch {
-      // Not a JSON problem body: fall through to the generic sentence.
     }
+    if (usable(parsed)) {
+      return {
+        message: parsed.detail ?? '',
+        nextStep: parsed.next_step ?? '',
+        kind: parsed.kind ?? 'error',
+        field: parsed.field,
+      };
+    }
+    const raw = String(error.detail || '').trim();
+    if (raw && !raw.startsWith('{') && !raw.startsWith('[')) {
+      return {
+        message: raw,
+        nextStep: 'Try again once. If it keeps failing, check the API log.',
+        kind: 'error',
+      };
+    }
+    // Never show a truncated/raw JSON envelope as the user-facing sentence.
+    return {
+      message: 'The request could not be completed.',
+      nextStep: 'Try again once. If it keeps failing, check the API log.',
+      kind: 'unexpected',
+    };
   }
   return {
     message: error instanceof Error ? error.message : String(error),
@@ -148,6 +168,9 @@ async function call<T>(path: string, options: Options = {}): Promise<T> {
   return apiFetch<T>(path, {
     method: options.method ?? 'GET',
     cache: 'no-store',
+    // Keep the entire structured problem body (detail + next_step + field) so
+    // `problemFrom()` can map it instead of parsing a truncated JSON excerpt.
+    fullErrorBody: true,
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
   });
 }

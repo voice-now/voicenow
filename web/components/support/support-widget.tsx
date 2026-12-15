@@ -91,11 +91,17 @@ export function SupportWidget() {
     }
   }, []);
 
+  // The OSS build has no support-team backend. Only poll after a team
+  // conversation actually exists (opened by an escalation), never on every
+  // authenticated page load, so an unavailable endpoint does not log 404s at
+  // the user.
+  const hasTeamConversation = Boolean(team);
   useEffect(() => {
-    void refresh(open);
-    const id = setInterval(() => void refresh(open), open ? 5_000 : 30_000);
+    if (!open || !hasTeamConversation) return;
+    void refresh(true);
+    const id = setInterval(() => void refresh(true), 5_000);
     return () => clearInterval(id);
-  }, [open, refresh]);
+  }, [open, hasTeamConversation, refresh]);
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight });

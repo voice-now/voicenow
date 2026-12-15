@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { ApiError, apiFetch } from '@/lib/api';
 import { getApiBase } from '@/lib/env';
+import { webchatSendFeedback } from '@/lib/webchat-console';
 
 type SiteInfo = {
   site_key: string;
@@ -179,16 +180,12 @@ export default function WebchatConsolePage() {
     },
     onSuccess: (data, text) => {
       setLive((rows) => [...rows, { id: `visitor:${newMessageId()}`, text, sender: 'customer', status: 'received' }]);
-      if (data.retryable) {
-        // The turn failed before an answer existed (the local model is still
-        // loading, or the provider is briefly unreachable). Keep the draft so
-        // the same message can be sent again instead of retyping it.
-        setDraft(text);
-        setNotice('The assistant model is still starting up. Send the message again in a moment.');
-      } else {
-        setDraft('');
-        setNotice('');
-      }
+      // A retryable failure or a thread already in human mode still returns ok;
+      // keep the draft and name the explicit "Return to AI" step instead of
+      // silently leaving the visitor without an answer.
+      const feedback = webchatSendFeedback(data, thread?.mode ?? null);
+      setDraft(feedback.keepDraft ? text : '');
+      setNotice(feedback.notice);
       void queryClient.invalidateQueries({ queryKey: ['webchat-threads'] });
       void queryClient.invalidateQueries({ queryKey: ['webchat-messages', conversation] });
       void messages.refetch();

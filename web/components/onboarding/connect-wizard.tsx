@@ -139,9 +139,32 @@ export function ConnectWizard({
   }
 
   const total = TOTAL;
+  const verifiedConnected = Boolean(
+    hubStatus && !hubStatus.hub_configured && hubStatus.connected && hubStatus.verified,
+  );
   let body: React.ReactNode = null;
   if (!loading && state) {
-    if (screen === 'checklist') {
+    if (screen === 'auto' && state.stage === 'idle' && verifiedConnected) {
+      body = (
+        <div className="space-y-3" data-testid="connect-verified">
+          <p className="text-sm font-semibold text-[hsl(var(--foreground))]">{w.verifiedTitle}</p>
+          <p className="max-w-prose text-sm text-muted-foreground">{w.verifiedBody}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" className="h-10 px-4" onClick={() => router.push('/dashboard')}>
+              {w.verifiedCta}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-10 px-4"
+              onClick={() => router.push('/settings#set-channels')}
+            >
+              {t.common.nav.items.settings}
+            </Button>
+          </div>
+        </div>
+      );
+    } else if (screen === 'checklist') {
       body = <MetaChecklist onDone={() => setScreen('values')} />;
     } else if (screen === 'values') {
       body = <ValuesScreen initial={undefined} total={total} onSaved={(next) => apply(next)} />;

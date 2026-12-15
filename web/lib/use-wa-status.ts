@@ -26,6 +26,7 @@ export type WaReconcileState = 'unknown' | 'pending' | 'active';
 type MetaChannelStatus = {
   connected?: boolean | null;
   active?: boolean | null;
+  verified?: boolean | null;
   reconnect_required?: boolean | null;
   enabled?: boolean | null;
   mode?: 'standard' | 'coexistence' | null;
@@ -53,7 +54,7 @@ export function useWaStatus() {
       ? 'unknown'
       : data.reconnect_required
         ? 'offline'
-        : data.connected && data.active === false
+        : data.connected && (data.active === false || data.verified === false)
           ? 'qr_pending'
           : data.connected
             ? 'logged_in'
@@ -68,7 +69,8 @@ export function useWaStatus() {
 
   const binding = query.isError || !data ? 'unknown'
     : data.reconnect_required === true ? 'reconnect'
-    : data.connected === true ? 'linked'
+    : data.connected === true && data.verified !== false ? 'linked'
+    : data.connected === true ? 'unknown'
     : data.connected === false ? 'unbound' : 'unknown';
 
   return { waStatus, reconcileState, refresh, binding, mode: data?.mode ?? null, phoneSuffix: data?.phone_suffix ?? null };

@@ -32,6 +32,8 @@ import { disconnectChannel } from '@/lib/onboarding';
 export type HubMetaStatus = {
   connected?: boolean;
   active?: boolean;
+  verified?: boolean;
+  readiness?: string;
   reconnect_required?: boolean;
   enabled?: boolean;
   byo_enabled?: boolean;

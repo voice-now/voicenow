@@ -99,13 +99,15 @@ export async function recordConsent(
 
 // tenantId sengaja tetap wajib meski INSERT-nya pindah ke recordConsent: kartu ini
 // hanya sah untuk satu tenant, jadi pemanggil tetap harus menyebutkan yang mana.
-export default function ConsentCard({ tenantId, onReadyChange, onSnapshotChange, recoveryNonce, flat = false, readOnly = false }: {
+export default function ConsentCard({ tenantId, onReadyChange, onSnapshotChange, recoveryNonce, flat = false, readOnly = false, hideTitle = false }: {
   tenantId: string;
   onReadyChange: (ready: boolean) => void;
   onSnapshotChange?: (snap: AcknowledgedSnapshot | null) => void;
   recoveryNonce?: number;
   flat?: boolean;
   readOnly?: boolean;
+  /** The surrounding dialog already supplies the visible title. */
+  hideTitle?: boolean;
 }) {
   const { t, locale } = useT();
   const tc = t.onboarding.consent;
@@ -191,7 +193,7 @@ export default function ConsentCard({ tenantId, onReadyChange, onSnapshotChange,
 
   return (
     <div data-testid="consent-card" className={flat ? "space-y-3" : "space-y-3 rounded-xl border bg-card p-3 sm:space-y-4 sm:p-5"}>
-      <h2 className="text-sm font-semibold tracking-tight sm:text-base">{tc.title}</h2>
+      {hideTitle ? null : <h2 className="text-sm font-semibold tracking-tight sm:text-base">{tc.title}</h2>}
 
       {/* RUX-V5: garis kemajuan membaca — memberi tahu seberapa jauh dari akhir,
           menggantikan tombol "Lanjut ke bawah" melayang yang bisa menutupi baris

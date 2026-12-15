@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool
 from starlette.concurrency import run_in_threadpool
 
 from src.parts.audit.catalog import CATEGORIES, CLIENT_ACTIONS, DELETION_ACTION
-from src.parts.audit.writer import _identity, _insert, _uuid
+from src.parts.audit.writer import _insert, _resolve_identity, _uuid
 from src.control_plane import db
 
 
@@ -31,7 +31,7 @@ def _session(request: Request):
     claims = getattr(request.state, "jwt_claims", None)
     if not isinstance(claims, dict) or not _uuid(claims.get("sub")):
         return JSONResponse({"detail": "authentication required"}, status_code=401)
-    who = _identity(claims)
+    who = _resolve_identity(claims)
     if who is None:
         return JSONResponse({"detail": "no business for this account"}, status_code=403)
     return who

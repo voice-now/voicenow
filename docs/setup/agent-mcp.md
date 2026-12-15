@@ -164,8 +164,11 @@ What happens, step by step:
 4. The agent shows you the link. Open it, paste your WhatsApp System User access
    token, and save. The link is single use and expires after 15 minutes
    (`MCP_TOKEN_LINK_TTL_MINUTES`).
-5. The agent retries `voicenow_bind_whatsapp`. It is now bound.
-6. It calls `voicenow_publish_flow`, which promotes the current draft and
+5. The agent retries `voicenow_bind_whatsapp`. It is now bound, but not yet
+   verified: ask the owner to open **Meta Setup** and press **Verify
+   connection** so Meta accepts the token and webhook settings.
+6. Call `voicenow_channel_status` to confirm `verified` and `provider_ready`
+   are true, then `voicenow_publish_flow`, which promotes the current draft and
    returns only the resulting prompt length.
 
 You never paste the access token into the chat with the agent.
@@ -177,7 +180,7 @@ You never paste the access token into the chat with the agent.
 | `voicenow_webhook_settings` | `read` | Callback URL for Meta and the tenant verify token |
 | `voicenow_channel_status` | `read` | Bound channels, provider readiness, last inbound/outbound timestamps |
 | `voicenow_list_conversations` | `read` | Bounded conversation list with a short preview, never full bodies |
-| `voicenow_classify_lead_intent` | `read` | Classify one inbound message into a Sales Lite lead tag without writing it |
+| `voicenow_classify_lead_intent` | `read` | Classify one inbound message into a Sales Lite lead tag without writing it; requires `conversation_id`, optional `text` and `channel` |
 | `voicenow_bind_whatsapp` | `channels:write` | Bind `app_id` + `waba_id` + `phone_number_id`; refuses with a one-time link without a stored token |
 | `voicenow_token_link` | `channels:write` | Create a one-time link to paste the access token beforehand |
 | `voicenow_set_lead_tag` | `channels:write` | Attach or clear a Sales Lite lead tag with optional JSON evidence |

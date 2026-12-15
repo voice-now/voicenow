@@ -58,9 +58,15 @@ def status(tenant_id: str) -> dict[str, Any]:
     binding = store.binding_for(tenant_id)
     # A binding created before this wizard (or kept after a reset) is already
     # live, so the card must say Connected for it too. Inside the wizard the
-    # card only says Connected once the number step is done.
+    # card only says Connected once the number step is done and the binding has
+    # passed (or came from) Meta verification. A newly saved BYO binding stays
+    # pending until Verify connection succeeds.
     bound = bool(binding and binding.get("phone_number_id"))
-    connected = bound and (current.at_least("number_ready") or current.stage == "idle")
+    try:
+        verified = bool(meta_channel.public_status(tenant_id).get("verified"))
+    except Exception:  # noqa: BLE001 — a status card failure must not 500
+        verified = False
+    connected = bound and verified and (current.at_least("number_ready") or current.stage == "idle")
     if not connected:
         label = "not_connected"
     elif expiry.get("state") in ("expiring", "expired"):

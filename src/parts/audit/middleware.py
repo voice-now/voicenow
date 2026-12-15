@@ -17,8 +17,8 @@ from src.parts.audit.writer import (
     _MODE_ACTIONS,
     _MUTATING,
     _REF,
-    _identity,
     _insert,
+    _resolve_identity,
     _scalar,
     _uuid,
     record,
@@ -99,7 +99,7 @@ def _record_request(method, path, status, params, req_raw, resp_raw, claims, tok
     if staff_actor is not None and isinstance(claims, dict) and _uuid(claims.get("sub")) == staff_actor.user_id:
         _insert(staff_actor.tenant_id, staff_actor.user_id, None, *event, staff=True)
         return
-    who = _identity(claims)
+    who = _resolve_identity(claims)
     if who is None:
         print(f"[audit] not recorded {event[0]}: no business in the session", file=sys.stderr)
         return

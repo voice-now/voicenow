@@ -5,6 +5,7 @@ import { listDocuments } from '@/lib/api';
 import { fetchFlow } from '@/lib/flow/api';
 import { qk, useAgentMe, useCallsList } from '@/lib/queries';
 import { activationSteps, summarize } from '@/lib/dashboard/activation';
+import { useT } from '@/lib/i18n/use-t';
 
 /** Tenant belum menerima pelanggan: belum terbit, sedang disiapkan, atau menunggu QR. */
 export const SETUP_STATUSES = ['draft', 'provisioning', 'awaiting_qr'];
@@ -18,6 +19,7 @@ const DAY_MS = 86_400_000;
  * permintaan.
  */
 export function useActivation() {
+  const { locale } = useT();
   const agentQ = useAgentMe();
   const flowQ = useQuery({ queryKey: ['flow'], queryFn: fetchFlow, staleTime: 30_000 });
   const callsQ = useCallsList({ limit: '4' });
@@ -43,7 +45,7 @@ export function useActivation() {
   const status = String(me?.status || '');
   // Persona identity is deployment data, not a catalogue row: read the stored id.
   const personaId = String(draft.persona_id || published.persona_id || '');
-  const personaName = 'Agen';
+  const personaName = locale === 'en' ? 'Agent' : 'Agen';
   const flow = flowQ.data;
   // /api/agents/me tidak membawa jenis bisnis; konteks alur membacanya dari tenants.vertical.
   const vertical = String(flow?.context?.vertical || draft.vertical || '');

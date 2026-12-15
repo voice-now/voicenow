@@ -153,6 +153,8 @@ def public_status(tenant_id: str) -> dict[str, Any]:
     mode = row.pop("onboarding_mode", None)
     mode = (mode or "standard") if row.get("connected") else None
     connected = bool(row.get("connected"))
+    credentials_ready = credential_storage_ready()
+    verified = bool(connected and row.get("active"))
     from src import meta_hub
 
     hub_ready = meta_hub.hub_configured()
@@ -167,7 +169,18 @@ def public_status(tenant_id: str) -> dict[str, Any]:
         "hub_configured": hub_ready,
         "coexistence_enabled": coexistence_enabled(),
         "official": True,
-        "credentials_ready": credential_storage_ready(),
+        "credentials_ready": credentials_ready,
+        # `connected` means credentials are saved; `verified` means Meta's
+        # Graph check (and webhook secrets) accepted them and the binding is
+        # active. Readiness must not claim ready before that check.
+        "verified": verified,
+        "readiness": (
+            "ready"
+            if verified and credentials_ready
+            else "verification_required"
+            if connected
+            else "channel_unbound"
+        ),
         # Kompatibilitas UI lama: sistem sekarang 100% official, tidak ada QR.
         "writer": "official" if connected else None,
         "qr_seen": False,
@@ -234,20 +247,41 @@ def _register_binding(
     waba_id: str,
     phone_number_id: str,
     mode: str | None,
+    verified: bool = True,
 ) -> None:
     """Daftarkan binding publik D-24 (best-effort; kegagalan tidak menggagalkan signup)."""
     binding_mode_value = mode or "standard"
+    status = "active" if verified else "pending"
     try:
         query(
             "INSERT INTO public.channel_bindings AS b "
             "(tenant_id,channel,external_id,waba_id,mode,status,capabilities) "
             f"VALUES ('{tid}','whatsapp','{phone_number_id}','{waba_id}','{binding_mode_value}',"
-            "'active','{\"voice\": true, \"messaging\": true}'::jsonb) "
+            f"'{status}','{{\"voice\": true, \"messaging\": true}}'::jsonb) "
             "ON CONFLICT (channel,external_id) DO UPDATE SET "
-            "status='active', mode=excluded.mode, waba_id=excluded.waba_id, updated_at=now()"
+            f"status='{status}', mode=excluded.mode, waba_id=excluded.waba_id, updated_at=now()"
         )
     except HTTPException:
         # Migrasi D-24 belum mendarat di lingkungan ini: vault tetap sumber kebenaran.
+        return
+
+
+def mark_binding_verified(tenant_id: str, *, verified: bool) -> None:
+    """Reflect the latest Meta Graph verification in channel readiness.
+
+    Saving new credentials resets the binding to ``pending``; a successful
+    Verify connection marks it ``active``. A failed verification clears it so
+    every surface (setup, settings, integrations, MCP) agrees.
+    """
+    tid = tenant_uuid(tenant_id)
+    status = "active" if verified else "pending"
+    try:
+        query(
+            "UPDATE public.channel_bindings "
+            f"SET status='{status}', updated_at=now() "
+            f"WHERE tenant_id='{tid}' AND channel='whatsapp'"
+        )
+    except HTTPException:
         return
 
 
@@ -374,7 +408,10 @@ def save_byo_binding(
         raise
     if not result:
         raise HTTPException(409, "official channel binding not saved")
-    _register_binding(tid, waba_id=waba, phone_number_id=phone, mode=selected_mode)
+    # A saved BYO binding is not ready until Verify connection succeeds.
+    _register_binding(
+        tid, waba_id=waba, phone_number_id=phone, mode=selected_mode, verified=False
+    )
     return public_status(tid)
 
 
@@ -538,6 +575,7 @@ __all__ = [
     "encrypt_secret",
     "event_key",
     "literal",
+    "mark_binding_verified",
     "meta_enabled",
     "public_status",
     "query",

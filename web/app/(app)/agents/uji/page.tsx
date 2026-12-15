@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { apiErrorMessage } from '@/lib/i18n/errors';
 import { useT } from '@/lib/i18n/use-t';
+import { displayNeedSample } from '@/lib/flow/display';
 import { fetchFlow, testFlow } from '@/lib/flow/api';
 import type { FlowPayload, UjiResult, UjiTurn } from '@/lib/flow/types';
 import { cn } from '@/lib/utils';
@@ -64,7 +65,8 @@ function TurnTrace({ turn }: { turn: UjiTurn }) {
 }
 
 function UjiAgenContent() {
-  const { t } = useT();
+  const { t, locale } = useT();
+  const displayLocale: 'id' | 'en' = locale === 'en' ? 'en' : 'id';
   const router = useRouter();
   const searchParams = useSearchParams();
   const rawView = searchParams?.get('view');
@@ -163,7 +165,10 @@ function UjiAgenContent() {
     (payload.catalog?.needLibrary as Record<string, { sample?: string }> | undefined)?.[lib]?.sample ?? '';
   const suggestions = payload.draft.needs
     .filter((need) => need.on)
-    .map((need) => need.sample || librarySample(need.lib) || need.when?.[0] || '')
+    .map((need) => {
+      const sample = need.sample || librarySample(need.lib) || need.when?.[0] || '';
+      return displayNeedSample(sample, need.lib, displayLocale);
+    })
     .filter((text): text is string => Boolean(text && text.trim()))
     .slice(0, 4);
   const errors = payload.checks.filter((c) => c.level === 'error');

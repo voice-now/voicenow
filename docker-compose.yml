@@ -239,6 +239,7 @@ services:
       META_WEBHOOK_VERIFY_TOKEN: ${META_WEBHOOK_VERIFY_TOKEN:-}
       META_APP_SECRET: ${META_APP_SECRET:-}
       META_GRAPH_VERSION: ${META_GRAPH_VERSION:-v21.0}
+      META_GRAPH_BASE_URL: ${META_GRAPH_BASE_URL:-}
       META_CALLING_ENABLED: ${META_CALLING_ENABLED:-0}
       META_BYO_ENABLED: ${META_BYO_ENABLED:-1}
       META_TOKEN_ENCRYPTION_KEY: ${META_TOKEN_ENCRYPTION_KEY:-}
@@ -260,13 +261,17 @@ services:
       # profile on, the stack answers without any `.env` edit or API key. Set
       # LLM_* / STT_* / TTS_* in `.env` to point at a hosted provider instead.
       # `LLM_READ_TIMEOUT_S` is the per-chunk read budget: a CPU-only Ollama
-      # can take 25-30 s to load the model on the first turn, and the old 8 s
-      # default abandoned it as `ai_llm_failed`.
+      # can take minutes to load and evaluate the full tenant prompt on the
+      # first turn. The orchestrator also uses its local CPU turn budget when
+      # LLM_BASE_URL points at the local service (override it with
+      # AGENT_TEXT_BUDGET_S / AGENT_VOICE_BUDGET_S).
       LLM_BASE_URL: ${LLM_BASE_URL:-http://ollama:11434/v1}
       LLM_API_KEY: ${LLM_API_KEY:-ollama}
       LLM_MODEL: ${LLM_MODEL:-llama3.2}
       LLM_MAX_TOKENS: ${LLM_MAX_TOKENS:-240}
-      LLM_READ_TIMEOUT_S: ${LLM_READ_TIMEOUT_S:-120}
+      LLM_READ_TIMEOUT_S: ${LLM_READ_TIMEOUT_S:-240}
+      AGENT_TEXT_BUDGET_S: ${AGENT_TEXT_BUDGET_S:-}
+      AGENT_VOICE_BUDGET_S: ${AGENT_VOICE_BUDGET_S:-}
       # Optional marker for the in-app model form: `operator` pins this env as
       # operator-managed, `bundled` keeps it a fallback the owner may override.
       # Empty keeps the documented heuristic.

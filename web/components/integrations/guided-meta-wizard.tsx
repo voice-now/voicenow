@@ -347,9 +347,14 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
             'Some setup steps still need attention',
         );
       void queryClient.invalidateQueries({ queryKey: ['meta-graph-status'] });
+      void queryClient.invalidateQueries({ queryKey: ['meta-byo-status'] });
+      void queryClient.invalidateQueries({ queryKey: ['meta-channel'] });
     },
     onError: (cause) => {
       setError(cause instanceof ApiError ? cause.detail || cause.message : 'Verification request failed.');
+      void queryClient.invalidateQueries({ queryKey: ['meta-graph-status'] });
+      void queryClient.invalidateQueries({ queryKey: ['meta-byo-status'] });
+      void queryClient.invalidateQueries({ queryKey: ['meta-channel'] });
     },
   });
 
@@ -401,7 +406,15 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
             <ShieldCheck className="size-4 text-primary" aria-hidden />
             Meta Business portfolio
           </CardTitle>
-          {status.data?.connected ? <Badge variant="default">Connected</Badge> : <Badge variant="outline">Not connected</Badge>}
+          {status.data?.connected ? (
+            status.data?.verified ? (
+              <Badge variant="default">Connected</Badge>
+            ) : (
+              <Badge variant="outline">Verification needed</Badge>
+            )
+          ) : (
+            <Badge variant="outline">Not connected</Badge>
+          )}
         </div>
       </CardHeader>
       <CardContent className={compact ? 'p-5 pt-0' : undefined}>

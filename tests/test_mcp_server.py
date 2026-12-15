@@ -198,6 +198,8 @@ def test_tools_list_shape_is_static(server):
     assert set(bind["inputSchema"]["required"]) == {"app_id", "waba_id", "phone_number_id"}
     publish = next(tool for tool in tools if tool["name"] == "voicenow_publish_flow")
     assert publish["inputSchema"].get("properties", {}) == {}
+    classify = next(tool for tool in tools if tool["name"] == "voicenow_classify_lead_intent")
+    assert "conversation_id" in classify["inputSchema"]["required"]
 
 
 # ---------------------------------------------------------------------------
@@ -221,6 +223,7 @@ def test_every_tool_refuses_a_token_without_its_scope(server, audits, monkeypatc
 
     arguments = {
         "voicenow_bind_whatsapp": {"app_id": "1", "waba_id": "2", "phone_number_id": "3"},
+        "voicenow_classify_lead_intent": {"conversation_id": "628111"},
     }
     for tool_name, scope in mcp_tools.TOOL_SCOPES.items():
         caller = TOKEN_READ if scope != "read" else TOKEN_NONE
@@ -387,6 +390,8 @@ def test_channel_status_reports_bindings_and_timestamps(server, monkeypatch):
             "mode": "standard",
             "credentials_ready": True,
             "byo_enabled": True,
+            "verified": True,
+            "readiness": "ready",
         },
     )
     monkeypatch.setattr(
@@ -411,6 +416,38 @@ def test_channel_status_reports_bindings_and_timestamps(server, monkeypatch):
     assert payload["last_inbound_at"] == "2026-12-09T09:00:00+00:00"
     assert payload["last_outbound_at"] == "2026-12-09T09:01:00+00:00"
     assert ACCESS_TOKEN not in response.text
+
+
+def test_channel_status_is_not_ready_before_meta_verification(server, monkeypatch):
+    _initialize(server, TOKEN_READ)
+    monkeypatch.setattr(
+        meta_channel,
+        "public_status",
+        lambda tenant: {
+            "connected": True,
+            "phone_number_id": "333",
+            "waba_id": "222",
+            "app_id": "111",
+            "mode": "standard",
+            "credentials_ready": True,
+            "byo_enabled": True,
+            "verified": False,
+            "readiness": "verification_required",
+        },
+    )
+    monkeypatch.setattr(
+        inbox_wa,
+        "channel_statuses",
+        lambda tenant: [{"channel": "whatsapp", "ready": False, "reason": "verification_required"}],
+    )
+    monkeypatch.setattr(mcp_tools, "_channel_timestamps", lambda tenant: {})
+    response = _call(server, TOKEN_READ, "voicenow_channel_status")
+    payload = json.loads(_text(response))
+    assert payload["channels"][0]["bound"] is True
+    assert payload["channels"][0]["verified"] is False
+    assert payload["channels"][0]["provider_ready"] is False
+    assert payload["channels"][0]["readiness"] == "verification_required"
+    assert payload["provider_ready"] is False
 
 
 def test_list_conversations_is_bounded_and_preview_only(server, monkeypatch):

@@ -237,9 +237,9 @@ def standalone_replier() -> MessageReplier:
     """
 
     async def _reply(tenant_id: str, event: ChannelInboundEvent) -> AgentReply:
-        from src.orchestrator.whatsapp import TEXT_BUDGET_S, VOICE_BUDGET_S, reply
+        from src.orchestrator.whatsapp import reply, turn_budget_s
 
-        budget = TEXT_BUDGET_S if event.has_text else VOICE_BUDGET_S
+        budget = turn_budget_s(event.has_text)
         try:
             async with asyncio.timeout(budget):
                 return await reply(tenant_id, event)

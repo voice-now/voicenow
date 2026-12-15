@@ -97,7 +97,7 @@ export const dashboardEn = {
     title: 'Finish setup',
     setupBody: 'Connect WhatsApp and finish agent setup so the agent can receive messages.',
     connectBody: 'Connect WhatsApp so the agent can receive messages.',
-    setupCta: 'Finish setup',
+    setupCta: 'Continue setup',
     connectCta: 'Connect WhatsApp',
   },
   automationReview: {

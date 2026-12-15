@@ -63,13 +63,10 @@ type DemoTransportInfo = {
 let demoTransportPromise: Promise<DemoTransportInfo> | null = null;
 function demoTransport(): Promise<DemoTransportInfo> {
   if (!demoTransportPromise) {
-    demoTransportPromise = fetch(`${getApiBase()}/api/demo/status`, { cache: 'no-store' })
-      .then((response) => response.json())
-      .then((body: { transport?: string; qwen_transport?: string }) => ({
-        transport: body?.transport === 'qwen' ? 'qwen' : 'elevenlabs',
-        qwenTransport: body?.qwen_transport === 'webrtc' ? 'webrtc' : 'ws',
-      } as DemoTransportInfo))
-      .catch(() => ({ transport: 'elevenlabs', qwenTransport: 'ws' } as DemoTransportInfo));
+    // The OSS build has no commercial /api/demo/status route; avoid a 401/404
+    // probe and use the default transport until a configured call endpoint
+    // answers on its own.
+    demoTransportPromise = Promise.resolve({ transport: 'elevenlabs', qwenTransport: 'ws' });
   }
   return demoTransportPromise;
 }

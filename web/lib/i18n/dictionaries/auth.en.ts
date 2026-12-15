@@ -2,7 +2,7 @@ import type { AuthDict } from './auth.id';
 
 export const authEn = {
   brand: {
-    tagline: 'AI Calls for Your Business',
+    tagline: 'WhatsApp AI Receptionist',
     googleLogin: 'Sign in with Google',
     googleSignup: 'Sign up with Google',
     googleRedirecting: 'Redirecting to Google…',
@@ -10,8 +10,8 @@ export const authEn = {
     divider: 'or continue with email',
   },
   step: {
-    label: 'Step 1 of 3',
-    trail: 'Account → Business → WhatsApp',
+    label: 'Step 1 of 4',
+    trail: 'Account → Business → Template → AI & WhatsApp',
   },
   callback: {
     finishing: 'Finishing sign-in…',
@@ -23,9 +23,9 @@ export const authEn = {
     asideLabel: 'About Voice Now',
     asideHeadline: 'Your WhatsApp receptionist, running on your own infrastructure.',
     features: [
-      'An AI agent answers your business WhatsApp calls.',
+      'An AI agent answers your business WhatsApp chats and voice notes.',
       'Replies in Indonesian, English, or whichever language your guest writes in.',
-      'Bookings are captured and passed to your team, whoever calls.',
+      'Bookings are captured and passed to your team from every chat.',
     ],
     trust: 'Apache-2.0, self-hosted',
     title: 'Sign in to Voice Now',

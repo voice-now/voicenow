@@ -38,7 +38,7 @@ const AGENT_VARIANT: Record<HelpAgentState, StatusBadgeVariant> = {
   expired: 'amber',
 };
 
-const SUPPORT_DOCS_URL = projectUrl('/docs');
+const SUPPORT_DOCS_URL = 'https://github.com/voice-now/voicenow/tree/main/docs';
 const PRIVACY_POLICY_URL = projectUrl('/privacy');
 
 /**

@@ -41,6 +41,7 @@ import {
   saveFlow,
 } from '@/lib/flow/api';
 import { endLabel, greetingOf, journey, sampleNow, stages as buildStages } from '@/lib/flow/journey';
+import { displayFieldAsk, displayFieldLabel, displayNeedName, displayTemplateName } from '@/lib/flow/display';
 import { fetchAutomations, type Automation } from '@/lib/flow/api';
 import { parseHours } from '@/lib/business-hours';
 import { useAgentMe } from '@/lib/queries';
@@ -99,7 +100,8 @@ function clone<T>(value: T): T {
 }
 
 function AlurAgenContent() {
-  const { t } = useT();
+  const { t, locale } = useT();
+  const displayLocale: 'id' | 'en' = locale === 'en' ? 'en' : 'id';
   const router = useRouter();
   const searchParams = useSearchParams();
   const rawView = searchParams?.get('view');
@@ -197,7 +199,7 @@ function AlurAgenContent() {
 
   // The OSS core has no persona catalogue: the greeting sample uses the
   // neutral agent name unless the tenant stored its own greeting below.
-  const personaName = 'agent';
+  const personaName = displayLocale === 'en' ? 'agent' : 'agen';
   const ownGreeting = String(((agentQ.data?.draft ?? {}) as Record<string, unknown>).greeting || '');
 
   const businessHoursText = useMemo(() => {
@@ -214,8 +216,8 @@ function AlurAgenContent() {
 
   const journeyCtx = useMemo(() => {
     const tenant = { name: payload?.context.name || 'Your business', greeting: ownGreeting, hours: hoursForSample };
-    return { tenant, automations, personaName };
-  }, [payload, automations, hoursForSample, personaName, ownGreeting]);
+    return { tenant, automations, personaName, locale: displayLocale };
+  }, [payload, automations, hoursForSample, personaName, ownGreeting, displayLocale]);
 
   const activeJourney = useMemo<Journey | null>(() => {
     if (!flow) return null;
@@ -229,6 +231,7 @@ function AlurAgenContent() {
         hours: hoursForSample,
       },
       personaName,
+      locale: displayLocale,
       now: sampleNow(hoursForSample, closed),
       automations,
     };
@@ -244,18 +247,19 @@ function AlurAgenContent() {
       };
     }
     return journey(flow, ctx, openingText);
-  }, [flow, opening, payload, selectedDefault, selectedNeed, hoursForSample, automations, personaName, ownGreeting]);
+  }, [flow, opening, payload, selectedDefault, selectedNeed, hoursForSample, automations, personaName, ownGreeting, displayLocale]);
 
   const stageList: Stage[] = useMemo(() => {
     if (!activeJourney || !flow) return [];
     const ctx = {
       tenant: { name: payload?.context.name || 'Your business', greeting: ownGreeting, hours: hoursForSample },
       personaName,
+      locale: displayLocale,
       automations,
     };
     if (selectedDefault === 'silence') {
       return [
-        { n: 1, title: 'Greeting', lines: [{ who: 'agent', text: greetingOf(ctx.tenant, personaName) }] },
+        { n: 1, title: 'Greeting', lines: [{ who: 'agent', text: greetingOf(ctx.tenant, personaName, displayLocale) }] },
         { n: 2, title: 'Recognizing the need', lines: [], skipped: 'No customer speech was recognized.' },
         { n: 3, title: 'Asking for details', lines: [], skipped: 'No details were asked.' },
         {
@@ -267,14 +271,14 @@ function AlurAgenContent() {
       ];
     }
     return buildStages(activeJourney, ctx);
-  }, [activeJourney, flow, payload, selectedDefault, hoursForSample, automations, personaName, ownGreeting]);
+  }, [activeJourney, flow, payload, selectedDefault, hoursForSample, automations, personaName, ownGreeting, displayLocale]);
 
   const activeStage = stageList[Math.min(activeStep, stageList.length) - 1] ?? stageList[0] ?? null;
   const diagramSteps = stageList.map((stage) => {
     const summary = stage.skipped
       ? 'Skipped: ' + stage.skipped
       : stage.n === 2
-        ? selectedNeed?.name || 'Follows the general rules.'
+        ? (selectedNeed ? displayNeedName(selectedNeed.name, displayLocale) : 'Follows the general rules.')
         : stage.n === 3
           ? (selectedNeed?.fields.length ? selectedNeed.fields.length + ' details asked.' : 'No extra details.')
           : stage.n === 4
@@ -284,7 +288,7 @@ function AlurAgenContent() {
   });
   const branchConditions = (selectedNeed?.fields || [])
     .filter((field) => field.type === 'number' && field.max != null)
-    .map((field) => (field.label || 'Number') + ' is more than ' + field.max);
+    .map((field) => displayFieldLabel(field.key, field.label || 'Number', displayLocale) + ' is more than ' + field.max);
   const branch = branchConditions.length
     ? { conditions: branchConditions, taken: activeJourney?.fields.some((field) => field.status === 'over') ?? false }
     : undefined;
@@ -520,7 +524,7 @@ function AlurAgenContent() {
                     aria-current={selected === `need:${need.id}` ? 'true' : undefined}
                     data-active={selected === `need:${need.id}` ? 'true' : undefined}
                   >
-                    <span className="truncate">{need.name || 'Untitled need'}</span>
+                    <span className="truncate">{displayNeedName(need.name || 'Untitled need', displayLocale)}</span>
                     <span className="vn-row__hint">{need.on ? ACTION_LABEL[need.action] : 'Inactive'}</span>
                   </button>
                 ))}
@@ -560,7 +564,7 @@ function AlurAgenContent() {
                 >
                   <option value="">New need</option>
                   {Object.entries(catalogue?.needLibrary || {}).map(([id, preset]) => (
-                    <option key={id} value={id}>{preset.name}</option>
+                    <option key={id} value={id}>{displayNeedName(preset.name, displayLocale)}</option>
                   ))}
                 </select>
                 <Button variant="outline" size="icon" aria-label="Add need" onClick={addNeed}>
@@ -578,7 +582,7 @@ function AlurAgenContent() {
                 onChange={(event) => setTemplateChoice(event.target.value as FlowTemplate)}
               >
                 {(payload.catalog.agentTemplates || []).map((template) => (
-                  <option key={template.id} value={template.id}>{template.name}</option>
+                  <option key={template.id} value={template.id}>{displayTemplateName(template.id, template.name, displayLocale)}</option>
                 ))}
               </select>
               <Button variant="outline" size="sm" className="mt-2 w-full" loading={templateBusy} onClick={() => void installTemplate()}>
@@ -634,7 +638,7 @@ function AlurAgenContent() {
         <Pane label="Agent flow" testId="alur-main-pane" className={mobilePane ? 'hidden xl:flex' : undefined}>
           <PaneHeader
             title="Voice agent flow"
-            meta={selectedNeed?.name || DEFAULT_PATHS.find((path) => path.id === selectedDefault)?.title || 'Sample flow'}
+            meta={(selectedNeed ? displayNeedName(selectedNeed.name, displayLocale) : null) || DEFAULT_PATHS.find((path) => path.id === selectedDefault)?.title || 'Sample flow'}
             actions={
               <div className="flex items-center gap-1">
                 <span className="vn-chip">{dirty ? 'Draft' : 'Published'}</span>
@@ -689,13 +693,13 @@ function AlurAgenContent() {
               </div>
               {activeJourney?.end === 'request' && selectedNeed ? (
                 <div className="vn-ticket mt-3">
-                  <p className="vn-ticket__name">{selectedNeed.name}</p>
+                  <p className="vn-ticket__name">{displayNeedName(selectedNeed.name, displayLocale)}</p>
                   <p className="vn-ticket__need">{activeJourney.fields.filter((field) => field.v).map((field) => field.v).join(', ') || 'No details captured yet'}</p>
                   <span className="vn-ticket__tag">Needs a decision</span>
                 </div>
               ) : activeJourney?.end === 'staff' ? (
                 <div className="vn-ticket vn-ticket--staff mt-3">
-                  <p className="vn-ticket__name">{selectedNeed?.name || 'Customer request'}</p>
+                  <p className="vn-ticket__name">{selectedNeed ? displayNeedName(selectedNeed.name, displayLocale) : 'Customer request'}</p>
                   <p className="vn-ticket__need">Forwarded to staff. Your team is notified.</p>
                   <span className="vn-ticket__tag">Needs staff help</span>
                 </div>
@@ -730,7 +734,7 @@ function AlurAgenContent() {
               <div className="space-y-3">
                 <div className="space-y-1.5">
                   <Label htmlFor="inspector-need-name">Need name</Label>
-                  <Input id="inspector-need-name" value={selectedNeed.name} onChange={(event) => updateNeed(selectedNeed.id, (need) => { need.name = event.target.value; })} />
+                  <Input id="inspector-need-name" value={displayNeedName(selectedNeed.name, displayLocale)} onChange={(event) => updateNeed(selectedNeed.id, (need) => { need.name = event.target.value; })} />
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="inspector-need-when">Example phrases</Label>
@@ -752,8 +756,8 @@ function AlurAgenContent() {
                     return (
                       <li key={field.key} className="flex items-start justify-between gap-2 px-3 py-2.5">
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-medium">{field.label || 'Untitled detail'}</p>
-                          <p className="mt-0.5 text-xs text-muted-foreground">{found?.v || field.ask || 'No sample answer yet.'}</p>
+                          <p className="truncate text-sm font-medium">{displayFieldLabel(field.key, field.label || 'Untitled detail', displayLocale)}</p>
+                          <p className="mt-0.5 text-xs text-muted-foreground">{found?.v || displayFieldAsk(field.ask || '', field.key, displayLocale) || 'No sample answer yet.'}</p>
                         </div>
                         <span className="shrink-0 text-[11px] text-muted-foreground">{found?.v ? 'Captured' : field.req ? 'Required' : 'Optional'}</span>
                       </li>

@@ -9,6 +9,7 @@ import { siteUrl } from '@/lib/site-url';
 import { PrelaunchStateProvider } from '@/components/prelaunch-state';
 import { CallSessionProvider } from '@/components/marketing/call-session-provider';
 import { runtimeEnvOverrides, runtimeEnvScript } from '@/lib/runtime-env.server';
+import { TOKEN_LINK_CAPTURE_SCRIPT } from '@/lib/whatsapp-token-link';
 
 const rubik = localFont({ src: '../public/fonts/rubik-latin.woff2', weight: '300 900', display: 'swap', variable: '--font-rubik' });
 // OPS-01 (21 Nov 2026): Instrument Sans lokal untuk tema Operational. Hanya
@@ -35,7 +36,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
   title: 'Voice Now',
   description:
-    'Self-hosted AI receptionist for WhatsApp: voice calls, chats and a shared human inbox, running on your own infrastructure with your own model providers.',
+    'Self-hosted AI receptionist for WhatsApp: chats, voice notes and a shared human inbox, running on your own infrastructure with your own model providers.',
   applicationName: 'Voice Now',
   // Nothing behind this origin is meant for search results.
   robots: { index: false, follow: false },
@@ -55,6 +56,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang={locale} className={`${rubik.variable} ${instrument.variable} ${mono.variable} ${jakarta.variable} ${bricolage.variable}`}>
       <body className="min-h-screen font-sans antialiased">
         <script id="runtime-env" dangerouslySetInnerHTML={{ __html: runtimeEnv }} />
+        {/* BUG-1: capture a one-time #vnl_... link before Next's router can
+            replace the history entry. This raw inline script is emitted by the
+            root layout itself (not through the RSC/script loader), so it runs
+            during the initial HTML parse. */}
+        <script
+          id="vnl-link-capture"
+          dangerouslySetInnerHTML={{ __html: TOKEN_LINK_CAPTURE_SCRIPT }}
+        />
         <Providers>
           <LocaleProvider initial={locale} initialChoice={choice}><PrelaunchStateProvider>
             {/* DEMO-V2: satu sesi panggilan demo untuk marketing + daftar (lihat provider). */}

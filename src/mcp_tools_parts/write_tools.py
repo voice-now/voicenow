@@ -82,15 +82,21 @@ def bind_whatsapp(
         verify_token=existing.get("verify_token"),
     )
     whatsapp_token_links.consume_pending(tenant)
+    verified = bool(status.get("verified"))
+    provider_ready = verified and bool(status.get("credentials_ready"))
     return _json(
         {
             "bound": bool(status.get("connected")),
+            "verified": verified,
             "channel": "whatsapp",
             "phone_number_id": status.get("phone_number_id"),
             "waba_id": status.get("waba_id"),
             "mode": status.get("mode"),
-            "provider_ready": bool(status.get("credentials_ready")),
-            "next": "Call voicenow_channel_status to confirm readiness, then "
+            "provider_ready": provider_ready,
+            "readiness": status.get("readiness")
+            or ("ready" if provider_ready else "verification_required" if status.get("connected") else "channel_unbound"),
+            "next": "Ask the owner to open Meta Setup and press Verify connection. "
+            "Then call voicenow_channel_status to confirm readiness, and "
             "voicenow_publish_flow if the agent flow is ready.",
         }
     )

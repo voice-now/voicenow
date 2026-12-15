@@ -23,12 +23,14 @@ def readiness(tenant_id: str, *, channel: str = CHANNEL) -> tuple[bool, str]:
         # cannot store or deliver messages yet.
         return False, "channel_inactive"
     try:
-        from src.meta_channel import binding_for_tenant, credential_storage_ready
+        from src.meta_channel import binding_for_tenant, credential_storage_ready, public_status
 
         if not credential_storage_ready():
             return False, "credential_storage_unavailable"
         if binding_for_tenant(tenant_id) is None:
             return False, "channel_unbound"
+        if not bool(public_status(tenant_id).get("verified")):
+            return False, "verification_required"
         return True, "ready"
     except Exception:  # noqa: BLE001 — status dibaca UI, jangan 500
         return False, "store_unavailable"

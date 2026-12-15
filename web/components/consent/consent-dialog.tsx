@@ -64,6 +64,7 @@ export function ConsentDialog({
             onReadyChange={setReady}
             onSnapshotChange={setSnapshot}
             flat
+            hideTitle
           />
         ) : (
           <p role="alert" className="text-sm text-destructive">

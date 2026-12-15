@@ -125,6 +125,6 @@ test('the dashboard copy has the same Finish setup shape in EN and ID', () => {
   assert.deepEqual(Object.keys(en.finishSetup).sort(), Object.keys(id.finishSetup).sort());
   assert.equal(en.finishSetup.title, 'Finish setup');
   assert.equal(id.finishSetup.title, 'Selesaikan penyiapan');
-  assert.equal(en.finishSetup.setupCta, 'Finish setup');
+  assert.equal(en.finishSetup.setupCta, 'Continue setup');
   assert.equal(id.finishSetup.connectCta, 'Hubungkan WhatsApp');
 });

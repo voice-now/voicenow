@@ -202,6 +202,10 @@ def bind(tenant_id: str, waba_id: Any, phone_number_id: Any) -> dict[str, Any]:
             access_token=token,
             verify_token=store.verify_token_for(tenant_id),
         )
+        # The bind step just checked this phone under the saved token via Graph;
+        # the binding is verified even though save_byo_binding starts pending so
+        # the self-hosted wizard's explicit Verify check can promote it later.
+        meta_channel.mark_binding_verified(tenant_id, verified=True)
     except Exception as exc:  # noqa: BLE001 - HTTPException carries the safe sentence
         status = getattr(exc, "status_code", None)
         detail = getattr(exc, "detail", None) or "The binding could not be saved."

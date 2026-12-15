@@ -94,8 +94,8 @@ export const commonEn = {
   waStatus: {
     connected: 'Connected ✓',
     connectedShort: 'Connected',
-    qrPending: 'Waiting for WhatsApp linking…',
-    waitingScan: 'Waiting for WhatsApp linking',
+    qrPending: 'Verification pending…',
+    waitingScan: 'Verification pending',
     offline: 'Not connected, the WhatsApp channel is not ready',
     unknown: 'WhatsApp status could not be verified',
     notConnected: 'Not connected',

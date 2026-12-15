@@ -297,6 +297,23 @@ test('/connect renders the Hub 1-click flow without the BYO stepper when hub_con
   assert.equal(html.includes(wizard.steps.appCheck), false);
 });
 
+test('/connect shows the verified state only after Meta verification, not on saved-but-pending credentials', () => {
+  const idle = { ok: true, stage: 'idle', skipped: [], public_url: { ok: false }, number_registered: false, proof: { waiting: true }, steps: [] };
+  const verified = wizardMarkup({
+    initial: idle,
+    initialHub: { hub_configured: false, connected: true, verified: true },
+  });
+  assert.ok(verified.includes('connect-verified'));
+  assert.ok(verified.includes(wizard.verifiedTitle));
+  assert.equal(verified.includes(wizard.intro.title), false);
+  const pending = wizardMarkup({
+    initial: idle,
+    initialHub: { hub_configured: false, connected: true, verified: false },
+  });
+  assert.equal(pending.includes('connect-verified'), false);
+  assert.ok(pending.includes(wizard.intro.title));
+});
+
 // ---------------------------------------------------------------------------
 // /login banner (D1)
 // ---------------------------------------------------------------------------

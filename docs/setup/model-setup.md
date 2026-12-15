@@ -2,9 +2,12 @@
 
 The first-run wizard can configure the agent's model without editing `.env`.
 Step 3 (`/start/model`) asks one actionable question: **where does the model
-run, and which model?** If the install is already verified, the step is skipped
-and the person goes straight to consent. The step is optional: "Skip for now"
-always reaches consent and never claims AI is ready.
+run, and which model?** It also carries the speech (voice notes) and MCP
+substeps and always opens after `/start/template`, even when the install is
+already verified. The step is optional: "Skip to WhatsApp" advances to
+`/start/whatsapp` without saving the model or claiming AI is ready. The old
+`/start/consent` URL is a retired redirect; WhatsApp consent is requested only
+at the point where a channel is connected/published.
 
 This page documents the behaviour an operator can rely on. The code lives in
 `src/model_config.py` (single resolver), `src/model_credentials.py` (cipher),
@@ -237,5 +240,5 @@ are replaced.
 - No auto-download, console access, billing call or inference request.
 - No arbitrary browser URL beyond the validated `custom_*` templates, no custom
   headers and no proxy behaviour.
-- No change to STT/TTS/realtime providers or consent policy.
-- No WhatsApp connection from this step; the post-consent routing is unchanged.
+- No change to STT/TTS/realtime providers or the scoped WhatsApp consent policy.
+- No WhatsApp connection from this step; both Finish and Skip advance to `/start/whatsapp`, where the separate WhatsApp consent gate runs.

@@ -109,3 +109,57 @@ def test_channel_credentials_uses_single_crypto_path(monkeypatch):
 def test_mode_of_reads_null_safe_onboarding_mode():
     assert "onboarding_mode" in meta_channel._mode_of("meta_channels")
     assert "coalesce" in meta_channel._mode_of("meta_channels")
+
+
+def test_public_status_separates_saved_binding_from_verified_readiness(monkeypatch):
+    import json
+
+    monkeypatch.setattr(meta_channel, "credential_storage_ready", lambda: True)
+    monkeypatch.setattr(
+        meta_channel,
+        "query",
+        lambda sql: json.dumps(
+            {"connected": True, "active": True, "phone_number_id": "333", "waba_id": "222"}
+        ),
+    )
+    status = meta_channel.public_status("11111111-1111-1111-1111-111111111111")
+    assert status["connected"] is True
+    assert status["verified"] is True
+    assert status["readiness"] == "ready"
+
+    monkeypatch.setattr(
+        meta_channel,
+        "query",
+        lambda sql: json.dumps(
+            {"connected": True, "active": False, "phone_number_id": "333", "waba_id": "222"}
+        ),
+    )
+    pending = meta_channel.public_status("11111111-1111-1111-1111-111111111111")
+    assert pending["connected"] is True
+    assert pending["verified"] is False
+    assert pending["readiness"] == "verification_required"
+
+
+def test_register_binding_starts_pending_and_mark_verified_promotes_it(monkeypatch):
+    captured: list[str] = []
+    monkeypatch.setattr(meta_channel, "query", lambda sql: captured.append(sql) or "")
+
+    meta_channel._register_binding(
+        "11111111-1111-1111-1111-111111111111",
+        waba_id="222",
+        phone_number_id="333",
+        mode="standard",
+        verified=False,
+    )
+    assert "'pending'" in captured[-1]
+    assert "status='pending'" in captured[-1]
+
+    meta_channel.mark_binding_verified(
+        "11111111-1111-1111-1111-111111111111", verified=True
+    )
+    assert "SET status='active'" in captured[-1]
+
+    meta_channel.mark_binding_verified(
+        "11111111-1111-1111-1111-111111111111", verified=False
+    )
+    assert "SET status='pending'" in captured[-1]

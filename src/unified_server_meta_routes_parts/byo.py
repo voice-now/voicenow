@@ -105,6 +105,9 @@ def byo_verify(request: Request) -> dict[str, Any]:
     )
     if verified and not webhook_ready:
         detail = detail or "Phone verified, but the server webhook secrets are not configured"
+    meta_channel.mark_binding_verified(
+        actor.tenant_id, verified=bool(verified and webhook_ready and verify_token_match)
+    )
     return {
         "verified": verified,
         "phone_number": phone_number,
@@ -184,8 +187,14 @@ def verify_meta_setup(request: Request) -> JSONResponse:
     returns the same report shape (only ``checked_at`` moves).
     """
     actor = _facade._owner(request)
-    report = _setup_report(actor.tenant_id, subscribe=True, transport=_facade._graph_transport())
-    return _setup_response(request, report, actor.tenant_id, provision=True)
+    try:
+        report = _setup_report(actor.tenant_id, subscribe=True, transport=_facade._graph_transport())
+    except Exception:
+        meta_channel.mark_binding_verified(actor.tenant_id, verified=False)
+        raise
+    response = _setup_response(request, report, actor.tenant_id, provision=True)
+    meta_channel.mark_binding_verified(actor.tenant_id, verified=bool(report.get("ready")))
+    return response
 
 
 @router.get("/integrations/meta/graph-status")

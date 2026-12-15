@@ -16,10 +16,13 @@ export class ApiError extends Error {
   status: number;
   /** Body mentah dari backend (bahasa campur ID/EN) — untuk support, bukan pesan utama ke user. */
   detail: string;
-  constructor(status: number, message: string, detail = '') {
+  /** Parsed JSON body when the error response was JSON; safe for structured forms. */
+  body?: unknown;
+  constructor(status: number, message: string, detail = '', body?: unknown) {
     super(message);
     this.status = status;
     this.detail = detail;
+    this.body = body;
     this.name = 'ApiError';
   }
 }
@@ -70,12 +73,31 @@ export async function apiFetch<T>(path: string, opts: ApiFetchOpts = {}): Promis
 
   if (!res.ok) {
     let detail = '';
+    let raw = '';
     try {
-      detail = (await res.text()).slice(0, opts.fullErrorBody ? 20000 : 300);
+      raw = await res.text();
+      detail = raw.slice(0, opts.fullErrorBody ? 20000 : 300);
     } catch {}
+    let body: unknown;
+    if (raw) {
+      try {
+        body = JSON.parse(raw);
+      } catch {}
+    }
+    const structured =
+      body && typeof body === 'object' && !Array.isArray(body) &&
+      typeof (body as Record<string, unknown>).detail === 'string'
+        ? String((body as Record<string, unknown>).detail)
+        : '';
     // message tetap verbose (perilaku lama) untuk halaman yang belum di-i18n dan menampilkan
     // e.message apa adanya; halaman yang sudah di-i18n memakai apiErrorMessage(e) + detail.
-    throw new ApiError(res.status, detail ? `HTTP ${res.status} — ${detail}` : `HTTP ${res.status}`, detail);
+    const summary = structured || detail;
+    throw new ApiError(
+      res.status,
+      summary ? `HTTP ${res.status} — ${summary}` : `HTTP ${res.status}`,
+      detail,
+      body,
+    );
   }
 
   // 204 No Content

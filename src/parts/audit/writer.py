@@ -94,6 +94,36 @@ def _identity(claims) -> tuple[str, str, str | None] | None:
     return tenant, actor, email or None
 
 
+def _resolve_identity(claims) -> tuple[str, str, str | None] | None:
+    """Claim identity, or the actor's owned business resolved from the store.
+
+    Local/self-hosted GoTrue tokens do not always carry ``app_metadata.tenant_id``.
+    Falling back to the same ownership lookup the rest of the API uses keeps
+    owner audit history and account-deletion self-service working without
+    trusting a tenant id from the request body. Non-owners still resolve to
+    ``None`` and are refused by the owner-only audit routes/writes.
+    """
+    who = _identity(claims)
+    if who is not None:
+        return who
+    if not isinstance(claims, dict):
+        return None
+    actor = _uuid(claims.get("sub"))
+    if not actor:
+        return None
+    try:
+        from src.tenant_staff_access import actor_for
+
+        access = actor_for(actor)
+    except Exception:
+        return None
+    if access is None or access.role != "owner":
+        return None
+    email = claims.get("email")
+    email = _printable(email, 320) if isinstance(email, str) else ""
+    return str(access.tenant_id), actor, email or None
+
+
 def _insert(tenant_id: str, actor_id: str, actor_email: str | None, action: str, category: str,
             target: str | None = None, detail: dict | None = None, *, staff: bool = False) -> bool:
     """Insert one event. False = the actor does not own the business; raises on store errors."""

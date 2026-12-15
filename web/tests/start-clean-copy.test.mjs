@@ -165,10 +165,10 @@ test('the model step headings stay concise', () => {
   for (const fluff of ['modelLead', 'media_bridge']) {
     assert.doesNotMatch(wizard, new RegExp(fluff), `Step 3 still repeats ${fluff}`);
   }
-  assert.equal(en.start.modelWizard.title, 'Model LLM, Voice Call & MCP');
+  assert.equal(en.start.modelWizard.title, 'Model LLM, Speech & MCP');
   assert.equal(en.start.modelWizard.backTemplate, '<- Back to Template');
   assert.equal(en.start.modelWizard.skip, 'Skip to WhatsApp');
-  assert.equal(en.start.modelWizard.nextVoice, 'Next: Voice Call ->');
+  assert.equal(en.start.modelWizard.nextVoice, 'Next: Speech & voice notes ->');
   assert.equal(en.start.modelWizard.nextMcp, 'Next: Connect MCP ->');
   assert.equal(en.start.modelWizard.finish, 'Save & continue to WhatsApp');
   assert.equal(en.start.voice.title, 'Voice AI credentials');

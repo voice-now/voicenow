@@ -317,7 +317,7 @@ export const dashboardId: DashboardDict = {
     title: 'Selesaikan penyiapan',
     setupBody: 'Hubungkan WhatsApp dan selesaikan penyiapan agen agar agen bisa menerima pesan.',
     connectBody: 'Hubungkan WhatsApp agar agen bisa menerima pesan.',
-    setupCta: 'Selesaikan penyiapan',
+    setupCta: 'Lanjutkan penyiapan',
     connectCta: 'Hubungkan WhatsApp',
   },
   automationReview: {

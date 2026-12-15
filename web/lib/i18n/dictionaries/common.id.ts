@@ -282,8 +282,8 @@ export const commonId: CommonDict = {
   waStatus: {
     connected: 'Terhubung ✓',
     connectedShort: 'Terhubung',
-    qrPending: 'Menunggu penautan WhatsApp…',
-    waitingScan: 'Menunggu penautan WhatsApp',
+    qrPending: 'Menunggu verifikasi…',
+    waitingScan: 'Menunggu verifikasi',
     offline: 'Belum terhubung, kanal WhatsApp belum siap',
     unknown: 'Status WhatsApp belum dapat dipastikan',
     notConnected: 'Belum terhubung',

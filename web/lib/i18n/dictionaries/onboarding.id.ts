@@ -21,6 +21,9 @@ export type OnboardingWizardDict = {
   retry: string;
   later: string;
   back: string;
+  verifiedTitle: string;
+  verifiedBody: string;
+  verifiedCta: string;
   intro: {
     title: string;
     yes: string;
@@ -385,6 +388,7 @@ export type OnboardingDict = {
       };
       voice: {
         choiceLabel: string;
+        callsUnavailableNote: string;
         offTitle: string;
         offDesc: string;
         onTitle: string;
@@ -814,7 +818,7 @@ export const onboardingId: OnboardingDict = {
     connectedBody: 'Periksa ketersediaan panggilan dari dashboard.',
     chatOnly: 'Coexistence tertaut untuk chat. Panggilan AI tidak tersedia pada mode ini.',
     callingNotAvailable: 'WhatsApp Calling tidak tersedia untuk nomor ini.',
-    callingEnabled: 'Calling diaktifkan di Meta. Anda bisa menguji agen dari dashboard.',
+    callingEnabled: 'Izin Calling aktif di Meta, tetapi panggilan suara langsung belum tersedia di build ini.',
     openDashboard: 'Buka dashboard',
     stepsTitle: 'Yang akan terjadi',
     stepConsent: 'Anda menyetujui ketentuan dan menerbitkan agen',
@@ -960,18 +964,18 @@ export const onboardingId: OnboardingDict = {
     modelErrorStorage: 'Server tidak bisa menyimpan kunci. Coba lagi, atau hubungi operator.',
     modelErrorRateLimited: 'Terlalu banyak percobaan. Tunggu satu menit lalu coba lagi.',
     modelWizard: {
-      title: 'Model LLM, Voice Call & MCP',
+      title: 'Model LLM, Speech & MCP',
       eyebrow: 'Langkah 3 dari 4 · AI & Koneksi',
       substeps: {
         provider: 'Pilih Provider LLM',
-        voice: 'Voice Call',
+        voice: 'Speech & voice notes',
         mcp: 'Hubungkan MCP',
       },
       substepsLabel: 'Sub-langkah penyiapan AI',
       backTemplate: '<- Kembali ke Template',
       backStep: '<- Kembali ke Langkah {n}',
       skip: 'Lewati ke WhatsApp',
-      nextVoice: 'Lanjut ke Voice Call ->',
+      nextVoice: 'Lanjut ke Speech & voice notes ->',
       nextMcp: 'Lanjut ke Hubungkan MCP ->',
       finish: 'Simpan & lanjut ke WhatsApp',
       saving: 'Menyimpan…',
@@ -979,7 +983,7 @@ export const onboardingId: OnboardingDict = {
       loadFailed: 'Status model tidak bisa dibaca. Coba lagi, atau lewati ke WhatsApp.',
       retry: 'Coba lagi',
       operatorBadge: 'Dikelola operator',
-      operatorLead: 'Operator server mengelola model ini. Voice Call dan MCP tetap bisa Anda atur.',
+      operatorLead: 'Operator server mengelola model ini. Speech dan MCP tetap bisa Anda atur.',
       saveFailed: 'Model belum tersimpan. Periksa isian lalu coba lagi.',
       providers: {
         openai: { name: 'OpenAI', sub: 'Platform API key' },
@@ -1026,17 +1030,18 @@ export const onboardingId: OnboardingDict = {
         localLead: 'Model berjalan di server ini lewat Ollama bawaan. Tidak ada kunci yang dikirim.',
       },
       voice: {
-        choiceLabel: 'Aktifkan Voice Call?',
+        choiceLabel: 'Siapkan speech untuk voice note?',
+        callsUnavailableNote: 'Panggilan suara langsung belum tersedia di build ini. Pengaturan speech dipakai untuk transkripsi dan menjawab voice note WhatsApp; transport panggilan langsung dinonaktifkan.',
         offTitle: 'Tidak sekarang',
         offDesc: 'Chat WhatsApp & Inbox saja',
-        onTitle: 'Ya, aktifkan Voice Call',
-        onDesc: 'Panggilan WhatsApp & Browser / SIP',
+        onTitle: 'Siapkan speech untuk voice note',
+        onDesc: 'Voice note WhatsApp (panggilan suara langsung belum tersedia)',
         reuse: 'Memakai API key {provider} dari Langkah 1',
         s2s: 'Realtime Speech-to-Speech (S2S)',
         cascade: 'Cascade (STT -> LLM -> TTS)',
-        textOnly: '{provider} hanya mendukung teks. Voice Call membutuhkan API key suara developer (bukan OAuth ChatGPT/Claude) atau audio lokal Docker.',
-        engineLabel: 'Pilih engine Voice Call',
-        modelLabel: 'Model Voice Call',
+        textOnly: '{provider} hanya mendukung teks. Voice note membutuhkan API key suara developer (bukan OAuth ChatGPT/Claude) atau audio lokal Docker.',
+        engineLabel: 'Pilih engine speech',
+        modelLabel: 'Model speech',
         voiceLabel: 'Karakter suara',
         sttModelLabel: 'Model Speech-to-Text (STT)',
         ttsModelLabel: 'Model Text-to-Speech (TTS)',
@@ -1065,20 +1070,20 @@ export const onboardingId: OnboardingDict = {
         harnessUniversal: 'Universal (.mcp.json)',
         harnessGeminiCli: 'Gemini CLI',
         harnessOpenCode: 'OpenCode / OpenClaw',
-        metaTrustedHint: 'Menyertakan VoiceNow + Meta MCP (didukung langsung oleh Claude / Codex).',
-        voiceNowOnlyHint: 'Hanya VoiceNow MCP. Meta MCP hanya menerima Claude / Codex; atur Meta via browser atau pakai Claude / Codex.',
+        metaTrustedHint: 'Menyertakan VoiceNow + Meta MCP (Meta MCP berjalan di klien tepercaya Meta seperti Claude Code, Claude Desktop, ChatGPT, Codex, dan Cursor).',
+        voiceNowOnlyHint: 'Hanya VoiceNow MCP. Meta MCP membutuhkan klien tepercaya Meta seperti Claude Code, Claude Desktop, ChatGPT, Codex, atau Cursor; atur Meta via browser atau pakai salah satu klien itu.',
         scopeFallback: 'Instalasi ini hanya menawarkan cakupan read-only.',
         loading: 'Memuat penyiapan MCP…',
         loadFailed: 'Penyiapan MCP tidak bisa dimuat.',
         ownerOnly: 'Hanya owner bisnis yang bisa menghubungkan agen.',
-        unavailable: 'Penyiapan MCP membutuhkan origin HTTPS publik.',
+        unavailable: 'Penyiapan MCP membutuhkan origin HTTPS publik agar agen dapat menjangkau server ini. Di localhost, gunakan dashboard atau buka instalasi ini lewat HTTPS (tunnel atau domain), lalu kembali ke sini; Anda juga bisa melewati MCP dan menyelesaikan penyiapan di dashboard.',
         openSettings: 'Buka Pengaturan',
         retry: 'Coba lagi',
         createFailed: 'Token tidak dibuat. Coba lagi.',
         copyFailed: 'Gagal menyalin. Gunakan perintah CLI di bawah.',
         tokenOnce: 'Token di atas hanya dibuat sekali dan tidak disimpan ulang.',
-        promptLocalHint: 'Untuk agent CLI lokal; Meta MCP hanya terhubung di Claude / Codex (chat web cloud tidak bisa menjalankan tool lokal).',
-        promptSetupIntro: 'Pertama tambahkan VoiceNow MCP (serta kedua server Meta MCP jika Anda memakai klien yang dipercaya Meta seperti Claude Code, Claude Desktop, atau Codex) ke konfigurasi agent/harness Anda, lalu selesaikan setup WhatsApp Business & flow di bawah:',
+        promptLocalHint: 'Untuk agent CLI lokal; Meta MCP terhubung di klien tepercaya Meta seperti Claude Code, Claude Desktop, ChatGPT, Codex, dan Cursor (chat web cloud tidak bisa menjalankan tool lokal).',
+        promptSetupIntro: 'Pertama tambahkan VoiceNow MCP (serta kedua server Meta MCP jika Anda memakai klien yang dipercaya Meta seperti Claude Code, Claude Desktop, ChatGPT, Codex, atau Cursor) ke konfigurasi agent/harness Anda, lalu selesaikan setup WhatsApp Business & flow di bawah:',
         promptServersHeading: '1. Tambahkan server MCP ke harness Anda (Meta MCP hanya otomatis berjalan di Claude Code, Claude Desktop, Codex, dan Cursor/ChatGPT):',
         promptRestartNote: [
           'Alur eksekusi sesuai harness (baca baik-baik sebelum menjalankan langkah 2):',
@@ -1109,7 +1114,7 @@ export const onboardingId: OnboardingDict = {
       copyToken: 'Salin token',
       revoke: 'Cabut di Pengaturan',
       openSettings: 'Buka Pengaturan',
-      unavailable: 'Penyiapan MCP membutuhkan origin HTTPS publik. Buka Pengaturan > Agen & API setelah penyiapan.',
+      unavailable: 'Penyiapan MCP membutuhkan origin HTTPS publik agar agen dapat menjangkau server ini. Di localhost, gunakan dashboard atau buka instalasi ini lewat HTTPS (tunnel atau domain), lalu buka Pengaturan > Agen & API untuk membuat token.',
       ownerOnly: 'Hanya owner bisnis yang bisa menghubungkan agen.',
       loadFailed: 'Penyiapan MCP tidak bisa dimuat.',
       createFailed: 'Token tidak dibuat. Coba lagi.',
@@ -1423,7 +1428,7 @@ export const onboardingId: OnboardingDict = {
     s1a:
       'Conversations and messages: public.inbox_threads and public.inbox_messages in your Postgres database. Calls, tickets and reservations: the calls, tickets and reservations tables in your local SQLite file. Knowledge documents and text chunks: public.rag_documents and public.rag_chunks in Postgres.',
     s1b:
-      'Your Meta System User token is stored encrypted (Fernet, META_TOKEN_ENCRYPTION_KEY) in public.meta_channels. Model keys are read from your environment file and are not stored in the database.',
+      'Your Meta System User token is stored encrypted (Fernet, META_TOKEN_ENCRYPTION_KEY) in public.meta_channels. Owner-saved model and speech keys are stored encrypted (Fernet, with MODEL_CONFIG_ENCRYPTION_KEY or a key derived from JWT_SECRET) in public.tenant_model_config.api_key_ciphertext and public.tenant_voice_ai_configs.*_key_ciphertext; keys supplied through environment variables stay in the environment.',
     s2Title: '2. How long data is kept',
     s2a:
       'You decide. The software does not delete business data on a schedule, and there is no retention default.',
@@ -1438,10 +1443,10 @@ export const onboardingId: OnboardingDict = {
     s4a:
       'Your Meta app, your WhatsApp Business Account and number, your model provider bills, and the data of your customers. You are the controller of that data; this software processes it for you on your server.',
     s4b:
-      'Your agent speaks with a natural voice. Tell callers they are talking to an automated assistant; you can change the greeting at any time.',
+      'Asisten dapat membalas dengan teks dan voice note sintetis. Asisten otomatis harus menyatakan dirinya bila diwajibkan; sapaan dapat diubah kapan saja.',
     inboxTitle: '5. AI Inbox — balasan chat otomatis (izin gabungan)',
     inboxDisclosure:
-      'AI Inbox adalah bagian Voice Now yang membantu membalas chat pelanggan di nomor WhatsApp resmi yang Anda hubungkan melalui WhatsApp Business Platform. Dengan persetujuan ini Anda mengizinkan Voice Now membaca pesan pelanggan Anda, termasuk foto, audio, atau dokumen yang didukung, dan mengirim balasan teks otomatis yang disusun dari knowledge base bisnis yang Anda terbitkan, tanpa persetujuan staf untuk setiap balasan. AI menjawab dalam bahasa pelanggan; bila jawaban tidak tersedia atau tidak aman, percakapan diteruskan ke staf dan tiket dapat dibuat. Staf dapat mengambil alih percakapan kapan saja dan mengembalikannya ke AI. Pesan quick action tiket tetap harus ditinjau dan disetujui staf satu per satu sebelum dikirim. AI Inbox aktif selama tenant Anda berjalan; menonaktifkannya di Pengaturan akan menghentikan balasan otomatis. Isi dan riwayat yang diperlukan untuk inbox, tiket, dan audit dapat disimpan sesuai Kebijakan Privasi. Anda dapat mencabut izin AI Inbox kapan saja di Pengaturan bagian Inbox; pencabutan menghentikan balasan otomatis dan tidak memengaruhi layanan panggilan suara.',
+      'AI Inbox adalah bagian Voice Now yang membantu membalas chat pelanggan di nomor WhatsApp resmi yang Anda hubungkan melalui WhatsApp Business Platform. Dengan persetujuan ini Anda mengizinkan Voice Now membaca pesan pelanggan Anda, termasuk foto, audio, atau dokumen yang didukung, dan mengirim balasan teks otomatis yang disusun dari knowledge base bisnis yang Anda terbitkan, tanpa persetujuan staf untuk setiap balasan. AI menjawab dalam bahasa pelanggan; bila jawaban tidak tersedia atau tidak aman, percakapan diteruskan ke staf dan tiket dapat dibuat. Staf dapat mengambil alih percakapan kapan saja dan mengembalikannya ke AI. Pesan quick action tiket tetap harus ditinjau dan disetujui staf satu per satu sebelum dikirim. AI Inbox aktif selama tenant Anda berjalan; menonaktifkannya di Pengaturan akan menghentikan balasan otomatis. Isi dan riwayat yang diperlukan untuk inbox, tiket, dan audit dapat disimpan sesuai Kebijakan Privasi. Anda dapat mencabut izin AI Inbox kapan saja di Pengaturan bagian Inbox; pencabutan menghentikan balasan otomatis dan tidak memengaruhi layanan pesan WhatsApp.',
     contactTitle: '6. Contact',
     contactA:
       'This project is open source under Apache-2.0. Questions and issues go to github.com/voice-now/voicenow/issues.',
@@ -1459,6 +1464,9 @@ export const onboardingId: OnboardingDict = {
     title: 'Connect your WhatsApp number',
     lead: 'Seven short steps. Your progress is saved after each one.',
     stepOf: 'Step {n} of {total}',
+    verifiedTitle: 'WhatsApp is connected and verified',
+    verifiedBody: 'Meta accepted the saved token and webhook settings. You can manage the channel in Settings or continue to the dashboard.',
+    verifiedCta: 'Continue to dashboard',
     steps: {
       appCheck: 'App check',
       values: 'Values',
