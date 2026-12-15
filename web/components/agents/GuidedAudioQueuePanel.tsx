@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { AlertTriangle, Check, Clock3, Loader2, Music2, RefreshCw, Volume2 } from 'lucide-react';
+import { AlertTriangle, Check, Clock3, Loader2, Settings2, RefreshCw, Volume2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -16,7 +16,6 @@ import { Switch } from '@/components/ui/switch';
 import { fetchBlueprint, fetchLlmPresets, saveBlueprint } from '@/lib/elevenagents-api';
 import type { Blueprint, BlueprintResponse, LlmPreset } from '@/lib/elevenagents-api';
 import {
-  LLM_PRESET_COPY,
   QUEUE_HOLD_AUDIO_COPY,
   TTS_STYLE_PRESETS,
   TURN_STYLE_COPY,
@@ -27,14 +26,26 @@ import { cn } from '@/lib/utils';
 
 /**
  * Suara & Antrean (fitur 2): suara kurasi, tiga preset gaya bicara, penyesuaian
- * halus dalam bahasa manusia, profil otak agen, dan antrean panggilan.
+ * halus dalam bahasa manusia, profil penalaran agen, dan antrean panggilan.
  *
  * Seluruh nilai disimpan ke blueprint agen (`PUT /api/agents/me/blueprint`) —
- * satu sumber kebenaran dengan panel lain. Tidak ada istilah teknis, nama model,
- * atau angka mentah di layar; slider selalu punya label, satuan, dan penjelasan.
+ * satu sumber kebenaran dengan panel lain. Penyedia LLM, model, dan kredensial
+ * suara diatur terpusat di `/settings#set-model`, bukan di panel ini.
  */
 
 const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2';
+
+const PRESET_FALLBACK: LlmPreset[] = [
+  { code: 'hemat', label: 'Cepat & Hemat', description: 'Jawaban cepat untuk sebagian besar percakapan.', available: true, note: '' },
+  { code: 'seimbang', label: 'Seimbang', description: 'Kecepatan dan kedalaman jawaban seimbang.', available: true, note: '' },
+  { code: 'mendalam', label: 'Penalaran Mendalam', description: 'Untuk pertanyaan berlapis dan penanganan keluhan rumit.', available: true, note: '' },
+];
+
+const PRESET_COPY: Record<string, { label: string; description: string }> = {
+  hemat: PRESET_FALLBACK[0],
+  seimbang: PRESET_FALLBACK[1],
+  mendalam: PRESET_FALLBACK[2],
+};
 
 function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
@@ -183,6 +194,13 @@ export function GuidedAudioQueuePanel() {
   const turn = bp?.turn ?? { style: 'normal', turn_timeout_s: 7, noisy_environment_detection: false, soft_timeout_enabled: true };
   const queue = bp?.queue ?? { enabled: false, wait_timeout_seconds: 60, hold_audio: 'none', hold_audio_url: '' };
   const presetCode = bp?.llm_preset ?? 'hemat';
+  const presetOptions = useMemo(() => {
+    const byCode = new Map(PRESET_FALLBACK.map((preset) => [preset.code, preset]));
+    for (const preset of presets) {
+      if (preset?.code) byCode.set(preset.code, preset);
+    }
+    return Array.from(byCode.values());
+  }, [presets]);
 
   const customHoldUrlOk = /^https:\/\/[^\s]+$/i.test(queue.hold_audio_url ?? '');
   const queueInvalid = queue.enabled && queue.hold_audio === 'custom' && !customHoldUrlOk;
@@ -278,7 +296,7 @@ export function GuidedAudioQueuePanel() {
 
       <SectionCard
         title="Suara agen"
-        description="Suara kurasi Indonesia. Dengarkan contohnya di halaman Atur agen bila tersedia."
+        description="Pilih suara yang tersedia di instalasi ini. Kredensial penyedia suara diatur bersama model di Pengaturan."
         aside={<span className="vn-chip">{audio?.voice_name || audio?.voice_id || 'Belum dipilih'}</span>}
       >
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" data-testid="voice-catalog-deployment">
@@ -413,11 +431,23 @@ export function GuidedAudioQueuePanel() {
         </div>
       </SectionCard>
 
-      <SectionCard title="Profil otak agen" description="Cara agen berpikir. Biaya mengikuti profil yang dipakai.">
-        <div className="grid gap-2 sm:grid-cols-2" role="group" aria-label="Profil otak agen">
-          {(presets.length ? presets : Object.entries(LLM_PRESET_COPY).map(([code, copy]) => ({ code, label: copy.label, description: copy.description, available: true, note: '' }))).map((preset) => {
+      <SectionCard
+        title="Profil penalaran agen"
+        description="Cara agen berpikir saat menjawab. Penyedia LLM, model, dan kredensial suara diatur di Pengaturan."
+        aside={
+          <Button asChild variant="outline" size="sm">
+            <Link href="/settings#set-model">
+              <Settings2 className="mr-1.5 size-3.5" aria-hidden /> Atur model &amp; suara
+            </Link>
+          </Button>
+        }
+      >
+        <div className="grid gap-2 sm:grid-cols-3" role="group" aria-label="Profil penalaran agen">
+          {presetOptions.map((preset) => {
             const active = presetCode === preset.code;
-            const copy = LLM_PRESET_COPY[preset.code];
+            const copy = PRESET_COPY[preset.code];
+            const label = copy?.label ?? preset.label ?? preset.code;
+            const description = copy?.description ?? preset.description ?? '';
             return (
               <div
                 key={preset.code}
@@ -427,10 +457,10 @@ export function GuidedAudioQueuePanel() {
                 )}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold text-foreground">{preset.label || copy?.label}</span>
+                  <span className="text-sm font-semibold text-foreground">{label}</span>
                   {active ? <Check className="size-4 text-[hsl(var(--primary))]" aria-hidden /> : null}
                 </div>
-                <p className="text-[11px] leading-relaxed text-muted-foreground">{preset.description || copy?.description}</p>
+                <p className="text-[11px] leading-relaxed text-muted-foreground">{description}</p>
                 <div className="mt-1">
                   <Button
                     variant={active ? 'outline' : 'secondary'}
@@ -441,7 +471,6 @@ export function GuidedAudioQueuePanel() {
                     {active ? 'Dipakai' : 'Pakai profil ini'}
                   </Button>
                 </div>
-                {preset.note ? <p className="text-[11px] text-muted-foreground">{preset.note}</p> : null}
               </div>
             );
           })}

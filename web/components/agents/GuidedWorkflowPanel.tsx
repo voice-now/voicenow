@@ -285,7 +285,7 @@ export function GuidedWorkflowPanel() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t.common.httpError]);
 
   useEffect(() => {
     void load();
@@ -334,7 +334,7 @@ export function GuidedWorkflowPanel() {
     } finally {
       setSaving(false);
     }
-  }, [blueprint, steps]);
+  }, [blueprint, steps, t.common.httpError]);
 
   const targets = useMemo(
     () =>
@@ -468,7 +468,7 @@ export function GuidedWorkflowPanel() {
                           id={`${step.key}-type`}
                           value={step.type}
                           onChange={(event) => update(step.key, { type: event.target.value as WorkflowNodeType })}
-                          className="h-9 w-full rounded-[8px] border border-[hsl(var(--border))] bg-card px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
+                          className="vn-select w-full"
                         >
                           <option value="converse">Percakapan</option>
                           <option value="tool">Aksi otomatis</option>
@@ -485,7 +485,7 @@ export function GuidedWorkflowPanel() {
                             id={`${step.key}-tool`}
                             value={step.tool_kind}
                             onChange={(event) => update(step.key, { tool_kind: event.target.value })}
-                            className="h-9 w-full rounded-[8px] border border-[hsl(var(--border))] bg-card px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
+                            className="vn-select w-full"
                           >
                             <option value="note">Catat pesan</option>
                             <option value="handoff">Alihkan ke staf</option>
@@ -522,7 +522,7 @@ export function GuidedWorkflowPanel() {
                                 routes: target ? [{ condition: '', target }, ...rest] : rest,
                               });
                             }}
-                            className="h-9 w-full rounded-[8px] border border-[hsl(var(--border))] bg-card px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
+                            className="vn-select w-full"
                           >
                             <option value="">Lanjut ke langkah berikutnya</option>
                             {targets
@@ -555,7 +555,7 @@ export function GuidedWorkflowPanel() {
                                 routes[routeIndex + 1] = { ...route, target: event.target.value };
                                 update(step.key, { routes });
                               }}
-                              className="h-9 w-full rounded-[8px] border border-[hsl(var(--border))] bg-card px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
+                              className="vn-select w-full"
                               aria-label="Tujuan cabang"
                             >
                               <option value="">Pilih tujuan</option>

@@ -207,7 +207,7 @@ export function GuidedGuardrailsPanel() {
           <ul className="space-y-1 text-xs leading-relaxed text-muted-foreground">
             <li>Panggilan tidak direkam.</li>
             <li>Audio dihapus setelah panggilan selesai.</li>
-            <li>Transkrip dan data pribadi pelanggan dihapus dari layanan suara.</li>
+            <li>Transkrip dan data pribadi pelanggan tidak disimpan.</li>
           </ul>
           <p className="text-[11px] leading-relaxed text-muted-foreground">
             Pengaturan ini adalah janji privasi produk dan tidak bisa dimatikan dari sini. Yang tersimpan hanya ringkasan

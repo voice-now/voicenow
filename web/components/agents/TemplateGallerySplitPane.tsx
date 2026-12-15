@@ -1,7 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
   ArrowRight,
@@ -29,12 +30,13 @@ import type {
   TemplateSummary,
 } from '@/lib/elevenagents-api';
 import { TEMPLATE_VERTICALS } from '@/lib/agent-features';
+import { qk } from '@/lib/queries';
 import { apiErrorMessage } from '@/lib/i18n/errors';
 import { useT } from '@/lib/i18n/use-t';
 import { cn } from '@/lib/utils';
 
 /**
- * Galeri template split-pane (ELEVENAGENTS-13, fitur 1).
+ * Galeri template split-pane.
  *
  * Kiri: cari + filter vertikal + kartu template Indonesia. Kanan: diagram alur
  * yang hanya bisa dibaca atau preview percakapan, lalu "Gunakan template".
@@ -69,7 +71,7 @@ function TemplateCard({
       aria-pressed={active}
       data-testid={`template-card-${template.template_id}`}
       className={cn(
-        'flex w-full flex-col gap-1 rounded-[10px] border px-3 py-2.5 text-left transition-colors',
+        'flex w-full flex-col gap-1 rounded-[10px] border px-3 py-2.5 text-left transition-colors active:opacity-80',
         active
           ? 'border-[hsl(var(--primary))] bg-[hsl(var(--accent))]'
           : 'border-transparent hover:border-[hsl(var(--border))] hover:bg-[hsl(var(--secondary))]',
@@ -160,6 +162,8 @@ function PreviewTranscript({ turns }: { turns: TemplateDetail['preview_turns'] }
 export function TemplateGallerySplitPane() {
   const { t } = useT();
   const router = useRouter();
+  const queryClient = useQueryClient();
+  const detailRequestRef = useRef(0);
 
   const [templates, setTemplates] = useState<TemplateSummary[]>([]);
   const [note, setNote] = useState('');
@@ -199,17 +203,21 @@ export function TemplateGallerySplitPane() {
   const loadDetail = useCallback(
     async (templateId: string) => {
       if (!templateId) return;
+      const requestId = detailRequestRef.current + 1;
+      detailRequestRef.current = requestId;
       setDetailLoading(true);
       setDetailError(null);
       try {
         const data = await fetchTemplate(templateId);
+        if (detailRequestRef.current !== requestId) return;
         setDetail(data.template);
         setFlow({ nodes: data.flow?.nodes ?? [], edges: data.flow?.edges ?? [] });
-        } catch (e) {
+      } catch (e) {
+        if (detailRequestRef.current !== requestId) return;
         setDetail(null);
         setDetailError(apiErrorMessage(e, t.common.httpError));
       } finally {
-        setDetailLoading(false);
+        if (detailRequestRef.current === requestId) setDetailLoading(false);
       }
     },
     [t.common.httpError],
@@ -262,6 +270,8 @@ export function TemplateGallerySplitPane() {
     try {
       const result = await applyTemplate(detail.template_id);
       const warnings = result.warnings?.length ?? 0;
+      void queryClient.invalidateQueries({ queryKey: qk.agentMe() });
+      void queryClient.invalidateQueries({ queryKey: ['flow'] });
       toast.success(
         warnings
           ? `Template dipakai. ${warnings} catatan perlu Anda periksa.`
@@ -354,7 +364,10 @@ export function TemplateGallerySplitPane() {
                     key={item.template_id}
                     template={item}
                     active={item.template_id === selectedId}
-                    onSelect={() => setSelectedId(item.template_id)}
+                    onSelect={() => {
+                      if (item.template_id === selectedId) void loadDetail(item.template_id);
+                      else setSelectedId(item.template_id);
+                    }}
                   />
                 ))}
               </div>
@@ -465,7 +478,7 @@ export function TemplateGallerySplitPane() {
                   Template hanya mengisi draf pengaturan. Agen belum menerima panggilan sampai Anda terbitkan.
                 </p>
                 <div className="flex items-center gap-2">
-                  <Button onClick={() => void applySelectedTemplate()} disabled={applying} aria-busy={applying || undefined}>
+                  <Button className="disabled:cursor-not-allowed disabled:opacity-60" onClick={() => void applySelectedTemplate()} disabled={applying} aria-busy={applying || undefined}>
                     {applying ? <Loader2 className="mr-2 size-4 animate-spin motion-reduce:animate-none" /> : null}
                     Gunakan template
                   </Button>

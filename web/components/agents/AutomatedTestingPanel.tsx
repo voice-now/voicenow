@@ -32,7 +32,7 @@ import { cn } from '@/lib/utils';
  *
  * Skenario disimpan sebagai harapan bisnis (ucapan pelanggan + perilaku yang
  * diharapkan), lalu simulasi dijalankan lewat server. Hasil memakai empat status
- * yang jujur — termasuk "Menunggu" saat agen belum terhubung ke layanan suara.
+ * yang jujur — termasuk "Menunggu" saat agen belum terhubung ke penyedia AI.
  */
 
 const DIALOG_CLS = 'vn-console !bg-card sm:max-w-[560px]';
@@ -79,7 +79,6 @@ export function AutomatedTestingPanel() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
-  const [unitsCharged, setUnitsCharged] = useState(0);
 
   const [editing, setEditing] = useState<Editing | null>(null);
   const [saveError, setSaveError] = useState('');
@@ -199,12 +198,8 @@ export function AutomatedTestingPanel() {
     try {
       const result = await runTests(ids, true);
       setResults(result.results ?? []);
-      setUnitsCharged(result.units_charged ?? 0);
       const completed = (result.results ?? []).filter((row) => row.status !== 'menunggu');
       const failed = completed.filter((row) => row.status === 'gagal' || row.status === 'perlu_perbaikan').length;
-      if (result.units_charged > 0) {
-        toast.message(`Simulasi memakai ${result.units_charged} unit pemakaian.`);
-      }
       if (completed.length > 0) {
         toast.success(failed ? `${completed.length} skenario diproses. ${failed} perlu ditinjau.` : `${completed.length} skenario diuji.`);
       }
@@ -342,10 +337,9 @@ export function AutomatedTestingPanel() {
             <div className="min-w-0">
               <h3 className="text-sm font-semibold text-foreground">Hasil simulasi</h3>
               <p className="mt-0.5 max-w-prose text-xs leading-relaxed text-muted-foreground">
-                Hasil datang dari server. “Menunggu” berarti simulasi belum berjalan karena agen belum terhubung ke layanan suara.
+                Hasil datang dari server. “Menunggu” berarti simulasi belum berjalan karena agen belum terhubung ke penyedia AI.
               </p>
             </div>
-            {unitsCharged > 0 ? <span className="vn-chip">{unitsCharged} unit pemakaian terpakai</span> : null}
           </div>
 
           {shownResults.length === 0 ? (
@@ -354,13 +348,16 @@ export function AutomatedTestingPanel() {
             <ul className="flex flex-col gap-2">
               {shownResults.slice(0, 12).map((row, index) => {
                 const meta = testStatusMeta(row.status);
+                const hint = row.status === 'menunggu'
+                  ? 'Simulasi belum berjalan karena agen belum terhubung ke penyedia AI.'
+                  : meta.hint;
                 return (
                   <li key={`${row.test_id}-${index}`} className="rounded-[10px] border border-[hsl(var(--border))] p-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="min-w-0 text-sm font-medium text-foreground">{row.name || row.test_id}</p>
                       <StatusChip status={row.status} />
                     </div>
-                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{row.summary || meta.hint}</p>
+                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{row.summary || hint}</p>
                     {row.details?.length ? (
                       <ul className="mt-1 list-inside list-disc space-y-0.5 text-[11px] text-muted-foreground">
                         {row.details.slice(0, 4).map((detail, detailIndex) => (

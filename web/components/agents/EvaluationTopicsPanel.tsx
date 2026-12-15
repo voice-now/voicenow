@@ -67,7 +67,7 @@ function slug(value: string): string {
 function sourceLabel(source: string | null | undefined): { label: string; hint: string } {
   switch (source) {
     case 'provider':
-      return { label: 'Dari ElevenLabs', hint: 'Topik dan nada percakapan dari layanan suara.' };
+      return { label: 'Dari ringkasan percakapan', hint: 'Topik dan nada percakapan dirangkum dari percakapan yang tersimpan.' };
     case 'local_fallback':
       return { label: 'Dari metadata VoiceNow', hint: 'Dihitung dari data yang tersimpan di VoiceNow, bukan dari transkrip.' };
     case 'kosong':
@@ -541,7 +541,7 @@ export function EvaluationTopicsPanel() {
               </ul>
               {topics.note ? <p className="text-[11px] leading-relaxed text-muted-foreground">{topics.note}</p> : null}
               <p className="text-[11px] leading-relaxed text-muted-foreground">
-                {topics.conversations} percakapan diperiksa. Karena privasi v1.7 menghapus transkrip di layanan suara, ringkasan
+                {topics.conversations} percakapan diperiksa. Karena transkrip tidak disimpan sebagai isi percakapan, ringkasan
                 dapat berasal dari metadata VoiceNow. Sumbernya selalu disebut di atas.
               </p>
             </>
