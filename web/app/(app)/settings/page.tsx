@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { TeamSettings } from '@/components/team-settings';
 import { useQuery } from '@tanstack/react-query';
 import { ErrorState } from '@/components/ui/error-state';
@@ -32,26 +31,19 @@ const SECTION_ORDER: SectionKey[] = ['business', 'channels', 'agents', 'model', 
 /** Tautan langsung lama yang masih dipakai dokumentasi/dukungan. */
 const SECTION_HASH_ALIAS: Record<string, SectionKey> = { integrations: 'channels' };
 
-const SECTION_HEADING = 'text-lg font-semibold leading-[1.35] tracking-[-0.015em]';
-const SECTION_DESC = 'mt-1 mb-4 max-w-[64ch] text-sm leading-[1.6] text-muted-foreground';
+const SECTION_HEADING = 'text-xl font-semibold leading-tight tracking-[-0.015em]';
+const GROUP_HEADING = 'text-sm font-semibold text-foreground';
 const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2';
 
 /**
- * Pengaturan: hanya workspace dan akun (OPS-24).
+ * Settings: workspace and account only (OPS-24).
  *
- * Panel 2 (`SettingsNavPane`) memilih bagian lewat `#set-*`; halaman ini hanya
- * merender bagian aktif selebar Panel 3 tanpa tab mendatar. Semua bagian lama
- * tetap ada — `business`, `channels`, `agents`, `model`, `team`, `privacy`,
- * `help` — dan tautan hash `#set-business`, `#set-channels`,
- * `#set-integrations`, `#set-agents`, `#set-model`, `#set-team`,
- * `#set-privacy`, `#set-help` tetap memilih bagian yang benar saat halaman
- * dibuka langsung. Bagian `model` hanya muncul untuk pemilik dan memakai satu
- * form bersama dengan onboarding; `#set-model` jatuh kembali ke Profil bisnis
- * sampai peran pemilik terkonfirmasi.
- *
- * Satu tombol "Simpan pengaturan" untuk seluruh halaman; draft lintas bagian
- * tidak dibuang saat berpindah. Pada ≤900px pilihan bagian memakai satu
- * `<select>` ringkas di atas konten.
+ * Panel 2 (`SettingsNavPane`) chooses the section via `#set-*`; this page
+ * renders only the active section across Panel 3 with no horizontal tabs.
+ * Each section leads with one heading and its controls; helper text appears
+ * only where it carries non-obvious meaning (validation, consent, danger).
+ * The single "Save settings" action belongs to Business profile, the only
+ * section with drafted fields — every other control applies immediately.
  */
 export default function SettingsPage() {
   const biz = useBusinessSettings();
@@ -59,7 +51,6 @@ export default function SettingsPage() {
   const { t, locale, setLocale } = useT();
   const s = t.account.settings;
   const en = locale === 'en';
-  const [email, setEmail] = useState('');
   const [active, setActive] = useState<SectionKey>('business');
   const [showMap, setShowMap] = useState(false);
   const team = useQuery({ queryKey: ['team-self'], queryFn: fetchTeamSelf, retry: false });
@@ -75,7 +66,7 @@ export default function SettingsPage() {
   const [bizErrorDetail, setBizErrorDetail] = useState('');
   const [bizNameErr, setBizNameErr] = useState('');
 
-  /** Pilih bagian sekaligus menjaga hash URL tetap bisa dibagikan. */
+  /** Pick a section and keep the URL hash shareable. */
   function selectSection(next: SectionKey) {
     setActive(next);
     if (typeof window === 'undefined') return;
@@ -94,18 +85,6 @@ export default function SettingsPage() {
   };
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const { getSupabase } = await import('@/lib/supabase');
-        const { data } = await getSupabase().auth.getSession();
-        if (!cancelled) setEmail(data.session?.user?.email ?? '');
-      } catch {}
-    })();
-    return () => { cancelled = true; };
-  }, []);
-
-  useEffect(() => {
     if (biz.data && !formInit) {
       setName(biz.data.name ?? '');
       setVertical(biz.data.vertical ?? '');
@@ -115,7 +94,7 @@ export default function SettingsPage() {
     }
   }, [biz.data, formInit]);
 
-  // Sinkronkan bagian dengan hash URL (#set-channels, #set-help, dll.) jika pengguna membuka tautan langsung.
+  // Sync the section with the URL hash (#set-channels, #set-help, ...) on direct links.
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const resolveHash = () => {
@@ -164,32 +143,30 @@ export default function SettingsPage() {
     { key: 'channels', label: s.sections.channels },
     { key: 'agents', label: en ? 'Agents & API' : 'Agen & API' },
     { key: 'team', label: s.sections.team },
-    { key: 'privacy', label: en ? 'Privacy & security' : 'Privasi & keamanan' },
-    { key: 'help', label: en ? 'Help' : 'Bantuan' },
+    { key: 'privacy', label: s.sections.privacy },
+    { key: 'help', label: s.sections.help },
   ];
   if (canManageModel) {
-    navItems.splice(3, 0, { key: 'model', label: en ? 'AI Model' : 'Model AI' });
+    navItems.splice(3, 0, { key: 'model', label: s.sections.model });
   }
   // Owner-only model section without a setState-in-effect: a stored or hashed
   // `model` selection resolves to Business until the owner role is confirmed.
   // The API still refuses a non-owner, so this only decides what renders.
   const section = active === 'model' && !canManageModel ? 'business' : active;
 
-  return (
-    <div className="min-w-0 w-full space-y-5 p-5 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">{s.sub}</p>
-        <Link href="/agents/config" className={`btn btn--sm active:translate-y-px ${FOCUS_RING}`}>{s.sections.openAgentStudio}</Link>
-      </div>
+  const notifyKinds: NotifyKind[] = ['escalation', 'wa_disconnected', 'quota'];
+  const bizStatus = biz.data?.status;
 
+  return (
+    <div className="min-w-0 w-full max-w-[920px] space-y-6 p-5 sm:p-6">
       <div className="min-[901px]:hidden">
-        <label htmlFor="settings-section-select" className="mb-1.5 block text-xs font-medium text-muted-foreground">
+        <label htmlFor="settings-section-select" className="sr-only">
           {s.sections.navLabel}
         </label>
         <select
           id="settings-section-select"
           data-testid="settings-section-select"
-          className="select w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className={`select w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${FOCUS_RING}`}
           value={section}
           onChange={(e) => selectSection(e.target.value as SectionKey)}
           aria-label={s.sections.navLabel}
@@ -200,17 +177,18 @@ export default function SettingsPage() {
         </select>
       </div>
 
-      {/* 1. Profil bisnis */}
+      {/* Business profile */}
       {section === 'business' && (
         <section id="set-business" data-section="business" className="w-full space-y-5">
-          <div>
+          <div className="flex flex-wrap items-center gap-2.5">
             <h2 className={SECTION_HEADING}>{s.sections.business}</h2>
-            <p className={SECTION_DESC}>
-              {en
-                ? 'Name, category, address, and service hours appear in greetings and follow-up messages.'
-                : 'Nama, kategori, alamat, dan jam layanan dipakai pada sapaan dan pesan tindak lanjut.'}
-            </p>
+            {bizStatus ? (
+              <span className="pill" data-tone={bizStatus === 'active' ? 'success' : 'neutral'}>
+                {s.business.statusLabel[bizStatus] ?? bizStatus}
+              </span>
+            ) : null}
           </div>
+
           {biz.isPending ? (
             <div className="space-y-2" aria-label={s.business.loadingAria}>
               <span className="skeleton skeleton--row" style={{ display: 'block' }} />
@@ -220,14 +198,6 @@ export default function SettingsPage() {
             <ErrorState message={s.business.loadError} onRetry={() => biz.refetch()} />
           ) : (
             <div className="space-y-4">
-              {biz.data.status ? (
-                <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                  {s.business.tenantStatus}
-                  <span className="pill" data-tone={biz.data.status === 'active' ? 'success' : 'neutral'}>
-                    {s.business.statusLabel[biz.data.status] ?? biz.data.status}
-                  </span>
-                </p>
-              ) : null}
               <div className="grid w-full grid-cols-1 gap-4 lg:grid-cols-2">
                 <label className="field" htmlFor="s-biz">
                   <span className="field__label">{s.business.name}</span>
@@ -246,7 +216,7 @@ export default function SettingsPage() {
                   <span className="field__label">{s.business.category}</span>
                   <select
                     id="s-cat"
-                    className={`select ${FOCUS_RING}`}
+                    className={`select focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${FOCUS_RING}`}
                     value={vertical}
                     onChange={(e) => setVertical(e.target.value)}
                   >
@@ -287,8 +257,8 @@ export default function SettingsPage() {
                     data-testid="settings-map-toggle"
                   >
                     {showMap
-                      ? (en ? 'Hide map preview' : 'Sembunyikan pratinjau peta')
-                      : (en ? 'Show map preview' : 'Tampilkan pratinjau peta')}
+                      ? (en ? 'Hide map' : 'Sembunyikan peta')
+                      : (en ? 'Show map' : 'Tampilkan peta')}
                   </button>
                   {showMap ? (
                     <div className="settings-map">
@@ -308,76 +278,46 @@ export default function SettingsPage() {
         </section>
       )}
 
-      {/* 2. Kanal & Meta */}
+      {/* Channels */}
       {section === 'channels' && (
         <section id="set-channels" data-section="channels" className="w-full space-y-5">
-          <div>
-            <h2 className={SECTION_HEADING}>{s.sections.channels}</h2>
-            <p className={SECTION_DESC}>{s.sections.channelsBody}</p>
-          </div>
+          <h2 className={SECTION_HEADING}>{s.sections.channels}</h2>
           <SettingsChannelsSection layout="settings" />
         </section>
       )}
 
-      {/* 3. Agen & API (MCP) */}
+      {/* Agents & API (MCP) */}
       {section === 'agents' && (
         <section id="set-agents" data-section="agents" className="w-full space-y-5">
-          <div>
-            <h2 className={SECTION_HEADING}>{en ? 'Agents & API' : 'Agen & API'}</h2>
-            <p className={SECTION_DESC}>
-              {en
-                ? 'Scoped tokens for your own AI agent. It can read the webhook settings, bind WhatsApp and publish the flow while you keep the WhatsApp access token to yourself.'
-                : 'Token berskope untuk agen AI Anda sendiri. Agen dapat membaca pengaturan webhook, menyambungkan WhatsApp, dan menerbitkan alur, sementara token akses WhatsApp tetap di tangan Anda.'}
-            </p>
-          </div>
+          <h2 className={SECTION_HEADING}>{en ? 'Agents & API' : 'Agen & API'}</h2>
           <AgentTokensPanel />
         </section>
       )}
 
-      {/* 4. Model AI (owner-only) */}
+      {/* AI model (owner only) */}
       {section === 'model' && (
         <section id="set-model" data-section="model" className="w-full space-y-5">
-          <div>
-            <h2 className={SECTION_HEADING}>{s.sections.model}</h2>
-            <p className={SECTION_DESC}>{s.sections.modelBody}</p>
-          </div>
+          <h2 className={SECTION_HEADING}>{s.sections.model}</h2>
           <ModelSettingsForm variant="settings" />
           <VoiceSetup />
         </section>
       )}
 
-      {/* 5. Tim & notifikasi */}
+      {/* Team & notifications */}
       {section === 'team' && (
-        <section id="set-team" data-section="team" className="w-full space-y-5">
-          <div>
-            <h2 className={SECTION_HEADING}>{s.team.title}</h2>
-            <p className={SECTION_DESC}>{s.notif.sub}</p>
+        <section id="set-team" data-section="team" className="w-full space-y-6">
+          <h2 className={SECTION_HEADING}>{s.sections.team}</h2>
+
+          <div className="space-y-3">
+            <h3 className={GROUP_HEADING}>{s.team.title}</h3>
+            <TeamSettings />
           </div>
 
-          <div className="set-row">
-            <div>
-              <p className="set-row__label">{s.profile.email}</p>
-            </div>
-            <div className="field">
-              <input className={`input ${FOCUS_RING}`} type="email" value={email} readOnly placeholder={t.common.state.loading} aria-label={s.profile.email} />
-            </div>
-          </div>
-
-          <div className="set-row">
-            <div>
-              <p className="set-row__label">{s.team.title}</p>
-              <p className="set-row__desc">{s.team.sub}</p>
-            </div>
-            <div className="field"><TeamSettings /></div>
-          </div>
-
-          {(['escalation', 'wa_disconnected', 'quota'] as NotifyKind[]).map((kind) => (
-            <div className="set-row" key={kind}>
-              <div>
-                <p className="set-row__label">{s.notif[kind].label}</p>
-                <p className="set-row__desc">{s.notif[kind].helper}</p>
-              </div>
-              <div className="flex items-center gap-2">
+          <div className="space-y-1 border-t border-border pt-5">
+            <h3 className={GROUP_HEADING}>{s.notif.title}</h3>
+            {notifyKinds.map((kind) => (
+              <div className="flex items-center justify-between gap-4 border-b border-border py-3 last:border-b-0" key={kind}>
+                <p className="text-sm font-medium">{s.notif[kind].label}</p>
                 <Switch
                   id={`n-${kind}`}
                   aria-label={s.notif[kind].label}
@@ -385,46 +325,27 @@ export default function SettingsPage() {
                   onCheckedChange={(v) => setNotify(kind, v)}
                   disabled={!biz.data || patch.isPending}
                 />
-                <span className="text-xs text-muted-foreground">
-                  {notifyPrefs[kind] !== false ? s.notif.on : s.notif.off}
-                </span>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
 
-          <div className="set-row">
-            <div>
-              <p className="set-row__label">{en ? 'Message quick actions' : 'Aksi cepat pesan'}</p>
-              <p className="set-row__desc">
-                {en
-                  ? 'Reusable messages for your team. They only fill a draft; they never send or change a status.'
-                  : 'Pesan siap pakai untuk tim. Hanya mengisi draf; tidak mengirim atau mengubah status.'}
-              </p>
-            </div>
-            <div className="field"><MessageTemplates managementOnly onUse={() => {}} /></div>
+          <div className="space-y-3 border-t border-border pt-5">
+            <h3 className={GROUP_HEADING}>{en ? 'Quick actions' : 'Aksi cepat'}</h3>
+            <MessageTemplates managementOnly onUse={() => {}} />
           </div>
         </section>
       )}
 
-      {/* 6. Privasi & data */}
+      {/* Privacy & security */}
       {section === 'privacy' && (
         <section id="set-privacy" data-section="privacy" className="w-full space-y-5">
-          <div>
-            <h2 className={SECTION_HEADING}>{s.sections.privacy}</h2>
-            <p className={SECTION_DESC}>
-              {en
-                ? 'Consent, language, account security, and data removal requests.'
-                : 'Persetujuan, bahasa, keamanan akun, dan permintaan penghapusan data.'}
-            </p>
-          </div>
+          <h2 className={SECTION_HEADING}>{s.sections.privacy}</h2>
 
-          <div className="set-row">
-            <div>
-              <p className="set-row__label">{t.common.language.label}</p>
-            </div>
+          <div className="set-row items-center">
+            <label className="set-row__label" htmlFor="s-lang">{t.common.language.label}</label>
             <div className="field">
               <select
-                className={`select ${FOCUS_RING}`}
+                className={`select focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${FOCUS_RING}`}
                 id="s-lang"
                 data-testid="settings-language"
                 value={locale}
@@ -437,26 +358,21 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          <div className="space-y-4 pt-4">
-            <InboxConsent />
-            <AccountSecurity />
-            <DeleteRequest />
-          </div>
+          <InboxConsent />
+          <AccountSecurity />
+          <DeleteRequest />
         </section>
       )}
 
-      {/* 7. Bantuan & FAQ */}
+      {/* Help */}
       {section === 'help' && (
         <section id="set-help" data-section="help" className="w-full space-y-5">
-          <div>
-            <h2 className={SECTION_HEADING}>{s.sections.help}</h2>
-            <p className={SECTION_DESC}>{t.help.subtitle}</p>
-          </div>
+          <h2 className={SECTION_HEADING}>{s.sections.help}</h2>
           <SettingsHelpSection />
         </section>
       )}
 
-      {section === 'business' || section === 'team' || section === 'privacy' ? (
+      {section === 'business' ? (
         <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-border bg-card pt-4 pr-16">
           <button
             type="button"

@@ -14,20 +14,17 @@ export const agentConfigEn: AgentConfigDict = {
   },
   providers: {
     title: 'Model providers',
-    description: 'Server-resolved inventory. Configuration is not a live-call or inference test.',
+    description: 'Read-only provider inventory.',
     chatTitle: 'Chat',
-    chatDescription: 'Text replies use the configured language model.',
+    chatDescription: 'Text replies.',
     liveCallsTitle: 'Live calls',
-    liveCallsDescription:
-      'Live calls need a media bridge. Configured adapters alone do not make calls available.',
-    callEntryFailClosed:
-      'Incoming calls are kept as missed-call tickets. No audio handler is wired yet.',
-    voiceNotesSeparate:
-      'Voice notes use a separate STT → LLM → TTS path and never handle live calls.',
+    liveCallsDescription: 'Live calls need a media bridge.',
+    callEntryFailClosed: 'Incoming calls become missed-call tickets; no audio handler is wired yet.',
+    voiceNotesSeparate: 'Voice notes use a separate STT → LLM → TTS path.',
     realtimePath: 'Realtime · speech to speech',
-    realtimeDescription: 'One realtime provider handles audio in and out.',
+    realtimeDescription: 'One provider handles audio in and out.',
     cascadePath: 'STT → LLM → TTS',
-    cascadeDescription: 'Three separate legs run in sequence.',
+    cascadeDescription: 'Three legs in sequence.',
     llm: 'Language model',
     stt: 'Speech to text',
     tts: 'Text to speech',

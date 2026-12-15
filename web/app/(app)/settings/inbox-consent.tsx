@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { MessageSquareText } from 'lucide-react';
+import { ChevronDown, MessageSquareText } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -25,18 +25,18 @@ type ResultMessage = 'saved' | 'revoked' | 'unknown' | 'verify' | 'conflict';
 const REPLY_SCOPES = [
   {
     value: 'all',
-    label: { id: 'Semua chat 1:1 (termasuk kontak tersimpan)', en: 'All 1:1 chats (including saved contacts)' },
+    label: { id: 'Semua chat', en: 'All chats' },
     hint: {
-      id: 'AI juga membalas kontak yang tersimpan di ponsel bisnis, misalnya keluarga atau rekan kerja.',
-      en: 'The AI also replies to contacts saved on the business phone, such as family or colleagues.',
+      id: 'Termasuk kontak yang tersimpan di ponsel bisnis.',
+      en: 'Includes contacts saved on the business phone.',
     },
   },
   {
     value: 'unsaved',
-    label: { id: 'Hanya nomor yang belum tersimpan', en: 'Only numbers not saved as contacts' },
+    label: { id: 'Hanya nomor baru', en: 'Unsaved numbers only' },
     hint: {
-      id: 'Pesan baru dari kontak tersimpan tidak dibaca atau dibalas AI dan tidak masuk ke Inbox Chat. Balas chat itu langsung dari WhatsApp di ponsel bisnis.',
-      en: 'New messages from saved contacts are not read or answered by the AI and do not reach Chat Inbox. Reply to them in WhatsApp on the business phone.',
+      id: 'Kontak tersimpan tidak dibaca atau dibalas AI; balas langsung dari WhatsApp.',
+      en: 'Saved contacts are not read or answered; reply from WhatsApp.',
     },
   },
 ] as const;
@@ -256,81 +256,93 @@ export function InboxConsent() {
   return (
     <Card className="shadow-none" data-testid="inbox-consent">
       <CardContent className="p-5 xl:p-6">
-        <SectionHead icon={MessageSquareText} title={en ? 'WhatsApp AI consent (calls + inbox)' : 'Persetujuan WhatsApp AI (panggilan + inbox)'}
-          sub={en ? 'Your connection consent covers AI calls and AI Inbox together. Withdrawing here stops inbox replies only.' : 'Persetujuan penyambungan Anda mencakup AI panggilan dan AI Inbox sekaligus. Pencabutan di sini hanya menghentikan balasan inbox.'} className="mb-4" />
-        {plan.data && (
-          <p className="mb-4 rounded-md bg-muted/40 px-3 py-2 text-sm" data-testid="inbox-access-status">
+        <SectionHead
+          icon={MessageSquareText}
+          title={en ? 'WhatsApp AI consent' : 'Persetujuan WhatsApp AI'}
+          className="mb-4"
+        />
+
+        {plan.data ? (
+          <p className="mb-4 text-xs text-muted-foreground" data-testid="inbox-access-status">
             {plan.data.entitled
-              ? (en ? 'AI Inbox enabled for this install.' : 'AI Inbox aktif untuk instalasi ini.')
-              : (en ? 'AI Inbox has not been enabled for this install. Ask the operator to enable it, then record consent.'
-                : 'AI Inbox belum diaktifkan untuk instalasi ini. Minta operator mengaktifkannya, lalu catat persetujuan.')}
+              ? (en ? 'AI Inbox is enabled.' : 'AI Inbox aktif.')
+              : (en ? 'AI Inbox is not enabled for this install.' : 'AI Inbox belum diaktifkan untuk instalasi ini.')}
           </p>
-        )}
+        ) : null}
+
         {plan.data?.entitled && biz.data ? (
-          <fieldset className="mb-4 min-w-0 space-y-2 border-b pb-4" aria-describedby="inbox-scope-note" aria-busy={scopePatch.isPending} data-testid="inbox-reply-scope">
+          <fieldset className="mb-4 min-w-0 space-y-2 border-b border-border pb-4" aria-describedby="inbox-scope-note" aria-busy={scopePatch.isPending} data-testid="inbox-reply-scope">
             <legend className="mb-2 text-sm font-medium">{en ? 'Chats the AI replies to' : 'Chat yang dibalas AI'}</legend>
-            {REPLY_SCOPES.map((option) => (
-              <label key={option.value} className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 text-sm ${scope === option.value ? 'border-primary bg-success-soft' : 'bg-background'}`}>
-                <input type="radio" name="inbox-reply-scope" value={option.value} checked={scope === option.value}
-                  onChange={() => saveScope(option.value)} className="mt-0.5 size-4 shrink-0 accent-[hsl(var(--brand))]"
-                  data-testid={`inbox-reply-scope-${option.value}`} />
-                <span className="min-w-0">
-                  <span className="block font-medium">{option.label[locale]}</span>
-                  <span className="mt-0.5 block text-xs text-muted-foreground">{option.hint[locale]}</span>
-                </span>
-              </label>
-            ))}
+            <div className="grid gap-2 sm:grid-cols-2">
+              {REPLY_SCOPES.map((option) => (
+                <label key={option.value} className={`flex min-h-11 cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2.5 text-sm ${scope === option.value ? 'border-primary bg-accent' : 'border-border bg-card'}`}>
+                  <input type="radio" name="inbox-reply-scope" value={option.value} checked={scope === option.value}
+                    onChange={() => saveScope(option.value)} className="mt-0.5 size-4 shrink-0 accent-[hsl(var(--primary))]"
+                    data-testid={`inbox-reply-scope-${option.value}`} />
+                  <span className="min-w-0">
+                    <span className="block text-[13px] font-medium">{option.label[locale]}</span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground">{option.hint[locale]}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
             <p id="inbox-scope-note" className="text-xs text-muted-foreground">
-              {en ? 'Groups, status updates and channels are never answered by the AI. To switch the AI off for one conversation only, open it in Chat Inbox; your team can still reply there. This choice is saved right away.'
-                : 'Grup, status, dan saluran tidak pernah dibalas AI. Untuk mematikan AI di satu percakapan saja, buka percakapan itu di Inbox Chat; tim Anda tetap dapat membalas di sana. Pilihan ini langsung tersimpan.'}
+              {en ? 'Groups, status and channels are never auto-replied. Saved immediately.' : 'Grup, status, dan kanal tidak pernah dibalas AI. Langsung tersimpan.'}
               {' '}<span role="status">{scopePatch.isPending ? (en ? 'Saving…' : 'Menyimpan…') : ''}</span>
             </p>
           </fieldset>
         ) : null}
+
         {!sessionReady ? <p role="status" className="text-sm text-muted-foreground">{en ? 'Checking session…' : 'Memeriksa sesi…'}</p>
           : !identity ? <p role="alert" className="text-sm text-destructive">{en ? 'Your session could not be verified. Sign in again.' : 'Sesi tidak dapat diverifikasi. Masuk kembali.'}</p>
-          : notice.isPending ? <p role="status" className="text-sm text-muted-foreground">{en ? 'Loading notice…' : 'Memuat pemberitahuan…'}</p>
+          : notice.isPending ? <p role="status" className="text-sm text-muted-foreground">{en ? 'Loading consent…' : 'Memuat persetujuan…'}</p>
           : notice.isError || !data ? <div className="space-y-3 text-sm">
-              <p role="alert" className="text-destructive">{en ? 'The notice and consent status could not be verified. You cannot give consent until the notice is available.' : 'Pemberitahuan dan status persetujuan tidak dapat diperiksa. Persetujuan baru tidak dapat diberikan sampai pemberitahuan tersedia.'}</p>
-              <Button variant="outline" className="min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" disabled={pending || notice.isFetching} onClick={() => void notice.refetch()}>{en ? 'Retry notice' : 'Coba muat pemberitahuan'}</Button>
-              <p className="text-muted-foreground">{en ? 'You can still request withdrawal if your account can be verified. Your current consent status is unknown.' : 'Anda tetap dapat meminta pencabutan jika akun dapat diverifikasi. Status persetujuan saat ini tidak diketahui.'}</p>
+              <p role="alert" className="text-destructive">{en ? 'Consent status could not be verified. You cannot give consent until the notice is available.' : 'Status persetujuan tidak dapat diperiksa. Persetujuan belum dapat diberikan sebelum pemberitahuan tersedia.'}</p>
+              <Button variant="outline" className="min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" disabled={pending || notice.isFetching} onClick={() => void notice.refetch()}>{en ? 'Retry' : 'Coba lagi'}</Button>
               {result && <p role="status" className={result === 'revoked' ? '' : 'text-destructive'}>
-                {result === 'revoked' ? (en ? 'Withdrawal was recorded. Consent status is still unavailable.' : 'Pencabutan tercatat. Status persetujuan masih tidak dapat diperiksa.')
-                  : result === 'conflict' ? (en ? 'The status changed. Review and confirm withdrawal again.' : 'Status berubah. Tinjau dan konfirmasi pencabutan kembali.')
-                  : result === 'verify' ? (en ? 'The current state could not be checked. Retry before another action.' : 'Status terkini belum dapat diperiksa. Coba lagi sebelum tindakan lain.')
-                  : (en ? 'The result is uncertain and may still change. Wait and check again before another action.' : 'Hasil tindakan belum pasti dan masih dapat berubah. Tunggu dan periksa kembali sebelum tindakan lain.')}
+                {result === 'revoked' ? (en ? 'Withdrawal recorded.' : 'Pencabutan tercatat.')
+                  : result === 'conflict' ? (en ? 'Status changed. Review and confirm again.' : 'Status berubah. Tinjau dan konfirmasi kembali.')
+                  : result === 'verify' ? (en ? 'Status could not be checked. Retry before continuing.' : 'Status belum dapat diperiksa. Coba lagi sebelum melanjutkan.')
+                  : (en ? 'Result uncertain. Check again before another action.' : 'Hasil belum pasti. Periksa kembali sebelum tindakan lain.')}
               </p>}
-              {revokeState.isPending ? <p role="status" className="text-muted-foreground">{en ? 'Checking whether withdrawal is available…' : 'Memeriksa apakah pencabutan tersedia…'}</p>
+              {revokeState.isPending ? <p role="status" className="text-muted-foreground">{en ? 'Checking withdrawal availability…' : 'Memeriksa ketersediaan pencabutan…'}</p>
                 : revokeState.isError || !revokeState.data ? <div className="space-y-2">
-                    <p role="alert" className="text-destructive">{en ? 'The account and current revision could not be verified. Withdrawal is unavailable for now.' : 'Akun dan status terkini belum dapat diverifikasi. Pencabutan belum tersedia saat ini.'}</p>
-                    <Button variant="outline" className="min-h-11" disabled={pending || revokeState.isFetching} onClick={() => void revokeState.refetch()}>{en ? 'Retry withdrawal check' : 'Coba periksa pencabutan lagi'}</Button>
+                    <p role="alert" className="text-destructive">{en ? 'Withdrawal is unavailable right now.' : 'Pencabutan belum tersedia saat ini.'}</p>
+                    <Button variant="outline" className="min-h-11" disabled={pending || revokeState.isFetching} onClick={() => void revokeState.refetch()}>{en ? 'Retry' : 'Coba lagi'}</Button>
                   </div>
                 : fallbackConfirm?.owner === identity.id && fallbackConfirm.tenant === revokeState.data.tenant_id && fallbackConfirm.revision === revokeState.data.revision
-                  ? <div className="flex flex-wrap gap-2"><p className="w-full">{en ? 'Request withdrawal even though the current consent status is unknown?' : 'Minta pencabutan meskipun status persetujuan saat ini tidak diketahui?'}</p>
-                      <Button variant="destructive" className="min-h-11" disabled={pending || notice.isFetching || revokeState.isFetching} onClick={() => void revokeWithoutNotice()}>{pending ? (en ? 'Saving…' : 'Menyimpan…') : (en ? 'Yes, request withdrawal' : 'Ya, minta pencabutan')}</Button>
+                  ? <div className="flex flex-wrap gap-2"><p className="w-full">{en ? 'Withdraw even though the current status is unknown?' : 'Cabut meskipun status saat ini tidak diketahui?'}</p>
+                      <Button variant="destructive" className="min-h-11" disabled={pending || notice.isFetching || revokeState.isFetching} onClick={() => void revokeWithoutNotice()}>{pending ? (en ? 'Saving…' : 'Menyimpan…') : (en ? 'Yes, withdraw' : 'Ya, cabut')}</Button>
                       <Button variant="outline" className="min-h-11" disabled={pending} onClick={() => setFallbackConfirm(null)}>{en ? 'Cancel' : 'Batal'}</Button>
                     </div>
                   : <Button variant="outline" className="min-h-11" disabled={pending || notice.isFetching || revokeState.isFetching}
                       onClick={() => setFallbackConfirm({ owner: identity.id, tenant: revokeState.data!.tenant_id, revision: revokeState.data!.revision })}>{en ? 'Request withdrawal' : 'Minta pencabutan'}</Button>}
             </div>
           : <div className="space-y-4">
-              <p className="text-sm font-medium" role="status">{data.activation_allowed
-                ? (en ? 'Activation status cannot yet be confirmed here.' : 'Status pengaktifan belum dapat dipastikan di sini.')
-                : (en ? 'WhatsApp Inbox AI is not active.' : 'WhatsApp Inbox AI belum aktif.')}</p>
-              <p className="text-sm text-muted-foreground">{en ? 'Consent is recorded separately. AI Inbox still needs a healthy WhatsApp session.' : 'Persetujuan dicatat terpisah. AI Inbox tetap memerlukan sesi WhatsApp yang sehat.'}</p>
-              <div className="rounded-lg border bg-muted/30 p-3 sm:p-4">
-                <p className="mb-2 text-xs font-medium text-muted-foreground">{en ? 'Notice version' : 'Versi pemberitahuan'}: {data.version}</p>
-                <p className="whitespace-pre-wrap break-words text-sm leading-relaxed" data-testid="inbox-consent-notice">{data.text}</p>
-              </div>
-              <p className="text-sm">{result === 'unknown' || result === 'verify'
-                ? (en ? 'Last observed status (which may still change): ' : 'Status terakhir yang terlihat (masih dapat berubah): ')
-                : ''}{data.accepted ? (en ? 'Consent for this notice is recorded.' : 'Persetujuan untuk pemberitahuan ini sudah tercatat.') : (en ? 'Consent for this notice has not been given.' : 'Pemberitahuan ini belum disetujui.')}</p>
+              <p className="text-sm" role="status">
+                {data.accepted
+                  ? (en ? 'Consent recorded.' : 'Persetujuan tercatat.')
+                  : (en ? 'Consent not given yet.' : 'Persetujuan belum diberikan.')}
+              </p>
+              <details className="group rounded-lg border border-border">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-2.5 text-sm font-medium">
+                  {en ? 'Consent notice' : 'Pemberitahuan persetujuan'}
+                  <span className="flex shrink-0 items-center gap-2 font-mono text-[11px] font-normal text-muted-foreground">
+                    <span className="hidden sm:inline">{data.version}</span>
+                    <ChevronDown size={14} aria-hidden className="transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+                  </span>
+                </summary>
+                <div className="border-t border-border p-3.5">
+                  <p className="mb-2 font-mono text-[11px] text-muted-foreground">{data.version}</p>
+                  <p className="whitespace-pre-wrap break-words text-xs leading-relaxed text-muted-foreground" data-testid="inbox-consent-notice">{data.text}</p>
+                </div>
+              </details>
               {result && <p className={result === 'saved' || result === 'revoked' ? 'text-sm' : 'text-sm text-destructive'} role="status">
                 {result === 'saved' ? (en ? 'Consent recorded.' : 'Persetujuan tercatat.')
                   : result === 'revoked' ? (en ? 'Consent withdrawn.' : 'Persetujuan dicabut.')
-                  : result === 'verify' ? (en ? 'The current status could not be verified. Retry before taking further action.' : 'Status terkini belum dapat diperiksa. Coba lagi sebelum mengambil tindakan.')
-                  : result === 'conflict' ? (en ? 'Consent changed while you were reviewing it. Review the current status and confirm again.' : 'Status persetujuan berubah saat Anda meninjau. Periksa status terbaru dan konfirmasi kembali.')
-                  : (en ? 'The result could not be confirmed and may still change. Wait and check the status again before taking another action.' : 'Hasil tindakan belum dapat dipastikan dan masih dapat berubah. Tunggu dan periksa kembali status sebelum mengambil tindakan lain.')}
+                  : result === 'verify' ? (en ? 'Status could not be checked. Retry before continuing.' : 'Status belum dapat diperiksa. Coba lagi.')
+                  : result === 'conflict' ? (en ? 'Consent changed. Review and confirm again.' : 'Persetujuan berubah. Tinjau dan konfirmasi kembali.')
+                  : (en ? 'Result uncertain. Check again before another action.' : 'Hasil belum pasti. Periksa kembali sebelum tindakan lain.')}
               </p>}
               {!data.accepted ? (!inboxClosed && <div className="space-y-3">
                 <label className="flex min-h-11 items-start gap-3 text-sm">

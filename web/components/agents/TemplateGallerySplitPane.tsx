@@ -39,7 +39,7 @@ import { cn } from '@/lib/utils';
  * Galeri template split-pane.
  *
  * Kiri: cari + filter vertikal + kartu template Indonesia. Kanan: diagram alur
- * yang hanya bisa dibaca atau preview percakapan, lalu "Gunakan template".
+ * yang hanya bisa dibaca atau preview percakapan, lalu "Use template".
  * Diagram sengaja tidak bisa diseret dan tidak punya tombol tambah langkah;
  * pengguna menyunting lewat form di halaman Alur & SOP (Full Guided).
  */
@@ -49,10 +49,10 @@ type PaneView = 'diagram' | 'preview';
 const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2';
 
 const STEP_KIND_LABEL: Record<string, string> = {
-  converse: 'Percakapan',
-  tool: 'Aksi otomatis',
-  transfer: 'Alihkan ke staf',
-  end: 'Penutup',
+  converse: 'Conversation',
+  tool: 'Automated action',
+  transfer: 'Hand off to staff',
+  end: 'Closing',
 };
 
 function TemplateCard({
@@ -110,7 +110,7 @@ function FlowNodeCard({
         <div className="rounded-[10px] border border-[hsl(var(--border))] bg-card px-3 py-2.5">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-semibold text-foreground">{node.label}</span>
-            <span className="vn-chip">{STEP_KIND_LABEL[node.type] ?? 'Langkah'}</span>
+            <span className="vn-chip">{STEP_KIND_LABEL[node.type] ?? 'Step'}</span>
           </div>
           {node.instruction ? (
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{node.instruction}</p>
@@ -121,8 +121,8 @@ function FlowNodeCard({
                 <li key={`${edge.source}-${edge.target}-${edge.condition ?? ''}`} className="flex items-start gap-1.5 text-[11px] text-muted-foreground">
                   <ArrowRight className="mt-0.5 size-3 shrink-0" aria-hidden />
                   <span>
-                    Lanjut ke <span className="font-medium text-foreground">{labels[edge.target] ?? 'langkah berikutnya'}</span>
-                    {edge.condition ? ` bila ${edge.condition}` : ''}
+                    Continue to <span className="font-medium text-foreground">{labels[edge.target] ?? 'the next step'}</span>
+                    {edge.condition ? ` when ${edge.condition}` : ''}
                   </span>
                 </li>
               ))}
@@ -136,24 +136,24 @@ function FlowNodeCard({
 
 function PreviewTranscript({ turns }: { turns: TemplateDetail['preview_turns'] }) {
   if (!turns.length) {
-    return <p className="text-sm text-muted-foreground">Contoh percakapan belum tersedia untuk template ini.</p>;
+    return <p className="text-sm text-muted-foreground">This template has no conversation preview.</p>;
   }
   return (
     <div className="flex flex-col gap-2">
       {turns.map((turn, index) => (
         <div key={index} className="flex flex-col gap-1.5">
           <p className="vn-utter vn-utter--customer">
-            <span className="vn-utter__who">Pelanggan</span>
+            <span className="vn-utter__who">Customer</span>
             <span>{turn.customer}</span>
           </p>
           <p className="vn-utter vn-utter--agent">
-            <span className="vn-utter__who">Agen</span>
+            <span className="vn-utter__who">Agent</span>
             <span>{turn.agent}</span>
           </p>
         </div>
       ))}
       <p className="text-[11px] leading-relaxed text-muted-foreground">
-        Contoh percakapan dari template. Suara dan jawaban sebenarnya mengikuti pengaturan agen Anda.
+        Example conversation. Your agent’s replies depend on its settings.
       </p>
     </div>
   );
@@ -274,8 +274,8 @@ export function TemplateGallerySplitPane() {
       void queryClient.invalidateQueries({ queryKey: ['flow'] });
       toast.success(
         warnings
-          ? `Template dipakai. ${warnings} catatan perlu Anda periksa.`
-          : 'Template dipakai. Draf agen sudah terisi; belum diterbitkan.',
+          ? `Template applied. Review the ${warnings} notes.`
+          : 'Template applied to your agent draft.',
       );
       router.push('/agents/alur');
     } catch (e) {
@@ -310,15 +310,15 @@ export function TemplateGallerySplitPane() {
             <Input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Cari template atau jenis bisnis"
-              aria-label="Cari template"
+              placeholder="Search templates or industries"
+              aria-label="Search templates"
               className="pl-8"
             />
           </div>
 
           <div>
-            <p className="px-1 pb-1 text-xs font-medium text-muted-foreground">Jenis bisnis</p>
-            <div className="flex max-h-56 flex-col gap-0.5 overflow-y-auto" role="group" aria-label="Filter jenis bisnis">
+            <p className="px-1 pb-1 text-xs font-medium text-muted-foreground">Industry</p>
+            <div className="flex max-h-56 flex-col gap-0.5 overflow-y-auto" role="group" aria-label="Filter by industry">
               <button
                 type="button"
                 onClick={() => setVertical('')}
@@ -326,7 +326,7 @@ export function TemplateGallerySplitPane() {
                 className="vn-row"
                 data-active={vertical === '' ? 'true' : undefined}
               >
-                <span className="truncate">Semua jenis</span>
+                <span className="truncate">All industries</span>
                 <span className="vn-row__hint tabular-nums">{templates.length}</span>
               </button>
               {verticals.map((item) => (
@@ -347,14 +347,14 @@ export function TemplateGallerySplitPane() {
 
           <div className="border-t border-[hsl(var(--border))] pt-2">
             <div className="flex items-center justify-between px-1 pb-1">
-              <p className="text-xs font-medium text-muted-foreground">Template</p>
+              <p className="text-xs font-medium text-muted-foreground">Templates</p>
               <span className="text-[11px] tabular-nums text-muted-foreground">{visible.length}</span>
             </div>
             {visible.length === 0 ? (
               <EmptyState
                 icon={SearchX}
-                title="Tidak ada template yang cocok"
-                description="Ubah kata kunci atau pilih jenis bisnis lain."
+                title="No matching templates"
+                description="Try a different search or industry."
                 className="border-0"
               />
             ) : (
@@ -389,7 +389,7 @@ export function TemplateGallerySplitPane() {
           ) : detailError ? (
             <ErrorState message={detailError} onRetry={() => void loadDetail(selectedId)} />
           ) : !detail ? (
-            <p className="text-sm text-muted-foreground">Pilih template di kiri untuk melihat isinya.</p>
+            <p className="text-sm text-muted-foreground">Select a template to see its details.</p>
           ) : (
             <>
               <div className="flex flex-wrap items-start justify-between gap-2">
@@ -401,7 +401,7 @@ export function TemplateGallerySplitPane() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Tampilan template">
+                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Template view">
                   <Button
                     type="button"
                     variant="outline"
@@ -415,7 +415,7 @@ export function TemplateGallerySplitPane() {
                         : 'border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground',
                     )}
                   >
-                    <Workflow className="size-3.5" aria-hidden /> Diagram alur
+                    <Workflow className="size-3.5" aria-hidden /> Flow diagram
                   </Button>
                   <Button
                     type="button"
@@ -430,17 +430,17 @@ export function TemplateGallerySplitPane() {
                         : 'border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground',
                     )}
                   >
-                    <MessagesSquare className="size-3.5" aria-hidden /> Preview percakapan
+                    <MessagesSquare className="size-3.5" aria-hidden /> Conversation preview
                   </Button>
                 </div>
                 <span className="text-[11px] text-muted-foreground">
-                  {flow.nodes.length} langkah, {detail.industries.join(', ')}
+                  {flow.nodes.length} {flow.nodes.length === 1 ? 'step' : 'steps'} · {detail.industries.join(', ')}
                 </span>
               </div>
 
               <div className="min-h-0 flex-1">
                 {view === 'diagram' ? (
-                  <ol className="space-y-0" aria-label="Diagram alur template">
+                  <ol className="space-y-0" aria-label="Template flow diagram">
                     {flow.nodes.map((node, index) => (
                       <FlowNodeCard
                         key={node.node_id}
@@ -451,7 +451,7 @@ export function TemplateGallerySplitPane() {
                       />
                     ))}
                     {flow.nodes.length === 0 ? (
-                      <p className="text-sm text-muted-foreground">Diagram alur belum tersedia untuk template ini.</p>
+                      <p className="text-sm text-muted-foreground">This template has no flow diagram.</p>
                     ) : null}
                   </ol>
                 ) : (
@@ -461,15 +461,15 @@ export function TemplateGallerySplitPane() {
 
               <div className="grid gap-3 border-t border-[hsl(var(--border))] pt-3 sm:grid-cols-2">
                 <div>
-                  <p className="text-xs font-medium text-foreground">Ikut terisi saat template dipakai</p>
+                  <p className="text-xs font-medium text-foreground">Included in the template</p>
                   <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
-                    <li className="flex items-start gap-1.5"><Check className="mt-0.5 size-3 shrink-0 text-[hsl(var(--primary))]" aria-hidden /> {detail.procedures.length} SOP dan {detail.evaluation.length} pertanyaan evaluasi</li>
-                    <li className="flex items-start gap-1.5"><Check className="mt-0.5 size-3 shrink-0 text-[hsl(var(--primary))]" aria-hidden /> {detail.data_fields.length} data yang ditanyakan</li>
-                    <li className="flex items-start gap-1.5"><Check className="mt-0.5 size-3 shrink-0 text-[hsl(var(--primary))]" aria-hidden /> {detail.test_scenarios.length} skenario uji otomatis</li>
+                    <li className="flex items-start gap-1.5"><Check className="mt-0.5 size-3 shrink-0 text-[hsl(var(--primary))]" aria-hidden /> {detail.procedures.length} procedures · {detail.evaluation.length} evaluation criteria</li>
+                    <li className="flex items-start gap-1.5"><Check className="mt-0.5 size-3 shrink-0 text-[hsl(var(--primary))]" aria-hidden /> {detail.data_fields.length} data fields</li>
+                    <li className="flex items-start gap-1.5"><Check className="mt-0.5 size-3 shrink-0 text-[hsl(var(--primary))]" aria-hidden /> {detail.test_scenarios.length} test scenarios</li>
                   </ul>
                 </div>
                 <div>
-                  <p className="text-xs font-medium text-foreground">Saran pengetahuan</p>
+                  <p className="text-xs font-medium text-foreground">Suggested knowledge sources</p>
                   <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
                     {detail.knowledge_suggestions.slice(0, 3).map((item) => (
                       <li key={item} className="line-clamp-1">• {item}</li>
@@ -481,12 +481,12 @@ export function TemplateGallerySplitPane() {
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[hsl(var(--border))] pt-3">
                 <p className="max-w-md text-[11px] leading-relaxed text-muted-foreground">
                   <Sparkles className="mr-1 inline size-3" aria-hidden />
-                  Template hanya mengisi draf pengaturan. Agen belum menerima panggilan sampai Anda terbitkan.
+                  Publish the draft when you are ready to activate the changes.
                 </p>
                 <div className="flex items-center gap-2">
                   <Button className="disabled:cursor-not-allowed disabled:opacity-60" onClick={() => void applySelectedTemplate()} disabled={applying} aria-busy={applying || undefined}>
                     {applying ? <Loader2 className="mr-2 size-4 animate-spin motion-reduce:animate-none" /> : null}
-                    Gunakan template
+                    Use template
                   </Button>
                 </div>
               </div>
@@ -496,7 +496,7 @@ export function TemplateGallerySplitPane() {
           {!detailLoading && !detailError && detail ? null : (
             <div className="mt-auto flex items-center gap-2 text-[11px] text-muted-foreground">
               <RefreshCw className="size-3" aria-hidden />
-              <button type="button" className="rounded-sm underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]" onClick={() => void loadDetail(selectedId)}>Muat ulang template</button>
+              <button type="button" className="rounded-sm underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]" onClick={() => void loadDetail(selectedId)}>Reload template</button>
             </div>
           )}
         </CardContent>

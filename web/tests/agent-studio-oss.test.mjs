@@ -133,7 +133,8 @@ test('editable agent studio panels drop legacy voice-service wording', () => {
 
 test('EvaluationTopicsPanel labels summaries without the provider brand', () => {
   const source = read('components/agents/EvaluationTopicsPanel.tsx');
-  assert.match(source, /Dari ringkasan percakapan/);
+  assert.match(source, /label: 'Conversation summaries'/);
+  assert.match(source, /label: 'VoiceNow metadata'/);
   assert.doesNotMatch(source, /Dari ElevenLabs/);
 });
 

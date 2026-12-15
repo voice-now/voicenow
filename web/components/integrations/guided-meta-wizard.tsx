@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
   CheckCircle2,
+  ChevronDown,
   ClipboardCopy,
   ExternalLink,
   Eye,
@@ -19,8 +20,9 @@ import { ApiError, apiFetch } from '@/lib/api';
 import { getApiBase } from '@/lib/env';
 import { isLocalCallback, runtimeCallbackUrl } from '@/lib/meta-callback-url';
 import { Badge } from '@/components/ui/badge';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -117,39 +119,39 @@ const LINKS = {
 const PREPARE_STEPS: { title: string; body: string; href?: string; linkLabel?: string }[] = [
   {
     title: 'Create the Meta app',
-    body: 'Open Meta for Developers and create a Business-type app. Then copy the App ID and App secret from App settings → Basic.',
+    body: 'Create a Business-type app and copy its App ID and App secret from App settings → Basic.',
     href: LINKS.apps,
     linkLabel: 'Open Meta for Developers',
   },
   {
     title: 'Open the WhatsApp use case',
-    body: 'In the app dashboard sidebar, open Use cases → Connect with customers through WhatsApp. There is no separate WhatsApp menu; the Cloud API token and the webhook form live in that use-case flow.',
+    body: 'In the app sidebar, open Use cases → Connect with customers through WhatsApp. There is no separate WhatsApp menu; the token and webhook form live in that use-case flow.',
     href: LINKS.apps,
     linkLabel: 'Open your apps',
   },
   {
     title: 'Confirm the number and note its IDs',
-    body: 'Open WhatsApp Manager → Phone numbers, copy the Phone Number ID and note the WABA ID. The number must show CONNECTED before any message can arrive.',
+    body: 'In WhatsApp Manager → Phone numbers, copy the Phone Number ID and WABA ID. The number must show CONNECTED.',
     href: LINKS.phoneNumbers,
     linkLabel: 'Open WhatsApp Manager',
   },
   {
     title: 'Get the access token',
-    body: 'Use cases → Connect with customers through WhatsApp → Step 1. Try it out, or Business Settings → System users → Generate new token with whatsapp_business_messaging and whatsapp_business_management. A real token starts with EAA and is about 200 characters; a 32-character value is an app secret or a verify token, not a Cloud API token.',
+    body: 'Use Step 1. Try it out, or generate a System User token with whatsapp_business_messaging and whatsapp_business_management. A real token starts with EAA, about 200 characters; a 32-character value is an app secret or a verify token, not a Cloud API token.',
     href: LINKS.systemUsers,
     linkLabel: 'Open Business Settings',
   },
   {
     title: 'Set the server values first',
-    body: 'Put META_APP_SECRET, META_WEBHOOK_VERIFY_TOKEN, META_TOKEN_ENCRYPTION_KEY and PUBLIC_BASE_URL in .env, then reload with docker compose up -d. docker compose restart does not reload .env.',
+    body: 'Put META_APP_SECRET, META_WEBHOOK_VERIFY_TOKEN, META_TOKEN_ENCRYPTION_KEY and PUBLIC_BASE_URL in .env, then run docker compose up -d. docker compose restart does not reload .env.',
   },
   {
     title: 'Subscribe the app to the WABA',
-    body: 'The subscription (POST /{waba_id}/subscribed_apps) is the step that decides whether Meta delivers anything. Verify connection runs it for you and reads it back; without it, a verified webhook still delivers nothing.',
+    body: 'The subscription (POST /{waba_id}/subscribed_apps) decides whether Meta delivers anything. Verify connection runs it for you and reads it back.',
   },
   {
     title: "Point Meta's webhook at this install",
-    body: 'Callback URL: <PUBLIC_BASE_URL>/api/meta/webhook. Verify token: the value from step 5. Subscribe the messages field, plus message_template_status_update if you use message templates.',
+    body: 'Callback URL: <PUBLIC_BASE_URL>/api/meta/webhook. Subscribe the messages field, plus message_template_status_update for templates.',
   },
 ];
 
@@ -271,6 +273,7 @@ function ReportStep({
 export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
   const queryClient = useQueryClient();
   const [step, setStep] = useState('prepare');
+  const [tabTouched, setTabTouched] = useState(false);
   const [appId, setAppId] = useState('');
   const [wabaId, setWabaId] = useState('');
   const [phoneNumberId, setPhoneNumberId] = useState('');
@@ -289,6 +292,11 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
     retry: false,
     staleTime: 15_000,
   });
+
+  // A connected install opens on Verify instead of the long Prepare checklist.
+  useEffect(() => {
+    if (!tabTouched && status.data?.connected) setStep('verify');
+  }, [status.data?.connected, tabTouched]);
 
   useEffect(() => {
     const data = status.data;
@@ -388,21 +396,16 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
   return (
     <Card className="shadow-none" data-testid="guided-meta-wizard">
       <CardHeader className={compact ? 'p-5 pb-3' : undefined}>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <ShieldCheck className="size-4 text-primary" aria-hidden />
-              Connect your Meta Business portfolio
-            </CardTitle>
-            <CardDescription className="mt-1 max-w-2xl">
-              Self-hosted setup with your own Meta app. No Meta Tech Provider approval is required.
-            </CardDescription>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <ShieldCheck className="size-4 text-primary" aria-hidden />
+            Meta Business portfolio
+          </CardTitle>
           {status.data?.connected ? <Badge variant="default">Connected</Badge> : <Badge variant="outline">Not connected</Badge>}
         </div>
       </CardHeader>
       <CardContent className={compact ? 'p-5 pt-0' : undefined}>
-        <Tabs value={step} onValueChange={setStep}>
+        <Tabs value={step} onValueChange={(value) => { setTabTouched(true); setStep(value); }}>
           <TabsList className="grid h-auto w-full grid-cols-3">
             <TabsTrigger value="prepare" className="gap-2 py-2">
               <span className="grid size-5 place-items-center rounded-full bg-muted text-[11px] font-semibold">1</span>
@@ -419,13 +422,17 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
           </TabsList>
 
           <TabsContent value="prepare" className="space-y-4 pt-4">
-            <ol className="space-y-3">
-              {PREPARE_STEPS.map((item) => (
-                <li key={item.title} className="flex gap-3 rounded-lg border border-border p-3">
-                  <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium">{item.title}</p>
-                    <p className="mt-0.5 text-sm text-muted-foreground">{item.body}</p>
+            <Accordion type="single" collapsible className="rounded-lg border border-border px-3">
+              {PREPARE_STEPS.map((item, index) => (
+                <AccordionItem key={item.title} value={`prepare-${index}`} className="last:border-b-0">
+                  <AccordionTrigger className="py-2.5 text-sm font-medium hover:no-underline">
+                    <span className="flex items-center gap-2 text-left">
+                      <span className="text-xs font-normal tabular-nums text-muted-foreground">{index + 1}</span>
+                      {item.title}
+                    </span>
+                  </AccordionTrigger>
+                  <AccordionContent className="pb-3 pl-5 text-[13px] leading-relaxed text-muted-foreground">
+                    <p>{item.body}</p>
                     {item.href ? (
                       <a
                         href={item.href}
@@ -437,17 +444,16 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
                         <ExternalLink className="size-3" aria-hidden />
                       </a>
                     ) : null}
-                  </div>
-                </li>
+                  </AccordionContent>
+                </AccordionItem>
               ))}
-            </ol>
+            </Accordion>
             <p className="rounded-lg border border-border bg-muted/30 p-3 text-xs leading-relaxed text-muted-foreground">
               Publishing is a separate decision: an unpublished app still receives real messages on its
-              own subscribed WABA, so do not publish just to make a test number work. If messages do
-              not arrive, the cause is the subscription, the webhook fields or the callback URL.
+              own subscribed WABA, so do not publish just to make a test number work.
             </p>
             <Button onClick={() => setStep('credentials')} className="min-h-11">
-              I have my credentials
+              Enter credentials
               <ArrowRight className="size-4" aria-hidden />
             </Button>
           </TabsContent>
@@ -486,7 +492,7 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
             <Field
               id="meta-access-token"
               label="Access token"
-              hint="The EAA… value from Use cases → Connect with customers through WhatsApp → Step 1. Try it out, or a System User token. Sent once to your backend, encrypted with META_TOKEN_ENCRYPTION_KEY, and never shown again."
+              hint="Starts with EAA, about 200 characters. Stored encrypted and never shown again."
               type="password"
               placeholder="EAAG..."
               value={accessToken}
@@ -494,49 +500,18 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
               autoComplete="new-password"
             />
 
-            <div
-              className="space-y-2 rounded-lg border border-border bg-muted/30 p-3 text-xs leading-relaxed"
-              data-testid="meta-token-guidance"
-            >
-              <p className="font-medium text-foreground">
-                A real token starts with <code>EAA</code> and is about 200 characters.
-              </p>
-              <p className="text-muted-foreground">
-                <span className="font-medium">Test token:</span> Use cases → Connect with customers
-                through WhatsApp → Step 1. Try it out. This is the shortest path and it works for
-                your own number while the app is still unpublished.
-              </p>
-              <p className="text-muted-foreground">
-                <span className="font-medium">Durable token:</span> Business Settings → System users →
-                Generate new token with <code>whatsapp_business_messaging</code> +{' '}
-                <code>whatsapp_business_management</code>.
-              </p>
-              <p className="text-muted-foreground">
-                A 32-character value is an app secret or a verify token, not a Cloud API token: Meta
-                answers <code>190 &quot;Cannot parse access token&quot;</code> for it.
-              </p>
-            </div>
-
             <Field
               id="meta-verify-token"
               label="Webhook verify token"
-              hint="You choose it. Set META_WEBHOOK_VERIFY_TOKEN in .env first, reload with docker compose up -d, then paste the same value into Meta."
+              hint="Matches META_WEBHOOK_VERIFY_TOKEN in .env."
               placeholder="voice-now-verify-token"
               value={verifyToken}
               onChange={(event) => setVerifyToken(event.target.value)}
               autoComplete="off"
             />
 
-            <p className="rounded-lg border border-border bg-muted/30 p-3 text-xs leading-relaxed text-muted-foreground">
-              <code>META_APP_SECRET</code>, <code>META_TOKEN_ENCRYPTION_KEY</code> and{' '}
-              <code>PUBLIC_BASE_URL</code> are read from <code>.env</code>:{' '}
-              <code>docker compose up -d</code> reloads them, <code>docker compose restart</code>{' '}
-              does not. If you use the verify token above, set its server value before pasting it into
-              Meta; otherwise use the generated token shown under Verify. This install accepts both.
-            </p>
-
             <div className="space-y-1.5">
-              <Label htmlFor="meta-webhook-url">Webhook Callback URL</Label>
+              <Label htmlFor="meta-webhook-url">Callback URL</Label>
               <div className="flex gap-2">
                 <Input id="meta-webhook-url" className="h-11 font-mono text-xs" value={callbackUrl} readOnly />
                 <Button
@@ -549,10 +524,6 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
                   Copy
                 </Button>
               </div>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Paste this into Meta&apos;s webhook form under Use cases → Connect with customers
-                through WhatsApp (or the Webhooks entry when your dashboard shows one).
-              </p>
             </div>
 
             {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
@@ -575,10 +546,7 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
 
           <TabsContent value="verify" className="space-y-4 pt-4">
             <p className="text-sm text-muted-foreground">
-              Voice Now subscribes this app to your WABA (<code>{'POST /{waba_id}/subscribed_apps'}</code>),
-              confirms the number is <code>CONNECTED</code>, and shows the two values Meta needs. Running it
-              again is safe. Subscription is the real blocker: without it Meta delivers nothing, even when
-              the callback verifies.
+              Checks the WABA subscription, phone number, and webhook values.
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <Button
@@ -641,6 +609,12 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
                   </div>
                 ) : null}
 
+                <details open={!report.ready} className="group rounded-lg border border-border">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-md px-3.5 py-2.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+                    Connection details
+                    <ChevronDown size={14} aria-hidden className="transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+                  </summary>
+                  <div className="space-y-3 border-t border-border p-3.5">
                 {report.network && (report.network.ipv4_retry || report.network.state === 'failed') ? (
                   <ReportStep
                     title="Network"
@@ -703,19 +677,16 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
                   </dl>
                 </ReportStep>
 
-                <div className="rounded-lg border border-border p-4" data-testid="meta-webhook-values">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm font-medium">Webhook values for Meta</p>
-                    <Badge variant={report.webhook.ready ? 'default' : 'secondary'}>
-                      {report.webhook.ready ? 'Ready' : 'Needs setup'}
-                    </Badge>
-                  </div>
-                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                    Paste both into Meta under Use cases → Connect with customers through WhatsApp (or the
-                    Webhooks entry when your dashboard shows one), then subscribe the
-                    <code className="mx-1">messages</code> field — and{' '}
-                    <code className="mx-1">message_template_status_update</code> if you use message templates.
-                  </p>
+                <details className="group rounded-lg border border-border p-4" data-testid="meta-webhook-values">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+                    <span className="text-sm font-medium">Webhook values for Meta</span>
+                    <span className="flex items-center gap-2">
+                      <Badge variant={report.webhook.ready ? 'default' : 'secondary'}>
+                        {report.webhook.ready ? 'Ready' : 'Needs setup'}
+                      </Badge>
+                      <ChevronDown size={14} aria-hidden className="transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+                    </span>
+                  </summary>
 
                   <div className="mt-3 space-y-1.5">
                     <Label htmlFor="meta-graph-callback">Callback URL</Label>
@@ -732,7 +703,7 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
                       </Button>
                     </div>
                     {isLocalCallback(callbackUrl) ? (
-                      <p role="status" className="flex items-start gap-2 text-xs leading-relaxed text-amber-700 dark:text-amber-400">
+                      <p role="status" className="flex items-start gap-2 text-xs leading-relaxed text-warning">
                         <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
                         <span>
                           This install is on localhost, so Meta cannot reach this URL. Put the install behind a
@@ -777,14 +748,12 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
                       </Button>
                     </div>
                     <p className="text-xs leading-relaxed text-muted-foreground">
-                      Generated for this business. Rotate it under
-                      <span className="mx-1 font-medium">Settings &gt; Integrations</span>
-                      and update Meta right after.
+                      Paste into Meta, then subscribe the messages field.
                     </p>
                   </div>
 
                   {!report.webhook.app_secret_configured ? (
-                    <p role="status" className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-amber-700 dark:text-amber-400">
+                    <p role="status" className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-warning">
                       <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
                       <span>
                         <code>META_APP_SECRET</code> is not set on this install, so Meta&apos;s webhook
@@ -792,14 +761,11 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
                       </span>
                     </p>
                   ) : null}
-                </div>
+                </details>
+                  </div>
+                </details>
               </div>
-            ) : (
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                If a check fails, the message names the Meta error and the next step. Nothing here changes
-                your Access Token; a new one only has to be saved in step 2.
-              </p>
-            )}
+            ) : null}
           </TabsContent>
         </Tabs>
       </CardContent>

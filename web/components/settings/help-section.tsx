@@ -1,9 +1,8 @@
 'use client';
 
-import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
-import { ArrowRight, ChevronRight } from 'lucide-react';
+import { ArrowUpRight, ChevronRight } from 'lucide-react';
 import { ErrorState } from '@/components/ui/error-state';
 import { StatusBadge, type StatusBadgeVariant } from '@/components/vn/status-badge';
 import { ApiError } from '@/lib/api';
@@ -42,50 +41,8 @@ const AGENT_VARIANT: Record<HelpAgentState, StatusBadgeVariant> = {
 const SUPPORT_DOCS_URL = projectUrl('/docs');
 const PRIVACY_POLICY_URL = projectUrl('/privacy');
 
-function ArrowLink({ href, children }: { href: string; children: ReactNode }) {
-  return (
-    <Link
-      href={href}
-      className="inline-flex min-h-11 items-center gap-1 text-[13px] font-semibold text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-    >
-      {children} <ArrowRight className="size-3.5" aria-hidden />
-    </Link>
-  );
-}
-
-function StatusRow({
-  label,
-  variant,
-  value,
-  help,
-  href,
-  link,
-}: {
-  label: string;
-  variant: StatusBadgeVariant;
-  value: string;
-  help: string;
-  href: string;
-  link: string;
-}) {
-  return (
-    <div className="grid gap-x-3 gap-y-1 py-3 sm:grid-cols-[112px_minmax(0,1fr)_auto] sm:items-center">
-      <dt className="text-sm font-medium">{label}</dt>
-      <dd className="min-w-0 space-y-1">
-        <StatusBadge variant={variant} className="max-w-full whitespace-normal">
-          {value}
-        </StatusBadge>
-        {help ? <p className="text-xs text-muted-foreground">{help}</p> : null}
-      </dd>
-      <dd>
-        <ArrowLink href={href}>{link}</ArrowLink>
-      </dd>
-    </div>
-  );
-}
-
 /**
- * Konten Bantuan, status layanan, FAQ, dan kontak yang terintegrasi ke `Pengaturan -> Bantuan & FAQ`.
+ * Help content: compact service status, FAQ, documentation, and legal links.
  */
 export function SettingsHelpSection() {
   const { t } = useT();
@@ -96,16 +53,16 @@ export function SettingsHelpSection() {
   const agentQ = useAgentMe();
   const agent = agentQ.data;
 
-  const wa: { variant: StatusBadgeVariant; label: string; help: string } =
+  const wa: { variant: StatusBadgeVariant; label: string } =
     waStatus === 'logged_in'
-      ? { variant: 'green', label: w.connectedShort, help: h.status.waHelp.logged_in }
+      ? { variant: 'green', label: w.connectedShort }
       : waStatus === 'qr_pending'
-        ? { variant: 'amber', label: w.waitingScan, help: h.status.waHelp.qr_pending }
+        ? { variant: 'amber', label: w.waitingScan }
         : waStatus === 'offline'
-          ? { variant: 'red', label: w.notConnected, help: h.status.waHelp.offline }
+          ? { variant: 'red', label: w.notConnected }
           : waStatus === 'unknown'
-            ? { variant: 'gray', label: w.unknown, help: h.status.waHelp.unknown }
-            : { variant: 'gray', label: loading, help: '' };
+            ? { variant: 'gray', label: w.unknown }
+            : { variant: 'gray', label: loading };
 
   const agentState: HelpAgentState | null = !agent
     ? null
@@ -122,52 +79,48 @@ export function SettingsHelpSection() {
       ? apiErrorMessage(agentQ.error, t.common.httpError)
       : t.common.httpError.generic;
 
+  const agentStatus = agentState
+    ? { variant: AGENT_VARIANT[agentState], label: h.status.agentState[agentState].label }
+    : { variant: 'gray' as StatusBadgeVariant, label: loading };
+
   return (
     <div className="space-y-6">
-      <div className="space-y-2" data-testid="help-status">
-        <h3 className="text-sm font-semibold">{h.status.title}</h3>
-        <p className="text-xs text-muted-foreground">{h.status.sub}</p>
-        <dl className="divide-y divide-[hsl(var(--hairline))]" aria-live="polite">
-          <StatusRow
-            label={h.status.wa}
-            variant={wa.variant}
-            value={wa.label}
-            help={wa.help}
-            href="/connect"
-            link={h.status.waLink}
-          />
-          {agentState ? (
-            <StatusRow
-              label={h.status.agent}
-              variant={AGENT_VARIANT[agentState]}
-              value={h.status.agentState[agentState].label}
-              help={h.status.agentState[agentState].help}
-              href="/agents/config"
-              link={h.status.agentLink}
-            />
-          ) : agentQ.isError ? null : (
-            <StatusRow
-              label={h.status.agent}
-              variant="gray"
-              value={loading}
-              help=""
-              href="/agents/config"
-              link={h.status.agentLink}
-            />
-          )}
+      <section className="overflow-hidden rounded-[var(--radius-card)] border border-border" data-testid="help-status">
+        <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+          <h3 className="text-sm font-semibold">{h.status.title}</h3>
+          <Link href="/dashboard" className="text-xs font-medium text-primary hover:underline">
+            {h.status.dashboardLink}
+          </Link>
+        </div>
+        <dl className="divide-y divide-border" aria-live="polite">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+            <dt className="text-sm font-medium">{h.status.wa}</dt>
+            <dd className="flex flex-wrap items-center gap-3">
+              <StatusBadge variant={wa.variant}>{wa.label}</StatusBadge>
+              <Link href="/connect" className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
+                {h.status.waLink} <ArrowUpRight className="size-3.5" aria-hidden />
+              </Link>
+            </dd>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+            <dt className="text-sm font-medium">{h.status.agent}</dt>
+            <dd className="flex flex-wrap items-center gap-3">
+              <StatusBadge variant={agentStatus.variant}>{agentStatus.label}</StatusBadge>
+              <Link href="/agents/config" className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
+                {h.status.agentLink} <ArrowUpRight className="size-3.5" aria-hidden />
+              </Link>
+            </dd>
+          </div>
         </dl>
         {agentQ.isError && !agent ? (
-          <ErrorState message={agentError} onRetry={() => void agentQ.refetch()} />
+          <div className="border-t border-border px-4 py-3">
+            <ErrorState message={agentError} onRetry={() => void agentQ.refetch()} />
+          </div>
         ) : null}
-        <div className="border-t border-[hsl(var(--hairline))] pt-2">
-          <p className="text-xs text-muted-foreground">{h.status.readiness}</p>
-          <ArrowLink href="/dashboard">{h.status.dashboardLink}</ArrowLink>
-        </div>
-      </div>
+      </section>
 
-      <div className="border-t border-[hsl(var(--hairline))] pt-4 space-y-2" data-testid="help-faq">
+      <div className="space-y-2" data-testid="help-faq">
         <h3 className="text-sm font-semibold">{h.faq.title}</h3>
-        <p className="text-xs text-muted-foreground">{h.faq.sub}</p>
         <Accordion type="single" collapsible className="w-full">
           {(Object.keys(FAQ_LINKS) as HelpFaqId[]).map((id) => {
             const item = h.faq.items[id];
@@ -176,7 +129,12 @@ export function SettingsHelpSection() {
                 <AccordionTrigger className="py-3 text-sm font-medium hover:no-underline">{item.q}</AccordionTrigger>
                 <AccordionContent className="pb-3 text-[13px] leading-relaxed text-[hsl(var(--muted-foreground))]">
                   <p>{item.a}</p>
-                  <ArrowLink href={FAQ_LINKS[id]}>{item.link}</ArrowLink>
+                  <Link
+                    href={FAQ_LINKS[id]}
+                    className="mt-1 inline-flex min-h-9 items-center gap-1 text-[13px] font-semibold text-primary hover:underline"
+                  >
+                    {item.link} <ArrowUpRight className="size-3.5" aria-hidden />
+                  </Link>
                 </AccordionContent>
               </AccordionItem>
             );
@@ -187,42 +145,35 @@ export function SettingsHelpSection() {
       <div className="set-grid">
         <div className="well space-y-2" data-testid="help-contact">
           <h3 className="text-sm font-semibold">{h.contact.title}</h3>
-          <p className="text-xs text-muted-foreground">{h.contact.sub}</p>
-          <dl className="space-y-1.5 pt-1">
-            {([
-              [h.contact.support, SUPPORT_DOCS_URL],
-              [h.contact.privacy, PRIVACY_POLICY_URL],
-            ] as const).map(([label, href]) => (
-              <div key={href}>
-                <dt className="text-xs text-muted-foreground">{label}</dt>
-                <dd>
-                  <a
-                    href={href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="break-all text-sm font-semibold text-primary hover:underline"
-                  >
-                    {href}
-                  </a>
-                </dd>
-              </div>
-            ))}
-          </dl>
-          <p className="text-xs text-muted-foreground">{h.contact.tip}</p>
+          <a
+            href={SUPPORT_DOCS_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+          >
+            {h.contact.support} <ArrowUpRight className="size-3.5" aria-hidden />
+          </a>
+          <a
+            href={PRIVACY_POLICY_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex min-h-9 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+          >
+            {h.contact.privacy} <ArrowUpRight className="size-3.5" aria-hidden />
+          </a>
         </div>
 
         <div className="well space-y-2" data-testid="help-docs">
           <h3 className="text-sm font-semibold">{h.docs.title}</h3>
           <ul className="divide-y divide-[hsl(var(--hairline))]">
             {([
-              // Legal documents live on the project site, not in this app.
               [projectUrl('/terms'), h.docs.terms],
               [projectUrl('/privacy'), h.docs.privacy],
             ] as const).map(([href, label]) => (
               <li key={href}>
                 <Link
                   href={href}
-                  className="flex min-h-10 items-center justify-between gap-2 text-sm font-medium hover:text-primary"
+                  className="flex min-h-9 items-center justify-between gap-2 text-sm font-medium hover:text-primary"
                 >
                   {label}
                   <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -231,7 +182,7 @@ export function SettingsHelpSection() {
             ))}
           </ul>
           {BUILD_SHA ? (
-            <p className="pt-2 text-xs text-muted-foreground" data-testid="help-version">
+            <p className="pt-1 text-xs text-muted-foreground" data-testid="help-version">
               {h.version} <span className="font-mono">{BUILD_SHA}</span>
             </p>
           ) : null}

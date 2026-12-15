@@ -44,19 +44,23 @@ export function WebhookSettings({ embedded = false }: { embedded?: boolean } = {
         <h2 className="text-base font-semibold">{en ? 'Workflow webhooks' : 'Webhook otomasi'}</h2>
       )}
       <p className="text-sm text-muted-foreground">{en
-        ? 'Add the signing key from your receiving system. Verify X-VoiceNow-Signature against the raw request body using HMAC-SHA256.'
-        : 'Masukkan kunci milik sistem penerima. Verifikasi X-VoiceNow-Signature terhadap isi permintaan asli dengan HMAC-SHA256.'}</p>
+        ? 'Signing key for outgoing workflow webhooks (HMAC-SHA256).'
+        : 'Kunci penandatanganan webhook otomasi keluar (HMAC-SHA256).'}</p>
       {settings.isError ? (
         <p role="status" className="text-sm">{en ? 'Settings unavailable for this account.' : 'Pengaturan tidak tersedia untuk akun ini.'}</p>
       ) : settings.data && (
-        <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); if (!save.isPending) save.mutate(); }}>
-          <label htmlFor="automation-signing-key" className="text-sm font-medium">
-            {settings.data.configured ? (en ? 'Replace signing key' : 'Ganti kunci penandatanganan') : (en ? 'Signing key' : 'Kunci penandatanganan')}
-          </label>
-          <Input id="automation-signing-key" type="password" autoComplete="new-password" minLength={32} maxLength={256}
-            required value={key} placeholder={en ? 'At least 32 characters' : 'Minimal 32 karakter'}
-            onChange={(event) => { setKey(event.target.value); save.reset(); }} />
-          <Button type="submit" disabled={key.length < 32} loading={save.isPending}>{en ? 'Save key' : 'Simpan kunci'}</Button>
+        <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); if (!save.isPending) save.mutate(); }}>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <label htmlFor="automation-signing-key" className="sr-only">
+              {settings.data.configured ? (en ? 'Replace signing key' : 'Ganti kunci penandatanganan') : (en ? 'Signing key' : 'Kunci penandatanganan')}
+            </label>
+            <Input id="automation-signing-key" className="min-h-10 flex-1 font-mono text-[13px]" type="password" autoComplete="new-password" minLength={32} maxLength={256}
+              required value={key} placeholder={settings.data.configured
+                ? (en ? 'Paste a new key to replace the saved one' : 'Tempel kunci baru untuk mengganti yang tersimpan')
+                : (en ? 'At least 32 characters' : 'Minimal 32 karakter')}
+              onChange={(event) => { setKey(event.target.value); save.reset(); }} />
+            <Button type="submit" className="min-h-10 shrink-0" disabled={key.length < 32} loading={save.isPending}>{en ? 'Save key' : 'Simpan kunci'}</Button>
+          </div>
           {save.isError && <p role="alert" className="text-sm">{en ? 'Could not save the key.' : 'Kunci belum tersimpan.'}</p>}
           {save.isSuccess && <p role="status" className="text-sm">{en ? 'Signing key saved.' : 'Kunci penandatanganan tersimpan.'}</p>}
         </form>

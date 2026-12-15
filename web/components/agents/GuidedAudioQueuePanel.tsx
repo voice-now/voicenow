@@ -36,9 +36,9 @@ import { cn } from '@/lib/utils';
 const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2';
 
 const PRESET_FALLBACK: LlmPreset[] = [
-  { code: 'hemat', label: 'Cepat & Hemat', description: 'Jawaban cepat untuk sebagian besar percakapan.', available: true, note: '' },
-  { code: 'seimbang', label: 'Seimbang', description: 'Kecepatan dan kedalaman jawaban seimbang.', available: true, note: '' },
-  { code: 'mendalam', label: 'Penalaran Mendalam', description: 'Untuk pertanyaan berlapis dan penanganan keluhan rumit.', available: true, note: '' },
+  { code: 'hemat', label: 'Fast & efficient', description: 'Quick replies for most conversations.', available: true, note: '' },
+  { code: 'seimbang', label: 'Balanced', description: 'Balance reply speed and detail.', available: true, note: '' },
+  { code: 'mendalam', label: 'Deep reasoning', description: 'For complex questions and complaints.', available: true, note: '' },
 ];
 
 const PRESET_COPY: Record<string, { label: string; description: string }> = {
@@ -52,21 +52,21 @@ function clone<T>(value: T): T {
 }
 
 function waitLabel(seconds: number): string {
-  if (seconds < 60) return `${seconds} detik`;
+  if (seconds < 60) return `${seconds} sec`;
   const minutes = Math.round(seconds / 60);
-  return `${minutes} menit`;
+  return `${minutes} min`;
 }
 
 function speedLabel(value: number): string {
-  if (value < 0.9) return 'Lebih lambat dari biasanya';
-  if (value > 1.05) return 'Lebih cepat dari biasanya';
+  if (value < 0.9) return 'Slower than usual';
+  if (value > 1.05) return 'Faster than usual';
   return 'Normal';
 }
 
 function stabilityLabel(value: number): string {
-  if (value < 0.35) return 'Lebih ekspresif';
-  if (value > 0.7) return 'Lebih stabil dan datar';
-  return 'Seimbang';
+  if (value < 0.35) return 'More expressive';
+  if (value > 0.7) return 'More even';
+  return 'Balanced';
 }
 
 function SectionCard({
@@ -191,6 +191,9 @@ export function GuidedAudioQueuePanel() {
   const published = data?.published ?? null;
 
   const audio = bp?.audio;
+  const voiceName = audio?.voice_name === 'Suara kurasi'
+    ? 'Curated voice'
+    : audio?.voice_name || audio?.voice_id;
   const turn = bp?.turn ?? { style: 'normal', turn_timeout_s: 7, noisy_environment_detection: false, soft_timeout_enabled: true };
   const queue = bp?.queue ?? { enabled: false, wait_timeout_seconds: 60, hold_audio: 'none', hold_audio_url: '' };
   const presetCode = bp?.llm_preset ?? 'hemat';
@@ -226,11 +229,11 @@ export function GuidedAudioQueuePanel() {
   async function save() {
     if (!bp || saving) return;
     if (voiceMissing) {
-      toast.error('Pilih satu suara dulu sebelum menyimpan.');
+      toast.error('Choose a voice before saving.');
       return;
     }
     if (queueInvalid) {
-      toast.error('Alamat musik tunggu harus diawali https:// dan tanpa spasi.');
+      toast.error('Enter an HTTPS hold audio URL without spaces.');
       return;
     }
     setSaving(true);
@@ -241,7 +244,7 @@ export function GuidedAudioQueuePanel() {
       setOriginal(clone(saved));
       setData((current) => (current ? { ...current, blueprint: saved } : current));
       setSavedAt(result.saved_at ?? new Date().toISOString());
-      toast.success('Pengaturan suara tersimpan.');
+      toast.success('Voice settings saved.');
       if (result.warnings?.length) toast.message(result.warnings[0]);
     } catch (e) {
       toast.error(apiErrorMessage(e, t.common.httpError));
@@ -265,11 +268,11 @@ export function GuidedAudioQueuePanel() {
     return (
       <Card className="border-dashed">
         <CardContent className="flex flex-col items-start gap-2 p-4">
-          <p className="text-sm font-semibold text-foreground">Pengaturan agen belum ada</p>
+          <p className="text-sm font-semibold text-foreground">Agent settings unavailable</p>
           <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-            Pilih template lebih dulu agar suara, gaya bicara, dan antrean bisa disimpan.
+            Apply a template to set up the agent.
           </p>
-          <Button asChild variant="outline" size="sm"><Link href="/agents/galeri">Buka galeri template</Link></Button>
+          <Button asChild variant="outline" size="sm"><Link href="/agents/galeri">Browse templates</Link></Button>
         </CardContent>
       </Card>
     );
@@ -277,37 +280,29 @@ export function GuidedAudioQueuePanel() {
 
   return (
     <div className="flex flex-col gap-4" data-testid="guided-audio-queue">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-lg font-semibold text-foreground">Suara & antrean</h2>
-          <p className="mt-0.5 max-w-prose text-sm leading-relaxed text-muted-foreground">
-            Pilih bagaimana agen terdengar dan apa yang terjadi saat banyak pelanggan menelepon bersamaan.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="vn-chip">
-            {savedAt ? 'Tersimpan' : dirty ? 'Belum tersimpan' : published ? 'Sesuai terbitan' : 'Draf'}
-          </span>
-          <Button variant="ghost" size="sm" onClick={() => void load()}>
-            <RefreshCw className="mr-1.5 size-3.5" aria-hidden /> Muat ulang
-          </Button>
-        </div>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <span className="vn-chip">
+          {savedAt ? 'Saved' : dirty ? 'Unsaved' : published ? 'Matches published settings' : 'Draft'}
+        </span>
+        <Button variant="ghost" size="sm" onClick={() => void load()}>
+          <RefreshCw className="mr-1.5 size-3.5" aria-hidden /> Reload
+        </Button>
       </div>
 
       <SectionCard
-        title="Suara agen"
-        description="Pilih suara yang tersedia di instalasi ini. Kredensial penyedia suara diatur bersama model di Pengaturan."
-        aside={<span className="vn-chip">{audio?.voice_name || audio?.voice_id || 'Belum dipilih'}</span>}
+        title="Agent voice"
+       
+        aside={<span className="vn-chip">{voiceName || 'No voice selected'}</span>}
       >
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" data-testid="voice-catalog-deployment">
           <Volume2 className="size-4" aria-hidden />
-          {audio?.voice_id ? `Suara terpasang: ${audio.voice_name || audio.voice_id}.` : 'Suara agen diatur lewat penyedia suara instalasi ini.'}
+          {audio?.voice_id ? `Configured voice: ${voiceName}.` : 'Select a voice through the configured provider.'}
         </div>
-        {voiceMissing ? <p className="text-[11px] text-destructive">Pilih satu suara sebelum menyimpan.</p> : null}
+        {voiceMissing ? <p className="text-[11px] text-destructive">Choose a voice before saving.</p> : null}
       </SectionCard>
 
-      <SectionCard title="Gaya bicara" description="Pilih satu gaya dasar; penyesuaian halus ada di bawahnya.">
-        <div className="grid gap-2 sm:grid-cols-3" role="group" aria-label="Gaya bicara">
+      <SectionCard title="Speaking style">
+        <div className="grid gap-2 sm:grid-cols-3" role="group" aria-label="Speaking style">
           {TTS_STYLE_PRESETS.map((style) => {
             const active = audio?.style === style.code;
             return (
@@ -336,19 +331,19 @@ export function GuidedAudioQueuePanel() {
       </SectionCard>
 
       <SectionCard
-        title="Penyesuaian halus"
-        description="Nilai mengikuti gaya yang dipilih sampai Anda mengubahnya sendiri."
+        title="Voice adjustments"
+       
         aside={
           <Button variant="ghost" size="sm" onClick={() => applyPreset(audio?.style ?? 'ramah')}>
-            Kembalikan ke gaya
+            Reset to preset
           </Button>
         }
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <RangeRow
             id="audio-speed"
-            label="Kecepatan bicara"
-            hint="Lebih lambat memudahkan pelanggan lanjut usia; lebih cepat terasa sigap."
+            label="Speaking speed"
+            hint="Adjust how quickly the agent speaks."
             value={audio?.speed ?? 1}
             min={0.7}
             max={1.2}
@@ -358,8 +353,8 @@ export function GuidedAudioQueuePanel() {
           />
           <RangeRow
             id="audio-stability"
-            label="Ketenangan nada"
-            hint="Nada stabil terdengar tenang; nada ekspresif terdengar lebih hidup."
+            label="Tone stability"
+            hint="Use a lower value for a more expressive voice."
             value={audio?.stability ?? 0.45}
             min={0}
             max={1}
@@ -370,8 +365,8 @@ export function GuidedAudioQueuePanel() {
         </div>
       </SectionCard>
 
-      <SectionCard title="Giliran bicara" description="Seberapa cepat agen menjawab dan bagaimana ia menangani pelanggan yang diam.">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Gaya giliran bicara">
+      <SectionCard title="Turn-taking">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Turn-taking style">
           {TURN_STYLE_COPY.map((style) => {
             const active = turn.style === style.code;
             return (
@@ -396,20 +391,20 @@ export function GuidedAudioQueuePanel() {
         </div>
         <RangeRow
           id="turn-timeout"
-          label="Jeda sebelum agen menjawab"
-          hint="Jeda lebih panjang memberi pelanggan waktu berpikir tanpa terasa menggantung."
+          label="Delay before replying"
+          hint="A longer delay gives the customer more time to speak."
           value={turn.turn_timeout_s}
           min={3}
           max={15}
           step={1}
-          valueText={`${turn.turn_timeout_s} detik`}
+          valueText={`${turn.turn_timeout_s} sec`}
           onChange={(value) => patch((next) => { next.turn = { ...(next.turn ?? turn), turn_timeout_s: value }; })}
         />
         <div className="flex flex-col gap-2 border-t border-[hsl(var(--border))] pt-3">
           <label className="flex items-center justify-between gap-3 text-sm">
             <span>
-              Isyarat sopan saat pelanggan diam
-              <span className="block text-[11px] text-muted-foreground">Agen menanyakan sekali apakah pelanggan masih di sana.</span>
+              Check in after silence
+              <span className="block text-[11px] text-muted-foreground">Ask once whether the customer is still there.</span>
             </span>
             <Switch
               checked={turn.soft_timeout_enabled}
@@ -418,9 +413,9 @@ export function GuidedAudioQueuePanel() {
           </label>
           <label className="flex items-start justify-between gap-3 text-sm">
             <span>
-              Sesuaikan dengan suara sekitar
+              Adjust for background noise
               <span className="block text-[11px] text-muted-foreground">
-                Agen lebih sabar mendengar bila sekitar ramai.
+                Allow more time for speech in noisy environments.
               </span>
             </span>
             <Switch
@@ -432,17 +427,17 @@ export function GuidedAudioQueuePanel() {
       </SectionCard>
 
       <SectionCard
-        title="Profil penalaran agen"
-        description="Cara agen berpikir saat menjawab. Penyedia LLM, model, dan kredensial suara diatur di Pengaturan."
+        title="Reasoning profile"
+       
         aside={
           <Button asChild variant="outline" size="sm">
             <Link href="/settings#set-model">
-              <Settings2 className="mr-1.5 size-3.5" aria-hidden /> Atur model &amp; suara
+              <Settings2 className="mr-1.5 size-3.5" aria-hidden /> Model &amp; voice settings
             </Link>
           </Button>
         }
       >
-        <div className="grid gap-2 sm:grid-cols-3" role="group" aria-label="Profil penalaran agen">
+        <div className="grid gap-2 sm:grid-cols-3" role="group" aria-label="Reasoning profile">
           {presetOptions.map((preset) => {
             const active = presetCode === preset.code;
             const copy = PRESET_COPY[preset.code];
@@ -468,7 +463,7 @@ export function GuidedAudioQueuePanel() {
                     aria-pressed={active}
                     onClick={() => patch((next) => { next.llm_preset = preset.code; })}
                   >
-                    {active ? 'Dipakai' : 'Pakai profil ini'}
+                    {active ? 'Selected' : 'Use this profile'}
                   </Button>
                 </div>
               </div>
@@ -478,14 +473,14 @@ export function GuidedAudioQueuePanel() {
       </SectionCard>
 
       <SectionCard
-        title="Antrean panggilan"
-        description="Saat semua saluran sedang dipakai, penelepon menunggu alih-alih langsung ditutup."
+        title="Call queue"
+       
       >
           <div className="flex flex-col gap-4">
             <label className="flex items-center justify-between gap-3 text-sm">
               <span>
-                Aktifkan antrean
-                <span className="block text-[11px] text-muted-foreground">Penelepon mendengar info singkat lalu menunggu.</span>
+                Enable call queue
+                <span className="block text-[11px] text-muted-foreground">Play a short message before placing callers on hold.</span>
               </span>
               <Switch
                 checked={queue.enabled}
@@ -498,19 +493,19 @@ export function GuidedAudioQueuePanel() {
                 <div className="rounded-[10px] border border-[hsl(var(--border))] p-3">
                   <div className="flex items-center justify-between gap-2">
                     <p className="inline-flex items-center gap-2 text-xs font-medium text-foreground">
-                      <Clock3 className="size-3.5" aria-hidden /> Perkiraan tunggu paling lama
+                      <Clock3 className="size-3.5" aria-hidden /> Maximum wait
                     </p>
                     <span className="text-xs tabular-nums text-muted-foreground">{waitLabel(queue.wait_timeout_seconds)}</span>
                   </div>
                   <Progress
                     className="mt-2"
-                    ariaLabel="Perkiraan tunggu paling lama"
+                    ariaLabel="Maximum wait"
                     value={((queue.wait_timeout_seconds - 15) / (300 - 15)) * 100}
                   />
                   <RangeRow
                     id="queue-wait"
-                    label="Batas menunggu"
-                    hint="Setelah batas ini, penelepon diberi tahu bahwa staf akan menghubungi kembali."
+                    label="Wait limit"
+                    hint="After this limit, play a message offering a staff callback."
                     value={queue.wait_timeout_seconds}
                     min={15}
                     max={300}
@@ -521,7 +516,7 @@ export function GuidedAudioQueuePanel() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="queue-hold">Suara saat menunggu</Label>
+                  <Label htmlFor="queue-hold">Hold audio</Label>
                   <select
                     id="queue-hold"
                     className="vn-select w-full"
@@ -541,7 +536,7 @@ export function GuidedAudioQueuePanel() {
 
                 {queue.hold_audio === 'custom' ? (
                   <div className="space-y-1.5">
-                    <Label htmlFor="queue-hold-url">Alamat musik tunggu</Label>
+                    <Label htmlFor="queue-hold-url">Hold audio URL</Label>
                     <Input
                       id="queue-hold-url"
                       value={queue.hold_audio_url}
@@ -551,7 +546,7 @@ export function GuidedAudioQueuePanel() {
                       onChange={(event) => patch((next) => { next.queue = { ...(next.queue ?? queue), hold_audio_url: event.target.value }; })}
                     />
                     <p className={cn('text-[11px]', customHoldUrlOk ? 'text-muted-foreground' : 'text-destructive')}>
-                      Alamat harus diawali https:// dan bisa diakses publik. Berkas audio tidak diunggah lewat halaman ini.
+                      Enter a publicly accessible HTTPS URL for the audio file.
                     </p>
                   </div>
                 ) : null}
@@ -559,7 +554,7 @@ export function GuidedAudioQueuePanel() {
             ) : (
               <p className="inline-flex items-start gap-1.5 text-[11px] leading-relaxed text-muted-foreground">
                 <AlertTriangle className="mt-0.5 size-3 shrink-0" aria-hidden />
-                Saat antrean mati, penelepon yang datang di luar kapasitas akan mendengar pesan sibuk.
+                The queue is disabled.
               </p>
             )}
           </div>
@@ -568,10 +563,10 @@ export function GuidedAudioQueuePanel() {
       <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[hsl(var(--border))] bg-card px-3 py-2.5">
         <div className="min-w-0">
           <p className="text-xs text-muted-foreground">
-            {dirty ? 'Ada perubahan yang belum disimpan.' : savedAt ? 'Tersimpan di pengaturan agen.' : 'Belum ada perubahan.'}
+            {dirty ? 'Unsaved changes.' : savedAt ? 'Saved to agent settings.' : 'No changes.'}
           </p>
           <p className="text-[11px] text-muted-foreground">
-            Terbitkan dari halaman <Link className="underline" href="/agents/alur">Alur &amp; SOP</Link> setelah meninjau.
+            Review and publish from <Link className="underline" href="/agents/alur">Flow &amp; SOP</Link>.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -581,10 +576,10 @@ export function GuidedAudioQueuePanel() {
             onClick={() => { setBp(original ? clone(original) : null); setSavedAt(null); }}
             disabled={!dirty || saving}
           >
-            Buang perubahan
+            Discard changes
           </Button>
           <Button size="sm" onClick={() => void save()} disabled={!dirty || saving || voiceMissing} loading={saving}>
-            {saving ? null : <Loader2 className="mr-1.5 size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />} Simpan pengaturan suara
+            {saving ? null : <Loader2 className="mr-1.5 size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />} Save voice settings
           </Button>
         </div>
       </div>

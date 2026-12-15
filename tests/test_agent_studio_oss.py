@@ -121,7 +121,7 @@ def test_catalog_ships_ten_curated_templates_with_clean_plan_badge():
     assert [item.template_id for item in agent_templates.filter_templates(q="klinik")] == [
         "klinik-kesehatan"
     ]
-    assert [item.template_id for item in agent_templates.filter_templates(vertical="Hotel & Villa")] == [
+    assert [item.template_id for item in agent_templates.filter_templates(vertical="Hotels & Villas")] == [
         "hotel-villa"
     ]
 
@@ -153,7 +153,7 @@ def test_templates_list_requires_auth_and_returns_clean_summary(client, store):
 
 
 def test_templates_list_filters_by_query_and_vertical(client, store):
-    r = client.get("/api/agents/templates", params={"q": "reservasi"}, headers=_auth())
+    r = client.get("/api/agents/templates", params={"q": "reservation"}, headers=_auth())
     assert r.status_code == 200
     ids = {item["template_id"] for item in r.json()["templates"]}
     assert "hotel-villa" in ids
@@ -197,13 +197,13 @@ def test_apply_template_persists_synced_blueprint_and_honours_overrides(client, 
     assert body["warnings"] == []
     blueprint = body["blueprint"]
     assert blueprint["template_id"] == "klinik-kesehatan"
-    assert blueprint["agent_name"] == "Resepsionis Klinik"
+    assert blueprint["agent_name"] == "Clinic Receptionist"
     assert blueprint["audio"]["voice_id"] == "realtime-v1"
 
     draft = rows[TENANT_A]["agent_config_draft"]
     assert draft["blueprint"] == blueprint
     assert draft["greeting"] == blueprint["greeting"]
-    assert draft["language"] == "id"
+    assert draft["language"] == "en"
     assert draft["persona"] == {
         "tone": "hangat",
         "name": blueprint["agent_name"],
@@ -261,7 +261,7 @@ def test_get_blueprint_falls_back_to_customer_support_template(client, store):
     assert r.status_code == 200, r.text
     blueprint = r.json()["blueprint"]
     assert blueprint["template_id"] == "customer-support"
-    assert blueprint["agent_name"] == "Asisten Layanan Pelanggan"
+    assert blueprint["agent_name"] == "Customer Support Assistant"
 
 
 def test_put_blueprint_validates_and_syncs_draft_fields(client, store):
@@ -356,7 +356,12 @@ def test_llm_presets_returns_three_available_self_hosted_profiles(client, store)
     assert [item["code"] for item in body["presets"]] == ["hemat", "seimbang", "mendalam"]
     assert all(item["available"] is True for item in body["presets"])
     assert all("/settings#set-model" in item["note"] for item in body["presets"])
-    assert all("LLM" in item["note"] for item in body["presets"])
+    assert all("model provider" in item["note"] for item in body["presets"])
+    assert [item["label"] for item in body["presets"]] == [
+        "Fast & efficient",
+        "Balanced",
+        "Deep reasoning",
+    ]
 
     blueprint = client.get("/api/agents/me/blueprint", headers=_auth()).json()["blueprint"]
     blueprint["llm_preset"] = "seimbang"
@@ -418,8 +423,8 @@ def test_procedures_crud_and_compile(client, store):
     assert compiled.status_code == 200, compiled.text
     compile_body = compiled.json()
     assert compile_body["procedure_count"] == 1
-    assert "## SOP & Alur Kerja" in compile_body["compiled_prompt"]
-    assert "SOP Permintaan Janji Temu" in compile_body["compiled_prompt"]
+    assert "## Procedures" in compile_body["compiled_prompt"]
+    assert "Appointment requests" in compile_body["compiled_prompt"]
     assert "SOP Cek Pesanan" not in compile_body["compiled_prompt"]
 
     deleted = client.delete("/api/agents/me/procedures/sop_cek_pesanan", headers=_auth())
@@ -469,7 +474,7 @@ def test_insights_return_honest_empty_local_overview(client, store):
         "topics": [],
         "sentiment": {"positif": 0, "netral": 0, "negatif": 0},
         "conversations": 0,
-        "note": "Belum ada ringkasan percakapan yang tercatat.",
+        "note": "No conversation summaries have been recorded.",
     }
 
     evaluations = client.get(
@@ -479,7 +484,7 @@ def test_insights_return_honest_empty_local_overview(client, store):
     body = evaluations.json()
     assert body["recent"] == []
     assert body["conversations_checked"] == 0
-    assert body["note"] == "Belum ada ringkasan percakapan yang tercatat."
+    assert body["note"] == "No conversation summaries have been recorded."
     assert body["criteria"]
     assert all(
         row["pass"] == 0 and row["fail"] == 0 and row["average_score"] is None
@@ -551,17 +556,30 @@ def test_test_scenarios_crud_suggested_and_limits(client, store):
     assert client.delete("/api/agents/tests/cek_jam_buka", headers=_auth()).status_code == 404
 
 
-def test_test_run_executes_against_draft_flow_and_persists_results(client, store):
+@pytest.mark.parametrize("language, expected_locale", [(None, "en"), ("auto", "en"), ("id", "id")])
+def test_test_run_executes_against_draft_flow_and_persists_results(
+    client, store, monkeypatch, language, expected_locale
+):
     from src.flow import schema as flow_schema
+    from src.routes.agent import studio
 
     _, rows, _ = store
     flow = flow_schema.build_flow("receptionist", "restaurant")
     rows[TENANT_A]["vertical"] = "restaurant"
     rows[TENANT_A]["agent_config_draft"] = {
         "greeting": "Halo, Restoran Sari.",
-        "language": "id",
         "flow": flow,
     }
+    if language is not None:
+        rows[TENANT_A]["agent_config_draft"]["language"] = language
+    real_replay = studio._replay_utterances
+    locales = []
+
+    def record_locale(flow, utterances, locale):
+        locales.append(locale)
+        return real_replay(flow, utterances, locale)
+
+    monkeypatch.setattr(studio, "_replay_utterances", record_locale)
     created = client.post(
         "/api/agents/tests",
         json={
@@ -581,6 +599,7 @@ def test_test_run_executes_against_draft_flow_and_persists_results(client, store
     )
 
     assert r.status_code == 200, r.text
+    assert locales == [expected_locale]
     body = r.json()
     assert body["units_charged"] == 0
     assert body["warnings"] == []

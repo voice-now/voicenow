@@ -282,8 +282,6 @@ export default function DashboardPage() {
     return (
       <div id="dash-overview" className="min-w-0 w-full scroll-mt-4 space-y-5">
         {showFinishSetup ? <FinishSetupReminder kind={finishSetupKind} href={finishSetupHref} /> : null}
-        <InstallBusinessCard />
-        <ModelStatusCard />
         <SetupGuide hasDraftAutomations={pendingReview.length > 0} reminderPrimary={showFinishSetup} />
       </div>
     );

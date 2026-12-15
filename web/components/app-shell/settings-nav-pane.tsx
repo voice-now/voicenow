@@ -8,7 +8,6 @@ import {
   CircleHelp,
   KeyRound,
   MessageSquareText,
-  Settings2,
   ShieldCheck,
   Users,
   type LucideIcon,
@@ -69,7 +68,7 @@ export function SettingsNavPane() {
 
   const items: { key: SettingsSectionKey; label: string; icon: LucideIcon }[] = [
     { key: 'business', label: en ? 'Business profile' : 'Profil bisnis', icon: Building2 },
-    { key: 'channels', label: en ? 'Channels & Meta' : 'Kanal & Meta', icon: MessageSquareText },
+    { key: 'channels', label: en ? 'Channels' : 'Kanal', icon: MessageSquareText },
     { key: 'agents', label: en ? 'Agents & API' : 'Agen & API', icon: KeyRound },
     { key: 'team', label: en ? 'Team & notifications' : 'Tim & notifikasi', icon: Users },
     { key: 'privacy', label: en ? 'Privacy & security' : 'Privasi & keamanan', icon: ShieldCheck },
@@ -91,13 +90,7 @@ export function SettingsNavPane() {
 
   return (
     <div className="flex h-full min-h-0 w-full flex-col bg-card" data-testid="settings-nav-pane">
-      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3">
-        <Settings2 size={15} aria-hidden className="text-muted-foreground" />
-        <span className="truncate text-[13px] font-semibold tracking-[-0.01em]">
-          {t.common.nav.items.settings}
-        </span>
-      </div>
-      <nav className="flex-1 overflow-y-auto p-2" aria-label={t.account.settings.sections.navLabel}>
+      <nav className="flex-1 overflow-y-auto p-3 pt-4" aria-label={t.account.settings.sections.navLabel}>
         <ul className="flex flex-col gap-0.5">
           {items.map((item) => {
             const Icon = item.icon;

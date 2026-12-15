@@ -38,7 +38,8 @@ function writeTurns(turns: ChatTurn[]) {
  *   hanya untuk titik "ada balasan baru".
  */
 export function SupportWidget() {
-  const { t } = useT();
+  const { t, locale } = useT();
+  const en = locale === 'en';
   const s = t.common.support;
   const a = useActivation();
   const [open, setOpen] = useState(false);
@@ -296,9 +297,10 @@ export function SupportWidget() {
         aria-label={unread ? `${s.open}. ${s.unread}` : open ? s.close : s.open}
         aria-expanded={open}
         data-testid="support-bubble"
-        className="vn-support-fab fixed bottom-4 right-4 z-50 grid h-12 w-12 place-items-center rounded-full border border-[hsl(var(--primary))] bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))] shadow-sm hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[hsl(var(--ring))] print:hidden"
+        title={en ? 'Support' : 'Bantuan'}
+        className="vn-support-fab fixed bottom-4 right-4 z-50 grid size-11 place-items-center rounded-full border border-border bg-card text-muted-foreground shadow-sm hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring print:hidden"
       >
-        {open ? <X size={20} aria-hidden /> : <MessagesSquare size={20} aria-hidden />}
+        {open ? <X size={17} aria-hidden /> : <MessagesSquare size={17} aria-hidden />}
         {unread && !open ? (
           <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-[hsl(var(--card))] bg-[hsl(var(--destructive))]" />
         ) : null}

@@ -34,8 +34,8 @@ import { cn } from '@/lib/utils';
  * Evaluasi & topik (fitur 4, 5, 10).
  *
  * Tiga bagian yang saling melengkapi:
- * 1. Data yang dicatat agen — preset singkat dengan batas jumlah data.
- * 2. Pertanyaan evaluasi — daftar periksa yang dinilai pada setiap panggilan.
+ * 1. Data collection agen — preset singkat dengan batas jumlah data.
+ * 2. Evaluation questions — daftar periksa yang dinilai pada setiap panggilan.
  * 3. Ringkasan topik, nada percakapan, dan skor evaluasi — selalu menyebut
  *    sumber datanya supaya pemilik tahu dari mana angka berasal.
  *
@@ -46,11 +46,17 @@ import { cn } from '@/lib/utils';
 const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2';
 
 const FIELD_TYPES: { value: string; label: string }[] = [
-  { value: 'string', label: 'Teks singkat' },
-  { value: 'number', label: 'Angka' },
-  { value: 'date', label: 'Tanggal' },
-  { value: 'choice', label: 'Pilihan' },
+  { value: 'string', label: 'Short text' },
+  { value: 'number', label: 'Number' },
+  { value: 'date', label: 'Date' },
+  { value: 'choice', label: 'Choice' },
 ];
+
+const SENTIMENT_LABELS: Record<string, string> = {
+  positif: 'Positive',
+  netral: 'Neutral',
+  negatif: 'Negative',
+};
 
 function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
@@ -67,13 +73,13 @@ function slug(value: string): string {
 function sourceLabel(source: string | null | undefined): { label: string; hint: string } {
   switch (source) {
     case 'provider':
-      return { label: 'Dari ringkasan percakapan', hint: 'Topik dan nada percakapan dirangkum dari percakapan yang tersimpan.' };
+      return { label: 'Conversation summaries', hint: 'Topics and sentiment are based on saved conversations.' };
     case 'local_fallback':
-      return { label: 'Dari metadata VoiceNow', hint: 'Dihitung dari data yang tersimpan di VoiceNow, bukan dari transkrip.' };
+      return { label: 'VoiceNow metadata', hint: 'Based on conversation metadata.' };
     case 'kosong':
-      return { label: 'Belum ada data', hint: 'Belum ada percakapan yang cukup untuk dirangkum.' };
+      return { label: 'No data yet', hint: 'More conversations are needed before a summary is available.' };
     default:
-      return { label: 'Belum ada data', hint: 'Ringkasan belum tersedia.' };
+      return { label: 'No data yet', hint: 'A summary is unavailable.' };
   }
 }
 
@@ -88,7 +94,7 @@ function SentimentBar({ label, value, total }: { label: string; value: number; t
       <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[hsl(var(--secondary))]">
         <div className="h-full rounded-full bg-[hsl(var(--primary))]" style={{ width: `${pct}%` }} />
       </div>
-      <p className="mt-1 text-[11px] text-muted-foreground">{pct}% dari percakapan</p>
+      <p className="mt-1 text-[11px] text-muted-foreground">{pct}% of conversations</p>
     </div>
   );
 }
@@ -178,7 +184,7 @@ export function EvaluationTopicsPanel() {
     const preset = DATA_FIELD_PRESETS.find((item) => item.key === key);
     if (!preset) return;
     if (fields.some((field) => field.key === preset.key)) {
-      toast.message('Data ini sudah ada di daftar.');
+      toast.message('This field is already in the list.');
       return;
     }
     if (fields.length >= fieldLimit) {
@@ -192,7 +198,7 @@ export function EvaluationTopicsPanel() {
     if (!fields) return;
     const label = newLabel.trim();
     if (!label) {
-      toast.error('Beri nama data lebih dulu.');
+      toast.error('Enter a field name.');
       return;
     }
     if (fields.length >= fieldLimit) {
@@ -212,11 +218,11 @@ export function EvaluationTopicsPanel() {
     if (!criteria) return;
     const name = newCriterion.trim();
     if (!name) {
-      toast.error('Tulis pertanyaan evaluasi lebih dulu.');
+      toast.error('Enter an evaluation question.');
       return;
     }
     if (criteria.length >= EVALUATION_MAX_CRITERIA) {
-      toast.error(`Maksimal ${EVALUATION_MAX_CRITERIA} pertanyaan evaluasi.`);
+      toast.error(`Add up to ${EVALUATION_MAX_CRITERIA} evaluation questions.`);
       return;
     }
     const base = slug(name) || `kriteria_${criteria.length + 1}`;
@@ -235,7 +241,7 @@ export function EvaluationTopicsPanel() {
       return;
     }
     if (criteria.length > EVALUATION_MAX_CRITERIA) {
-      toast.error(`Kurangi pertanyaan evaluasi menjadi ${EVALUATION_MAX_CRITERIA}.`);
+      toast.error(`Reduce the list to ${EVALUATION_MAX_CRITERIA} evaluation questions.`);
       return;
     }
     setSaving(true);
@@ -256,7 +262,7 @@ export function EvaluationTopicsPanel() {
       setCriteria(clone(savedCriteria));
       setOriginalCriteria(clone(savedCriteria));
       setSavedAt(result.saved_at ?? new Date().toISOString());
-      toast.success('Evaluasi dan data tersimpan.');
+      toast.success('Evaluation settings and data fields saved.');
       if (result.warnings?.length) toast.message(result.warnings[0]);
     } catch (e) {
       toast.error(apiErrorMessage(e, t.common.httpError));
@@ -279,11 +285,11 @@ export function EvaluationTopicsPanel() {
     return (
       <Card className="border-dashed">
         <CardContent className="flex flex-col items-start gap-2 p-4">
-          <p className="text-sm font-semibold text-foreground">Pengaturan agen belum ada</p>
+          <p className="text-sm font-semibold text-foreground">Agent settings unavailable</p>
           <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-            Pilih template lebih dulu agar data yang dicatat dan pertanyaan evaluasi bisa disimpan.
+            Apply a template to set up the agent.
           </p>
-          <Button asChild variant="outline" size="sm"><Link href="/agents/galeri">Buka galeri template</Link></Button>
+          <Button asChild variant="outline" size="sm"><Link href="/agents/galeri">Browse templates</Link></Button>
         </CardContent>
       </Card>
     );
@@ -297,17 +303,11 @@ export function EvaluationTopicsPanel() {
 
   return (
     <div className="flex flex-col gap-4" data-testid="evaluation-topics">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-lg font-semibold text-foreground">Evaluasi &amp; topik</h2>
-          <p className="mt-0.5 max-w-prose text-sm leading-relaxed text-muted-foreground">
-            Tentukan data yang dicatat agen dan pertanyaan yang dipakai menilai kualitas setiap panggilan.
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="vn-chip">{savedAt ? 'Tersimpan' : dirty ? 'Belum tersimpan' : 'Sesuai tersimpan'}</span>
+          <span className="vn-chip">{savedAt ? 'Saved' : dirty ? 'Unsaved' : 'Matches saved settings'}</span>
           <Button variant="ghost" size="sm" onClick={() => void load()}>
-            <RefreshCw className="mr-1.5 size-3.5" aria-hidden /> Muat ulang
+            <RefreshCw className="mr-1.5 size-3.5" aria-hidden /> Reload
           </Button>
         </div>
       </div>
@@ -316,15 +316,15 @@ export function EvaluationTopicsPanel() {
         <CardContent className="flex flex-col gap-3 p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
-              <h3 className="text-sm font-semibold text-foreground">Data yang dicatat</h3>
+              <h3 className="text-sm font-semibold text-foreground">Data collection</h3>
               <p className="mt-0.5 max-w-prose text-xs leading-relaxed text-muted-foreground">
-                Data ini disimpan sebagai ringkasan permintaan, bukan transkrip percakapan.
+                These fields are recorded in the request summary.
               </p>
             </div>
-            <span className="vn-chip">{fields.length} dari {fieldLimit}</span>
+            <span className="vn-chip">{fields.length} of {fieldLimit}</span>
           </div>
 
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Preset data">
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Suggested fields">
             {suggestedFields.map((preset) => (
               <button
                 key={preset.key}
@@ -338,12 +338,12 @@ export function EvaluationTopicsPanel() {
               </button>
             ))}
             {suggestedFields.length === 0 ? (
-              <p className="text-[11px] text-muted-foreground">Semua preset sudah dipakai.</p>
+              <p className="text-[11px] text-muted-foreground">All suggested fields are in use.</p>
             ) : null}
           </div>
 
           {fields.length === 0 ? (
-            <p className="text-xs text-muted-foreground">Belum ada data yang dicatat. Tambahkan dari preset di atas.</p>
+            <p className="text-xs text-muted-foreground">Add a suggested field or create your own.</p>
           ) : (
             <ul className="flex flex-col divide-y divide-[hsl(var(--border))] rounded-[10px] border border-[hsl(var(--border))]">
               {fields.map((field, index) => {
@@ -353,24 +353,24 @@ export function EvaluationTopicsPanel() {
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-foreground">{preset?.label ?? field.key}</p>
                       <p className="text-[11px] text-muted-foreground">
-                        {FIELD_TYPES.find((type) => type.value === field.type)?.label ?? 'Teks singkat'}
+                        {FIELD_TYPES.find((type) => type.value === field.type)?.label ?? 'Short text'}
                         {field.description ? `, ${field.description}` : ''}
                       </p>
                     </div>
                     <label className="flex items-center gap-2 text-[11px] text-muted-foreground">
-                      Wajib
+                      Required
                       <input
                         type="checkbox"
                         className="size-4 accent-[hsl(var(--primary))]"
                         checked={field.required === true}
                         onChange={(event) => setFields(fields.map((item, position) => position === index ? { ...item, required: event.target.checked } : item))}
-                        aria-label={`Wajib untuk ${preset?.label ?? field.key}`}
+                        aria-label={`Required field: ${preset?.label ?? field.key}`}
                       />
                     </label>
                     <Button
                       variant="ghost"
                       size="icon"
-                      aria-label={`Hapus data ${preset?.label ?? field.key}`}
+                      aria-label={`Remove field ${preset?.label ?? field.key}`}
                       onClick={() => setFields(fields.filter((_, position) => position !== index))}
                     >
                       <Trash2 className="size-4" aria-hidden />
@@ -383,23 +383,23 @@ export function EvaluationTopicsPanel() {
 
           <div className="grid gap-2 border-t border-[hsl(var(--border))] pt-3 sm:grid-cols-[minmax(0,1fr)_160px_auto]">
             <div className="space-y-1">
-              <Label htmlFor="field-label">Data lain</Label>
+              <Label htmlFor="field-label">Custom field</Label>
               <Input
                 id="field-label"
                 value={newLabel}
-                placeholder="Contoh: Nomor pesanan"
+                placeholder="Order number"
                 onChange={(event) => setNewLabel(event.target.value)}
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="field-type">Jenis jawaban</Label>
+              <Label htmlFor="field-type">Answer type</Label>
               <select id="field-type" className="vn-select w-full" value={newType} onChange={(event) => setNewType(event.target.value)}>
                 {FIELD_TYPES.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
               </select>
             </div>
             <div className="flex items-end">
               <Button variant="outline" onClick={addCustomField} disabled={fields.length >= fieldLimit}>
-                <Plus className="mr-1.5 size-4" aria-hidden /> Tambah
+                <Plus className="mr-1.5 size-4" aria-hidden /> Add
               </Button>
             </div>
           </div>
@@ -415,15 +415,15 @@ export function EvaluationTopicsPanel() {
         <CardContent className="flex flex-col gap-3 p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
-              <h3 className="text-sm font-semibold text-foreground">Pertanyaan evaluasi</h3>
+              <h3 className="text-sm font-semibold text-foreground">Evaluation questions</h3>
               <p className="mt-0.5 max-w-prose text-xs leading-relaxed text-muted-foreground">
-                Setiap panggilan dinilai dengan daftar periksa ini. Skornya muncul di tabel bawah.
+                This checklist defines what an evaluation measures. Scores appear below when available.
               </p>
             </div>
-            <span className="vn-chip">{criteria.length} dari {EVALUATION_MAX_CRITERIA}</span>
+            <span className="vn-chip">{criteria.length} of {EVALUATION_MAX_CRITERIA}</span>
           </div>
 
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Preset pertanyaan evaluasi">
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Suggested evaluation questions">
             {EVALUATION_CRITERIA_PRESETS.map((preset) => {
               const active = selectedPresetIds.has(preset.criterion_id);
               return (
@@ -435,7 +435,7 @@ export function EvaluationTopicsPanel() {
                     if (active) {
                       setCriteria(criteria.filter((item) => item.criterion_id !== preset.criterion_id));
                     } else if (criteria.length >= EVALUATION_MAX_CRITERIA) {
-                      toast.error(`Maksimal ${EVALUATION_MAX_CRITERIA} pertanyaan evaluasi.`);
+                      toast.error(`Add up to ${EVALUATION_MAX_CRITERIA} evaluation questions.`);
                     } else {
                       setCriteria([...criteria, { ...preset }]);
                     }
@@ -456,13 +456,13 @@ export function EvaluationTopicsPanel() {
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-foreground">{criterion.name}</p>
                     <p className="text-[11px] leading-relaxed text-muted-foreground">
-                      {criterion.pass_condition ? `Lulus bila: ${criterion.pass_condition}` : 'Belum ada syarat lulus khusus.'}
+                      {criterion.pass_condition ? `Passes when: ${criterion.pass_condition}` : 'No pass condition set.'}
                     </p>
                   </div>
                   <Button
                     variant="ghost"
                     size="icon"
-                    aria-label={`Hapus pertanyaan ${criterion.name}`}
+                    aria-label={`Remove question ${criterion.name}`}
                     onClick={() => setCriteria(criteria.filter((_, position) => position !== index))}
                   >
                     <Trash2 className="size-4" aria-hidden />
@@ -471,31 +471,31 @@ export function EvaluationTopicsPanel() {
               ))}
             </ul>
           ) : (
-            <p className="text-xs text-muted-foreground">Belum ada pertanyaan evaluasi.</p>
+            <p className="text-xs text-muted-foreground">No evaluation questions yet.</p>
           )}
 
           <div className="grid gap-2 border-t border-[hsl(var(--border))] pt-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
             <div className="space-y-1">
-              <Label htmlFor="criterion-name">Pertanyaan baru</Label>
+              <Label htmlFor="criterion-name">New question</Label>
               <Input
                 id="criterion-name"
                 value={newCriterion}
-                placeholder="Contoh: Menawarkan bantuan lanjutan?"
+                placeholder="Did the agent offer further help?"
                 onChange={(event) => setNewCriterion(event.target.value)}
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="criterion-pass">Syarat lulus</Label>
+              <Label htmlFor="criterion-pass">Pass condition</Label>
               <Input
                 id="criterion-pass"
                 value={newPass}
-                placeholder="Contoh: Menawarkan langkah berikutnya"
+                placeholder="The agent offers a next step."
                 onChange={(event) => setNewPass(event.target.value)}
               />
             </div>
             <div className="flex items-end">
               <Button variant="outline" onClick={addCustomCriterion} disabled={criteria.length >= EVALUATION_MAX_CRITERIA}>
-                <Plus className="mr-1.5 size-4" aria-hidden /> Tambah
+                <Plus className="mr-1.5 size-4" aria-hidden /> Add
               </Button>
             </div>
           </div>
@@ -506,9 +506,9 @@ export function EvaluationTopicsPanel() {
         <CardContent className="flex flex-col gap-3 p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
-              <h3 className="text-sm font-semibold text-foreground">Topik yang sering ditanyakan</h3>
+              <h3 className="text-sm font-semibold text-foreground">Common topics</h3>
               <p className="mt-0.5 max-w-prose text-xs leading-relaxed text-muted-foreground">
-                Ringkasan 28 hari terakhir. Hanya label kategori yang disimpan, bukan isi percakapan.
+                Topic summary for the last 28 days.
               </p>
             </div>
             <div className="text-right">
@@ -520,29 +520,28 @@ export function EvaluationTopicsPanel() {
           {topicsError ? (
             <ErrorState message={topicsError} onRetry={() => void load()} />
           ) : !topics || topics.topics.length === 0 ? (
-            <p className="text-xs text-muted-foreground">{topics?.note || 'Belum ada topik yang bisa dirangkum.'}</p>
+            <p className="text-xs text-muted-foreground">{topics?.note || 'No topics to summarize yet.'}</p>
           ) : (
             <>
               <div className="grid gap-2 sm:grid-cols-3">
-                <SentimentBar label="Positif" value={sentiment.positif} total={sentimentTotal} />
-                <SentimentBar label="Netral" value={sentiment.netral} total={sentimentTotal} />
-                <SentimentBar label="Negatif" value={sentiment.negatif} total={sentimentTotal} />
+                <SentimentBar label="Positive" value={sentiment.positif} total={sentimentTotal} />
+                <SentimentBar label="Neutral" value={sentiment.netral} total={sentimentTotal} />
+                <SentimentBar label="Negative" value={sentiment.negatif} total={sentimentTotal} />
               </div>
               <ul className="flex flex-col divide-y divide-[hsl(var(--border))] rounded-[10px] border border-[hsl(var(--border))]">
                 {topics.topics.map((topic) => (
                   <li key={topic.topic} className="flex items-center justify-between gap-2 px-3 py-2">
                     <span className="min-w-0 truncate text-sm text-foreground">{topic.topic}</span>
                     <span className="flex shrink-0 items-center gap-2 text-[11px] text-muted-foreground">
-                      <span className="vn-chip">{topic.sentiment}</span>
-                      <span className="tabular-nums">{topic.count} percakapan</span>
+                      <span className="vn-chip">{SENTIMENT_LABELS[topic.sentiment] ?? topic.sentiment}</span>
+                      <span className="tabular-nums">{topic.count} conversations</span>
                     </span>
                   </li>
                 ))}
               </ul>
               {topics.note ? <p className="text-[11px] leading-relaxed text-muted-foreground">{topics.note}</p> : null}
               <p className="text-[11px] leading-relaxed text-muted-foreground">
-                {topics.conversations} percakapan diperiksa. Karena transkrip tidak disimpan sebagai isi percakapan, ringkasan
-                dapat berasal dari metadata VoiceNow. Sumbernya selalu disebut di atas.
+                Conversations reviewed: {topics.conversations}.
               </p>
             </>
           )}
@@ -553,12 +552,12 @@ export function EvaluationTopicsPanel() {
         <CardContent className="flex flex-col gap-3 p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
-              <h3 className="text-sm font-semibold text-foreground">Skor evaluasi</h3>
+              <h3 className="text-sm font-semibold text-foreground">Evaluation scores</h3>
               <p className="mt-0.5 max-w-prose text-xs leading-relaxed text-muted-foreground">
-                Hasil penilaian 28 hari terakhir untuk pertanyaan yang aktif.
+                Results for active questions over the last 28 days.
               </p>
             </div>
-            <span className="vn-chip">{evaluations?.conversations_checked ?? 0} percakapan</span>
+            <span className="vn-chip">{evaluations?.conversations_checked ?? 0} conversations</span>
           </div>
 
           {evaluationsError ? (
@@ -566,20 +565,20 @@ export function EvaluationTopicsPanel() {
           ) : !evaluations || evaluations.criteria.length === 0 ? (
             <EmptyState
               icon={Check}
-              title="Belum ada hasil evaluasi"
-              description={evaluations?.note || 'Skor muncul setelah ada panggilan yang dinilai.'}
+              title="No evaluation results yet"
+              description={evaluations?.note || 'Scores appear after a conversation is evaluated.'}
               className="border-0"
             />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[520px] border-collapse text-sm">
-                <caption className="sr-only">Skor evaluasi per pertanyaan, 28 hari terakhir</caption>
+                <caption className="sr-only">Evaluation scores by question, last 28 days</caption>
                 <thead>
                   <tr className="border-b border-[hsl(var(--border))] text-left text-xs text-muted-foreground">
-                    <th scope="col" className="py-2 pr-3 font-medium">Pertanyaan</th>
-                    <th scope="col" className="py-2 pr-3 font-medium">Lulus</th>
-                    <th scope="col" className="py-2 pr-3 font-medium">Perlu diperbaiki</th>
-                    <th scope="col" className="py-2 font-medium">Rata-rata</th>
+                    <th scope="col" className="py-2 pr-3 font-medium">Question</th>
+                    <th scope="col" className="py-2 pr-3 font-medium">Passed</th>
+                    <th scope="col" className="py-2 pr-3 font-medium">Needs review</th>
+                    <th scope="col" className="py-2 font-medium">Average</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -588,7 +587,7 @@ export function EvaluationTopicsPanel() {
                       <th scope="row" className="py-2 pr-3 text-left font-normal text-foreground">{row.name}</th>
                       <td className="py-2 pr-3 tabular-nums">{row.pass}</td>
                       <td className="py-2 pr-3 tabular-nums">{row.fail}</td>
-                      <td className="py-2 tabular-nums">{row.average_score == null ? 'Belum dinilai' : row.average_score.toFixed(1)}</td>
+                      <td className="py-2 tabular-nums">{row.average_score == null ? 'Not scored' : row.average_score.toFixed(1)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -601,10 +600,10 @@ export function EvaluationTopicsPanel() {
       <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[hsl(var(--border))] bg-card px-3 py-2.5">
         <div className="min-w-0">
           <p className="text-xs text-muted-foreground">
-            {dirty ? 'Ada perubahan yang belum disimpan.' : savedAt ? 'Tersimpan di pengaturan agen.' : 'Belum ada perubahan.'}
+            {dirty ? 'Unsaved changes.' : savedAt ? 'Saved to agent settings.' : 'No changes.'}
           </p>
           <p className="text-[11px] text-muted-foreground">
-            Terbitkan dari halaman <Link className="underline" href="/agents/alur">Alur &amp; SOP</Link> setelah meninjau.
+            Review and publish from <Link className="underline" href="/agents/alur">Flow &amp; SOP</Link>.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -618,10 +617,10 @@ export function EvaluationTopicsPanel() {
             }}
             disabled={!dirty || saving}
           >
-            Buang perubahan
+            Discard changes
           </Button>
           <Button size="sm" onClick={() => void save()} disabled={!dirty || saving} loading={saving}>
-            {saving ? null : <Loader2 className="mr-1.5 size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />} Simpan evaluasi
+            {saving ? null : <Loader2 className="mr-1.5 size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />} Save evaluation settings
           </Button>
         </div>
       </div>

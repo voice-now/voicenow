@@ -80,24 +80,24 @@ _VERTICAL_ALIASES: dict[str, str] = {
 _LLM_PRESET_ROWS: tuple[dict[str, Any], ...] = (
     {
         "code": "hemat",
-        "label": "Cepat & Hemat",
-        "description": "Jawaban cepat untuk pertanyaan umum dengan beban model paling ringan.",
+        "label": "Fast & efficient",
+        "description": "Quick replies to common questions.",
         "available": True,
-        "note": "Memakai kunci LLM yang Anda atur sendiri di /settings#set-model.",
+        "note": "Uses the model provider configured in Settings → AI Model (/settings#set-model).",
     },
     {
         "code": "seimbang",
-        "label": "Seimbang",
-        "description": "Keseimbangan kecepatan dan kualitas untuk percakapan layanan sehari-hari.",
+        "label": "Balanced",
+        "description": "Balance speed and quality for everyday conversations.",
         "available": True,
-        "note": "Memakai kunci LLM yang Anda atur sendiri di /settings#set-model.",
+        "note": "Uses the model provider configured in Settings → AI Model (/settings#set-model).",
     },
     {
         "code": "mendalam",
-        "label": "Penalaran Mendalam",
-        "description": "Untuk pertanyaan berlapis dan penanganan keluhan yang lebih rumit.",
+        "label": "Deep reasoning",
+        "description": "For complex questions and complaints.",
         "available": True,
-        "note": "Memakai kunci LLM yang Anda atur sendiri di /settings#set-model.",
+        "note": "Uses the model provider configured in Settings → AI Model (/settings#set-model).",
     },
 )
 
@@ -333,7 +333,7 @@ def _synthesize_blueprint(
     row: Mapping[str, Any], draft: Mapping[str, Any]
 ) -> AgentBlueprint:
     template = _template_for_row(row, draft)
-    blueprint = template.to_blueprint()
+    blueprint = template.to_blueprint(language="en")
     changes: dict[str, Any] = {}
 
     name = row.get("name")
@@ -449,7 +449,7 @@ def apply_template(
     payload = body or TemplateApplyBody()
     voice_id = (payload.voice_id or "").strip() or DEFAULT_REALTIME_MODEL
     try:
-        blueprint = template.to_blueprint(voice_id=voice_id)
+        blueprint = template.to_blueprint(voice_id=voice_id, language="en")
         if payload.agent_name is not None:
             name = payload.agent_name.strip()
             if not name:
@@ -457,7 +457,7 @@ def apply_template(
             blueprint = replace(blueprint, agent_name=name)
     except ValueError as exc:
         raise HTTPException(
-            status_code=422, detail=f"Template tidak bisa diterapkan: {exc}"
+            status_code=422, detail=f"Could not apply template: {exc}"
         ) from None
     draft = _draft_of(row)
     _patch_draft(
@@ -493,13 +493,13 @@ def put_blueprint(request: Request, body: BlueprintBody) -> dict[str, Any]:
     if not isinstance(body.blueprint, Mapping):
         raise HTTPException(
             status_code=422,
-            detail="Blueprint tidak valid: agent settings must be an object",
+            detail="Invalid blueprint: agent settings must be an object",
         )
     try:
         blueprint = _parse_blueprint(body.blueprint)
     except (ValueError, TypeError, AttributeError, KeyError) as exc:
         raise HTTPException(
-            status_code=422, detail=f"Blueprint tidak valid: {exc}"
+            status_code=422, detail=f"Invalid blueprint: {exc}"
         ) from None
     saved_at = _iso_now()
     draft = _draft_of(row)
@@ -522,7 +522,7 @@ def publish_blueprint(request: Request) -> dict[str, Any]:
             blueprint = _parse_blueprint(raw_blueprint)
         except (ValueError, TypeError, AttributeError, KeyError) as exc:
             raise HTTPException(
-                status_code=422, detail=f"Blueprint tidak valid: {exc}"
+                status_code=422, detail=f"Invalid blueprint: {exc}"
             ) from None
     else:
         blueprint = _synthesize_blueprint(row, draft)
@@ -600,12 +600,12 @@ def compile_procedures(request: Request) -> dict[str, Any]:
     active = [item for item in blueprint.procedures if item.enabled]
     lines: list[str] = []
     if active:
-        lines.append("## SOP & Alur Kerja")
+        lines.append("## Procedures")
         for procedure in active:
             lines.append("")
             lines.append(f"### {procedure.name}")
             if procedure.trigger.strip():
-                lines.append(f"**Dipakai saat:** {procedure.trigger.strip()}")
+                lines.append(f"**When to use:** {procedure.trigger.strip()}")
             for index, step in enumerate(procedure.steps, start=1):
                 lines.append(f"{index}. {step}")
     prompt = "\n".join(lines)
@@ -633,11 +633,11 @@ def create_procedure(request: Request, body: dict[str, Any]) -> dict[str, Any]:
     draft = _draft_of(row)
     blueprint = _blueprint_of(row, draft)
     if len(blueprint.procedures) >= _oss_features()["procedures_max"]:
-        raise HTTPException(status_code=422, detail="Batas SOP sudah tercapai.")
+        raise HTTPException(status_code=422, detail="Procedure limit reached.")
     try:
         procedure = AgentProcedure.from_dict(body)
     except (ValueError, TypeError, AttributeError, KeyError) as exc:
-        raise HTTPException(status_code=422, detail=f"SOP tidak valid: {exc}") from None
+        raise HTTPException(status_code=422, detail=f"Invalid procedure: {exc}") from None
     if any(
         item.procedure_id == procedure.procedure_id for item in blueprint.procedures
     ):
@@ -645,7 +645,7 @@ def create_procedure(request: Request, body: dict[str, Any]) -> dict[str, Any]:
     try:
         updated = replace(blueprint, procedures=(*blueprint.procedures, procedure))
     except ValueError as exc:
-        raise HTTPException(status_code=422, detail=f"SOP tidak valid: {exc}") from None
+        raise HTTPException(status_code=422, detail=f"Invalid procedure: {exc}") from None
     _patch_draft(
         tenant_id,
         _blueprint_draft(draft, updated),
@@ -678,20 +678,20 @@ def update_procedure(
     existing = blueprint.procedures[index]
     if "procedure_id" in body and str(body.get("procedure_id") or "") != procedure_id:
         raise HTTPException(
-            status_code=422, detail="SOP tidak valid: procedure_id tidak boleh diubah"
+            status_code=422, detail="Invalid procedure: procedure_id cannot be changed"
         )
     candidate = {**existing.to_dict(), **body}
     candidate["procedure_id"] = procedure_id
     try:
         updated_procedure = AgentProcedure.from_dict(candidate)
     except (ValueError, TypeError, AttributeError, KeyError) as exc:
-        raise HTTPException(status_code=422, detail=f"SOP tidak valid: {exc}") from None
+        raise HTTPException(status_code=422, detail=f"Invalid procedure: {exc}") from None
     procedures = list(blueprint.procedures)
     procedures[index] = updated_procedure
     try:
         updated = replace(blueprint, procedures=tuple(procedures))
     except ValueError as exc:
-        raise HTTPException(status_code=422, detail=f"SOP tidak valid: {exc}") from None
+        raise HTTPException(status_code=422, detail=f"Invalid procedure: {exc}") from None
     _patch_draft(
         tenant_id,
         _blueprint_draft(draft, updated),
@@ -740,7 +740,7 @@ def insights_topics(request: Request, days: int = 28) -> dict[str, Any]:
         "topics": [],
         "sentiment": {"positif": 0, "netral": 0, "negatif": 0},
         "conversations": 0,
-        "note": "Belum ada ringkasan percakapan yang tercatat.",
+        "note": "No conversation summaries have been recorded.",
     }
 
 
@@ -765,7 +765,7 @@ def insights_evaluations(request: Request, days: int = 28) -> dict[str, Any]:
         "criteria": criteria,
         "recent": [],
         "conversations_checked": 0,
-        "note": "Belum ada ringkasan percakapan yang tercatat.",
+        "note": "No conversation summaries have been recorded.",
     }
 
 
@@ -912,35 +912,35 @@ def _trace_details(utterances: Sequence[str], outcome: Any) -> list[str]:
         caller = str(getattr(turn, "caller", "") or "")
         if not caller and index - 1 < len(utterances):
             caller = str(utterances[index - 1])
-        details.append(f'Giliran {index}: pelanggan berkata "{caller}".')
+        details.append(f'Turn {index}: customer said "{caller}".')
         need_name = str(getattr(turn, "need_name", "") or "")
         if need_name:
-            details.append(f"Kebutuhan dikenali: {need_name}.")
+            details.append(f"Matched intent: {need_name}.")
         read = getattr(turn, "read", None) or []
         if read:
             details.append(
-                "Data terbaca: " + ", ".join(str(item) for item in read) + "."
+                "Captured data: " + ", ".join(str(item) for item in read) + "."
             )
         asked_label = str(getattr(turn, "asked_label", "") or "")
         if asked_label:
-            details.append(f"Data ditanyakan: {asked_label}.")
+            details.append(f"Requested data: {asked_label}.")
         question = str(
             getattr(turn, "question", "") or getattr(turn, "next_question", "") or ""
         )
         if question:
-            details.append(f"Pertanyaan berikutnya: {question}")
+            details.append(f"Next question: {question}")
         stopped_reason = str(getattr(turn, "stopped_reason", "") or "")
         stopped = str(getattr(turn, "stopped", "") or "")
         if stopped:
-            details.append(f"Percakapan berhenti: {stopped_reason or stopped}.")
+            details.append(f"Conversation ended: {stopped_reason or stopped}.")
     if not turns:
         for index, utterance in enumerate(utterances, start=1):
-            details.append(f'Giliran {index}: pelanggan berkata "{utterance}".')
+            details.append(f'Turn {index}: customer said "{utterance}".')
     if getattr(outcome, "escalates", False):
-        label = str(getattr(outcome, "escalates_label", "") or "dialihkan ke staf")
-        details.append(f"Eskalasi: {label}.")
+        label = str(getattr(outcome, "escalates_label", "") or "handed off to staff")
+        details.append(f"Handoff: {label}.")
     if not details and utterances:
-        details.append(f'Giliran 1: pelanggan berkata "{utterances[0]}".')
+        details.append(f'Turn 1: customer said "{utterances[0]}".')
     return details
 
 
@@ -955,13 +955,13 @@ def _execute_scenario(
             "test_id": scenario.test_id,
             "name": scenario.name,
             "status": "gagal",
-            "summary": f"Simulasi gagal dijalankan: {type(exc).__name__}",
+            "summary": f"Could not run the simulation: {type(exc).__name__}",
             "details": [],
         }
     details = _trace_details(utterances, outcome)
     if not utterances:
         status = "gagal"
-        summary = "Skenario belum memiliki ucapan pelanggan."
+        summary = "This scenario has no customer messages."
     else:
         needs = flow.get("needs") if isinstance(flow, dict) else []
         active = [
@@ -973,19 +973,19 @@ def _execute_scenario(
         stopped = str(getattr(outcome, "stopped", "") or "")
         if not active:
             status = "perlu_perbaikan"
-            summary = "Alur agen belum memiliki kebutuhan aktif untuk diuji."
+            summary = "The agent flow has no active intents to test."
         elif need_name and stopped == "over_limit":
             status = "perlu_perbaikan"
             summary = (
-                f'Kebutuhan "{need_name}" dikenali, tetapi permintaan melewati '
-                "batas data."
+                f'Matched intent "{need_name}", but the request exceeded '
+                "the data limit."
             )
         elif need_name:
             status = "lulus"
-            summary = f'Kebutuhan "{need_name}" dikenali dari ucapan pelanggan.'
+            summary = f'The customer message matched intent "{need_name}".'
         else:
             status = "perlu_perbaikan"
-            summary = "Belum ada kebutuhan alur yang cocok dengan ucapan skenario."
+            summary = "No flow intent matched the customer messages."
     return {
         "test_id": scenario.test_id,
         "name": scenario.name,
@@ -1030,8 +1030,8 @@ def run_tests(request: Request, body: RunTestsBody | None = None) -> dict[str, A
     scenarios = _select_run_scenarios(draft, payload.test_ids, row, blueprint)
     flow, _migrated = _draft_flow(row)
     _tenant_context(row)
-    language = str(draft.get("language") or "id").strip().lower()
-    locale = language if language in ("id", "en") else "id"
+    language = str(draft.get("language") or blueprint.language).strip().lower()
+    locale = "id" if language == "id" else "en"
     results = [_execute_scenario(scenario, flow, locale) for scenario in scenarios]
     if results:
         combined = [*results, *_stored_results(draft)][:_MAX_TEST_RESULTS]
@@ -1040,7 +1040,7 @@ def run_tests(request: Request, body: RunTestsBody | None = None) -> dict[str, A
             {**draft, "test_results": combined},
             "could not save the test results",
         )
-    warnings = [] if scenarios else ["Belum ada skenario uji yang dipilih."]
+    warnings = [] if scenarios else ["Select at least one test scenario."]
     return {
         "results": [_public_result(item) for item in results],
         "units_charged": 0,
@@ -1058,7 +1058,7 @@ def create_test(request: Request, body: dict[str, Any]) -> dict[str, Any]:
         scenario = AgentTestScenario.from_dict(body)
     except (ValueError, TypeError, AttributeError, KeyError) as exc:
         raise HTTPException(
-            status_code=422, detail=f"Skenario uji tidak valid: {exc}"
+            status_code=422, detail=f"Invalid test scenario: {exc}"
         ) from None
     if any(item.test_id == scenario.test_id for item in scenarios):
         raise HTTPException(status_code=409, detail="test scenario already exists")
@@ -1096,7 +1096,7 @@ def update_test(
     if "test_id" in body and str(body.get("test_id") or "") != test_id:
         raise HTTPException(
             status_code=422,
-            detail="Skenario uji tidak valid: test_id tidak boleh diubah",
+            detail="Invalid test scenario: test_id cannot be changed",
         )
     candidate = {**existing.to_dict(), **body}
     candidate["test_id"] = test_id
@@ -1104,7 +1104,7 @@ def update_test(
         updated_scenario = AgentTestScenario.from_dict(candidate)
     except (ValueError, TypeError, AttributeError, KeyError) as exc:
         raise HTTPException(
-            status_code=422, detail=f"Skenario uji tidak valid: {exc}"
+            status_code=422, detail=f"Invalid test scenario: {exc}"
         ) from None
     scenarios[index] = updated_scenario
     _patch_draft(

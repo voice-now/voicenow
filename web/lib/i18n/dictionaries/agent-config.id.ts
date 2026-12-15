@@ -104,20 +104,17 @@ export const agentConfigId: AgentConfigDict = {
   },
   providers: {
     title: 'Penyedia model',
-    description: 'Inventaris dari server. Konfigurasi bukan uji panggilan langsung atau inferensi.',
+    description: 'Inventaris penyedia (hanya baca).',
     chatTitle: 'Chat',
-    chatDescription: 'Balasan teks memakai model bahasa yang terpasang.',
+    chatDescription: 'Balasan teks.',
     liveCallsTitle: 'Panggilan langsung',
-    liveCallsDescription:
-      'Panggilan langsung membutuhkan media bridge. Adaptor yang terpasang belum berarti panggilan tersedia.',
-    callEntryFailClosed:
-      'Panggilan masuk disimpan sebagai tiket panggilan terlewat. Penangan audio belum terpasang.',
-    voiceNotesSeparate:
-      'Catatan suara memakai jalur STT → LLM → TTS terpisah dan tidak menangani panggilan langsung.',
+    liveCallsDescription: 'Panggilan langsung membutuhkan media bridge.',
+    callEntryFailClosed: 'Panggilan masuk menjadi tiket terlewat; belum ada audio handler.',
+    voiceNotesSeparate: 'Catatan suara memakai jalur STT → LLM → TTS terpisah.',
     realtimePath: 'Realtime · suara ke suara',
-    realtimeDescription: 'Satu penyedia realtime menangani audio masuk dan keluar.',
+    realtimeDescription: 'Satu penyedia menangani audio masuk dan keluar.',
     cascadePath: 'STT → LLM → TTS',
-    cascadeDescription: 'Tiga leg terpisah berjalan berurutan.',
+    cascadeDescription: 'Tiga leg berurutan.',
     llm: 'Model bahasa',
     stt: 'Suara ke teks',
     tts: 'Teks ke suara',

@@ -30,7 +30,7 @@ import { useT } from '@/lib/i18n/use-t';
 /**
  * Panel SOP (fitur 3) — kartu prosedur bahasa bisnis, bukan editor naskah.
  *
- * Batas jumlah mengikuti konfigurasi server (`limit`). "Terapkan ke agen"
+ * Batas jumlah mengikuti konfigurasi server (`limit`). "Apply to agent"
  * memakai kompilasi server; bila agen belum terhubung, status jujur yang tampil
  * adalah "tersimpan, menunggu agen terhubung".
  */
@@ -85,12 +85,12 @@ function ProcedureCard({
         <div className="min-w-0">
           <p className="text-sm font-semibold text-foreground">{procedure.name}</p>
           {procedure.trigger ? (
-            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">Dipakai saat: {procedure.trigger}</p>
+            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">When to use: {procedure.trigger}</p>
           ) : (
-            <p className="mt-0.5 text-xs text-muted-foreground">Belum ada syarat pemakaian.</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">No trigger defined.</p>
           )}
         </div>
-        <span className="vn-chip">{procedure.enabled ? 'Aktif' : 'Nonaktif'}</span>
+        <span className="vn-chip">{procedure.enabled ? 'Enabled' : 'Disabled'}</span>
       </div>
 
       {steps.length ? (
@@ -102,17 +102,17 @@ function ProcedureCard({
             </li>
           ))}
           {steps.length > 3 ? (
-            <li className="text-[11px] text-muted-foreground">+{steps.length - 3} langkah lain</li>
+            <li className="text-[11px] text-muted-foreground">+{steps.length - 3} more steps</li>
           ) : null}
         </ol>
       ) : (
-        <p className="mt-2 text-xs text-muted-foreground">SOP ini belum punya langkah.</p>
+        <p className="mt-2 text-xs text-muted-foreground">This procedure has no steps.</p>
       )}
 
       <div className="mt-2 flex flex-wrap items-center gap-1">
-        <Button variant="outline" size="sm" onClick={onEdit} disabled={busy}>Ubah</Button>
+        <Button variant="outline" size="sm" onClick={onEdit} disabled={busy}>Edit</Button>
         <Button variant="ghost" size="sm" onClick={onDelete} disabled={busy}>
-          <Trash2 className="mr-1.5 size-3.5" aria-hidden /> Hapus
+          <Trash2 className="mr-1.5 size-3.5" aria-hidden /> Delete
         </Button>
       </div>
     </li>
@@ -188,27 +188,27 @@ export function GuidedProceduresPanel() {
     const name = draft.name.trim();
     const steps = stepsOf(draft);
     if (!name) {
-      setSaveError('Beri nama SOP supaya staf mudah mengenalinya.');
+      setSaveError('Enter a descriptive procedure name.');
       return;
     }
     if (name.length > MAX_NAME) {
-      setSaveError(`Nama SOP maksimal ${MAX_NAME} karakter.`);
+      setSaveError(`Use up to ${MAX_NAME} characters for the procedure name.`);
       return;
     }
     if ((draft.trigger ?? '').length > MAX_TRIGGER) {
-      setSaveError(`Kapan dipakai maksimal ${MAX_TRIGGER} karakter.`);
+      setSaveError(`Use up to ${MAX_TRIGGER} characters for the trigger.`);
       return;
     }
     if (steps.length === 0) {
-      setSaveError('Tulis minimal satu langkah, satu langkah per baris.');
+      setSaveError('Enter at least one step, with one step per line.');
       return;
     }
     if (steps.length > MAX_STEPS) {
-      setSaveError(`Maksimal ${MAX_STEPS} langkah per SOP.`);
+      setSaveError(`Each procedure can have up to ${MAX_STEPS} steps.`);
       return;
     }
     if (steps.some((step) => step.length > MAX_STEP_CHARS)) {
-      setSaveError(`Satu langkah maksimal ${MAX_STEP_CHARS} karakter.`);
+      setSaveError(`Each step can have up to ${MAX_STEP_CHARS} characters.`);
       return;
     }
 
@@ -225,7 +225,7 @@ export function GuidedProceduresPanel() {
       const result = await saveProcedure(payload, editing.mode);
       setProcedures(result.procedures ?? []);
       setEditing(null);
-      toast.success(editing.mode === 'update' ? 'SOP diperbarui.' : 'SOP baru tersimpan.');
+      toast.success(editing.mode === 'update' ? 'Procedure updated.' : 'Procedure saved.');
     } catch (e) {
       setSaveError(apiErrorMessage(e, t.common.httpError));
     } finally {
@@ -235,12 +235,12 @@ export function GuidedProceduresPanel() {
 
   async function remove(procedure: Procedure) {
     if (busy) return;
-    if (!window.confirm(`Hapus SOP "${procedure.name}"? Tindakan ini tidak bisa dibatalkan.`)) return;
+    if (!window.confirm(`Delete the procedure “${procedure.name}”? This cannot be undone.`)) return;
     setBusy(true);
     try {
       const result = await deleteProcedure(procedure.procedure_id);
       setProcedures(result.procedures ?? []);
-      toast.success('SOP dihapus.');
+      toast.success('Procedure deleted.');
     } catch (e) {
       toast.error(apiErrorMessage(e, t.common.httpError));
     } finally {
@@ -255,9 +255,9 @@ export function GuidedProceduresPanel() {
       const result = await compileProcedures();
       const warnings = result.warnings ?? [];
       if (result.synced) {
-        toast.success('SOP diterapkan ke agen.');
+        toast.success('Procedures applied to the agent.');
       } else {
-        toast.warning('SOP tersimpan, menunggu agen terhubung.');
+        toast.warning('Procedures saved. Waiting for the agent to connect.');
       }
       if (warnings.length) toast.message(warnings[0]);
     } catch (e) {
@@ -269,11 +269,11 @@ export function GuidedProceduresPanel() {
 
   async function publish() {
     if (publishing) return;
-    if (!window.confirm('Terbitkan pengaturan agen sekarang? Agen yang sudah terhubung akan memakai pengaturan ini.')) return;
+    if (!window.confirm('Publish these settings to your agent?')) return;
     setPublishing(true);
     try {
       const result = await publishBlueprint();
-      toast.success(`Pengaturan diterbitkan. ${result.procedures_synced} SOP tersinkron.`);
+      toast.success(`Settings published. Procedures synced: ${result.procedures_synced}.`);
       await load();
     } catch (e) {
       toast.error(apiErrorMessage(e, t.common.httpError));
@@ -297,9 +297,9 @@ export function GuidedProceduresPanel() {
     <div className="flex flex-col gap-4" data-testid="guided-procedures">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-lg font-semibold text-foreground">SOP & alur kerja</h2>
+          <h2 className="text-lg font-semibold text-foreground">Procedures</h2>
           <p className="mt-0.5 max-w-prose text-sm leading-relaxed text-muted-foreground">
-            SOP membantu agen mengikuti langkah baku bisnis Anda, misalnya menangani komplain atau meminta data pengiriman.
+            Give the agent standard steps for tasks like handling complaints or requesting shipping details.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -307,10 +307,10 @@ export function GuidedProceduresPanel() {
             {published ? `Published ${new Date(published.published_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : 'Not published yet'}
           </span>
           <Button variant="outline" size="sm" onClick={() => void applyToAgent()} loading={compiling}>
-            {compiling ? null : <Send className="mr-1.5 size-3.5" aria-hidden />} Terapkan ke agen
+            {compiling ? null : <Send className="mr-1.5 size-3.5" aria-hidden />} Apply to agent
           </Button>
           <Button size="sm" onClick={() => void publish()} loading={publishing}>
-            {publishing ? null : <Check className="mr-1.5 size-3.5" aria-hidden />} Terbitkan
+            {publishing ? null : <Check className="mr-1.5 size-3.5" aria-hidden />} Publish
           </Button>
         </div>
       </div>
@@ -318,15 +318,15 @@ export function GuidedProceduresPanel() {
       <div className="rounded-[10px] border border-[hsl(var(--border))] bg-card p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs text-muted-foreground">
-            <span className="font-medium tabular-nums text-foreground">{procedures.length}</span> dari {limit} SOP
+            <span className="font-medium tabular-nums text-foreground">{procedures.length}</span> of {limit} procedures
           </p>
           <p className="text-[11px] text-muted-foreground">
-            {synced ? 'Sudah terhubung ke agen.' : 'Tersimpan di VoiceNow; menunggu agen terhubung.'}
+            {synced ? 'Synced to the agent.' : 'Saved. Waiting for the agent to connect.'}
           </p>
         </div>
         <Progress
           className="mt-2"
-          ariaLabel="Pemakaian SOP"
+          ariaLabel="Procedure limit"
           value={limit > 0 ? (procedures.length / limit) * 100 : 0}
         />
       </div>
@@ -334,9 +334,9 @@ export function GuidedProceduresPanel() {
       {procedures.length === 0 ? (
         <EmptyState
           icon={ListChecks}
-          title="Belum ada SOP"
-          description="SOP membuat jawaban agen tetap sama setiap kali pelanggan menanyakan hal yang sama."
-          action={<Button onClick={openCreate}><Plus className="mr-1.5 size-4" aria-hidden /> Tambah SOP</Button>}
+          title="No procedures yet"
+          description="Create a procedure to guide the agent through a recurring request."
+          action={<Button onClick={openCreate}><Plus className="mr-1.5 size-4" aria-hidden /> Add procedure</Button>}
         />
       ) : (
         <>
@@ -353,15 +353,15 @@ export function GuidedProceduresPanel() {
           </ul>
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" onClick={openCreate} disabled={limitReached}>
-              <Plus className="mr-1.5 size-4" aria-hidden /> Tambah SOP
+              <Plus className="mr-1.5 size-4" aria-hidden /> Add procedure
             </Button>
             {limitReached ? (
               <p className="text-[11px] text-muted-foreground">
-                Batas {limit} SOP sudah tercapai.
+                You have reached the limit of {limit} procedures.
               </p>
             ) : null}
             <Button variant="ghost" size="sm" onClick={() => void load()}>
-              <RefreshCw className="mr-1.5 size-3.5" aria-hidden /> Muat ulang
+              <RefreshCw className="mr-1.5 size-3.5" aria-hidden /> Reload
             </Button>
           </div>
         </>
@@ -369,50 +369,50 @@ export function GuidedProceduresPanel() {
       <Dialog open={!!editing} onOpenChange={(open) => { if (!open) setEditing(null); }}>
         <DialogContent className={DIALOG_CLS}>
           <DialogHeader>
-            <DialogTitle>{editing?.mode === 'update' ? 'Ubah SOP' : 'SOP baru'}</DialogTitle>
+            <DialogTitle>{editing?.mode === 'update' ? 'Edit procedure' : 'New procedure'}</DialogTitle>
             <DialogDescription>
-              Tulis langkah dalam bahasa yang dipakai staf Anda. Agen mengikuti urutan ini saat pelanggan memicunya.
+              The agent follows these steps in order when the trigger matches.
             </DialogDescription>
           </DialogHeader>
 
           {editing ? (
             <div className="flex flex-col gap-3">
               <div className="space-y-1.5">
-                <Label htmlFor="sop-name">Nama SOP</Label>
+                <Label htmlFor="sop-name">Procedure name</Label>
                 <Input
                   id="sop-name"
                   value={editing.draft.name}
                   maxLength={MAX_NAME}
-                  placeholder="Contoh: SOP Komplain"
+                  placeholder="Handle a complaint"
                   onChange={(event) => setEditing({ ...editing, draft: { ...editing.draft, name: event.target.value } })}
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="sop-trigger">Kapan dipakai</Label>
+                <Label htmlFor="sop-trigger">When to use</Label>
                 <Input
                   id="sop-trigger"
                   value={editing.draft.trigger}
                   maxLength={MAX_TRIGGER}
-                  placeholder="Contoh: Pelanggan menyebut pesanan terlambat"
+                  placeholder="A customer reports a late order"
                   onChange={(event) => setEditing({ ...editing, draft: { ...editing.draft, trigger: event.target.value } })}
                 />
-                <p className="text-[11px] text-muted-foreground">Opsional. Membantu agen mengenali situasi yang tepat.</p>
+                <p className="text-[11px] text-muted-foreground">Optional. Describe the situation that should trigger the procedure.</p>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="sop-steps">Langkah</Label>
+                <Label htmlFor="sop-steps">Steps</Label>
                 <Textarea
                   id="sop-steps"
                   value={editing.draft.steps}
                   rows={6}
-                  placeholder={'Minta nomor pesanan\nCek status di sistem\nSampaikan perkiraan tiba'}
+                  placeholder={'Ask for the order number\nCheck the order status\nShare the estimated arrival time'}
                   onChange={(event) => setEditing({ ...editing, draft: { ...editing.draft, steps: event.target.value } })}
                 />
                 <p className={draftTooLong ? 'text-[11px] text-destructive' : 'text-[11px] text-muted-foreground'}>
-                  Satu langkah per baris. {draftSteps.length} dari {MAX_STEPS} langkah.
+                  One step per line. {draftSteps.length} of {MAX_STEPS} steps.
                 </p>
               </div>
               <label className="flex items-center justify-between gap-3 rounded-[10px] border border-[hsl(var(--border))] px-3 py-2.5">
-                <span className="text-sm">SOP aktif</span>
+                <span className="text-sm">Enable procedure</span>
                 <Switch
                   checked={editing.draft.enabled}
                   onCheckedChange={(checked) => setEditing({ ...editing, draft: { ...editing.draft, enabled: checked } })}
@@ -423,9 +423,9 @@ export function GuidedProceduresPanel() {
           ) : null}
 
           <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => setEditing(null)} disabled={saving}>Batal</Button>
+            <Button variant="outline" onClick={() => setEditing(null)} disabled={saving}>Cancel</Button>
             <Button onClick={() => void submit()} disabled={saving || !hasDraft} loading={saving}>
-              {saving ? null : <Loader2 className="mr-1.5 size-4 animate-spin motion-reduce:animate-none" aria-hidden />} Simpan SOP
+              {saving ? null : <Loader2 className="mr-1.5 size-4 animate-spin motion-reduce:animate-none" aria-hidden />} Save procedure
             </Button>
           </DialogFooter>
         </DialogContent>

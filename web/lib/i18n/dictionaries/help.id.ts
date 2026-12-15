@@ -52,10 +52,10 @@ export type HelpDict = {
 
 export const helpId: HelpDict = {
   title: 'Bantuan',
-  subtitle: 'Jawaban singkat dan cara menghubungi tim kami.',
+  subtitle: 'Jawaban dan dokumentasi.',
   status: {
     title: 'Status layanan',
-    sub: 'Ringkasan koneksi WhatsApp dan agen Anda saat ini.',
+    sub: 'WhatsApp dan agen.',
     wa: 'WhatsApp',
     agent: 'Agen',
     waHelp: {
@@ -77,7 +77,7 @@ export const helpId: HelpDict = {
   },
   faq: {
     title: 'Pertanyaan umum',
-    sub: 'Jawaban singkat tentang cara kerja Voice Now saat ini.',
+    sub: 'Jawaban singkat.',
     items: {
       // Sumber: src/prompts/templates.py:300-306 (PERMINTAAN & RESERVASI); src/tools.py:1033 (create_ticket);
       // docs/04-pipeline-spec.md:61-65; src/storage.py:701,721 (tiket open = menunggu konfirmasi staf).
@@ -175,14 +175,14 @@ export const helpId: HelpDict = {
   // Sumber: web/app/(marketing)/terms/page.tsx; web/app/(marketing)/privacy/page.tsx.
   // Legal page tidak menyebut waktu tanggapan dukungan, jadi copy ini tidak menjanjikannya.
   contact: {
-    title: 'Hubungi kami',
-    sub: 'Kirim email ke alamat yang sesuai dengan kebutuhan Anda.',
-    support: 'Layanan dan penggunaan agen',
-    privacy: 'Privasi, salinan data, dan penghapusan akun',
-    tip: 'Sebutkan email akun dan nama bisnis Anda di dalam pesan.',
+    title: 'Dokumentasi',
+    sub: 'Panduan penyiapan dan referensi API.',
+    support: 'Buka dokumentasi',
+    privacy: 'Kebijakan Privasi',
+    tip: '',
   },
   docs: {
-    title: 'Ketentuan & kebijakan',
+    title: 'Legal',
     terms: 'Syarat & Ketentuan',
     privacy: 'Kebijakan Privasi',
   },

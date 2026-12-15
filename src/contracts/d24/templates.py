@@ -164,16 +164,23 @@ class AgentTemplate:
             nodes=tuple(nodes), edges=tuple(edges), prevent_subagent_loops=True
         )
 
-    def to_blueprint(self, *, voice_id: str = DEFAULT_DEMO_VOICE_ID) -> "AgentBlueprint":
+    def to_blueprint(
+        self, *, voice_id: str = DEFAULT_DEMO_VOICE_ID, language: str = "id"
+    ) -> "AgentBlueprint":
+        english = language == "en"
         return AgentBlueprint(
             agent_name=self.name,
             greeting=self.greeting,
             business_focus=self.business_focus,
             workflow=self.to_workflow(),
             template_id=self.template_id,
-            language="id",
+            language=language,
             procedures=self.procedures,
-            audio=AudioConfig(voice_id=voice_id, voice_name="Suara kurasi", style="ramah"),
+            audio=AudioConfig(
+                voice_id=voice_id,
+                voice_name="Curated voice" if english else "Suara kurasi",
+                style="ramah",
+            ),
             turn=TurnConfig(),
             queue=QueueConfig(),
             llm_preset="hemat",
@@ -187,8 +194,12 @@ class AgentTemplate:
                 custom=self.guardrails_custom,
             ),
             tools=(
-                ManagedToolConfig(kind="handoff", label="Alihkan ke staf"),
-                ManagedToolConfig(kind="note", label="Catat pesan"),
+                ManagedToolConfig(
+                    kind="handoff", label="Hand off to staff" if english else "Alihkan ke staf"
+                ),
+                ManagedToolConfig(
+                    kind="note", label="Record a message" if english else "Catat pesan"
+                ),
             ),
         )
 

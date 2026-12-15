@@ -44,7 +44,8 @@ export function confirmWordMatches(input: string, word: string): boolean {
 
 /** Self-serve account deletion request; emailing the privacy address stays available as the alternative. */
 export function DeleteRequest() {
-  const { t } = useT();
+  const { t, locale } = useT();
+  const en = locale === 'en';
   const fmt = useFmt();
   const d = t.account.settings.danger;
   const dl = d.dialog;
@@ -64,7 +65,7 @@ export function DeleteRequest() {
 
   const mail = (text: string) => {
     const [pre, post] = text.split('{email}');
-    return <>{pre}<a href={`mailto:${PRIVACY}`} className="font-medium text-primary underline underline-offset-2">{PRIVACY}</a>{post}</>;
+    return <>{pre}<a href={PRIVACY} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline underline-offset-2">{en ? 'Privacy Policy' : 'Kebijakan Privasi'}</a>{post}</>;
   };
   const [keptPre, keptPost] = dl.kept.split('{link}');
   const [labelPre, labelPost] = dl.confirmLabel.split('{word}');
@@ -142,16 +143,16 @@ export function DeleteRequest() {
             )}
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <Button
               variant="outline"
-              className="min-h-11 border-destructive/40 text-destructive hover:bg-destructive/5 hover:text-destructive"
+              className="min-h-10 border-destructive/40 text-destructive hover:bg-destructive/5 hover:text-destructive"
               onClick={() => toggle(true)}
               data-testid="account-deletion-open"
             >
               {d.request}
             </Button>
-            <p className="text-[13px] leading-5 text-muted-foreground">{mail(d.alt)}</p>
+            <p className="text-xs text-muted-foreground">{mail(d.alt)}</p>
           </div>
         )}
       </CardContent>

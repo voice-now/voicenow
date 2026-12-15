@@ -17,7 +17,7 @@ type MobileSection = { value: string; label: string };
 
 const MOBILE_SECTIONS: Record<'en' | 'id', MobileSection[]> = {
   en: [
-    { value: '/agents/galeri', label: 'Template' },
+    { value: '/agents/galeri', label: 'Templates' },
     { value: '/agents/config', label: 'Identity & greeting' },
     { value: '/agents/alur', label: 'Flow & SOP' },
     { value: '/agents/alur?view=langkah', label: 'Flow steps' },

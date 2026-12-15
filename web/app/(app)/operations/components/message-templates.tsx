@@ -1,5 +1,6 @@
 'use client';
 
+import { ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -73,20 +74,25 @@ export function MessageTemplates({ onUse, managementOnly = false }: { onUse: (te
         <div className="flex flex-wrap gap-2">
           {templates.data.map((item) => <Button key={item.id} size="sm" variant="outline" className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => onUse(item.body)}>{item.name}</Button>)}
         </div>
-        <p className="text-xs text-muted-foreground">{en ? 'Selecting an action fills the draft. Review it before sending.' : 'Pilih aksi untuk mengisi draf. Tinjau sebelum mengirim.'}</p>
       </div>
     )}
-    <details className="rounded-lg border border-border p-3" data-testid="message-templates">
-      <summary className="cursor-pointer text-sm font-medium">{en ? 'Message templates' : 'Template pesan'}</summary>
-      <p className="mt-2 text-xs text-muted-foreground">{en ? 'Each saved template also appears as a quick action. Review your draft before sending.' : 'Setiap template tersimpan juga menjadi aksi cepat. Tinjau draf sebelum mengirim.'}</p>
+    <details className="group rounded-lg border border-border" data-testid="message-templates">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-2.5 text-sm font-medium">
+        {en ? 'Message templates' : 'Template pesan'}
+        <span className="flex items-center gap-2 text-xs font-normal text-muted-foreground">
+          {templates.data ? `${templates.data.length}` : ''}
+          <ChevronDown size={14} aria-hidden className="transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+        </span>
+      </summary>
+      <div className="border-t border-border p-3.5">
       {templates.isPending ? <p className="mt-2 text-xs">{en ? 'Loading templates…' : 'Memuat template…'}</p> : templates.isError ? (
         <div className="mt-2 text-xs text-destructive" role="alert">
           {en ? 'Templates could not be loaded.' : 'Template tidak dapat dimuat.'}{' '}
           <button className="underline" onClick={() => templates.refetch()}>{en ? 'Retry' : 'Coba lagi'}</button>
         </div>
       ) : templates.data.length === 0 ? <p className="mt-2 text-xs text-muted-foreground">{en ? 'No templates yet.' : 'Belum ada template.'}</p> : (
-        <ul className="mt-3 space-y-2">
-          {templates.data.map((item) => <li key={item.id} className="rounded-md border p-2 text-xs">
+        <ul className="space-y-2">
+          {templates.data.map((item) => <li key={item.id} className="rounded-md border border-border p-2.5 text-xs">
             <p className="font-medium break-words">{item.name}</p>
             <p className="mt-1 whitespace-pre-wrap break-words text-muted-foreground">{item.body}</p>
             <div className="mt-2 flex flex-wrap gap-2">
@@ -100,17 +106,18 @@ export function MessageTemplates({ onUse, managementOnly = false }: { onUse: (te
           </li>)}
         </ul>
       )}
-      <form className="mt-3 space-y-2" onSubmit={(event) => { event.preventDefault(); if (!busy) save.mutate(); }}>
+      <form className="mt-3 space-y-2 border-t border-border pt-3" onSubmit={(event) => { event.preventDefault(); if (!busy) save.mutate(); }}>
         <p className="text-xs font-medium">{editing === null ? (en ? 'New template' : 'Template baru') : (en ? 'Edit template' : 'Edit template')}</p>
-        <label className="block text-xs" htmlFor="template-name">{en ? 'Name' : 'Nama'}</label>
-        <Input id="template-name" value={name} onChange={(event) => setName(event.target.value)} maxLength={120} required />
-        <label className="block text-xs" htmlFor="template-body">{en ? 'Message' : 'Isi pesan'}</label>
-        <Textarea id="template-body" value={body} onChange={(event) => setBody(event.target.value)} maxLength={1000} required rows={3} />
+        <label className="block text-xs text-muted-foreground" htmlFor="template-name">{en ? 'Name' : 'Nama'}</label>
+        <Input id="template-name" className="min-h-9" value={name} onChange={(event) => setName(event.target.value)} maxLength={120} required />
+        <label className="block text-xs text-muted-foreground" htmlFor="template-body">{en ? 'Message' : 'Isi pesan'}</label>
+        <Textarea id="template-body" className="min-h-[72px]" value={body} onChange={(event) => setBody(event.target.value)} maxLength={1000} required rows={3} />
         <div className="flex gap-2">
           <Button type="submit" size="sm" disabled={busy || !name.trim() || !body.trim()}>{save.isPending ? (en ? 'Saving…' : 'Menyimpan…') : (en ? 'Save template' : 'Simpan template')}</Button>
           {editing !== null && <Button size="sm" variant="outline" onClick={() => { setEditing(null); setName(''); setBody(''); }}>{en ? 'Cancel' : 'Batal'}</Button>}
         </div>
       </form>
+      </div>
     </details>
     </div>
   );

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Cloud, MessageSquare, Server } from 'lucide-react';
+import { ChevronDown, Cloud, MessageSquare, Server } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -48,7 +48,8 @@ type Props = {
  * `/models` catalog probe, not an inference test.
  */
 export function ModelSettingsForm({ variant, forceEdit = false, onAdvance, onSaved, advancing = false }: Props) {
-  const { t } = useT();
+  const { t, locale } = useT();
+  const en = locale === 'en';
   const copy = t.onboarding.start;
   const queryClient = useQueryClient();
   const statusQuery = useModelStatus();
@@ -217,7 +218,9 @@ export function ModelSettingsForm({ variant, forceEdit = false, onAdvance, onSav
       <div className="rounded-[var(--radius-control)] border border-border bg-muted/40 px-3.5 py-2.5">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-            <p className="text-xs font-medium text-muted-foreground">{copy.modelLabel}</p>
+            <p className="text-xs font-medium text-muted-foreground">
+              {variant === 'settings' ? (en ? 'Current model' : 'Model saat ini') : copy.modelLabel}
+            </p>
             <p className="min-w-0 break-words font-mono text-sm tabular-nums">
               {status.model || copy.modelNotSet}
             </p>
@@ -242,13 +245,14 @@ export function ModelSettingsForm({ variant, forceEdit = false, onAdvance, onSav
               {presets.length === 0 ? (
                 <p role="alert" className="text-sm text-destructive">{copy.modelNoProviders}</p>
               ) : (
-                <div className="grid gap-2.5 sm:grid-cols-3">
+                <div className="grid gap-2.5 sm:grid-cols-3 grid-cols-2">
                   {presets.map((preset) => {
                     const Icon = providerIcons[preset.id] ?? Cloud;
                     const label = providerCopy(preset, copy);
                     return (
                       <label key={preset.id} className={cn(
-                        'vn-start-choice flex min-w-0 cursor-pointer items-start gap-2 rounded-[var(--radius-control)] border p-3',
+                        'vn-start-choice flex min-w-0 cursor-pointer items-center gap-2 rounded-[var(--radius-control)] border px-3 py-2.5',
+                        variant !== 'settings' && 'items-start p-3',
                         'has-[:focus-visible]:outline-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2',
                         'active:scale-[0.99] has-[:disabled]:opacity-50',
                         selected?.id === preset.id ? 'border-primary bg-accent' : 'border-border bg-card hover:bg-secondary',
@@ -259,7 +263,9 @@ export function ModelSettingsForm({ variant, forceEdit = false, onAdvance, onSav
                         <Icon size={18} aria-hidden className="mt-0.5 shrink-0 text-primary" />
                         <span className="min-w-0">
                           <span className="block text-sm font-medium">{label.name}</span>
-                          <span className="block text-xs text-muted-foreground">{label.desc}</span>
+                          {variant !== 'settings' ? (
+                            <span className="block text-xs text-muted-foreground">{label.desc}</span>
+                          ) : null}
                         </span>
                       </label>
                     );
@@ -267,10 +273,15 @@ export function ModelSettingsForm({ variant, forceEdit = false, onAdvance, onSav
                 </div>
               )}
             </fieldset>
+            {variant === 'settings' && selected ? (
+              <p className="text-xs text-muted-foreground">{providerCopy(selected, copy).desc}</p>
+            ) : null}
 
             <div className={cn('grid gap-4', selected?.requires_key && 'sm:grid-cols-2')}>
               <div className="min-w-0 space-y-1.5">
-                <Label htmlFor={`${formId}-name`} className="text-[13px] font-medium">{copy.modelLabel}</Label>
+                <Label htmlFor={`${formId}-name`} className="text-[13px] font-medium">
+                  {variant === 'settings' ? (en ? 'Model ID' : 'ID model') : copy.modelLabel}
+                </Label>
                 <Input id={`${formId}-name`} className="h-11 w-full min-w-0 font-mono text-[13px] tabular-nums" required
                   maxLength={128} value={model} readOnly={busy} autoComplete="off" spellCheck={false}
                   placeholder={selected?.default_model || ''}
@@ -304,16 +315,22 @@ export function ModelSettingsForm({ variant, forceEdit = false, onAdvance, onSav
             </div>
 
             {selected?.requires_key ? (
-              <p className="rounded-[var(--radius-card)] border border-border bg-muted/30 p-3 text-xs leading-relaxed text-muted-foreground">
+              <p className="text-xs leading-relaxed text-muted-foreground">
                 {copy.modelRemoteDisclosure.replace('{provider}', selectedLabel)}
               </p>
             ) : null}
 
             {variant === 'settings' ? (
-              <>
+              <details className="group text-xs leading-relaxed text-muted-foreground">
+                <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+                  <ChevronDown size={13} aria-hidden className="transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+                  {en ? 'How checking works' : 'Cara pemeriksaan'}
+                </summary>
+                <div className="mt-2 space-y-1">
                 <p className="text-xs leading-relaxed text-muted-foreground">{copy.modelChecked}</p>
                 <p className="text-xs leading-relaxed text-muted-foreground">{copy.modelSources}</p>
-              </>
+                </div>
+              </details>
             ) : null}
             {testResult ? (
               <p role="status" className={cn('text-sm', testResult.tone === 'ok' ? 'text-[hsl(var(--success))]' : 'text-destructive')}>

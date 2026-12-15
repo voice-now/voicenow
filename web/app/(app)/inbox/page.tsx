@@ -329,12 +329,12 @@ function InboxEmptyWorkspace() {
       <ConsoleEmptyIllustration kind="empty" className="h-[120px] w-auto sm:h-[136px] sm:w-auto" />
       <div className="max-w-md space-y-1.5">
         <h2 className="inbox-ai-placeholder-title">
-          {ctx.items.length === 0 ? 'Inbox ready for conversations' : 'Select a conversation to read it and reply.'}
+          {ctx.items.length === 0 ? 'No conversations yet' : 'Select a conversation'}
         </h2>
         <p className="inbox-ai-placeholder-body">
           {ctx.items.length === 0
-            ? 'When customers message a connected channel, the conversation appears here. The AI answers until a teammate takes over.'
-            : 'Pick a thread from the queue to see messages, take over from the AI, or reply as your team.'}
+            ? 'Messages from connected channels appear here. The AI replies until your team takes over.'
+            : 'Choose a thread from the queue to read or reply.'}
         </p>
       </div>
       {ctx.channelStatuses.length > 0 && (

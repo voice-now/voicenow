@@ -28,7 +28,7 @@ import { useT } from '@/lib/i18n/use-t';
 import { cn } from '@/lib/utils';
 
 /**
- * Uji otomatis (fitur 13).
+ * Automated tests (fitur 13).
  *
  * Skenario disimpan sebagai harapan bisnis (ucapan pelanggan + perilaku yang
  * diharapkan), lalu simulasi dijalankan lewat server. Hasil memakai empat status
@@ -139,15 +139,15 @@ export function AutomatedTestingPanel() {
     const name = editing.draft.name.trim();
     const utterances = utterancesOf(editing.draft);
     if (!name) {
-      setSaveError('Beri nama skenario lebih dulu.');
+      setSaveError('Enter a scenario name.');
       return;
     }
     if (utterances.length === 0) {
-      setSaveError('Tulis minimal satu ucapan pelanggan.');
+      setSaveError('Enter at least one customer message.');
       return;
     }
     if (utterances.length > 20) {
-      setSaveError('Maksimal 20 ucapan per skenario.');
+      setSaveError('Each scenario can have up to 20 messages.');
       return;
     }
     setSaving(true);
@@ -163,7 +163,7 @@ export function AutomatedTestingPanel() {
       setScenarios(result.scenarios ?? []);
       setSelected((current) => new Set([...current, scenario.test_id]));
       setEditing(null);
-      toast.success(editing.mode === 'update' ? 'Skenario diperbarui.' : 'Skenario tersimpan.');
+      toast.success(editing.mode === 'update' ? 'Scenario updated.' : 'Scenario saved.');
     } catch (e) {
       setSaveError(apiErrorMessage(e, t.common.httpError));
     } finally {
@@ -172,7 +172,7 @@ export function AutomatedTestingPanel() {
   }
 
   async function remove(scenario: TestScenario) {
-    if (!window.confirm(`Hapus skenario "${scenario.name}"?`)) return;
+    if (!window.confirm(`Delete scenario "${scenario.name}"?`)) return;
     try {
       const result = await deleteTest(scenario.test_id);
       setScenarios(result.scenarios ?? []);
@@ -181,7 +181,7 @@ export function AutomatedTestingPanel() {
         next.delete(scenario.test_id);
         return next;
       });
-      toast.success('Skenario dihapus.');
+      toast.success('Scenario deleted.');
     } catch (e) {
       toast.error(apiErrorMessage(e, t.common.httpError));
     }
@@ -191,7 +191,7 @@ export function AutomatedTestingPanel() {
     if (running) return;
     const ids = selectedIds.length ? selectedIds : scenarios.map((item) => item.test_id);
     if (ids.length === 0) {
-      toast.error('Belum ada skenario untuk dijalankan.');
+      toast.error('Add a scenario before running a simulation.');
       return;
     }
     setRunning(true);
@@ -201,7 +201,7 @@ export function AutomatedTestingPanel() {
       const completed = (result.results ?? []).filter((row) => row.status !== 'menunggu');
       const failed = completed.filter((row) => row.status === 'gagal' || row.status === 'perlu_perbaikan').length;
       if (completed.length > 0) {
-        toast.success(failed ? `${completed.length} skenario diproses. ${failed} perlu ditinjau.` : `${completed.length} skenario diuji.`);
+        toast.success(failed ? `${completed.length} scenarios processed. ${failed} need review.` : `${completed.length} scenarios tested.`);
       }
       if (result.warnings?.length) toast.message(result.warnings[0]);
       try {
@@ -232,22 +232,16 @@ export function AutomatedTestingPanel() {
 
   return (
     <div className="flex flex-col gap-4" data-testid="automated-testing">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-lg font-semibold text-foreground">Uji otomatis</h2>
-          <p className="mt-0.5 max-w-prose text-sm leading-relaxed text-muted-foreground">
-            Simpan skenario percakapan penting, lalu jalankan bersama untuk melihat apakah agen menanganinya dengan benar.
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="ghost" size="sm" onClick={() => void load()}>
-            <RefreshCw className="mr-1.5 size-3.5" aria-hidden /> Muat ulang
+            <RefreshCw className="mr-1.5 size-3.5" aria-hidden /> Reload
           </Button>
           <Button variant="outline" size="sm" onClick={() => openCreate()}>
-            <Plus className="mr-1.5 size-4" aria-hidden /> Skenario baru
+            <Plus className="mr-1.5 size-4" aria-hidden /> New scenario
           </Button>
           <Button size="sm" onClick={() => void run()} disabled={running || scenarios.length === 0} loading={running}>
-            {running ? null : <Play className="mr-1.5 size-4" aria-hidden />} Jalankan simulasi
+            {running ? null : <Play className="mr-1.5 size-4" aria-hidden />} Run simulation
           </Button>
         </div>
       </div>
@@ -255,9 +249,9 @@ export function AutomatedTestingPanel() {
       {scenarios.length === 0 ? (
         <EmptyState
           icon={Check}
-          title="Belum ada skenario uji"
-          description="Mulai dari contoh yang sudah disiapkan, atau tulis sendiri pertanyaan pelanggan yang paling sering muncul."
-          action={<Button onClick={() => openCreate()}><Plus className="mr-1.5 size-4" aria-hidden /> Buat skenario</Button>}
+          title="No test scenarios yet"
+          description="Create a scenario to test the agent."
+          action={<Button onClick={() => openCreate()}><Plus className="mr-1.5 size-4" aria-hidden /> Create scenario</Button>}
         />
       ) : (
         <ul className="flex flex-col gap-2">
@@ -274,19 +268,19 @@ export function AutomatedTestingPanel() {
                           className="mt-1 size-4 shrink-0 rounded-sm accent-[hsl(var(--primary))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
                           checked={active}
                           onChange={() => toggle(scenario.test_id)}
-                          aria-label={`Sertakan ${scenario.name} dalam simulasi`}
+                          aria-label={`Include ${scenario.name} in simulation`}
                         />
                         <span className="min-w-0">
                           <span className="block text-sm font-semibold text-foreground">{scenario.name}</span>
                           <span className="mt-0.5 block text-[11px] text-muted-foreground">
-                            {(scenario.utterances ?? []).length} ucapan
-                            {scenario.expected_behavior ? `. Diharapkan: ${scenario.expected_behavior}` : ''}
+                            {(scenario.utterances ?? []).length} messages
+                            {scenario.expected_behavior ? `. Expected: ${scenario.expected_behavior}` : ''}
                           </span>
                         </span>
                       </label>
                       <div className="flex shrink-0 items-center gap-1">
-                        <Button variant="outline" size="sm" onClick={() => openEdit(scenario)}>Ubah</Button>
-                        <Button variant="ghost" size="icon" aria-label={`Hapus ${scenario.name}`} onClick={() => void remove(scenario)}>
+                        <Button variant="outline" size="sm" onClick={() => openEdit(scenario)}>Edit</Button>
+                        <Button variant="ghost" size="icon" aria-label={`Delete ${scenario.name}`} onClick={() => void remove(scenario)}>
                           <Trash2 className="size-4" aria-hidden />
                         </Button>
                       </div>
@@ -296,7 +290,7 @@ export function AutomatedTestingPanel() {
                         <li key={index} className="text-xs text-muted-foreground">“{utterance}”</li>
                       ))}
                       {(scenario.utterances ?? []).length > 3 ? (
-                        <li className="text-[11px] text-muted-foreground">+{(scenario.utterances ?? []).length - 3} ucapan lain</li>
+                        <li className="text-[11px] text-muted-foreground">+{(scenario.utterances ?? []).length - 3} more messages</li>
                       ) : null}
                     </ul>
                   </CardContent>
@@ -311,8 +305,8 @@ export function AutomatedTestingPanel() {
         <Card>
           <CardContent className="flex flex-col gap-2 p-4">
             <div>
-              <h3 className="text-sm font-semibold text-foreground">Contoh skenario siap pakai</h3>
-              <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">Tambahkan sebagai skenario baru bila relevan untuk bisnis Anda.</p>
+              <h3 className="text-sm font-semibold text-foreground">Suggested scenarios</h3>
+              <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">Copy a scenario to customize it for your business.</p>
             </div>
             <ul className="flex flex-col divide-y divide-[hsl(var(--border))] rounded-[10px] border border-[hsl(var(--border))]">
               {suggested.slice(0, 6).map((item) => (
@@ -322,7 +316,7 @@ export function AutomatedTestingPanel() {
                     <p className="text-[11px] text-muted-foreground">“{(item.utterances ?? [])[0] ?? ''}”</p>
                   </div>
                   <Button variant="outline" size="sm" onClick={() => openCreate(item)}>
-                    <Plus className="mr-1 size-3.5" aria-hidden /> Tambahkan
+                    <Plus className="mr-1 size-3.5" aria-hidden /> Add
                   </Button>
                 </li>
               ))}
@@ -335,22 +329,20 @@ export function AutomatedTestingPanel() {
         <CardContent className="flex flex-col gap-3 p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
-              <h3 className="text-sm font-semibold text-foreground">Hasil simulasi</h3>
+              <h3 className="text-sm font-semibold text-foreground">Simulation results</h3>
               <p className="mt-0.5 max-w-prose text-xs leading-relaxed text-muted-foreground">
-                Hasil datang dari server. “Menunggu” berarti simulasi belum berjalan karena agen belum terhubung ke penyedia AI.
+                Simulation results appear here after a run.
               </p>
             </div>
           </div>
 
           {shownResults.length === 0 ? (
-            <p className="text-xs text-muted-foreground">Belum ada hasil. Pilih skenario lalu tekan “Jalankan simulasi”.</p>
+            <p className="text-xs text-muted-foreground">Select a scenario and run a simulation to see results.</p>
           ) : (
             <ul className="flex flex-col gap-2">
               {shownResults.slice(0, 12).map((row, index) => {
                 const meta = testStatusMeta(row.status);
-                const hint = row.status === 'menunggu'
-                  ? 'Simulasi belum berjalan karena agen belum terhubung ke penyedia AI.'
-                  : meta.hint;
+                const hint = meta.hint;
                 return (
                   <li key={`${row.test_id}-${index}`} className="rounded-[10px] border border-[hsl(var(--border))] p-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -372,54 +364,54 @@ export function AutomatedTestingPanel() {
           )}
 
           {history.length > 0 && results.length === 0 ? (
-            <p className="text-[11px] text-muted-foreground">Menampilkan hasil terakhir yang tersimpan (30 hari).</p>
+            <p className="text-[11px] text-muted-foreground">Showing saved results from the last 30 days.</p>
           ) : null}
         </CardContent>
       </Card>
 
       <p className="text-[11px] leading-relaxed text-muted-foreground">
-        Simulasi memakai data contoh dan tidak menelepon nomor sungguhan.
+        Simulations use sample messages.
       </p>
 
       <Dialog open={!!editing} onOpenChange={(open) => { if (!open) setEditing(null); }}>
         <DialogContent className={DIALOG_CLS}>
           <DialogHeader>
-            <DialogTitle>{editing?.mode === 'update' ? 'Ubah skenario uji' : 'Skenario uji baru'}</DialogTitle>
+            <DialogTitle>{editing?.mode === 'update' ? 'Edit test scenario' : 'New test scenario'}</DialogTitle>
             <DialogDescription>
-              Tulis ucapan pelanggan dan perilaku yang Anda harapkan. Agen diuji dengan skenario ini saja.
+              Enter the customer messages and describe what the agent should do.
             </DialogDescription>
           </DialogHeader>
 
           {editing ? (
             <div className="flex flex-col gap-3">
               <div className="space-y-1.5">
-                <Label htmlFor="test-name">Nama skenario</Label>
+                <Label htmlFor="test-name">Scenario name</Label>
                 <Input
                   id="test-name"
                   value={editing.draft.name}
                   maxLength={80}
-                  placeholder="Contoh: Tanya jam buka"
+                  placeholder="Ask about opening hours"
                   onChange={(event) => setEditing({ ...editing, draft: { ...editing.draft, name: event.target.value } })}
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="test-utterances">Ucapan pelanggan</Label>
+                <Label htmlFor="test-utterances">Customer messages</Label>
                 <Textarea
                   id="test-utterances"
                   rows={4}
                   value={editing.draft.utterances}
-                  placeholder={'Jam buka sampai jam berapa?\nBisa reservasi untuk 4 orang?'}
+                  placeholder={'What time do you close?\nCan I book a table for four?'}
                   onChange={(event) => setEditing({ ...editing, draft: { ...editing.draft, utterances: event.target.value } })}
                 />
-                <p className="text-[11px] text-muted-foreground">Satu ucapan per baris, berurutan seperti percakapan sungguhan.</p>
+                <p className="text-[11px] text-muted-foreground">Enter one message per line, in conversation order.</p>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="test-expected">Perilaku yang diharapkan</Label>
+                <Label htmlFor="test-expected">Expected behavior</Label>
                 <Textarea
                   id="test-expected"
                   rows={2}
                   value={editing.draft.expected}
-                  placeholder="Contoh: Menyebut jam buka dan menawarkan mencatat permintaan."
+                  placeholder="Shares opening hours and offers to take a request."
                   onChange={(event) => setEditing({ ...editing, draft: { ...editing.draft, expected: event.target.value } })}
                 />
               </div>
@@ -428,9 +420,9 @@ export function AutomatedTestingPanel() {
           ) : null}
 
           <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => setEditing(null)} disabled={saving}>Batal</Button>
+            <Button variant="outline" onClick={() => setEditing(null)} disabled={saving}>Cancel</Button>
             <Button onClick={() => void submit()} loading={saving} disabled={saving}>
-              {saving ? null : <Loader2 className="mr-1.5 size-4 animate-spin motion-reduce:animate-none" aria-hidden />} Simpan skenario
+              {saving ? null : <Loader2 className="mr-1.5 size-4 animate-spin motion-reduce:animate-none" aria-hidden />} Save scenario
             </Button>
           </DialogFooter>
         </DialogContent>

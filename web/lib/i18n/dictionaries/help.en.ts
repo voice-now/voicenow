@@ -3,10 +3,10 @@ import type { HelpDict } from './help.id';
 // Translation of help.id.ts; the source of each FAQ answer is noted there.
 export const helpEn = {
   title: 'Help',
-  subtitle: 'Quick answers and how to reach our team.',
+  subtitle: 'Answers and documentation.',
   status: {
     title: 'Service status',
-    sub: 'A summary of your WhatsApp connection and agent right now.',
+    sub: 'WhatsApp and agent.',
     wa: 'WhatsApp',
     agent: 'Agent',
     waHelp: {
@@ -28,7 +28,7 @@ export const helpEn = {
   },
   faq: {
     title: 'Common questions',
-    sub: 'Short answers about how Voice Now works today.',
+    sub: 'Short answers.',
     items: {
       requests: {
         q: 'Does the agent confirm reservations or orders?',
@@ -102,14 +102,14 @@ export const helpEn = {
     },
   },
   contact: {
-    title: 'Contact us',
-    sub: 'Email the address that fits your question.',
-    support: 'Service and agent usage',
-    privacy: 'Privacy, data copies and account deletion',
-    tip: 'Include your account email and business name in your message.',
+    title: 'Documentation',
+    sub: 'Setup guides and API reference.',
+    support: 'Open documentation',
+    privacy: 'Privacy Policy',
+    tip: '',
   },
   docs: {
-    title: 'Terms & policies',
+    title: 'Legal',
     terms: 'Terms & Conditions',
     privacy: 'Privacy Policy',
   },

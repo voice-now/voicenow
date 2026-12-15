@@ -56,12 +56,8 @@ export function ConfigPromptColumn({
             className="min-h-[240px] flex-1 resize-y"
             value={persona}
             maxLength={4000}
-            aria-describedby="persona-hint"
             onChange={(event) => onPersona(event.target.value)}
           />
-          <p id="persona-hint" className="mt-1 text-xs text-muted-foreground">
-            {c.prompt.systemPromptHint}
-          </p>
         </div>
 
         <div>
@@ -88,12 +84,8 @@ export function ConfigPromptColumn({
             rows={3}
             value={greeting}
             maxLength={2000}
-            aria-describedby="greeting-hint"
             onChange={(event) => onGreeting(event.target.value)}
           />
-          <p id="greeting-hint" className="mt-1 text-xs text-muted-foreground">
-            {c.prompt.firstMessageHint}
-          </p>
         </div>
       </div>
     </section>

@@ -108,7 +108,7 @@ export function AccountSecurity() {
   return (
     <Card className="shadow-none" data-testid="account-security">
       <CardContent className="p-5 xl:p-6">
-        <SectionHead icon={ShieldCheck} title={s.title} sub={s.sub} className="mb-4" />
+        <SectionHead icon={ShieldCheck} title={s.title} className="mb-4" />
         <section aria-labelledby="sec-password-title" className="space-y-3">
           <h3 id="sec-password-title" className="flex items-center gap-2 text-sm font-semibold">
             <KeyRound className="size-4 text-muted-foreground" aria-hidden />
@@ -200,35 +200,37 @@ function PasswordForm({ email }: { email: string }) {
   }
 
   return (
-    <form noValidate onSubmit={onSubmit} className="min-w-0 max-w-md space-y-3" data-testid="password-form" aria-busy={busy}>
+    <form noValidate onSubmit={onSubmit} className="min-w-0 space-y-3" data-testid="password-form" aria-busy={busy}>
       {/* Lets password managers update the saved login for this account. */}
       <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />
-      {FIELDS.map((f) => {
-        const describedBy = [f === 'next' ? 'sec-next-help' : '', errors[f] ? `sec-${f}-err` : ''].filter(Boolean).join(' ');
-        return (
-          <div key={f} className="space-y-1.5">
-            <label htmlFor={`sec-${f}`} className="block text-sm font-medium">{label[f]}</label>
-            <Input
-              id={`sec-${f}`}
-              type="password"
-              className="h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-              // readOnly, not disabled: a disabled field cannot take focus when an error lands on it.
-              readOnly={busy}
-              value={values[f]}
-              autoComplete={f === 'current' ? 'current-password' : 'new-password'}
-              aria-invalid={!!errors[f]}
-              aria-describedby={describedBy || undefined}
-              onChange={(e) => {
-                const value = e.target.value;
-                setValues((v) => ({ ...v, [f]: value }));
-                if (errors[f]) setErrors((x) => ({ ...x, [f]: undefined }));
-              }}
-            />
-            {f === 'next' ? <p id="sec-next-help" className="text-xs text-muted-foreground">{p.nextHelper}</p> : null}
-            {errors[f] ? <FieldError id={`sec-${f}-err`}>{errors[f]}</FieldError> : null}
-          </div>
-        );
-      })}
+      <div className="grid gap-3 lg:grid-cols-3">
+        {FIELDS.map((f) => {
+          const describedBy = [f === 'next' ? 'sec-next-help' : '', errors[f] ? `sec-${f}-err` : ''].filter(Boolean).join(' ');
+          return (
+            <div key={f} className="space-y-1.5">
+              <label htmlFor={`sec-${f}`} className="block text-xs font-medium text-muted-foreground">{label[f]}</label>
+              <Input
+                id={`sec-${f}`}
+                type="password"
+                className="h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                // readOnly, not disabled: a disabled field cannot take focus when an error lands on it.
+                readOnly={busy}
+                value={values[f]}
+                autoComplete={f === 'current' ? 'current-password' : 'new-password'}
+                aria-invalid={!!errors[f]}
+                aria-describedby={describedBy || undefined}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setValues((v) => ({ ...v, [f]: value }));
+                  if (errors[f]) setErrors((x) => ({ ...x, [f]: undefined }));
+                }}
+              />
+              {f === 'next' ? <p id="sec-next-help" className="text-xs text-muted-foreground">{p.nextHelper}</p> : null}
+              {errors[f] ? <FieldError id={`sec-${f}-err`}>{errors[f]}</FieldError> : null}
+            </div>
+          );
+        })}
+      </div>
       {formError ? <p role="alert" className="text-sm text-destructive">{formError}</p> : null}
       <Button type="submit" className="min-h-11" loading={busy}>{busy ? p.submitting : p.submit}</Button>
     </form>
@@ -262,14 +264,15 @@ function SignOutEverywhere() {
 
   return (
     <section aria-labelledby="sec-signout-title" className="space-y-2">
-      <h3 id="sec-signout-title" className="flex items-center gap-2 text-sm font-semibold">
-        <LogOut className="size-4 text-muted-foreground" aria-hidden />
-        {so.title}
-      </h3>
-      <p className="text-[13px] leading-5 text-muted-foreground">{so.desc}</p>
-      <Button className="min-h-11" onClick={() => setOpen(true)} data-testid="sign-out-all">
-        {so.button}
-      </Button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 id="sec-signout-title" className="flex items-center gap-2 text-sm font-semibold">
+          <LogOut className="size-4 text-muted-foreground" aria-hidden />
+          {so.title}
+        </h3>
+        <Button variant="outline" className="min-h-10 shrink-0" onClick={() => setOpen(true)} data-testid="sign-out-all">
+          {so.button}
+        </Button>
+      </div>
       <Dialog
         open={open}
         onOpenChange={(next) => {

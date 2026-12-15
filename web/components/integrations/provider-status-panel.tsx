@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import {
   CheckCircle2,
+  ChevronDown,
   CircleSlash,
   Cpu,
   Mic2,
@@ -13,7 +14,6 @@ import {
 } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useT } from '@/lib/i18n/use-t';
 
@@ -275,17 +275,37 @@ export function ProviderStatusPanel({ compact = false }: { compact?: boolean }) 
   });
   const chatConfigured =
     query.data?.chat?.adapter_configured ?? query.data?.llm?.configured === true;
+  const liveReady = Boolean(
+    query.data?.voice_calls?.realtime?.available_for_live_calls
+    || query.data?.voice_calls?.cascade?.available_for_live_calls,
+  );
 
   return (
-    <Card className="shadow-none" data-testid="provider-status">
-      <CardHeader className={compact ? 'p-5 pb-3' : undefined}>
-        <CardTitle className="flex items-center gap-2 text-base">
+    <details className="group rounded-xl border border-border bg-card" data-testid="provider-status">
+      <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-4 py-3">
+        <span className="flex items-center gap-2 text-sm font-semibold">
           <Cpu className="size-4 text-primary" aria-hidden />
           {copy.title}
-        </CardTitle>
-        <CardDescription>{copy.description}</CardDescription>
-      </CardHeader>
-      <CardContent className={compact ? 'p-5 pt-0' : undefined}>
+        </span>
+        <span className="flex flex-wrap items-center gap-2">
+          {query.data ? (
+            <>
+              <StateBadge
+                configured={chatConfigured}
+                label={chatConfigured ? copy.configured : copy.notConfigured}
+              />
+              {!liveReady ? (
+                <Badge variant="outline" className="gap-1 border-warning/30 bg-warning-soft text-warning">
+                  <PhoneOff className="size-3" aria-hidden />
+                  {copy.unavailableForCalls}
+                </Badge>
+              ) : null}
+            </>
+          ) : null}
+          <ChevronDown size={14} aria-hidden className="transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+        </span>
+      </summary>
+      <div className={compact ? 'border-t border-border p-4' : 'border-t border-border p-4'}>
         {query.isPending ? (
           <div className="space-y-2">
             {Array.from({ length: 6 }).map((_, index) => (
@@ -300,12 +320,9 @@ export function ProviderStatusPanel({ compact = false }: { compact?: boolean }) 
           <div className="space-y-5">
             <section aria-labelledby="provider-chat-heading" data-testid="provider-status-chat">
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <h3 id="provider-chat-heading" className="text-sm font-medium">
-                    {copy.chatTitle}
-                  </h3>
-                  <p className="mt-0.5 text-xs text-muted-foreground">{copy.chatDescription}</p>
-                </div>
+                <h3 id="provider-chat-heading" className="text-sm font-medium">
+                  {copy.chatTitle}
+                </h3>
                 <StateBadge
                   configured={chatConfigured}
                   label={chatConfigured ? copy.configured : copy.notConfigured}
@@ -344,9 +361,6 @@ export function ProviderStatusPanel({ compact = false }: { compact?: boolean }) 
                     {copy.liveCallsTitle}
                   </h3>
                   <p className="mt-0.5 max-w-prose text-xs text-muted-foreground">
-                    {copy.liveCallsDescription}
-                  </p>
-                  <p className="mt-1 max-w-prose text-xs text-muted-foreground">
                     {copy.callEntryFailClosed}
                   </p>
                 </div>
@@ -383,8 +397,8 @@ export function ProviderStatusPanel({ compact = false }: { compact?: boolean }) 
             </section>
           </div>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </details>
   );
 }
 

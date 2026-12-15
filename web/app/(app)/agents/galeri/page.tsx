@@ -1,7 +1,7 @@
 import { PageHeader } from '@/components/layout/page-header';
 import { TemplateGallerySplitPane } from '@/components/agents/TemplateGallerySplitPane';
 
-export const metadata = { title: 'Template agen' };
+export const metadata = { title: 'Agent templates' };
 
 /**
  * Langkah pertama Agent Studio: pilih template vertikal Indonesia.
@@ -12,8 +12,7 @@ export default function GaleriTemplatePage() {
   return (
     <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-3">
       <PageHeader
-        title="Template"
-        description="Mulai dari template yang sesuai jenis bisnis Anda. Semua isi bisa diubah setelah dipakai."
+        title="Templates"
       />
       <TemplateGallerySplitPane />
     </div>

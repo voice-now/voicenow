@@ -164,6 +164,7 @@ test('/agents/aksi tidak lagi menjadi tab Agent Studio dan dialihkan ke /agents/
   const tools = tabs.find((tab) => tab.href === '/agents/tools');
   assert.ok(tools, 'Tab Alat harus ada');
   assert.deepEqual(tools.match, ['/agents/tools', '/agents/aksi']);
+  assert.equal(tools.label, 'Tools');
   assert.match(features.TEST_STATUS_LABELS.menunggu.hint, /./);
   assert.doesNotMatch(features.TEST_STATUS_LABELS.menunggu.hint, /layanan suara/i);
 

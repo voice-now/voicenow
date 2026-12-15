@@ -10,7 +10,6 @@ import {
   LayoutDashboard,
   MessageSquareText,
   Plug,
-  Settings2,
   type LucideIcon,
 } from 'lucide-react';
 import { StatusBadge, type StatusBadgeVariant } from '@/components/vn/status-badge';
@@ -82,10 +81,10 @@ export function OverviewNavPane({ mode }: { mode: 'dashboard' | 'setup' }) {
   const modelTone: StatusBadgeVariant = modelReady ? 'green' : !modelQ.isPending && modelQ.data ? 'amber' : 'gray';
 
   const dashLinks: { href: string; label: string; icon: LucideIcon }[] = [
-    { href: '#dash-overview', label: en ? 'Summary & KPIs' : 'Ringkasan & KPI', icon: LayoutDashboard },
-    { href: '#dash-channels', label: en ? 'Channels & AI Model' : 'Kanal & Model AI', icon: Plug },
-    { href: '#dash-activity', label: en ? 'Requests & Activity' : 'Permintaan & Aktivitas', icon: Activity },
-    { href: '#dash-usage', label: en ? 'Usage & Knowledge' : 'Penggunaan & Pengetahuan', icon: BarChart3 },
+    { href: '#dash-overview', label: en ? 'Summary' : 'Ringkasan', icon: LayoutDashboard },
+    { href: '#dash-channels', label: en ? 'Channels & model' : 'Kanal & model', icon: Plug },
+    { href: '#dash-activity', label: en ? 'Activity' : 'Aktivitas', icon: Activity },
+    { href: '#dash-usage', label: en ? 'Usage' : 'Penggunaan', icon: BarChart3 },
   ];
 
   const testDone = activation.steps.find((step) => step.key === 'test')?.done === true;
@@ -124,26 +123,17 @@ export function OverviewNavPane({ mode }: { mode: 'dashboard' | 'setup' }) {
   ];
   const setupDone = setupSteps.filter((step) => step.done).length;
 
-  const title = mode === 'dashboard'
-    ? (en ? 'Overview' : 'Ringkasan')
-    : (en ? 'Setup' : 'Penyiapan');
-
   return (
     <div
       className="flex h-full min-h-0 w-full flex-col bg-card"
       data-testid="overview-nav-pane"
       data-mode={mode}
     >
-      <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
-        <div className="flex min-w-0 items-center gap-2">
-          {mode === 'dashboard' ? (
-            <LayoutDashboard size={15} aria-hidden className="text-muted-foreground" />
-          ) : (
-            <Settings2 size={15} aria-hidden className="text-muted-foreground" />
-          )}
-          <span className="truncate text-[13px] font-semibold tracking-[-0.01em]">{title}</span>
-        </div>
-        {mode === 'setup' && (
+      {mode === 'setup' && (
+        <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
+          <span className="truncate text-[13px] font-semibold tracking-[-0.01em]">
+            {en ? 'Setup' : 'Penyiapan'}
+          </span>
           <span
             className="shrink-0 text-xs font-medium text-muted-foreground tabular-nums"
             aria-label={en ? `${setupDone} of 4 setup steps done` : `${setupDone} dari 4 langkah selesai`}
@@ -151,10 +141,10 @@ export function OverviewNavPane({ mode }: { mode: 'dashboard' | 'setup' }) {
           >
             {setupDone}/4
           </span>
-        )}
-      </div>
+        </div>
+      )}
 
-      <div className="flex-1 space-y-5 overflow-y-auto p-3">
+      <div className={mode === 'setup' ? 'flex-1 space-y-5 overflow-y-auto p-3' : 'flex-1 space-y-5 overflow-y-auto p-3 pt-4'}>
         {mode === 'dashboard' ? (
           <>
             <section aria-labelledby="overview-status-heading">
@@ -232,10 +222,7 @@ export function OverviewNavPane({ mode }: { mode: 'dashboard' | 'setup' }) {
           </>
         ) : (
           <section aria-labelledby="setup-checklist-heading">
-            <h3
-              id="setup-checklist-heading"
-              className="mb-2 px-1 text-xs font-medium text-muted-foreground"
-            >
+            <h3 id="setup-checklist-heading" className="sr-only">
               {en ? 'Setup progress' : 'Progres penyiapan'}
             </h3>
             <ol className="flex flex-col gap-1" data-testid="setup-progress">
@@ -294,11 +281,6 @@ export function OverviewNavPane({ mode }: { mode: 'dashboard' | 'setup' }) {
                 </li>
               ))}
             </ol>
-            <p className="mt-3 px-1 text-xs leading-relaxed text-muted-foreground">
-              {en
-                ? 'Model, Meta, and MCP setup each have a direct entry beside their step.'
-                : 'Model, Meta, dan MCP punya tautan langsung di samping langkahnya.'}
-            </p>
           </section>
         )}
       </div>

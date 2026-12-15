@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Bot, ClipboardCopy, KeyRound, Plus, TriangleAlert, Trash2 } from 'lucide-react';
+import { ChevronDown, ClipboardCopy, KeyRound, Plus, TriangleAlert, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ApiError } from '@/lib/api';
 import {
@@ -16,16 +16,15 @@ import { buildMcpClientSnippet, type McpClient } from '@/components/model/model-
 import { PUBLIC_ORIGIN_PLACEHOLDER, resolveMcpEndpoint } from '@/lib/mcp-endpoint';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
 const DOCS_URL = 'https://github.com/voice-now/voicenow/blob/main/docs/setup/agent-mcp.md';
 
 const SCOPE_COPY: Record<string, { label: string; hint: string }> = {
-  read: { label: 'Read', hint: 'Webhook settings, channel status, conversation list.' },
-  'channels:write': { label: 'Bind channels', hint: 'Bind WhatsApp and create one-time token links.' },
-  'flows:publish': { label: 'Publish flows', hint: 'Publish the current agent flow draft.' },
+  read: { label: 'Read', hint: 'Webhook settings and channel status' },
+  'channels:write': { label: 'Bind channels', hint: 'Bind WhatsApp' },
+  'flows:publish': { label: 'Publish flows', hint: 'Publish the agent flow' },
 };
 
 /** Settings stays short: four client formats cover the common MCP hosts. */
@@ -43,11 +42,13 @@ const EXPIRY_CHOICES: { value: string; label: string }[] = [
   { value: '90', label: '90 days' },
 ];
 
-function dateLabel(value: string | null): string {
-  if (!value) return '—';
+const VISIBLE_TOKENS = 5;
+
+function dateLabel(value: string | null | undefined): string {
+  if (!value) return 'Never';
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '—';
-  return date.toLocaleString();
+  if (Number.isNaN(date.getTime())) return 'Unknown';
+  return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 function tokenState(token: AgentToken): 'active' | 'revoked' | 'expired' {
@@ -88,9 +89,9 @@ function serverOrigin(): string {
 }
 
 /**
- * Settings panel for the tenant MCP endpoint: create a scoped agent token for
- * the user's own AI agent, see each token once, and revoke it later. The plain
- * token is never stored or shown again after creation.
+ * Settings panel for the tenant MCP endpoint: create a scoped agent token,
+ * see each token once, and revoke it later. The plain token is never stored
+ * or shown again after creation.
  */
 export function AgentTokensPanel() {
   const [data, setData] = useState<AgentTokenList | null>(null);
@@ -103,6 +104,7 @@ export function AgentTokensPanel() {
   const [scopes, setScopes] = useState<string[]>([]);
   const [expiry, setExpiry] = useState('');
   const [pendingRevoke, setPendingRevoke] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
   const scopesInitialized = useRef(false);
   // The API sits behind the dashboard's /api proxy, so request.base_url is an
   // internal address no agent can reach; the browser origin is the fallback.
@@ -127,6 +129,11 @@ export function AgentTokensPanel() {
   }, [load]);
 
   const tokens = useMemo(() => data?.tokens ?? [], [data]);
+  const orderedTokens = useMemo(() => {
+    const rank = (token: AgentToken) => (tokenState(token) === 'active' ? 0 : 1);
+    return [...tokens].sort((a, b) => rank(a) - rank(b));
+  }, [tokens]);
+  const visibleTokens = showAll ? orderedTokens : orderedTokens.slice(0, VISIBLE_TOKENS);
   const endpoint = useMemo(
     () =>
       resolveMcpEndpoint({
@@ -194,86 +201,89 @@ export function AgentTokensPanel() {
   }
 
   return (
-    <div className="space-y-4" data-testid="agent-tokens-panel">
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <Bot size={16} aria-hidden />
+    <div className="space-y-6" data-testid="agent-tokens-panel">
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <span className="text-sm font-medium">MCP endpoint</span>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <code className="min-w-0 break-all rounded bg-muted px-2 py-1 text-xs">
+          <code className="min-w-0 break-all rounded-[6px] bg-muted px-2 py-1 text-xs">
             {data ? endpoint.url : '…/api/mcp'}
           </code>
           <Button
             type="button"
             variant="outline"
             size="sm"
+            className="h-8 gap-1.5"
             disabled={!data || endpoint.isPlaceholder}
+            aria-label="Copy MCP endpoint"
             onClick={() => !endpoint.isPlaceholder && void copyValue(endpoint.url, 'Endpoint')}
           >
             <ClipboardCopy size={14} aria-hidden /> Copy
           </Button>
+          <a
+            className="text-xs font-medium text-primary underline-offset-4 hover:underline"
+            href={DOCS_URL}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Setup guide
+          </a>
         </div>
         {data && !endpoint.isPublic ? (
           <p
             role="status"
-            className="flex items-start gap-2 rounded-md border border-border bg-warning-soft p-2 text-xs leading-relaxed text-warning"
+            className="flex items-start gap-2 rounded-md border border-border bg-warning-soft p-2.5 text-xs leading-relaxed text-warning"
           >
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
             <span>
-              This MCP URL is not public yet. Set <code>PUBLIC_BASE_URL</code> to this install&apos;s
-              public HTTPS origin (for example <code>{PUBLIC_ORIGIN_PLACEHOLDER}</code>) and reload.
-              The internal service address is never shown here because no agent outside the Docker
-              network can reach it.
+              Set <code>PUBLIC_BASE_URL</code> to this install&apos;s public HTTPS origin (for example{' '}
+              <code>{PUBLIC_ORIGIN_PLACEHOLDER}</code>) so outside agents can reach the endpoint.
             </span>
           </p>
         ) : null}
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          If your agent cannot reach this URL, set <code>PUBLIC_BASE_URL</code> to this install&apos;s
-          public HTTPS origin and reload; the URL above follows it automatically.
-        </p>
-        <p className="text-sm text-muted-foreground">
-          Give the token to your own AI agent (Claude Code/Desktop, Codex, ChatGPT) and connect it as a
-          remote Streamable HTTP MCP server. The WhatsApp access token is never a tool argument: the
-          agent receives a one-time dashboard link and you paste it there yourself.{' '}
-          <a className="underline underline-offset-4" href={DOCS_URL} target="_blank" rel="noreferrer">
-            Setup guide
-          </a>
-        </p>
-        <div className="space-y-2 border-t border-border pt-3" data-testid="mcp-client-bundle">
-          <div className="flex flex-wrap items-baseline gap-2">
-            <span className="text-sm font-medium">3-MCP client bundle</span>
-            <span className="text-xs text-muted-foreground">
-              VoiceNow + Meta WhatsApp Business Tools + Meta Social Technologies
+
+        <details className="group rounded-lg border border-border" data-testid="mcp-client-bundle">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-md px-3.5 py-2.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+            <span className="flex flex-wrap items-baseline gap-x-2">
+              Client config
+              <span className="hidden text-xs font-normal text-muted-foreground sm:inline">
+                VoiceNow + Meta WhatsApp + Meta Social · Streamable HTTP MCP
+              </span>
             </span>
-          </div>
-          <div role="group" aria-label="MCP client bundle" className="flex flex-wrap gap-2">
-            {MCP_CLIENTS.map((entry) => (
-              <Button
-                key={entry.id}
-                type="button"
-                size="sm"
-                variant={client === entry.id ? 'default' : 'outline'}
-                aria-pressed={client === entry.id}
-                onClick={() => setClient(entry.id)}
-              >
-                {entry.label}
+            <span className="flex shrink-0 items-center gap-2 text-xs font-normal text-muted-foreground">
+              3 servers
+              <ChevronDown size={14} aria-hidden className="transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+            </span>
+          </summary>
+          <div className="space-y-3 border-t border-border p-3.5">
+            <div role="group" aria-label="MCP client bundle" className="flex flex-wrap gap-1.5">
+              {MCP_CLIENTS.map((entry) => (
+                <Button
+                  key={entry.id}
+                  type="button"
+                  size="sm"
+                  className="h-8"
+                  variant={client === entry.id ? 'default' : 'outline'}
+                  aria-pressed={client === entry.id}
+                  onClick={() => setClient(entry.id)}
+                >
+                  {entry.label}
+                </Button>
+              ))}
+            </div>
+            <pre className="max-h-56 overflow-auto rounded-md border border-border bg-muted/20 p-3 text-xs leading-relaxed">
+              <code className="break-all">{snippet}</code>
+            </pre>
+            <div className="flex flex-wrap items-center gap-3">
+              <Button type="button" size="sm" variant="outline" className="h-8 gap-1.5" disabled={!data} onClick={() => void copyValue(snippet, 'Client config')}>
+                <ClipboardCopy size={14} aria-hidden /> Copy config
               </Button>
-            ))}
+              <span className="text-xs text-muted-foreground">
+                Meta servers use OAuth in your client; only VoiceNow takes the bearer token.
+              </span>
+            </div>
           </div>
-          <pre className="max-h-64 overflow-auto rounded-md border border-border bg-muted/20 p-3 text-xs leading-relaxed">
-            <code className="break-all">{snippet}</code>
-          </pre>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" size="sm" variant="outline" disabled={!data} onClick={() => void copyValue(snippet, 'Client config')}>
-              <ClipboardCopy size={14} aria-hidden /> Copy config
-            </Button>
-            <span className="text-xs text-muted-foreground">
-              The Meta servers sign in with OAuth in your client; only the VoiceNow server takes the bearer token.
-            </span>
-          </div>
-        </div>
-      </div>
+        </details>
+      </section>
 
       {error ? (
         <p role="alert" className="text-sm text-[hsl(var(--destructive))]">
@@ -288,146 +298,237 @@ export function AgentTokensPanel() {
         <div className="space-y-2 rounded-md border border-border bg-warning-soft p-3">
           <div className="flex items-center gap-2 text-sm font-medium">
             <TriangleAlert size={16} aria-hidden />
-            Copy this token now — it is shown once
+            Copy this token now. It is shown once.
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <code className="min-w-0 break-all rounded bg-background px-2 py-1 text-xs">{created.token}</code>
-            <Button type="button" size="sm" onClick={() => void copyValue(created.token, 'Token')}>
+            <Button type="button" size="sm" className="h-8" onClick={() => void copyValue(created.token, 'Token')}>
               <ClipboardCopy size={14} aria-hidden /> Copy token
             </Button>
-            <Button type="button" size="sm" variant="ghost" onClick={() => setCreated(null)}>
-              I saved it
+            <Button type="button" size="sm" variant="ghost" className="h-8" onClick={() => setCreated(null)}>
+              Saved
             </Button>
           </div>
-          <p className="text-xs text-muted-foreground">
-            Add it to your client as <code>Authorization: Bearer &lt;token&gt;</code>. Revoking it here
-            refuses the next request immediately.
-          </p>
         </div>
       ) : null}
 
-      {creating ? (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm">New agent token</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="field">
-              <Label htmlFor="agent-token-name">Name</Label>
-              <Input
-                id="agent-token-name"
-                value={name}
-                maxLength={60}
-                placeholder="Claude Code"
-                onChange={(e) => setName(e.target.value)}
-              />
-            </div>
-            <fieldset className="space-y-2">
-              <legend className="text-sm font-medium">Scopes</legend>
-              {(data?.available_scopes ?? ['read', 'channels:write', 'flows:publish']).map((scope) => (
-                <label key={scope} className="flex items-start gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    className="mt-1"
-                    checked={scopes.includes(scope)}
-                    onChange={() => toggleScope(scope)}
-                  />
-                  <span>
-                    <span className="font-medium">{SCOPE_COPY[scope]?.label ?? scope}</span>
-                    <span className="block text-xs text-muted-foreground">
-                      {SCOPE_COPY[scope]?.hint ?? scope}
-                    </span>
-                  </span>
-                </label>
-              ))}
-            </fieldset>
-            <div className="field">
-              <Label htmlFor="agent-token-expiry">Expires</Label>
-              <select
-                id="agent-token-expiry"
-                className="select"
-                value={expiry}
-                onChange={(e) => setExpiry(e.target.value)}
-              >
-                {EXPIRY_CHOICES.map((choice) => (
-                  <option key={choice.value} value={choice.value}>
-                    {choice.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button type="button" loading={busy} onClick={() => void createToken()}>
-                <Plus size={14} aria-hidden /> Create token
-              </Button>
-              <Button type="button" variant="ghost" onClick={() => setCreating(false)}>
-                Cancel
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      ) : (
-        <Button type="button" onClick={() => setCreating(true)}>
-          <KeyRound size={14} aria-hidden /> Create agent token
-        </Button>
-      )}
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold">
+            Agent tokens
+            {tokens.length > 0 ? <span className="ml-2 text-xs font-normal tabular-nums text-muted-foreground">{tokens.length}</span> : null}
+          </h3>
+          {!creating ? (
+            <Button type="button" size="sm" className="h-8" onClick={() => setCreating(true)}>
+              <Plus size={14} aria-hidden /> Create token
+            </Button>
+          ) : null}
+        </div>
 
-      {tokens.length ? (
-        <ul className="space-y-2">
-          {tokens.map((token) => {
-            const state = tokenState(token);
-            return (
-              <li key={token.id} className="rounded-md border p-3">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
-                      {token.name}
-                      <Badge variant={state === 'active' ? 'default' : 'secondary'}>{state}</Badge>
-                    </p>
-                    <p className="mt-1 break-all text-xs text-muted-foreground">
-                      <code>vna_{token.hint}…</code>
-                    </p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {token.scopes.join(', ')} · created {dateLabel(token.created_at)} · last used{' '}
-                      {dateLabel(token.last_used_at)}
-                      {token.expires_at ? ` · expires ${dateLabel(token.expires_at)}` : ''}
-                    </p>
-                  </div>
-                  {state === 'active' ? (
-                    pendingRevoke === token.id ? (
-                      <div className="flex items-center gap-2">
-                        <Button
-                          type="button"
-                          variant="destructive"
-                          size="sm"
-                          loading={busy}
-                          onClick={() => void revokeToken(token)}
-                        >
-                          Confirm revoke
-                        </Button>
-                        <Button type="button" variant="ghost" size="sm" onClick={() => setPendingRevoke(null)}>
-                          Cancel
-                        </Button>
-                      </div>
-                    ) : (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setPendingRevoke(token.id)}
-                      >
-                        <Trash2 size={14} aria-hidden /> Revoke
-                      </Button>
-                    )
-                  ) : null}
+        {creating ? (
+          <div className="rounded-lg border border-border p-4">
+            <div className="space-y-3">
+              <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_160px]">
+                <div className="space-y-1.5">
+                  <Label htmlFor="agent-token-name" className="text-xs font-medium">Name</Label>
+                  <Input
+                    id="agent-token-name"
+                    className="h-10"
+                    value={name}
+                    maxLength={60}
+                    placeholder="Claude Code"
+                    onChange={(e) => setName(e.target.value)}
+                  />
                 </div>
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <p className="text-sm text-muted-foreground">No agent tokens yet.</p>
-      )}
+                <div className="space-y-1.5">
+                  <Label htmlFor="agent-token-expiry" className="text-xs font-medium">Expires</Label>
+                  <select
+                    id="agent-token-expiry"
+                    className="select h-10 w-full"
+                    value={expiry}
+                    onChange={(e) => setExpiry(e.target.value)}
+                  >
+                    {EXPIRY_CHOICES.map((choice) => (
+                      <option key={choice.value} value={choice.value}>
+                        {choice.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <fieldset className="space-y-2">
+                <legend className="text-xs font-medium">Scopes</legend>
+                <div className="grid gap-2 sm:grid-cols-3">
+                  {(data?.available_scopes ?? ['read', 'channels:write', 'flows:publish']).map((scope) => (
+                    <label key={scope} className="flex min-h-10 items-start gap-2 rounded-md border border-border bg-card px-2.5 py-2 text-sm">
+                      <input
+                        type="checkbox"
+                        className="mt-1 size-4 shrink-0"
+                        checked={scopes.includes(scope)}
+                        onChange={() => toggleScope(scope)}
+                      />
+                      <span className="min-w-0">
+                        <span className="block text-[13px] font-medium">{SCOPE_COPY[scope]?.label ?? scope}</span>
+                        <span className="block text-xs text-muted-foreground">
+                          {SCOPE_COPY[scope]?.hint ?? scope}
+                        </span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" size="sm" className="h-9" loading={busy} onClick={() => void createToken()}>
+                  <KeyRound size={14} aria-hidden /> Create token
+                </Button>
+                <Button type="button" variant="ghost" size="sm" className="h-9" onClick={() => setCreating(false)}>
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          </div>
+        ) : null}
+
+        {visibleTokens.length ? (
+          <div className="rounded-lg border border-border">
+            <div className="hidden overflow-x-auto lg:block">
+              <table className="w-full min-w-[560px] border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-border bg-muted/40 text-xs font-medium text-muted-foreground">
+                    <th scope="col" className="px-3 py-2 font-medium">Token</th>
+                    <th scope="col" className="px-3 py-2 font-medium">Scopes</th>
+                    <th scope="col" className="hidden px-3 py-2 font-medium md:table-cell">Last used</th>
+                    <th scope="col" className="px-3 py-2 font-medium">Expires</th>
+                    <th scope="col" className="px-3 py-2 text-right font-medium"><span className="sr-only">Action</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleTokens.map((token) => {
+                    const state = tokenState(token);
+                    return (
+                      <tr key={token.id} className="border-b border-border last:border-b-0">
+                        <td className="px-3 py-2.5 align-middle">
+                          <p className="flex flex-wrap items-center gap-1.5 font-medium">
+                            <span className="truncate">{token.name}</span>
+                            {state !== 'active' ? (
+                              <Badge variant="secondary" className="text-[11px]">{state}</Badge>
+                            ) : null}
+                          </p>
+                          <code className="text-[11px] text-muted-foreground">vna_{token.hint}…</code>
+                        </td>
+                        <td className="px-3 py-2.5 align-middle text-xs text-muted-foreground">
+                          {token.scopes.map((scope) => SCOPE_COPY[scope]?.label ?? scope).join(', ')}
+                        </td>
+                        <td className="hidden px-3 py-2.5 align-middle text-xs text-muted-foreground md:table-cell">
+                          {token.last_used_at ? dateLabel(token.last_used_at) : 'Not yet'}
+                        </td>
+                        <td className="px-3 py-2.5 align-middle text-xs text-muted-foreground">
+                          {token.expires_at ? dateLabel(token.expires_at) : 'Never'}
+                        </td>
+                        <td className="px-3 py-2.5 text-right align-middle">
+                          {state === 'active' ? (
+                            pendingRevoke === token.id ? (
+                              <span className="inline-flex items-center gap-1.5">
+                                <Button
+                                  type="button"
+                                  variant="destructive"
+                                  size="sm"
+                                  className="h-7"
+                                  loading={busy}
+                                  onClick={() => void revokeToken(token)}
+                                >
+                                  Confirm
+                                </Button>
+                                <Button type="button" variant="ghost" size="sm" className="h-7" onClick={() => setPendingRevoke(null)}>
+                                  Cancel
+                                </Button>
+                              </span>
+                            ) : (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="h-7 text-muted-foreground hover:text-destructive"
+                                aria-label={`Revoke ${token.name}`}
+                                onClick={() => setPendingRevoke(token.id)}
+                              >
+                                <Trash2 size={14} aria-hidden /> Revoke
+                              </Button>
+                            )
+                          ) : null}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <ul className="divide-y divide-border lg:hidden">
+              {visibleTokens.map((token) => {
+                const state = tokenState(token);
+                return (
+                  <li key={token.id} className="space-y-2 p-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="flex flex-wrap items-center gap-1.5 text-sm font-medium">
+                          <span className="truncate">{token.name}</span>
+                          {state !== 'active' ? (
+                            <Badge variant="secondary" className="text-[11px]">{state}</Badge>
+                          ) : null}
+                        </p>
+                        <code className="text-[11px] text-muted-foreground">vna_{token.hint}…</code>
+                      </div>
+                      {state === 'active' ? (
+                        pendingRevoke === token.id ? (
+                          <span className="inline-flex shrink-0 items-center gap-1">
+                            <Button type="button" variant="destructive" size="sm" className="h-7" loading={busy} onClick={() => void revokeToken(token)}>
+                              Confirm
+                            </Button>
+                            <Button type="button" variant="ghost" size="sm" className="h-7" onClick={() => setPendingRevoke(null)}>
+                              Cancel
+                            </Button>
+                          </span>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 shrink-0 text-muted-foreground hover:text-destructive"
+                            aria-label={`Revoke ${token.name}`}
+                            onClick={() => setPendingRevoke(token.id)}
+                          >
+                            <Trash2 size={14} aria-hidden /> Revoke
+                          </Button>
+                        )
+                      ) : null}
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      {token.scopes.map((scope) => SCOPE_COPY[scope]?.label ?? scope).join(', ')}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Expires {token.expires_at ? dateLabel(token.expires_at) : 'Never'}
+                      {token.last_used_at ? ` · Last used ${dateLabel(token.last_used_at)}` : ''}
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
+            {orderedTokens.length > VISIBLE_TOKENS ? (
+              <div className="border-t border-border px-3 py-2">
+                <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setShowAll((v) => !v)}>
+                  {showAll
+                    ? 'Show fewer'
+                    : `Show all ${orderedTokens.length}`}
+                </Button>
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          <p className="rounded-lg border border-dashed border-border px-3 py-6 text-center text-sm text-muted-foreground">
+            No agent tokens yet.
+          </p>
+        )}
+      </section>
     </div>
   );
 }

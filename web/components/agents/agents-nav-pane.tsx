@@ -90,7 +90,7 @@ const COPY: Record<'en' | 'id', NavCopy> = {
     publishedToast: 'Changes published.',
     publishErrorToast: 'Publication unconfirmed. Reload or retry.',
     testAgent: 'Test agent',
-    template: 'Template',
+    template: 'Templates',
     identity: 'Identity & greeting',
     flowSop: 'Flow & SOP',
     flow: 'Flow',

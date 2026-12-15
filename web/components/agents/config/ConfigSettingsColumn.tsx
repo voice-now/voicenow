@@ -101,7 +101,6 @@ export function ConfigSettingsColumn({
                 );
               })}
             </div>
-            <p className="mt-1 text-xs text-muted-foreground">{c.voice.modeHint}</p>
           </div>
 
           <div>
@@ -132,7 +131,6 @@ export function ConfigSettingsColumn({
             ) : (
               <p className="mt-1 text-xs text-muted-foreground">{voiceId || c.voice.voiceEmpty}</p>
             )}
-            <p className="mt-1 text-xs text-muted-foreground">{c.voice.voiceHint}</p>
           </div>
 
           <div>
@@ -155,7 +153,6 @@ export function ConfigSettingsColumn({
                 </option>
               ))}
             </select>
-            <p className="mt-1 text-xs text-muted-foreground">{c.voice.languageHint}</p>
           </div>
 
           <div>
@@ -177,11 +174,9 @@ export function ConfigSettingsColumn({
             </select>
           </div>
 
-          <div className="set-row">
-            <div>
-              <p className="set-row__label">{c.voice.modelTitle}</p>
-              <p className="set-row__desc">{model || c.voice.modelManaged}</p>
-            </div>
+          <div>
+            <p className="set-row__label">{c.voice.modelTitle}</p>
+            <p className="mt-1.5 font-mono text-xs text-muted-foreground">{model || c.voice.modelManaged}</p>
           </div>
 
           <div className="border-t border-[hsl(var(--hairline))] pt-3">

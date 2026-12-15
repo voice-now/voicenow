@@ -36,7 +36,7 @@ import { apiErrorMessage } from '@/lib/i18n/errors';
 import { useT } from '@/lib/i18n/use-t';
 
 /**
- * Langkah alur bisnis (fitur 2 — Workflow, Full Guided).
+ * Flow steps (fitur 2 — Workflow, Full Guided).
  *
  * Pemilik mengisi tujuan tiap langkah dalam bahasa bisnis; VoiceNow menyusun
  * nodes/edges resmi saat disimpan. Tidak ada editor graf bebas, tidak ada JSON.
@@ -52,17 +52,17 @@ const FOCUS_RING =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2';
 
 const TYPE_LABEL: Record<WorkflowNodeType, string> = {
-  converse: 'Percakapan',
-  tool: 'Aksi otomatis',
-  transfer: 'Alihkan ke staf',
-  end: 'Penutup',
+  converse: 'Conversation',
+  tool: 'Automated action',
+  transfer: 'Hand off to staff',
+  end: 'Closing',
 };
 
 const TYPE_HELP: Record<WorkflowNodeType, string> = {
-  converse: 'Agen berbicara dan menggali kebutuhan pelanggan.',
-  tool: 'Agen menjalankan aksi, misalnya mencatat permintaan.',
-  transfer: 'Panggilan diteruskan ke staf. Tidak ada langkah setelah ini.',
-  end: 'Panggilan ditutup dengan sopan.',
+  converse: 'The agent asks what the customer needs.',
+  tool: 'The agent runs an action such as recording a request.',
+  transfer: 'Hand off the conversation to staff and end the flow.',
+  end: 'End the conversation politely.',
 };
 
 type RouteDraft = { condition: string; target: string };
@@ -171,8 +171,8 @@ function buildWorkflow(steps: StepDraft[]): BlueprintWorkflow {
     nodes.push({
       node_id: endId,
       type: 'end',
-      label: 'Tutup panggilan',
-      instruction: 'Ucapkan terima kasih dan tutup panggilan dengan sopan.',
+      label: 'End the conversation',
+      instruction: 'Thank the customer and end the conversation politely.',
     });
   }
 
@@ -207,18 +207,18 @@ function buildWorkflow(steps: StepDraft[]): BlueprintWorkflow {
 }
 
 function validate(steps: StepDraft[]): string | null {
-  if (steps.length < 2) return 'Alur butuh minimal dua langkah.';
-  if (steps.length > MAX_NODES) return `Alur maksimal ${MAX_NODES} langkah.`;
-  if (steps[0]?.type !== 'converse') return 'Langkah pertama harus berupa percakapan.';
-  if (!steps.some((step) => step.type === 'end')) return 'Tambahkan satu langkah penutup.';
+  if (steps.length < 2) return 'Add at least two steps.';
+  if (steps.length > MAX_NODES) return `A flow can have up to ${MAX_NODES} steps.`;
+  if (steps[0]?.type !== 'converse') return 'Start the flow with a conversation step.';
+  if (!steps.some((step) => step.type === 'end')) return 'Add a closing step.';
   for (const step of steps) {
-    if (!step.label.trim()) return 'Setiap langkah perlu nama yang jelas.';
-    if (step.label.trim().length > MAX_LABEL) return `Nama langkah maksimal ${MAX_LABEL} karakter.`;
-    if (step.instruction.length > MAX_INSTRUCTION) return 'Instruksi langkah terlalu panjang.';
+    if (!step.label.trim()) return 'Give each step a name.';
+    if (step.label.trim().length > MAX_LABEL) return `Use up to ${MAX_LABEL} characters for each step name.`;
+    if (step.instruction.length > MAX_INSTRUCTION) return 'Shorten the step instructions.';
     for (const route of branchRoutes(step)) {
-      if (!route.condition.trim()) return 'Setiap cabang perlu syarat yang jelas.';
-      if (!route.target) return 'Setiap cabang perlu tujuan langkah.';
-      if (route.condition.length > MAX_CONDITION) return 'Syarat cabang terlalu panjang.';
+      if (!route.condition.trim()) return 'Enter a condition for every branch.';
+      if (!route.target) return 'Choose a destination for every branch.';
+      if (route.condition.length > MAX_CONDITION) return 'Shorten the branch condition.';
     }
   }
   return null;
@@ -227,10 +227,10 @@ function validate(steps: StepDraft[]): string | null {
 function FlowPreview({ steps }: { steps: StepDraft[] }) {
   const safe = steps.filter((step) => step.label.trim());
   if (!safe.length) {
-    return <p className="text-xs text-muted-foreground">Tambahkan langkah untuk melihat diagram.</p>;
+    return <p className="text-xs text-muted-foreground">Add a step to see the diagram.</p>;
   }
   return (
-    <ol className="flex flex-col items-stretch gap-1.5" aria-label="Diagram alur bisnis (baca saja)">
+    <ol className="flex flex-col items-stretch gap-1.5" aria-label="Read-only flow diagram">
       {safe.map((step, index) => (
         <li key={step.key} className="flex flex-col items-stretch">
           <div className="flex items-start gap-2 rounded-[10px] border border-[hsl(var(--border))] bg-[hsl(var(--secondary))] px-3 py-2">
@@ -244,7 +244,7 @@ function FlowPreview({ steps }: { steps: StepDraft[] }) {
                 <ul className="mt-1 space-y-0.5">
                   {branchRoutes(step).map((route, routeIndex) => (
                     <li key={`${step.key}-branch-${routeIndex}`} className="text-[11px] text-muted-foreground">
-                      Jika {route.condition.trim() || '…'} → {steps.find((item) => item.node_id === route.target)?.label || '…'}
+                      If {route.condition.trim() || '…'} → {steps.find((item) => item.node_id === route.target)?.label || '…'}
                     </li>
                   ))}
                 </ul>
@@ -328,7 +328,7 @@ export function GuidedWorkflowPanel() {
       setSteps(toDrafts(response.blueprint.workflow));
       setData((current) => (current ? { ...current, blueprint: response.blueprint } : current));
       setDirty(false);
-      toast.success('Langkah alur tersimpan sebagai draf.');
+      toast.success('Flow steps saved to the draft.');
     } catch (err) {
       toast.error(apiErrorMessage(err, t.common.httpError));
     } finally {
@@ -340,7 +340,7 @@ export function GuidedWorkflowPanel() {
     () =>
       steps
         .filter((step) => step.type !== 'end')
-        .map((step) => ({ node_id: step.node_id, label: step.label || 'Langkah tanpa nama' })),
+        .map((step) => ({ node_id: step.node_id, label: step.label || 'Untitled step' })),
     [steps],
   );
 
@@ -362,11 +362,11 @@ export function GuidedWorkflowPanel() {
     return (
       <EmptyState
         icon={Bot}
-        title="Belum ada alur"
-        description="Mulai dari template agar langkah alur bisnis langsung terisi, lalu sesuaikan."
+        title="No flow yet"
+        description="Apply a template to get a starting flow you can edit."
         action={
           <Button asChild>
-            <Link href="/agents/galeri">Pilih template</Link>
+            <Link href="/agents/galeri">Choose a template</Link>
           </Button>
         }
       />
@@ -377,23 +377,22 @@ export function GuidedWorkflowPanel() {
     <div className="flex flex-col gap-4" data-testid="alur-langkah-panel">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold text-foreground">Langkah alur bisnis</h2>
+          <h2 className="text-base font-semibold text-foreground">Flow steps</h2>
           <p className="mt-0.5 max-w-2xl text-xs leading-relaxed text-muted-foreground">
-            Susun apa yang dilakukan agen dari sapaan sampai penutup. VoiceNow menyusun alurnya untuk agen
-            setelah Anda simpan.
+            Define what the agent does at each step, from the greeting to the closing.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className={`vn-chip ${dirty ? '' : 'text-[hsl(var(--muted-foreground))]'}`}>
-            {dirty ? 'Belum tersimpan' : 'Tersimpan'}
+            {dirty ? 'Unsaved' : 'Saved'}
           </span>
           <Button variant="outline" size="sm" onClick={() => void load()} disabled={saving} className={FOCUS_RING}>
             <RefreshCw className="mr-1.5 h-3.5 w-3.5" aria-hidden />
-            Muat ulang
+            Reload
           </Button>
           <Button size="sm" onClick={() => void save()} disabled={saving || !dirty} className={FOCUS_RING}>
             {saving ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden /> : <Save className="mr-1.5 h-3.5 w-3.5" aria-hidden />}
-            Simpan langkah
+            Save steps
           </Button>
         </div>
       </div>
@@ -401,9 +400,9 @@ export function GuidedWorkflowPanel() {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
         <section aria-labelledby="alur-preview-heading" className="rounded-[12px] border border-[hsl(var(--border))] bg-card p-3">
           <h3 id="alur-preview-heading" className="text-xs font-semibold text-foreground">
-            Diagram alur
+            Flow diagram
           </h3>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">Baca saja. Ubah lewat kartu langkah di samping.</p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">Use the step cards to edit the flow.</p>
           <div className="mt-2">
             <FlowPreview steps={steps} />
           </div>
@@ -412,11 +411,11 @@ export function GuidedWorkflowPanel() {
         <section aria-labelledby="alur-langkah-heading" className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <h3 id="alur-langkah-heading" className="text-xs font-semibold text-foreground">
-              Langkah ({steps.length})
+              Steps ({steps.length})
             </h3>
             <Button variant="outline" size="sm" onClick={addStep} disabled={steps.length >= MAX_NODES} className={FOCUS_RING}>
               <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden />
-              Tambah langkah
+              Add step
             </Button>
           </div>
 
@@ -435,14 +434,14 @@ export function GuidedWorkflowPanel() {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium text-foreground">
-                      {step.label.trim() || 'Langkah tanpa nama'}
+                      {step.label.trim() || 'Untitled step'}
                     </span>
                     <span className="mt-0.5 block text-[11px] text-muted-foreground">
                       {TYPE_LABEL[step.type]}
                       {step.type !== 'end' && step.type !== 'transfer'
-                        ? ` · ${primaryTarget(step) ? `menuju ${targets.find((item) => item.node_id === primaryTarget(step))?.label ?? '…'}` : 'lanjut otomatis'}`
+                        ? ` · ${primaryTarget(step) ? `go to ${targets.find((item) => item.node_id === primaryTarget(step))?.label ?? '…'}` : 'continues automatically'}`
                         : ''}
-                      {branchRoutes(step).length ? ` · ${branchRoutes(step).length} cabang` : ''}
+                      {branchRoutes(step).length ? ` · ${branchRoutes(step).length} branches` : ''}
                     </span>
                   </span>
                   <ChevronDown className={`mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-transform ${expanded ? 'rotate-180' : ''}`} aria-hidden />
@@ -451,59 +450,59 @@ export function GuidedWorkflowPanel() {
                 {expanded ? (
                   <div className="space-y-3 border-t border-[hsl(var(--border))] p-3">
                     <div className="space-y-1">
-                      <Label htmlFor={`${step.key}-label`}>Nama langkah</Label>
+                      <Label htmlFor={`${step.key}-label`}>Step name</Label>
                       <Input
                         id={`${step.key}-label`}
                         value={step.label}
                         maxLength={MAX_LABEL}
-                        placeholder="Contoh: Pahami kebutuhan"
+                        placeholder="Understand the request"
                         onChange={(event) => update(step.key, { label: event.target.value })}
                       />
                     </div>
 
                     <div className="grid gap-3 sm:grid-cols-2">
                       <div className="space-y-1">
-                        <Label htmlFor={`${step.key}-type`}>Jenis langkah</Label>
+                        <Label htmlFor={`${step.key}-type`}>Step type</Label>
                         <select
                           id={`${step.key}-type`}
                           value={step.type}
                           onChange={(event) => update(step.key, { type: event.target.value as WorkflowNodeType })}
                           className="vn-select w-full"
                         >
-                          <option value="converse">Percakapan</option>
-                          <option value="tool">Aksi otomatis</option>
-                          <option value="transfer">Alihkan ke staf</option>
-                          <option value="end">Penutup</option>
+                          <option value="converse">Conversation</option>
+                          <option value="tool">Automated action</option>
+                          <option value="transfer">Hand off to staff</option>
+                          <option value="end">Closing</option>
                         </select>
                         <p className="text-[11px] text-muted-foreground">{TYPE_HELP[step.type]}</p>
                       </div>
 
                       {step.type === 'tool' ? (
                         <div className="space-y-1">
-                          <Label htmlFor={`${step.key}-tool`}>Aksi yang dijalankan</Label>
+                          <Label htmlFor={`${step.key}-tool`}>Action to run</Label>
                           <select
                             id={`${step.key}-tool`}
                             value={step.tool_kind}
                             onChange={(event) => update(step.key, { tool_kind: event.target.value })}
                             className="vn-select w-full"
                           >
-                            <option value="note">Catat pesan</option>
-                            <option value="handoff">Alihkan ke staf</option>
+                            <option value="note">Record a message</option>
+                            <option value="handoff">Hand off to staff</option>
                             <option value="booking">VoiceNow Booking</option>
-                            <option value="notify">Notifikasi lead ke staf</option>
+                            <option value="notify">Notify staff about a lead</option>
                           </select>
                         </div>
                       ) : null}
                     </div>
 
                     <div className="space-y-1">
-                      <Label htmlFor={`${step.key}-instruction`}>Apa yang perlu dilakukan agen?</Label>
+                      <Label htmlFor={`${step.key}-instruction`}>What should the agent do?</Label>
                       <Textarea
                         id={`${step.key}-instruction`}
                         value={step.instruction}
                         maxLength={MAX_INSTRUCTION}
                         rows={3}
-                        placeholder="Tulis tujuan langkah dalam bahasa sehari-hari."
+                        placeholder="Describe the goal of this step."
                         onChange={(event) => update(step.key, { instruction: event.target.value })}
                       />
                     </div>
@@ -511,7 +510,7 @@ export function GuidedWorkflowPanel() {
                     {step.type !== 'end' && step.type !== 'transfer' ? (
                       <div className="space-y-2">
                         <div className="space-y-1">
-                          <Label htmlFor={`${step.key}-next`}>Setelah langkah ini</Label>
+                          <Label htmlFor={`${step.key}-next`}>After this step</Label>
                           <select
                             id={`${step.key}-next`}
                             value={primaryTarget(step)}
@@ -524,7 +523,7 @@ export function GuidedWorkflowPanel() {
                             }}
                             className="vn-select w-full"
                           >
-                            <option value="">Lanjut ke langkah berikutnya</option>
+                            <option value="">Continue to the next step</option>
                             {targets
                               .filter((target) => target.node_id !== step.node_id)
                               .map((target) => (
@@ -540,13 +539,13 @@ export function GuidedWorkflowPanel() {
                             <Input
                               value={route.condition}
                               maxLength={MAX_CONDITION}
-                              placeholder="Jika pelanggan minta bicara dengan orang"
+                              placeholder="The customer asks to speak to a person"
                               onChange={(event) => {
                                 const routes = [...step.routes];
                                 routes[routeIndex + 1] = { ...route, condition: event.target.value };
                                 update(step.key, { routes });
                               }}
-                              aria-label="Syarat cabang"
+                              aria-label="Branch condition"
                             />
                             <select
                               value={route.target}
@@ -556,9 +555,9 @@ export function GuidedWorkflowPanel() {
                                 update(step.key, { routes });
                               }}
                               className="vn-select w-full"
-                              aria-label="Tujuan cabang"
+                              aria-label="Branch destination"
                             >
-                              <option value="">Pilih tujuan</option>
+                              <option value="">Choose a destination</option>
                               {targets
                                 .filter((target) => target.node_id !== step.node_id)
                                 .map((target) => (
@@ -570,7 +569,7 @@ export function GuidedWorkflowPanel() {
                             <Button
                               variant="ghost"
                               size="icon"
-                              aria-label="Hapus cabang"
+                              aria-label="Remove branch"
                               onClick={() => {
                                 const routes = step.routes.filter((_, idx) => idx !== routeIndex + 1);
                                 update(step.key, { routes });
@@ -593,7 +592,7 @@ export function GuidedWorkflowPanel() {
                           className={FOCUS_RING}
                         >
                           <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden />
-                          Tambah cabang
+                          Add branch
                         </Button>
                       </div>
                     ) : null}
@@ -601,10 +600,10 @@ export function GuidedWorkflowPanel() {
                     <div className="flex items-center justify-between border-t border-[hsl(var(--border))] pt-2">
                       <p className="text-[11px] text-muted-foreground">
                         {step.type === 'transfer'
-                          ? 'Panggilan diteruskan ke staf dan berhenti di sini.'
+                          ? 'The agent hands off to staff and ends the flow.'
                           : step.type === 'end'
-                            ? 'Panggilan ditutup setelah langkah ini.'
-                            : 'Perubahan tersimpan sebagai draf sampai Anda simpan.'}
+                            ? 'The conversation ends after this step.'
+                            : 'Save the step to update the draft.'}
                       </p>
                       <Button
                         variant="ghost"
@@ -614,7 +613,7 @@ export function GuidedWorkflowPanel() {
                         className={`text-[hsl(var(--destructive))] ${FOCUS_RING}`}
                       >
                         <Trash2 className="mr-1.5 h-3.5 w-3.5" aria-hidden />
-                        Hapus langkah
+                        Remove step
                       </Button>
                     </div>
                   </div>
@@ -627,7 +626,7 @@ export function GuidedWorkflowPanel() {
 
       <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
         <Check className="h-3.5 w-3.5" aria-hidden />
-        Perubahan di sini hanya mengubah draf. Agen menerima alur baru setelah Anda terbitkan.
+        Publish the draft when you are ready to activate the flow.
       </p>
     </div>
   );

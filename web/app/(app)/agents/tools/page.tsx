@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 
 import { ToolEditor } from '@/components/agents/tools/ToolEditor';
 import { ToolsTable } from '@/components/agents/tools/ToolsTable';
-import { Pane, PaneBody, PaneHeader } from '@/components/layout/prototype-workspace';
+import { Pane, PaneBody } from '@/components/layout/prototype-workspace';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -107,20 +107,21 @@ export default function AgentToolsPage() {
             {activeLabel}
           </p>
         </div>
-        <Button
-          size="sm"
-          onClick={startCreate}
-          data-testid="add-tool"
-          className="shadow-none focus-visible:ring-2 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          <Plus className="h-3.5 w-3.5" aria-hidden />
-          {c.addTool}
-        </Button>
+        {tools.length > 0 ? (
+          <Button
+            size="sm"
+            onClick={startCreate}
+            data-testid="add-tool"
+            className="shadow-none focus-visible:ring-2 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden />
+            {c.addTool}
+          </Button>
+        ) : null}
       </div>
 
       <div className={panelOpen ? 'grid min-h-0 gap-4 xl:grid-cols-[minmax(0,1fr)_380px] flex-1' : 'grid min-h-0 gap-4 flex-1'}>
         <Pane label={c.title} testId="tools-list" className="min-h-0">
-          <PaneHeader title={c.title} />
           <PaneBody>
             {list.isLoading ? (
               <div className="space-y-2 p-4">

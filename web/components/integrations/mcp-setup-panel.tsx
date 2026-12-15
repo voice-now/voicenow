@@ -4,6 +4,7 @@ import { useState, useSyncExternalStore } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Bot,
+  ChevronDown,
   ClipboardCopy,
   ExternalLink,
   Eye,
@@ -17,7 +18,6 @@ import { getApiBase } from '@/lib/env';
 import { isLocalCallback, runtimeCallbackUrl } from '@/lib/meta-callback-url';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
@@ -98,24 +98,18 @@ export function McpSetupPanel() {
   const callbackUrl = token.data ? runtimeCallbackUrl(token.data, origin, getApiBase()) : '';
 
   return (
-    <Card className="shadow-none" data-testid="whatsapp-mcp-panel">
-      <CardHeader>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Bot className="size-4 text-primary" aria-hidden />
-              Set up with your AI agent (Meta MCP)
-            </CardTitle>
-            <CardDescription className="mt-1 max-w-2xl">
-              Optional. Meta&apos;s beta WhatsApp Business Tools MCP server can configure this webhook
-              for you from Claude Code/Desktop, ChatGPT or Codex CLI. Connect it there, then give your
-              agent the two values below.
-            </CardDescription>
-          </div>
+    <details className="group rounded-xl border border-border bg-card" data-testid="whatsapp-mcp-panel">
+      <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <span className="flex items-center gap-2 text-sm font-semibold">
+          <Bot className="size-4 text-primary" aria-hidden />
+          Set up with your AI agent (Meta MCP)
+        </span>
+        <span className="flex items-center gap-2">
           <Badge variant="outline">Optional</Badge>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-4">
+          <ChevronDown size={14} aria-hidden className="transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+        </span>
+      </summary>
+      <div className="space-y-4 border-t border-border p-4">
         {token.isPending ? (
           <p role="status" className="text-sm text-muted-foreground">
             Loading the webhook setup values…
@@ -159,7 +153,7 @@ export function McpSetupPanel() {
               {isLocalCallback(callbackUrl) ? (
                 <p
                   role="status"
-                  className="flex items-start gap-2 text-xs leading-relaxed text-amber-700 dark:text-amber-400"
+                  className="flex items-start gap-2 text-xs leading-relaxed text-warning"
                 >
                   <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
                   <span>
@@ -167,11 +161,7 @@ export function McpSetupPanel() {
                     a public HTTPS domain (or a tunnel), set <code>PUBLIC_BASE_URL</code>, and reload.
                   </span>
                 </p>
-              ) : (
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  Meta sends messages and template status updates to this URL.
-                </p>
-              )}
+              ) : null}
             </div>
 
             <div className="space-y-1.5">
@@ -205,16 +195,12 @@ export function McpSetupPanel() {
                   Copy
                 </Button>
               </div>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Generated for this business. The server-side <code>META_WEBHOOK_VERIFY_TOKEN</code> keeps
-                working as an operator fallback.
-              </p>
             </div>
 
             {!token.data.app_secret_configured ? (
               <p
                 role="status"
-                className="flex items-start gap-2 text-xs leading-relaxed text-amber-700 dark:text-amber-400"
+                className="flex items-start gap-2 text-xs leading-relaxed text-warning"
               >
                 <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
                 <span>
@@ -285,24 +271,24 @@ export function McpSetupPanel() {
               </ol>
             </div>
 
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              Your agent configures Meta only. To finish here, enter the App ID, WABA ID, Phone Number
-              ID and a System User token in the manual wizard. You generate and paste that token
-              yourself; this installer never asks Meta for it.
-            </p>
-            <a
-              href={DOCS_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-            >
-              Read the WhatsApp MCP setup guide
-              <ExternalLink className="size-3" aria-hidden />
-            </a>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs text-muted-foreground">
+                Your agent configures Meta; finish the manual wizard with the App ID, WABA ID, Phone Number ID and token.
+              </p>
+              <a
+                href={DOCS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+              >
+                Setup guide
+                <ExternalLink className="size-3" aria-hidden />
+              </a>
+            </div>
           </>
         ) : null}
-      </CardContent>
-    </Card>
+      </div>
+    </details>
   );
 }
 
