@@ -596,9 +596,15 @@ function OperationalInbox({ identity, actor }: { identity: AuthIdentity; actor: 
               ) : conversations.isError ? (
                 <div className="p-3 text-sm" role="alert">
                   <p>The conversation list couldn&apos;t be loaded.</p>
-                  <button type="button" className="btn btn--sm mt-2" onClick={() => conversations.refetch()}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="mt-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    onClick={() => conversations.refetch()}
+                  >
                     Try again
-                  </button>
+                  </Button>
                 </div>
               ) : visible.length === 0 ? (
                 <div className="inbox-ai-empty-list">
@@ -609,9 +615,11 @@ function OperationalInbox({ identity, actor }: { identity: AuthIdentity; actor: 
                       : 'No conversations match this view.'}
                   </p>
                   {(query || filter !== 'all' || channel !== 'all') && (
-                    <button
+                    <Button
                       type="button"
-                      className="btn btn--sm"
+                      variant="outline"
+                      size="sm"
+                      className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       onClick={() => {
                         setQuery('');
                         setFilter('all');
@@ -619,7 +627,7 @@ function OperationalInbox({ identity, actor }: { identity: AuthIdentity; actor: 
                       }}
                     >
                       Clear search and filters
-                    </button>
+                    </Button>
                   )}
                 </div>
               ) : (

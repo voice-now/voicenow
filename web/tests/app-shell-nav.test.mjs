@@ -240,7 +240,7 @@ test('rail dan drawer memakai Logo VoiceNow resmi, bukan teks placeholder VN', (
   const logos = sidebar.match(/<Logo\s+variant="symbol"\s+tone="white"/g) ?? [];
   assert.equal(logos.length, 2, 'rail desktop dan drawer mobile sama-sama merender symbol putih');
   assert.doesNotMatch(sidebar, />\s*VN\s*</, 'tidak boleh ada teks placeholder VN di sidebar');
-  assert.match(sidebar, /Voice Now — \{nav\.fallback\}/);
+  assert.match(sidebar, /Voice Now: \{nav\.fallback\}/);
 });
 
 test('console shell merender /inbox sebagai workspace flush edge-to-edge', () => {

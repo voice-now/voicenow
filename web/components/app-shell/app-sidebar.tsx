@@ -193,7 +193,7 @@ export function AppSidebar({
               className="mb-2 inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[8px] bg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
               <Logo variant="symbol" tone="white" className="h-5 w-5 object-contain" />
-              <span className="sr-only">Voice Now — {nav.fallback}</span>
+              <span className="sr-only">Voice Now: {nav.fallback}</span>
             </Link>
           </TooltipTrigger>
           <TooltipContent side="right">{nav.items.dashboard}</TooltipContent>
