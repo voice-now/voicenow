@@ -241,10 +241,27 @@ test('the "no" branch renders the four-step checklist with deep links', () => {
 
 test('the "yes" branch renders the three-value form', () => {
   const html = wizardMarkup({ initial: idleState, initialScreen: 'values' });
-  for (const label of [wizard.values.appId, wizard.values.appSecret, wizard.values.token]) {
+  for (const label of [
+    wizard.values.appId,
+    wizard.values.appIdLink,
+    wizard.values.appSecret,
+    wizard.values.appSecretLink,
+    wizard.values.token,
+    wizard.values.tokenLink,
+  ]) {
     assert.ok(html.includes(label), label);
   }
+  assert.ok(html.includes('https://developers.facebook.com/apps/'));
+  assert.ok(html.includes('https://business.facebook.com/settings/system-users'));
   assert.ok(html.includes(wizard.values.submit));
+
+  const { metaAppSettingsUrl } = imports['@/components/onboarding/connect-values'];
+  assert.equal(metaAppSettingsUrl(''), 'https://developers.facebook.com/apps/');
+  assert.equal(metaAppSettingsUrl('abc'), 'https://developers.facebook.com/apps/');
+  assert.equal(
+    metaAppSettingsUrl(' 3183335275189708 '),
+    'https://developers.facebook.com/apps/3183335275189708/settings/basic/',
+  );
 });
 
 test('every stage renders a screen from the same tree', () => {

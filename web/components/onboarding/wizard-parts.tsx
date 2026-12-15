@@ -76,6 +76,7 @@ export function InlineProblem({ problem }: { problem: WizardProblem | null }) {
 export function Field({
   id,
   label,
+  labelAction,
   hint,
   error,
   value,
@@ -87,6 +88,7 @@ export function Field({
 }: {
   id: string;
   label: string;
+  labelAction?: ReactNode;
   hint?: string;
   error?: string;
   value: string;
@@ -101,7 +103,14 @@ export function Field({
   const describedBy = [hintId, errorId].filter(Boolean).join(' ') || undefined;
   return (
     <div className="space-y-2">
-      <Label htmlFor={id}>{label}</Label>
+      {labelAction ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Label htmlFor={id}>{label}</Label>
+          {labelAction}
+        </div>
+      ) : (
+        <Label htmlFor={id}>{label}</Label>
+      )}
       <Input
         id={id}
         className="h-10 font-mono text-[13px]"
@@ -190,7 +199,13 @@ export function CopyValue({ label, value }: { label: string; value: string }) {
         <code className="min-w-0 break-all rounded-md border border-border bg-muted/40 px-2.5 py-1.5 font-mono text-xs">
           {value}
         </code>
-        <Button type="button" variant="outline" size="sm" className="h-9 px-3" onClick={() => void copy(value)}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-9 px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:opacity-80 disabled:opacity-50"
+          onClick={() => void copy(value)}
+        >
           <Copy aria-hidden />
           {copied ? w.copied : w.copy}
         </Button>
@@ -208,7 +223,13 @@ export function CommandBlock({ command }: { command: string }) {
       <pre className="min-w-0 flex-1 whitespace-pre-wrap break-words rounded-md border border-border bg-muted/40 px-3 py-2 font-mono text-xs">
         <code>{command}</code>
       </pre>
-      <Button type="button" variant="outline" size="sm" className="h-9 shrink-0 px-3" onClick={() => void copy(command)}>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="h-9 shrink-0 px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:opacity-80 disabled:opacity-50"
+        onClick={() => void copy(command)}
+      >
         <Copy aria-hidden />
         {copied ? w.copied : w.copy}
       </Button>

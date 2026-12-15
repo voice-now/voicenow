@@ -42,10 +42,13 @@ export type OnboardingWizardDict = {
     lead: string;
     appId: string;
     appIdHint: string;
+    appIdLink: string;
     appSecret: string;
     appSecretHint: string;
+    appSecretLink: string;
     token: string;
     tokenHint: string;
+    tokenLink: string;
     submit: string;
     saving: string;
     success: string;
@@ -1514,10 +1517,13 @@ export const onboardingId: OnboardingDict = {
       lead: 'The server checks them with Meta before it stores anything. The token is encrypted at rest.',
       appId: 'App ID',
       appIdHint: 'All digits. From App settings, Basic.',
+      appIdLink: 'Open Meta apps',
       appSecret: 'App secret',
       appSecretHint: '32 characters. Press Show, then copy.',
+      appSecretLink: 'Open app settings',
       token: 'Access token',
       tokenHint: 'Starts with EAA and is about 200 characters.',
+      tokenLink: 'Open System users',
       submit: 'Save the token',
       saving: 'Checking with Meta…',
       success: 'Saved. The token is encrypted and works right away.',

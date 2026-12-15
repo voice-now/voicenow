@@ -12,9 +12,45 @@ import {
 } from '@/lib/onboarding';
 import { Field, InlineProblem, StepFrame, useFieldId } from '@/components/onboarding/wizard-parts';
 
+const META_APPS = 'https://developers.facebook.com/apps/';
 const SYSTEM_USERS = 'https://business.facebook.com/settings/system-users';
 const APP_SECRET_SHAPE = /^[0-9a-fA-F]{32}$/;
 const APP_ID_SHAPE = /^[0-9]{1,32}$/;
+
+/** Resolve Meta App Dashboard Basic Settings when a valid App ID is filled. */
+export function metaAppSettingsUrl(appId: string): string {
+  const clean = appId.trim();
+  return APP_ID_SHAPE.test(clean) ? `${META_APPS}${clean}/settings/basic/` : META_APPS;
+}
+
+function MetaExternalLink({
+  href,
+  label,
+  className = 'text-xs',
+  iconClassName = 'size-3.5',
+}: {
+  href: string;
+  label: string;
+  className?: string;
+  iconClassName?: string;
+}) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      className={
+        'inline-flex items-center gap-1 rounded-sm font-medium text-primary hover:underline ' +
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ' +
+        'active:opacity-80 ' +
+        className
+      }
+    >
+      <span>{label}</span>
+      <ExternalLink className={`shrink-0 ${iconClassName}`} aria-hidden />
+    </a>
+  );
+}
 
 export function shouldWarnAboutExpiry(state: OnboardingState): boolean {
   const expiry = state.token_expiry;
@@ -92,16 +128,17 @@ export function ValuesScreen({
         lead={w.expiringBody}
         footer={
           <>
-            <a
+            <MetaExternalLink
               href={SYSTEM_USERS}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+              label={w.expiringLink}
+              className="min-h-11 gap-1.5 text-sm"
+              iconClassName="size-4"
+            />
+            <Button
+              type="button"
+              className="h-10 px-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:opacity-80 disabled:opacity-50"
+              onClick={() => onSaved(saved)}
             >
-              {w.expiringLink}
-              <ExternalLink className="size-4" aria-hidden />
-            </a>
-            <Button type="button" className="h-10 px-4" onClick={() => onSaved(saved)}>
               {w.continueAnyway}
             </Button>
           </>
@@ -114,6 +151,8 @@ export function ValuesScreen({
     );
   }
 
+  const appBasicUrl = metaAppSettingsUrl(appId);
+
   return (
     <StepFrame
       step={2}
@@ -121,7 +160,13 @@ export function ValuesScreen({
       title={w.title}
       lead={w.lead}
       footer={
-        <Button type="button" className="h-10 px-4" loading={saving} disabled={saving} onClick={() => void submit()}>
+        <Button
+          type="button"
+          className="h-10 px-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:opacity-80 disabled:opacity-50"
+          loading={saving}
+          disabled={saving}
+          onClick={() => void submit()}
+        >
           {saving ? w.saving : w.submit}
         </Button>
       }
@@ -130,6 +175,7 @@ export function ValuesScreen({
         <Field
           id={ids.appId}
           label={w.appId}
+          labelAction={<MetaExternalLink href={META_APPS} label={w.appIdLink} />}
           hint={w.appIdHint}
           error={errors.app_id}
           value={appId}
@@ -140,6 +186,7 @@ export function ValuesScreen({
         <Field
           id={ids.secret}
           label={w.appSecret}
+          labelAction={<MetaExternalLink href={appBasicUrl} label={w.appSecretLink} />}
           hint={w.appSecretHint}
           error={errors.app_secret}
           value={secret}
@@ -150,6 +197,7 @@ export function ValuesScreen({
         <Field
           id={ids.token}
           label={w.token}
+          labelAction={<MetaExternalLink href={SYSTEM_USERS} label={w.tokenLink} />}
           hint={w.tokenHint}
           error={errors.token}
           value={token}
