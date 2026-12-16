@@ -131,7 +131,7 @@ export default function RealtimePage() {
             type="button"
             data-testid="realtime-call-start"
             onClick={startTenantCall}
-            aria-label={call.state === 'closed' ? t.widget.tapToTalkAgain : t.widget.tapToTalk}
+            aria-label={rt.testCall.startLabel}
             className="cursor-pointer rounded-full outline-none transition-transform duration-300 hover:scale-[1.04] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             <VoiceOrb state={call.state} levelsRef={call.levelsRef} muted={call.isMuted} size={orbSize} />
@@ -146,7 +146,7 @@ export default function RealtimePage() {
         )}
         {startable && (
           <p className="text-center text-xs font-medium text-muted-foreground">
-            {call.state === 'closed' ? t.widget.tapToTalkAgain : t.widget.tapToTalk}
+            {rt.testCall.startLabel}
           </p>
         )}
         {inCall && (

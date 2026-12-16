@@ -15,6 +15,7 @@ from src.providers.llm import LLMToolSpec
 from src.orchestrator.parts.whatsapp.contracts import TenantProfile, ToolExecutor
 from src.orchestrator.parts.whatsapp.settings import (
     CHAT_RULES,
+    CHAT_RULES_EN,
     CHAT_RULES_ID,
     TOOL_NAMES,
     _DELIVERED,
@@ -139,13 +140,22 @@ def system_prompt(profile: TenantProfile, node_prompt: str = "") -> str:
     try:
         from src.prompts.tenant_prompt import build_tenant_system_prompt
 
+        language = profile.language.strip().lower()
+        locale = "id" if language.startswith("id") else "en"
         base = build_tenant_system_prompt(
-            dict(profile.agent_config), profile.name, None, profile.vertical or None
+            dict(profile.agent_config), profile.name, None, profile.vertical or None,
+            locale=locale, localize_labels=True,
         )
     except Exception as exc:
         log.warning("tenant prompt unavailable (%s)", type(exc).__name__)
         base = f"## PERSONA\nYou are the WhatsApp assistant for {profile.name or 'this business'}."
-    rules = CHAT_RULES_ID if profile.indonesian else CHAT_RULES
+    language = profile.language.strip().lower()
+    if language.startswith("id"):
+        rules = CHAT_RULES_ID
+    elif language == "auto":
+        rules = CHAT_RULES
+    else:
+        rules = CHAT_RULES_EN
     composed = base + "\n\n" + rules
     if node_prompt:
         composed += "\n\n" + node_prompt

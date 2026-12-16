@@ -133,6 +133,84 @@ const TEMPLATE_NAMES: Record<string, string> = {
   blank: 'Start from scratch',
 };
 
+const CHECK_TEXT: Record<string, Record<'id' | 'en', string>> = {
+  no_active_needs: {
+    id: 'Belum ada kebutuhan aktif. Agen hanya menjawab dari Pengetahuan.',
+    en: 'No active needs yet. The agent only answers from Knowledge.',
+  },
+  need_name_missing: {
+    id: 'Ada kebutuhan tanpa nama.',
+    en: 'A need has no name.',
+  },
+  need_no_phrases: {
+    id: '{name}: tambahkan minimal satu contoh ucapan pelanggan.',
+    en: '{name}: add at least one customer utterance example.',
+  },
+  need_no_required_field: {
+    id: '{name}: tentukan minimal satu data wajib untuk dicatat.',
+    en: '{name}: set at least one required field to record.',
+  },
+  field_label_missing: {
+    id: '{name}: ada data tanpa nama.',
+    en: '{name}: a field has no name.',
+  },
+  choice_too_few: {
+    id: '{name}: pilihan "{label}" butuh minimal dua opsi.',
+    en: '{name}: choice "{label}" needs at least two options.',
+  },
+  link_missing: {
+    id: '{name}: isi tautan yang dikirim, diawali https://',
+    en: '{name}: fill in the link to send, starting with https://',
+  },
+  automation_missing: {
+    id: '{name}: otomasi yang dipilih sudah dihapus.',
+    en: '{name}: the selected automation was deleted.',
+  },
+  automation_inactive: {
+    id: '{name}: otomasi "{automation}" masih {state}, jadi belum berjalan.',
+    en: '{name}: automation "{automation}" is still {state}, so it does not run yet.',
+  },
+  duplicate_phrase: {
+    id: 'Ucapan "{phrase}" dipakai dua kebutuhan. Agen bisa salah pilih.',
+    en: 'Utterance "{phrase}" is used by two needs. The agent might pick the wrong one.',
+  },
+  hours_not_set: {
+    id: 'Jam layanan belum diisi di Pengetahuan, jadi aturan di luar jam belum berlaku.',
+    en: 'Service hours are not set in Knowledge, so after-hours rules are not active yet.',
+  },
+};
+
+type CheckItemLike = {
+  level: 'error' | 'warn';
+  text: string;
+  code?: string;
+  params?: Record<string, string>;
+};
+
+/**
+ * Server check items carry a stable `code` and its parameters; the UI maps
+ * them with the interface locale so an English screen never shows Indonesian
+ * server copy (and an Indonesian screen keeps Indonesian).
+ */
+export function displayCheckText(item: CheckItemLike, locale: DisplayLocale): string {
+  const code = item.code;
+  if (!code || !(code in CHECK_TEXT)) return item.text;
+  const params = { ...(item.params ?? {}) };
+  if (locale === 'en') {
+    params.name = params.name ? displayNeedName(params.name, 'en') : 'Need';
+    if (params.label) params.label = displayFieldLabel('', params.label, 'en');
+    if (code === 'automation_inactive' && params.state) {
+      params.state = params.state === 'off' ? 'inactive' : 'a draft';
+    }
+  } else {
+    params.name = params.name || 'Kebutuhan';
+    if (code === 'automation_inactive' && params.state) {
+      params.state = params.state === 'off' ? 'nonaktif' : 'draf';
+    }
+  }
+  return CHECK_TEXT[code][locale].replace(/\{(\w+)\}/g, (_, key: string) => params[key] ?? '');
+}
+
 export function displayNeedName(name: string, locale: DisplayLocale): string {
   if (locale !== 'en') return name;
   return NEED_NAMES[name] ?? name;

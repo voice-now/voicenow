@@ -192,7 +192,6 @@ export function KnowledgeWorkspace() {
     <div className="flex w-full min-w-0 flex-col gap-3" data-testid="knowledge-workspace">
       {/* Kepala sub-permukaan ringkas + CTA tambah dokumen. */}
       <PageHeader
-        title={k.title}
         description={k.subtitle}
         actions={<Button className="min-h-11 active:translate-y-px" onClick={() => { setFormError(''); setAddOpen(true); }}><Plus aria-hidden />{k.add.cta}</Button>}
       />

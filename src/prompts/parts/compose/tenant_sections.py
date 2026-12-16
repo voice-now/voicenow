@@ -240,6 +240,7 @@ def build_tenant_system_prompt(
     mode: str = "legacy",
     call_id: str | None = None,
     locale: str = "en",
+    localize_labels: bool = False,
 ) -> str:
     """System prompt for one tenant from ``agent_config`` (preview/test-call).
 
@@ -288,6 +289,6 @@ def build_tenant_system_prompt(
         parts.extend(_render_workflow_sections(wf, loc))
     parts.extend(_render_flow_sections(
         cfg, wf, vertical=vertical, agent_name=agent_name,
-        tenant_name=tenant_name, locale=loc,
+        tenant_name=tenant_name, locale=loc, localize_labels=localize_labels,
     ))
     return _substitute_tenant_tokens("\n\n".join(parts), agent_name, business_name, location)

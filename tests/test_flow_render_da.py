@@ -151,6 +151,22 @@ def test_ask_text_falls_back_when_owner_leaves_it_empty():
     assert R.ask_text({"label": "x", "ask": "How many people?"}) == "How many people?"
 
 
+def test_english_flow_prompt_localizes_builtin_catalogue_labels():
+    flow = S.build_flow("receptionist", "restaurant")
+    en = "\n".join(R.render_flow_sections(
+        flow, tenant=TENANT, locale="en", localize_labels=True,
+    ))
+    assert "### Table reservation" in en
+    assert "### Reservasi meja" not in en
+    assert '"For how many people?"' in en
+    assert "Untuk berapa orang?" not in en
+    # Indonesian output keeps the canonical catalogue data byte-for-byte.
+    id_ = "\n".join(R.render_flow_sections(flow, tenant=TENANT, locale="id"))
+    assert "### Reservasi meja" in id_
+    assert '"Untuk berapa orang?"' in id_
+    assert "### Table reservation" not in id_
+
+
 # ------------------------------------------------------------- D-A gates ---
 
 

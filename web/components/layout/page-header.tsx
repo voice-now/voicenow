@@ -4,7 +4,8 @@ import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 export type PageHeaderProps = {
-  title: string;
+  /** Omit when the workspace header already carries the page title. */
+  title?: string;
   description?: ReactNode;
   actions?: ReactNode;
   back?: { href: string; label: string };
@@ -24,7 +25,7 @@ export function PageHeader({ title, description, actions, back, compact = true, 
       ) : null}
       <div className={cn('flex flex-wrap justify-between', compact ? 'items-center gap-x-4 gap-y-2' : 'items-start gap-4')}>
         <div className={cn('flex min-w-0 flex-col', compact ? 'gap-1' : 'gap-2')}>
-          <h2 className="text-[15px] font-semibold tracking-tight text-foreground">{title}</h2>
+          {title ? <h2 className="text-[15px] font-semibold tracking-tight text-foreground">{title}</h2> : null}
           {description ? <p className="max-w-prose text-sm text-muted-foreground">{description}</p> : null}
         </div>
         {actions ? <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}

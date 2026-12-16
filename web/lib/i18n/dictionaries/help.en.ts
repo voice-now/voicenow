@@ -12,13 +12,13 @@ export const helpEn = {
     waHelp: {
       logged_in: 'Your business WhatsApp number is linked to Voice Now.',
       qr_pending: 'The number is linked; Meta is still activating the channel. Check again shortly or contact support.',
-      offline: 'The agent cannot answer calls until your business WhatsApp is connected.',
+      offline: 'The agent cannot answer messages until your business WhatsApp is connected.',
       unknown: 'This page checks again automatically.',
     },
     waLink: 'Open WhatsApp connection',
     agentState: {
       published: { label: 'Published', help: 'Changes in My Agent take effect only after you publish them.' },
-      draft: { label: 'Not published yet', help: 'Publish the agent in My Agent so it can answer calls.' },
+      draft: { label: 'Not published yet', help: 'Publish the agent in My Agent so it can answer customers.' },
       suspended: { label: 'Service suspended', help: 'Email our team, listed under Contact us, for the next step.' },
       expired: { label: 'Service ended', help: 'Choose a plan on the Billing page to turn the agent back on.' },
     },
@@ -32,12 +32,12 @@ export const helpEn = {
     items: {
       requests: {
         q: 'Does the agent confirm reservations or orders?',
-        a: 'No. The agent records what the caller asks for, such as a reservation, an order or an appointment, with the details they mention, and passes it to your team. It does not check availability or promise anything. Your team reviews and confirms each request on the Reservations page.',
+        a: 'No. The agent records what the customer asks for, such as a reservation, an order or an appointment, with the details they mention, and passes it to your team. It does not check availability or promise anything. Your team reviews and confirms each request on the Reservations page.',
         link: 'Open Reservations',
       },
       staff: {
-        q: 'Can the agent transfer a caller to my staff?',
-        a: 'No. The agent does not transfer a call in progress. When a caller wants to speak with staff, the agent records a request for a call back, and it appears on the Reservations page. Your team then calls the caller back.',
+        q: 'Can the agent transfer a chat to my staff?',
+        a: 'No. The agent does not transfer a conversation in progress. When a customer wants to speak with staff, the agent records a call-back request, and it appears on the Reservations page. Your team then follows up with the customer.',
         link: 'Open Reservations',
       },
       knowledge: {
@@ -47,12 +47,12 @@ export const helpEn = {
       },
       test: {
         q: 'How do I try the agent?',
-        a: 'Open Test agent, tap the circle to start talking straight from your browser, then allow microphone access. Requests the agent records during the test can be opened on the Reservations page.',
+        a: 'Open Test agent and type a message to try the flow’s decisions and questions. The test is text-only; live voice calls are not implemented in this build yet.',
         link: 'Open Test agent',
       },
       disconnect: {
         q: 'How do I disconnect WhatsApp from Voice Now?',
-        a: 'Open the Integrations page in the dashboard and disconnect, or ask the team for help. The agent then stops answering calls on that number. To connect again, repeat Meta’s official signup on the Connect WhatsApp page.',
+        a: 'Open the Integrations page in the dashboard and disconnect, or ask the team for help. The agent then stops answering messages on that number. To connect again, repeat Meta’s official signup on the Connect WhatsApp page.',
         link: 'Open WhatsApp connection',
       },
       whatsappModes: {
@@ -82,7 +82,7 @@ export const helpEn = {
       },
       notifications: {
         q: 'Which email notifications will I receive?',
-        a: 'We email the owner account when a caller asks to be called back by staff, when your business WhatsApp disconnects, and when the usage limit is nearly reached or already reached. All three are on from the start, and you can turn each one off in Settings under Email notifications.',
+        a: 'We email the owner account when a customer asks for a staff callback, when your business WhatsApp disconnects, and when the usage limit is nearly reached or already reached. All three are on from the start, and you can turn each one off in Settings under Email notifications.',
         link: 'Open Settings',
       },
 
@@ -90,9 +90,9 @@ export const helpEn = {
 
 
       recording: {
-        q: 'Are calls recorded?',
-        a: "No. For customer calls on WhatsApp, Voice Now does not record audio or keep full transcripts. What is kept: the caller's number or name, the time, the duration, the call result and the request details the caller mentioned. You can export call history as a CSV file from the Calls page.",
-        link: 'Open Calls',
+        q: 'Are conversations recorded?',
+        a: 'No audio is recorded. Live voice calls are not implemented in this build yet. Customer chat messages are stored in the Inbox so your team can read and answer them.',
+        link: 'Open Inbox',
       },
       deletion: {
         q: 'How do I delete my account and data?',

@@ -121,6 +121,7 @@ def _tenant_context(row: dict[str, Any]) -> dict[str, Any]:
         "name": row.get("name"),
         "vertical": row.get("vertical") or "",
         "status": row.get("status"),
+        "language": str(agent.get("language") or ""),
         "hours_ready": hours_ready,
         "admin_channel_ready": admin_channel_ready,
         "admin_channel": "email",

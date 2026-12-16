@@ -196,8 +196,6 @@ export type OnboardingDict = {
   connect: {
     title: string;
     leadConsent: string;
-    leadMeta: string;
-    leadConnected: string;
     loading: string;
     gateError: string;
     noTenant: string;
@@ -212,7 +210,6 @@ export type OnboardingDict = {
     stepsTitle: string;
     stepConsent: string;
     stepMeta: string;
-    stepDone: string;
     help: string;
     helpLink: string;
   };
@@ -528,7 +525,6 @@ export type OnboardingDict = {
       transportOff: string;
     };
     whatsappTitle: string;
-    setupTitle: string;
     setupFeatures: string[];
     loadingDraft: string;
     draftUnavailable: string;
@@ -807,15 +803,13 @@ export const onboardingId: OnboardingDict = {
   connect: {
     title: 'Hubungkan WhatsApp',
     leadConsent: 'Tinjau ketentuan dan terbitkan draf sebelum menghubungkan WhatsApp.',
-    leadMeta: 'Lanjutkan pendaftaran resmi Meta di bawah. Setelah tersambung, agen langsung menerima panggilan dan chat.',
-    leadConnected: 'Nomor WhatsApp Anda sudah terhubung. Agen siap menerima panggilan.',
     loading: 'Memeriksa status koneksi…',
     gateError: 'Akses ruang kerja belum bisa diperiksa. Tidak ada yang berubah; coba lagi.',
     noTenant: 'Belum ada bisnis untuk dihubungkan.',
     startSetup: 'Mulai dari nama bisnis',
     statusUnavailable: 'Tautan WhatsApp belum dapat diperiksa.',
     connectedTitle: 'WhatsApp telah tertaut',
-    connectedBody: 'Periksa ketersediaan panggilan dari dashboard.',
+    connectedBody: 'Buka dashboard untuk melanjutkan.',
     chatOnly: 'Coexistence tertaut untuk chat. Panggilan AI tidak tersedia pada mode ini.',
     callingNotAvailable: 'WhatsApp Calling tidak tersedia untuk nomor ini.',
     callingEnabled: 'Izin Calling aktif di Meta, tetapi panggilan suara langsung belum tersedia di build ini.',
@@ -823,12 +817,10 @@ export const onboardingId: OnboardingDict = {
     stepsTitle: 'Yang akan terjadi',
     stepConsent: 'Anda menyetujui ketentuan dan menerbitkan agen',
     stepMeta: 'Hubungkan nomor lewat pendaftaran resmi Meta',
-    stepDone: 'Agen mulai menerima panggilan',
     help: 'Pendaftaran Meta terputus di tengah jalan? Panduan per langkah tersedia.',
     helpLink: 'Panduan koneksi WhatsApp',
   },
   start: {
-    setupTitle: 'Panggilan pelanggan, selalu ada yang menjawab.',
     setupFeatures: ['Self-hosted, kunci API milik Anda sendiri', 'Lisensi Apache-2.0, tanpa vendor lock-in', 'Berjalan di infrastruktur Anda'],
     loadingDraft: 'Memuat pengaturan Anda…',
     draftUnavailable: 'Pengaturan Anda belum dapat dimuat.',

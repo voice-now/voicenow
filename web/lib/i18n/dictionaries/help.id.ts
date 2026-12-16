@@ -61,13 +61,13 @@ export const helpId: HelpDict = {
     waHelp: {
       logged_in: 'Nomor WhatsApp bisnis Anda tertaut ke Voice Now.',
       qr_pending: 'Nomor sudah tertaut; aktivasi kanal dari Meta masih diproses. Periksa lagi beberapa saat atau hubungi dukungan.',
-      offline: 'Agen tidak dapat menjawab panggilan sampai WhatsApp bisnis tersambung.',
+      offline: 'Agen tidak dapat menjawab pesan sampai WhatsApp bisnis tersambung.',
       unknown: 'Halaman ini mencoba memeriksa lagi secara otomatis.',
     },
     waLink: 'Buka Koneksi WhatsApp',
     agentState: {
       published: { label: 'Sudah diterbitkan', help: 'Perubahan di Agen Saya baru aktif setelah Anda menerbitkannya.' },
-      draft: { label: 'Belum diterbitkan', help: 'Terbitkan agen di Agen Saya agar dapat menjawab panggilan.' },
+      draft: { label: 'Belum diterbitkan', help: 'Terbitkan agen di Agen Saya agar dapat menjawab pelanggan.' },
       suspended: { label: 'Layanan ditangguhkan', help: 'Hubungi tim kami lewat email di bagian Hubungi kami untuk langkah berikutnya.' },
       expired: { label: 'Layanan berakhir', help: 'Pilih paket di halaman Tagihan untuk mengaktifkan agen lagi.' },
     },
@@ -83,14 +83,14 @@ export const helpId: HelpDict = {
       // docs/04-pipeline-spec.md:61-65; src/storage.py:701,721 (tiket open = menunggu konfirmasi staf).
       requests: {
         q: 'Apakah agen mengonfirmasi reservasi atau pesanan?',
-        a: 'Tidak. Agen mencatat permintaan penelepon, seperti reservasi, pesanan, atau janji temu, beserta detail yang ia sebutkan, lalu meneruskannya ke tim Anda. Agen tidak memeriksa ketersediaan dan tidak menjanjikan kepastian. Tim Anda yang meninjau dan mengonfirmasi permintaan di halaman Reservasi.',
+        a: 'Tidak. Agen mencatat permintaan pelanggan, seperti reservasi, pesanan, atau janji temu, beserta detail yang ia sebutkan, lalu meneruskannya ke tim Anda. Agen tidak memeriksa ketersediaan dan tidak menjanjikan kepastian. Tim Anda yang meninjau dan mengonfirmasi permintaan di halaman Reservasi.',
         link: 'Buka Reservasi',
       },
       // Sumber: src/tools.py:1058 (escalate: staf menghubungi kembali, panggilan tidak diputus);
       // src/ticket.py:490-502 (tiket "minta dihubungi staf"); src/storage.py:724,755 (tampil di /reservations).
       staff: {
-        q: 'Bisakah agen menyambungkan penelepon ke staf?',
-        a: 'Tidak. Agen tidak mengalihkan panggilan yang sedang berlangsung. Bila penelepon ingin bicara dengan staf, agen mencatat permintaan agar ia dihubungi kembali, dan permintaan itu muncul di halaman Reservasi. Tim Anda yang menelepon balik penelepon tersebut.',
+        q: 'Bisakah agen mengalihkan chat ke staf?',
+        a: 'Tidak. Agen tidak mengalihkan percakapan yang sedang berlangsung. Bila pelanggan ingin bicara dengan staf, agen mencatat permintaan agar dihubungi kembali, dan permintaan itu muncul di halaman Reservasi. Tim Anda lalu menindaklanjuti pelanggan tersebut.',
         link: 'Buka Reservasi',
       },
       // Sumber: web/lib/i18n/dictionaries/knowledge.id.ts:57,66,76,79,84; docs/02-architecture.md:55
@@ -104,14 +104,14 @@ export const helpId: HelpDict = {
       // web/app/(app)/realtime/page.tsx:236-237 (permintaan uji tertaut ke /reservations).
       test: {
         q: 'Bagaimana cara mencoba agen?',
-        a: 'Buka halaman Uji agen, ketuk lingkaran untuk mulai bicara langsung dari browser, lalu izinkan akses mikrofon. Permintaan yang dicatat agen selama uji dapat dibuka di halaman Reservasi.',
+        a: 'Buka Uji agen lalu ketik pesan untuk mencoba keputusan dan pertanyaan alur. Uji ini berbasis teks; panggilan suara langsung belum diimplementasikan di build ini.',
         link: 'Buka Uji agen',
       },
       // Sumber: web/lib/i18n/dictionaries/account.id.ts:536,542 (qr.desc, qr.unlink);
       // web/app/(marketing)/support/page.tsx:133-135.
       disconnect: {
         q: 'Bagaimana cara memutus WhatsApp dari Voice Now?',
-        a: 'Buka halaman Integrasi di dashboard lalu pilih putuskan sambungan, atau minta tim membantu. Setelah itu agen berhenti menjawab panggilan di nomor tersebut. Untuk menghubungkan lagi, ulangi pendaftaran resmi Meta di halaman Hubungkan WhatsApp.',
+        a: 'Buka halaman Integrasi di dashboard lalu pilih putuskan sambungan, atau minta tim membantu. Setelah itu agen berhenti menjawab pesan di nomor tersebut. Untuk menghubungkan lagi, ulangi pendaftaran resmi Meta di halaman Hubungkan WhatsApp.',
         link: 'Buka Koneksi WhatsApp',
       },
       // Sumber: runs/META-COEXISTENCE-20261127/copy-pack.md §6 (copy final); perilaku mode
@@ -150,7 +150,7 @@ export const helpId: HelpDict = {
       // web/app/(app)/settings/page.tsx:45,244 (saklar Notifikasi email).
       notifications: {
         q: 'Email pemberitahuan apa saja yang saya terima?',
-        a: 'Kami mengirim email ke alamat akun pemilik saat penelepon minta dihubungi staf, saat WhatsApp bisnis terputus, dan saat batas pemakaian hampir tercapai atau sudah tercapai. Ketiganya aktif sejak awal dan dapat dimatikan satu per satu di Pengaturan, bagian Notifikasi email.',
+        a: 'Kami mengirim email ke alamat akun pemilik saat pelanggan minta dihubungi staf, saat WhatsApp bisnis terputus, dan saat batas pemakaian hampir tercapai atau sudah tercapai. Ketiganya aktif sejak awal dan dapat dimatikan satu per satu di Pengaturan, bagian Notifikasi email.',
         link: 'Buka Pengaturan',
       },
       // Batas pemakaian dijelaskan di docs dan halaman dukungan; tidak ada
@@ -159,9 +159,9 @@ export const helpId: HelpDict = {
       // Sumber: web/app/(marketing)/privacy/page.tsx:450,456-460 (Pasal 9); src/main.py:858 (WAV hanya debug);
       // src/metrics.py:126 (metrik tanpa audio/teks); web/app/(app)/calls/page.tsx:142 (ekspor CSV).
       recording: {
-        q: 'Apakah panggilan direkam?',
-        a: 'Tidak. Untuk panggilan pelanggan WhatsApp, Voice Now tidak merekam suara dan tidak menyimpan transkrip lengkap. Yang tersimpan adalah nomor atau nama penelepon, waktu, durasi, hasil panggilan, dan detail permintaan yang disebutkan penelepon. Riwayat panggilan dapat diekspor sebagai berkas CSV dari halaman Panggilan.',
-        link: 'Buka Panggilan',
+        q: 'Apakah percakapan direkam?',
+        a: 'Tidak ada audio yang direkam. Panggilan suara langsung belum diimplementasikan di build ini. Pesan chat pelanggan disimpan di Inbox agar tim Anda dapat membaca dan menjawabnya.',
+        link: 'Buka Inbox',
       },
       // Sumber: web/app/(marketing)/privacy/page.tsx:257 (Pasal 5), 293 (Pasal 6);
       // web/app/(marketing)/terms/page.tsx:183,288.

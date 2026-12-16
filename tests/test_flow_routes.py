@@ -99,6 +99,37 @@ def test_get_flow_returns_migrated_draft_and_checks(client, routes):
     assert any(c["text"].startswith("Belum ada kebutuhan aktif") for c in body["checks"])
 
 
+def test_flow_checks_follow_install_language_and_expose_stable_codes(client, routes, monkeypatch):
+    import src.unified_server_flow_routes as fr
+
+    def _row(language: str) -> dict:
+        return {
+            **ROW,
+            "agent_config": {
+                "greeting": "Hello, Warung Sari.",
+                "kb_basic": {},
+                "language": language,
+            },
+        }
+
+    monkeypatch.setattr(fr, "_tenant_row", lambda tid: _row("en"))
+    en = client.get("/api/agents/me/flow", headers=_auth()).json()["checks"]
+    by_code = {c["code"]: c for c in en if "code" in c}
+    assert "no_active_needs" in by_code and "hours_not_set" in by_code
+    assert by_code["hours_not_set"]["text"] == (
+        "Service hours are not set in Knowledge, so after-hours rules are not active yet."
+    )
+    assert "Jam layanan" not in "\n".join(c["text"] for c in en)
+
+    monkeypatch.setattr(fr, "_tenant_row", lambda tid: _row("id"))
+    id_checks = client.get("/api/agents/me/flow", headers=_auth()).json()["checks"]
+    id_by_code = {c["code"]: c for c in id_checks if "code" in c}
+    assert id_by_code["hours_not_set"]["text"] == (
+        "Jam layanan belum diisi di Pengetahuan, jadi aturan di luar jam belum berlaku."
+    )
+    assert id_by_code["no_active_needs"]["text"].startswith("Belum ada kebutuhan aktif")
+
+
 def test_patch_flow_saves_normalized_draft_and_reports_dirty(client, routes):
     import src.flow.schema as schema
 

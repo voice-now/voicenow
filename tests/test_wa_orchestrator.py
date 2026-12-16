@@ -228,6 +228,41 @@ def test_text_reply_uses_tenant_prompt_and_history_once():
     assert harness.booking_calls == []  # teks sudah lewat booking_reply di meta_runtime
 
 
+def test_english_tenant_prompt_locks_english_and_localizes_flow_labels():
+    profile = _profile({
+        "language": "en",
+        "flow": default_flow_for_vertical("restaurant"),
+    })
+    prompt = orch.system_prompt(profile)
+    assert "Reply ONLY in English" in prompt
+    assert "Jawab hanya dalam Bahasa Indonesia" not in prompt
+    assert "### Table reservation" in prompt
+    assert "### Reservasi meja" not in prompt
+    assert '"For how many people?"' in prompt
+
+
+def test_indonesian_tenant_prompt_locks_indonesian_and_keeps_catalogue_labels():
+    profile = _profile({
+        "language": "id",
+        "flow": default_flow_for_vertical("restaurant"),
+    })
+    prompt = orch.system_prompt(profile)
+    assert "Jawab hanya dalam Bahasa Indonesia" in prompt
+    assert "Reply ONLY in English" not in prompt
+    assert "### Reservasi meja" in prompt
+    assert '"Untuk berapa orang?"' in prompt
+
+
+def test_auto_tenant_prompt_keeps_following_the_customer_language():
+    profile = _profile({
+        "language": "auto",
+        "flow": default_flow_for_vertical("restaurant"),
+    })
+    prompt = orch.system_prompt(profile)
+    assert "in the customer's language" in prompt
+    assert "Reply ONLY in English" not in prompt
+
+
 def test_tool_specs_hide_vertical_and_keep_required_keys():
     specs = {spec.name: spec for spec in orch.tool_specs()}
     assert set(specs) == set(orch.TOOL_NAMES)

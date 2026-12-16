@@ -17,6 +17,13 @@ def test_readme_matches_migrations_walkthrough_and_handoff_reasons() -> None:
     assert "/start/model" in readme and "/start/whatsapp" in readme
     assert "job and voice, knowledge, agent flow, test,\n   publish, and connect WhatsApp" in readme
     assert "live voice calls are not implemented" in readme
+    step4 = readme.split("4. **Connect your Meta business**")[1].split(
+        "5. **Publish and test**"
+    )[0]
+    assert "guided wizard in `/setup`" in step4
+    assert "Settings → Channels" in step4
+    assert "guided wizard in `/connect`" not in step4
+    assert "Channels & Meta" not in step4
 
 
 def test_model_setup_doc_matches_the_always_open_step_and_skip_route() -> None:

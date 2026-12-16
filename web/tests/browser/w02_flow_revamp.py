@@ -124,7 +124,7 @@ def main() -> int:
         checklist.first.wait_for(state="visible", timeout=45000)
         body = page.inner_text("body")
         labels = ["Pilih tugas dan suara", "Lengkapi pengetahuan", "Tinjau alur agen",
-                  "Uji panggilan", "Terbitkan dan hubungkan WhatsApp"]
+                  "Uji agen", "Terbitkan dan hubungkan WhatsApp"]
         check("dashboard draf: lima langkah dapat dibuka", checklist.count() == 5
               and all(name in checklist.all_text_contents()[i] for i, name in enumerate(labels)))
         check("dashboard: papan memakai nama Permintaan (K16)", "Permintaan" in body)

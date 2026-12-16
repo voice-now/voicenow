@@ -160,6 +160,9 @@ export type CheckItem = {
   text: string;
   need?: string;
   tab?: string;
+  /** Stable code the UI uses to localize the check for the interface locale. */
+  code?: string;
+  params?: Record<string, string>;
 };
 
 /** Bagian katalog yang datang dari server (satu sumber: shared/flow-catalog.json). */

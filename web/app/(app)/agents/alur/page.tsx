@@ -41,7 +41,7 @@ import {
   saveFlow,
 } from '@/lib/flow/api';
 import { endLabel, greetingOf, journey, sampleNow, stages as buildStages } from '@/lib/flow/journey';
-import { displayFieldAsk, displayFieldLabel, displayNeedName, displayTemplateName } from '@/lib/flow/display';
+import { displayCheckText, displayFieldAsk, displayFieldLabel, displayNeedName, displayTemplateName } from '@/lib/flow/display';
 import { fetchAutomations, type Automation } from '@/lib/flow/api';
 import { parseHours } from '@/lib/business-hours';
 import { useAgentMe } from '@/lib/queries';
@@ -615,7 +615,7 @@ function AlurAgenContent() {
                     disabled={!item.need}
                   >
                     <AlertTriangle className={item.level === 'error' ? 'mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive' : 'mt-0.5 h-3.5 w-3.5 shrink-0'} aria-hidden />
-                    <span>{item.text}</span>
+                    <span>{displayCheckText(item, displayLocale)}</span>
                   </button>
                 ))}
               </div>

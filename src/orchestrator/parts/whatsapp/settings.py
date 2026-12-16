@@ -113,9 +113,20 @@ CHAT_RULES = (
     "say so honestly and offer a staff follow-up. Never promise availability.\n"
 )
 
+CHAT_RULES_EN = (
+    "## CHAT_CHANNEL\n"
+    "- You answer WhatsApp messages, not phone calls: 'caller' means a chat customer.\n"
+    "- Reply ONLY in English, even when the business data, flow labels, or earlier notes are in Indonesian.\n"
+    "- Reply in 1-3 short sentences, plain text without voice markup.\n"
+    "- Only greet when the chat history is still empty.\n"
+    "- Business facts come only from this prompt or from search_business_info; if absent, "
+    "say so honestly and offer a staff follow-up. Never promise availability.\n"
+)
+
 CHAT_RULES_ID = (
     "## KANAL_CHAT\n"
     "- Kamu membalas pesan WhatsApp, bukan panggilan telepon: 'penelepon' berarti pelanggan chat.\n"
+    "- Jawab hanya dalam Bahasa Indonesia, meskipun data bisnis, label alur, atau catatan sebelumnya berbahasa Inggris.\n"
     "- Jawab singkat (1-3 kalimat), teks biasa tanpa markup suara, dalam bahasa pelanggan.\n"
     "- Sapaan pembuka hanya bila riwayat chat masih kosong.\n"
     "- Fakta bisnis hanya dari prompt ini atau hasil search_business_info; bila tidak ada, "

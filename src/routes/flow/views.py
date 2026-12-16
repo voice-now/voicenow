@@ -26,55 +26,145 @@ def _draft_flow(row: dict[str, Any]) -> tuple[dict[str, Any], bool]:
     return flow_schema.flow_from_tenant(draft, workflow, vertical=str(row.get("vertical") or ""))
 
 
+_CHECK_TEXT: dict[str, dict[str, str]] = {
+    "no_active_needs": {
+        "id": "Belum ada kebutuhan aktif. Agen hanya menjawab dari Pengetahuan.",
+        "en": "No active needs yet. The agent only answers from Knowledge.",
+    },
+    "need_name_missing": {
+        "id": "Ada kebutuhan tanpa nama.",
+        "en": "A need has no name.",
+    },
+    "need_no_phrases": {
+        "id": "{name}: tambahkan minimal satu contoh ucapan pelanggan.",
+        "en": "{name}: add at least one customer utterance example.",
+    },
+    "need_no_required_field": {
+        "id": "{name}: tentukan minimal satu data wajib untuk dicatat.",
+        "en": "{name}: set at least one required field to record.",
+    },
+    "field_label_missing": {
+        "id": "{name}: ada data tanpa nama.",
+        "en": "{name}: a field has no name.",
+    },
+    "choice_too_few": {
+        "id": '{name}: pilihan "{label}" butuh minimal dua opsi.',
+        "en": '{name}: choice "{label}" needs at least two options.',
+    },
+    "link_missing": {
+        "id": "{name}: isi tautan yang dikirim, diawali https://",
+        "en": "{name}: fill in the link to send, starting with https://",
+    },
+    "automation_missing": {
+        "id": "{name}: otomasi yang dipilih sudah dihapus.",
+        "en": "{name}: the selected automation was deleted.",
+    },
+    "automation_inactive": {
+        "id": '{name}: otomasi "{automation}" masih {state}, jadi belum berjalan.',
+        "en": '{name}: automation "{automation}" is still {state}, so it does not run yet.',
+    },
+    "duplicate_phrase": {
+        "id": 'Ucapan "{phrase}" dipakai dua kebutuhan. Agen bisa salah pilih.',
+        "en": 'Utterance "{phrase}" is used by two needs. The agent might pick the wrong one.',
+    },
+    "hours_not_set": {
+        "id": "Jam layanan belum diisi di Pengetahuan, jadi aturan di luar jam belum berlaku.",
+        "en": "Service hours are not set in Knowledge, so after-hours rules are not active yet.",
+    },
+}
+
+
+def _check_locale(ctx: dict[str, Any]) -> str:
+    """Install language for check copy; legacy tenants without one stay Indonesian."""
+    return "en" if str(ctx.get("language") or "").strip().lower().startswith("en") else "id"
+
+
+def _flow_check(
+    found: list[dict[str, Any]],
+    level: str,
+    code: str,
+    loc: str,
+    params: dict[str, str] | None = None,
+    **extra: Any,
+) -> None:
+    params = dict(params or {})
+    values = dict(params)
+    if "name" in values:
+        values["name"] = values["name"].strip() or ("Kebutuhan" if loc == "id" else "Need")
+    if code == "automation_inactive":
+        raw_state = values.get("state") or "draft"
+        values["state"] = (
+            ("nonaktif" if raw_state == "off" else "draf")
+            if loc == "id"
+            else ("inactive" if raw_state == "off" else "a draft")
+        )
+    item: dict[str, Any] = {
+        "level": level,
+        "code": code,
+        "text": _CHECK_TEXT[code][loc].format(**values),
+    }
+    if params:
+        item["params"] = params
+    item.update(extra)
+    found.append(item)
+
+
 def _flow_checks(flow: dict[str, Any], ctx: dict[str, Any],
                  automations: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Pemeriksaan tetap alur (K20). Error menahan Terbitkan; warn tidak."""
     found: list[dict[str, Any]] = []
+    loc = _check_locale(ctx)
     active = [n for n in flow.get("needs") or [] if n.get("on")]
     if not active:
-        found.append({"level": "warn", "text": "Belum ada kebutuhan aktif. Agen hanya menjawab dari Pengetahuan."})
+        _flow_check(found, "warn", "no_active_needs", loc)
     for need in active:
         name = need.get("name") or ""
         if not name.strip():
-            found.append({"level": "error", "need": need.get("id"), "text": "Ada kebutuhan tanpa nama."})
+            _flow_check(found, "error", "need_name_missing", loc, need=need.get("id"))
         if not need.get("when"):
-            found.append({"level": "error", "need": need.get("id"),
-                          "text": f"{name or 'Kebutuhan'}: tambahkan minimal satu contoh ucapan pelanggan."})
+            _flow_check(found, "error", "need_no_phrases", loc,
+                        {"name": name}, need=need.get("id"))
         if need.get("action") == "capture" and not any(f.get("req") for f in need.get("fields") or []):
-            found.append({"level": "error", "need": need.get("id"),
-                          "text": f"{name or 'Kebutuhan'}: tentukan minimal satu data wajib untuk dicatat."})
+            _flow_check(found, "error", "need_no_required_field", loc,
+                        {"name": name}, need=need.get("id"))
         for fld in need.get("fields") or []:
             if not str(fld.get("label") or "").strip():
-                found.append({"level": "error", "need": need.get("id"),
-                              "text": f"{name or 'Kebutuhan'}: ada data tanpa nama."})
+                _flow_check(found, "error", "field_label_missing", loc,
+                            {"name": name}, need=need.get("id"))
             if fld.get("type") == "choice":
                 options = [o for o in fld.get("options") or [] if str(o).strip()]
                 if len(options) < 2:
-                    found.append({"level": "error", "need": need.get("id"),
-                                  "text": f"{name or 'Kebutuhan'}: pilihan \"{fld.get('label')}\" butuh minimal dua opsi."})
+                    _flow_check(found, "error", "choice_too_few", loc,
+                                {"name": name, "label": str(fld.get("label") or "")},
+                                need=need.get("id"))
         if need.get("action") == "link" and not str(need.get("link") or "").startswith(("http://", "https://")):
-            found.append({"level": "error", "need": need.get("id"),
-                          "text": f"{name or 'Kebutuhan'}: isi tautan yang dikirim, diawali https://"})
+            _flow_check(found, "error", "link_missing", loc,
+                        {"name": name}, need=need.get("id"))
         if need.get("automation"):
             target = next((a for a in automations if a.get("id") == need["automation"]), None)
             if target is None:
-                found.append({"level": "error", "need": need.get("id"),
-                              "text": f"{name or 'Kebutuhan'}: otomasi yang dipilih sudah dihapus."})
+                _flow_check(found, "error", "automation_missing", loc,
+                            {"name": name}, need=need.get("id"))
             elif target.get("status") != "active":
-                found.append({"level": "warn", "need": need.get("id"),
-                              "text": f"{name or 'Kebutuhan'}: otomasi \"{(target.get('live') or target.get('draft') or {}).get('name', '')}\" "
-                                      f"masih {'nonaktif' if target.get('status') == 'off' else 'draf'}, jadi belum berjalan."})
+                _flow_check(
+                    found, "warn", "automation_inactive", loc,
+                    {
+                        "name": name,
+                        "automation": str((target.get("live") or target.get("draft") or {}).get("name", "")),
+                        "state": "off" if target.get("status") == "off" else "draft",
+                    },
+                    need=need.get("id"),
+                )
     seen: dict[str, str] = {}
     for need in active:
         for phrase in need.get("when") or []:
             key = str(phrase).strip().lower()
             if key and key in seen and seen[key] != need.get("id"):
-                found.append({"level": "warn", "need": need.get("id"),
-                              "text": f'Ucapan "{phrase}" dipakai dua kebutuhan. Agen bisa salah pilih.'})
+                _flow_check(found, "warn", "duplicate_phrase", loc,
+                            {"phrase": str(phrase)}, need=need.get("id"))
             seen[key] = str(need.get("id") or "")
     if not ctx.get("hours_ready"):
-        found.append({"level": "warn", "tab": "pengetahuan",
-                      "text": "Jam layanan belum diisi di Pengetahuan, jadi aturan di luar jam belum berlaku."})
+        _flow_check(found, "warn", "hours_not_set", loc, tab="pengetahuan")
     for error in flow_schema.validate_flow(flow):
         found.append({"level": "error", "text": error})
     return found

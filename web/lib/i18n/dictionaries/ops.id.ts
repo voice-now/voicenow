@@ -16,6 +16,7 @@ export type OpsDict = {
     testCall: {
       title: string;
       desc: string;
+      startLabel: string;
       micPlaceholder: string;
       micDefault: string;
       micDetected: string;
@@ -192,15 +193,16 @@ export const opsId: OpsDict = {
       connecting: 'Menghubungkan',
     },
     testCall: {
-      title: 'Panggilan Uji',
-      desc: 'Coba agen suara langsung dari browser, ketuk lingkaran untuk mulai bicara.',
+      title: 'Uji suara browser',
+      desc: 'Uji suara browser belum tersedia di build ini. Gunakan Uji agen untuk mencoba jawaban agen lewat teks.',
+      startLabel: 'Uji suara belum tersedia',
       micPlaceholder: 'Pilih mikrofon',
       micDefault: 'Default',
       micDetected: 'Mikrofon terdeteksi',
-      micNotDetected: 'Mikrofon belum terdeteksi, izinkan akses saat panggilan dimulai',
+      micNotDetected: 'Mikrofon belum terdeteksi',
       unmute: 'Aktifkan mic',
       mute: 'Senyapkan',
-      noCharge: 'Panggilan uji tidak memotong pulsa pelanggan.',
+      noCharge: 'Belum ada panggilan suara langsung yang dilakukan dari halaman ini di build ini.',
     },
     booking: {
       detected: 'Permintaan dicatat untuk tim',
@@ -214,7 +216,7 @@ export const opsId: OpsDict = {
   },
   transcript: {
     header: { title: 'Percakapan', download: 'Unduh' },
-    empty: { title: 'Belum ada percakapan', desc: 'Mulai panggilan uji untuk melihat percakapannya di sini.' },
+    empty: { title: 'Belum ada percakapan', desc: 'Panggilan suara browser belum diimplementasikan di build ini.' },
     roles: { guest: 'Pelanggan', agent: 'Agen' },
     copied: 'Percakapan disalin',
     newCount: '{n} baru, lihat',

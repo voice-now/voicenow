@@ -257,11 +257,17 @@ const server = http.createServer((req, res) => {
     if (url.pathname === '/api/agents/me/flow' && req.method === 'GET') {
       const checks = [];
       if (!state.flow.needs.filter((n) => n.on).length) {
-        checks.push({ level: 'warn', text: 'Belum ada kebutuhan aktif. Agen hanya menjawab dari Pengetahuan.' });
+        checks.push({ level: 'warn', code: 'no_active_needs', text: 'Belum ada kebutuhan aktif. Agen hanya menjawab dari Pengetahuan.' });
       }
       for (const need of state.flow.needs) {
         if (need.action === 'link' && !/^https?:\/\//.test(need.link || '')) {
-          checks.push({ level: 'error', need: need.id, text: `${need.name}: isi tautan yang dikirim, diawali https://` });
+          checks.push({
+            level: 'error',
+            need: need.id,
+            code: 'link_missing',
+            params: { name: need.name },
+            text: `${need.name}: isi tautan yang dikirim, diawali https://`,
+          });
         }
       }
       return json(res, 200, {

@@ -19,6 +19,7 @@ import { toast } from 'sonner';
 import { ApiError, apiFetch } from '@/lib/api';
 import { getApiBase } from '@/lib/env';
 import { isLocalCallback, runtimeCallbackUrl } from '@/lib/meta-callback-url';
+import { verifyReportBadge } from '@/lib/meta-verify-status';
 import { Badge } from '@/components/ui/badge';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
@@ -338,7 +339,15 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
     mutationFn: () => apiFetch<SetupReport>('/api/integrations/meta/verify', { method: 'POST' }),
     onSuccess: (data) => {
       setError('');
-      if (data.ready) toast.success('Meta setup verified');
+      if (data.ready) {
+        toast.success('Meta setup verified');
+        // Verify connection just activated the saved binding; reflect that in
+        // the status cache immediately so the report badge does not stay on
+        // the unverified label while the background refetch runs.
+        queryClient.setQueryData<MetaStatus>(['meta-byo-status'], (current) =>
+          current ? { ...current, connected: true, verified: true, readiness: 'ready', active: true } : current,
+        );
+      }
       else
         toast.error(
           data.subscription.error?.message ||
@@ -370,6 +379,9 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
   });
 
   const report = verify.data ?? graphStatus.data;
+  const reportBadge = report
+    ? verifyReportBadge({ ready: report.ready, verified: Boolean(status.data?.verified) })
+    : null;
   const failure = report ? failureSummary(report) : null;
   // The report carries the backend's callback URL and whether PUBLIC_BASE_URL
   // is configured; before the first check the saved value or the browser
@@ -594,12 +606,10 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
               </p>
             ) : null}
 
-            {report ? (
+            {report && reportBadge ? (
               <div className="space-y-3" data-testid="meta-graph-report">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant={report.ready ? 'default' : 'destructive'}>
-                    {report.ready ? 'Connected' : 'Action needed'}
-                  </Badge>
+                  <Badge variant={reportBadge.variant}>{reportBadge.label}</Badge>
                   <Badge variant={report.webhook_ready ? 'secondary' : 'outline'}>
                     {report.webhook_ready ? 'Webhook ready' : 'Webhook not configured'}
                   </Badge>

@@ -56,7 +56,7 @@ function ChannelRow({
 }
 
 /**
- * Channels, Meta Cloud API setup, browser test call, and workflow webhooks.
+ * Channels, Meta Cloud API setup, voice calls status, and workflow webhooks.
  * Shared by Settings → Channels and the standalone /integrations route.
  */
 export function SettingsChannelsSection({ layout = 'settings' }: { layout?: 'settings' | 'standalone' }) {
@@ -106,7 +106,7 @@ export function SettingsChannelsSection({ layout = 'settings' }: { layout?: 'set
             : undefined
         }
         action={
-          <Link href="/connect" className={`btn btn--sm ${whatsappConnected ? '' : 'btn--primary'}`}>
+          <Link href="/connect" className={`btn btn--sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${whatsappConnected ? '' : 'btn--primary'}`}>
             {whatsappConnected
               ? (en ? 'Manage' : 'Kelola')
               : (en ? 'Connect' : 'Hubungkan')}
@@ -117,9 +117,9 @@ export function SettingsChannelsSection({ layout = 'settings' }: { layout?: 'set
       <ChannelRow
         icon={Mic}
         name={i.webrtc.name}
-        badge={{ variant: 'green', label: i.webrtc.badge }}
+        badge={{ variant: 'gray', label: i.webrtc.badge }}
         action={
-          <Link href="/realtime" className="btn btn--sm">
+          <Link href="/agents/uji" className="btn btn--sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
             {i.webrtc.cta}
           </Link>
         }

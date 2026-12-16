@@ -49,6 +49,129 @@ _DEFAULT_GREETING: dict[str, str] = {
     "en": "Hello, thank you for contacting {business}. How can I help you?",
 }
 
+# Built-in catalogue labels are stored in Indonesian. The English renderer maps
+# those canonical values to readable English labels (same table as
+# web/lib/flow/display.ts); tenant-edited names fall through unchanged.
+_NEED_NAMES_EN: dict[str, str] = {
+    "Reservasi meja": "Table reservation",
+    "Acara privat": "Private event",
+    "Pemesanan villa": "Villa booking",
+    "Antar-jemput bandara": "Airport pickup",
+    "Janji periksa": "Appointment",
+    "Cek stok": "Check stock",
+    "Status pesanan": "Order status",
+    "Jadwal survei": "Property viewing",
+    "Lacak kiriman": "Track shipment",
+    "Ubah alamat": "Change address",
+    "Keluhan": "Complaint",
+    "Minta dihubungi": "Callback request",
+    "Tanya harga dan paket": "Pricing and packages",
+    "Kirim brosur": "Send brochure",
+}
+
+_FIELD_LABELS_EN: dict[str, str] = {
+    "jumlah": "Party size",
+    "tanggal": "Date",
+    "jam": "Time",
+    "nama": "Name",
+    "area": "Area",
+    "catatan": "Special request",
+    "malam": "Nights",
+    "jemput": "Airport pickup",
+    "keluhan": "Concern",
+    "waktu": "Preferred time",
+    "produk": "Product",
+    "varian": "Size or color",
+    "nomor_pesanan": "Order number",
+    "unit": "Unit or location",
+    "resi": "Tracking number",
+    "alamat": "New address",
+    "isi": "Complaint details",
+    "layanan": "Service",
+    "Jumlah orang": "Party size",
+    "Tanggal": "Date",
+    "Jam": "Time",
+    "Nama": "Name",
+    "Area": "Area",
+    "Permintaan khusus": "Special request",
+    "Tanggal check-in": "Check-in date",
+    "Jumlah malam": "Nights",
+    "Jumlah tamu": "Guests",
+    "Antar-jemput bandara": "Airport pickup",
+    "Tanggal tiba": "Arrival date",
+    "Jam mendarat": "Landing time",
+    "Keluhan": "Concern",
+    "Waktu": "Preferred time",
+    "Produk": "Product",
+    "Ukuran atau warna": "Size or color",
+    "Nomor pesanan": "Order number",
+    "Unit atau lokasi": "Unit or location",
+    "Nomor resi": "Tracking number",
+    "Alamat baru": "New address",
+    "Isi keluhan": "Complaint details",
+    "Layanan": "Service",
+}
+
+_FIELD_ASKS_EN: dict[str, str] = {
+    "Untuk berapa orang?": "For how many people?",
+    "Untuk tanggal berapa?": "For which date?",
+    "Jam berapa kira-kira?": "Around what time?",
+    "Atas nama siapa?": "Under what name?",
+    "Ada pilihan area, indoor atau outdoor?": "Do you prefer indoor or outdoor seating?",
+    "Bisa untuk acara ulang tahun kantor?": "Can you host an office birthday event?",
+    "Kira-kira berapa orang yang datang?": "About how many guests will attend?",
+    "Ada permintaan khusus, misalnya dekorasi atau kue?": "Any special requests, such as decoration or cake?",
+    "Saya mau sewa villa untuk tiga tamu mulai lusa.": "I would like to book a villa for three guests starting the day after tomorrow.",
+    "Check-in tanggal berapa?": "What is the check-in date?",
+    "Menginap berapa malam?": "How many nights?",
+    "Untuk berapa tamu?": "For how many guests?",
+    "Perlu antar-jemput dari bandara?": "Do you need an airport pickup?",
+    "Bisa jemput di bandara hari Jumat?": "Can you pick me up at the airport on Friday?",
+    "Tiba tanggal berapa?": "What is the arrival date?",
+    "Pesawatnya mendarat jam berapa?": "What time does the flight land?",
+    "Berapa orang yang dijemput?": "How many people need pickup?",
+    "Saya mau bikin janji periksa besok.": "I would like to book an appointment for tomorrow.",
+    "Keluhannya apa?": "What is the concern?",
+    "Lebih enak pagi, siang, atau sore?": "Is morning, afternoon, or evening better?",
+    "Sepatu lari ukuran 43 masih ada?": "Do you still have running shoes in size 43?",
+    "Produk apa yang dicari?": "Which product are you looking for?",
+    "Ukuran atau warnanya apa?": "Which size or color?",
+    "Pesanan saya belum sampai.": "My order has not arrived yet.",
+    "Boleh sebutkan nomor pesanannya?": "Could you share the order number?",
+    "Saya mau survei unit di Jimbaran.": "I would like to view a unit in Jimbaran.",
+    "Unit atau lokasi mana yang ingin dilihat?": "Which unit or location would you like to see?",
+    "Mau lacak paket saya.": "I would like to track my package.",
+    "Nomor resinya berapa?": "What is the tracking number?",
+    "Alamat kiriman saya salah.": "My delivery address is wrong.",
+    "Alamat barunya di mana?": "What is the new address?",
+    "Saya mau komplain soal pesanan kemarin.": "I would like to complain about yesterday’s order.",
+    "Boleh ceritakan apa yang terjadi?": "Could you tell us what happened?",
+    "Tolong hubungi saya nanti.": "Please call me back later.",
+    "Kapan waktu yang enak untuk dihubungi, pagi, siang, atau sore?": "When is a good time to call you back: morning, afternoon, or evening?",
+    "Berapa harga paketnya?": "How much is the package?",
+    "Layanan apa yang ingin Anda ketahui harganya?": "Which service would you like pricing for?",
+    "Boleh minta daftar menunya?": "Could you send me the menu?",
+}
+
+
+def _display_need_name(name: str, loc: str, localize_labels: bool) -> str:
+    return _NEED_NAMES_EN.get(name, name) if localize_labels and loc == "en" else name
+
+
+def _display_field_label(field: dict[str, Any], loc: str, localize_labels: bool) -> str:
+    label = str(field.get("label") or "").strip()
+    key = str(field.get("key") or "").strip()
+    if localize_labels and loc == "en":
+        return _FIELD_LABELS_EN.get(label) or _FIELD_LABELS_EN.get(key) or label or key
+    return label or key
+
+
+def _display_ask(field: dict[str, Any], loc: str, localize_labels: bool) -> str:
+    ask = ask_text(field, loc)
+    if localize_labels and loc == "en":
+        return _FIELD_ASKS_EN.get(ask, ask)
+    return ask
+
 
 def _hours_label(hours: dict[str, Any] | None, zone: str = "", locale: str = "en") -> str:
     loc = normalize_locale(locale)
@@ -98,9 +221,9 @@ def greeting_of(
     return _DEFAULT_GREETING[loc].format(business=business)
 
 
-def _field_line(field: dict[str, Any], loc: str) -> str:
-    label = str(field.get("label") or "").strip() or str(field.get("key") or "")
-    parts = [f'"{ask_text(field, loc)}"']
+def _field_line(field: dict[str, Any], loc: str, localize_labels: bool = False) -> str:
+    label = _display_field_label(field, loc, localize_labels)
+    parts = [f'"{_display_ask(field, loc, localize_labels)}"']
     if field.get("type") == "choice":
         options = [o for o in (field.get("options") or []) if str(o).strip()]
         joiner = "pilihan" if loc == "id" else "options"
@@ -143,6 +266,7 @@ def render_flow_sections(
     vertical_label: str = "bisnis",
     automations: list[dict[str, Any]] | None = None,
     locale: str = "en",
+    localize_labels: bool = False,
 ) -> list[str]:
     """Section prompt dari alur. [] bila alur kosong (perilaku lama dipertahankan)."""
     if not isinstance(flow, dict):
@@ -203,7 +327,9 @@ def render_flow_sections(
     if on:
         lines = ["## KEBUTUHAN"]
         for need in on:
-            name = need["name"] or ("Kebutuhan tanpa nama" if loc == "id" else "Unnamed need")
+            name = _display_need_name(need["name"], loc, localize_labels) or (
+                "Kebutuhan tanpa nama" if loc == "id" else "Unnamed need"
+            )
             lines.append(f"### {name}")
             when = [w for w in need["when"] if w]
             if when:
@@ -217,7 +343,7 @@ def render_flow_sections(
                     if loc == "id"
                     else "- Required data, ask one per turn in order:"
                 )
-                lines.extend(_field_line(f, loc) for f in req)
+                lines.extend(_field_line(f, loc, localize_labels) for f in req)
             else:
                 lines.append(
                     "- Tidak ada data wajib: catat permintaan dari ucapan pelanggan apa adanya."
@@ -230,7 +356,7 @@ def render_flow_sections(
                     if loc == "id"
                     else "- Optional data, ask at most once after the required data:"
                 )
-                lines.extend(_field_line(f, loc) for f in opt)
+                lines.extend(_field_line(f, loc, localize_labels) for f in opt)
             action = need["action"] if need["action"] in action_text else "capture"
             line = (
                 f"- Tindak lanjut: {action_text[action]}"
@@ -466,6 +592,7 @@ def flow_prompt_sections(
     vertical_label: str = "bisnis",
     automations: list[dict[str, Any]] | None = None,
     locale: str = "en",
+    localize_labels: bool = False,
 ) -> list[str]:
     """Section alur untuk prompt tenant; [] bila tenant belum punya alur.
 
@@ -483,4 +610,5 @@ def flow_prompt_sections(
         vertical_label=vertical_label,
         automations=automations,
         locale=locale,
+        localize_labels=localize_labels,
     )

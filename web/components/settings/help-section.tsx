@@ -19,7 +19,7 @@ const FAQ_LINKS: Record<HelpFaqId, string> = {
   requests: '/reservations',
   staff: '/reservations',
   knowledge: '/knowledge',
-  test: '/realtime',
+  test: '/agents/uji',
   disconnect: '/connect',
   whatsappModes: '/setup',
   whatsappHistory: '/setup',
@@ -27,7 +27,7 @@ const FAQ_LINKS: Record<HelpFaqId, string> = {
   whatsappSwitch: '/settings#set-channels',
   whatsappLimits: '/setup',
   notifications: '/settings#set-team',
-  recording: '/calls',
+  recording: '/inbox',
   deletion: projectUrl('/privacy'),
 };
 
@@ -88,7 +88,7 @@ export function SettingsHelpSection() {
       <section className="overflow-hidden rounded-[var(--radius-card)] border border-border" data-testid="help-status">
         <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
           <h3 className="text-sm font-semibold">{h.status.title}</h3>
-          <Link href="/dashboard" className="text-xs font-medium text-primary hover:underline">
+          <Link href="/dashboard" className="rounded-sm text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
             {h.status.dashboardLink}
           </Link>
         </div>
@@ -97,7 +97,7 @@ export function SettingsHelpSection() {
             <dt className="text-sm font-medium">{h.status.wa}</dt>
             <dd className="flex flex-wrap items-center gap-3">
               <StatusBadge variant={wa.variant}>{wa.label}</StatusBadge>
-              <Link href="/connect" className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
+              <Link href="/connect" className="inline-flex items-center gap-1 rounded-sm text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
                 {h.status.waLink} <ArrowUpRight className="size-3.5" aria-hidden />
               </Link>
             </dd>
@@ -106,7 +106,7 @@ export function SettingsHelpSection() {
             <dt className="text-sm font-medium">{h.status.agent}</dt>
             <dd className="flex flex-wrap items-center gap-3">
               <StatusBadge variant={agentStatus.variant}>{agentStatus.label}</StatusBadge>
-              <Link href="/agents/config" className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
+              <Link href="/agents/config" className="inline-flex items-center gap-1 rounded-sm text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
                 {h.status.agentLink} <ArrowUpRight className="size-3.5" aria-hidden />
               </Link>
             </dd>
@@ -131,7 +131,7 @@ export function SettingsHelpSection() {
                   <p>{item.a}</p>
                   <Link
                     href={FAQ_LINKS[id]}
-                    className="mt-1 inline-flex min-h-9 items-center gap-1 text-[13px] font-semibold text-primary hover:underline"
+                    className="mt-1 inline-flex min-h-9 items-center gap-1 rounded-sm text-[13px] font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   >
                     {item.link} <ArrowUpRight className="size-3.5" aria-hidden />
                   </Link>
@@ -149,7 +149,7 @@ export function SettingsHelpSection() {
             href={SUPPORT_DOCS_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-sm text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             {h.contact.support} <ArrowUpRight className="size-3.5" aria-hidden />
           </a>
@@ -157,7 +157,7 @@ export function SettingsHelpSection() {
             href={PRIVACY_POLICY_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex min-h-9 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+            className="flex min-h-9 items-center gap-1.5 rounded-sm text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             {h.contact.privacy} <ArrowUpRight className="size-3.5" aria-hidden />
           </a>
@@ -173,7 +173,7 @@ export function SettingsHelpSection() {
               <li key={href}>
                 <Link
                   href={href}
-                  className="flex min-h-9 items-center justify-between gap-2 text-sm font-medium hover:text-primary"
+                  className="flex min-h-9 items-center justify-between gap-2 rounded-sm text-sm font-medium hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 >
                   {label}
                   <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />

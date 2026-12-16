@@ -410,8 +410,9 @@ tests/               pytest suite (providers, plugins, inbox, Meta, RAG, …)
 3. **Open the setup guide** at `/setup` (also linked from the dashboard). It
    tracks the draft checklist: job and voice, knowledge, agent flow, test,
    publish, and connect WhatsApp.
-4. **Connect your Meta business** with the guided wizard in `/connect` (or
-   **Settings → Channels & Meta**).
+4. **Connect your Meta business** with the guided wizard in `/setup` (or
+   **Settings → Channels**). `/connect` is the WhatsApp onboarding wizard
+   (seven steps) and shows the verified card once the connection is verified.
 5. **Publish and test** the agent, then send a test message to the bound
    WhatsApp number. Voice notes are transcribed, answered by the agent, and
    (when TTS is configured) answered with a voice note. Everything is visible in

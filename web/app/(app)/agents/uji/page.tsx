@@ -4,7 +4,6 @@ import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Loader2, MessageSquare, PanelRight, Phone, RefreshCw, Send, SlidersHorizontal, X } from 'lucide-react';
-import { OrbCallCard } from '@/components/vn/orb-call-card';
 import { Pane, PaneBody, PaneHeader, Workspace } from '@/components/layout/prototype-workspace';
 import { AutomatedTestingPanel } from '@/components/agents/AutomatedTestingPanel';
 
@@ -14,7 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { apiErrorMessage } from '@/lib/i18n/errors';
 import { useT } from '@/lib/i18n/use-t';
-import { displayNeedSample } from '@/lib/flow/display';
+import { displayCheckText, displayNeedSample } from '@/lib/flow/display';
 import { fetchFlow, testFlow } from '@/lib/flow/api';
 import type { FlowPayload, UjiResult, UjiTurn } from '@/lib/flow/types';
 import { cn } from '@/lib/utils';
@@ -264,7 +263,7 @@ function UjiAgenContent() {
 
         <Pane label={mode === 'call' ? 'Call simulation' : 'Simulated conversation'} testId="uji-transcript-pane" className={mobilePane ? 'hidden xl:flex' : undefined}>
           <PaneHeader
-            title={mode === 'call' ? 'Call simulation' : 'Simulated conversation'}
+            title={mode === 'call' ? 'Browser voice test' : 'Simulated conversation'}
             actions={
               <div className="flex items-center gap-1">
                 <Button variant="ghost" size="icon" aria-label="Open settings" className="xl:hidden" onClick={() => setMobilePane('settings')}><SlidersHorizontal className="h-4 w-4" /></Button>
@@ -279,14 +278,13 @@ function UjiAgenContent() {
             {mode === 'call' ? (
               <>
                 <p className="text-xs leading-relaxed text-muted-foreground" data-testid="uji-call-evidence">
-                  Voice testing uses the business agent from the approved and published draft. Up to three browser sessions are available, with a maximum of 90 seconds per session.
+                  Browser voice testing is not available in this build yet. Use Chat mode to try the agent’s flow with typed messages.
                 </p>
-                <OrbCallCard testId="uji-orb-call" startParams={{ preview: { persona_id: null } }} idleHint="Press to try the agent voice in your browser." />
               </>
             ) : (
               <>
                 <p className="text-xs leading-relaxed text-muted-foreground" data-testid="uji-evidence">
-                  Decisions on this screen come from the same runtime code used by real calls. There is no audio here; utterances are typed.
+                  Decisions on this screen come from the same runtime code used for customer conversations. There is no audio here; utterances are typed.
                 </p>
                 {!started ? (
                   <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[hsl(var(--border))] p-6 text-center">
@@ -361,14 +359,14 @@ function UjiAgenContent() {
               <p className="text-muted-foreground">Greeting: “{result?.greeting || 'No greeting yet'}”</p>
               <p className="text-muted-foreground">Active needs: {needs.length}{result?.vertical_label ? ' · ' + result.vertical_label : ''}.</p>
               <p className="text-xs leading-relaxed text-muted-foreground">
-                {payload.dirty ? 'This flow is still a draft; customer calls use the published version.' : 'The draft matches the published version.'}
+                {payload.dirty ? 'This flow is still a draft; customer chats use the published version.' : 'The draft matches the published version.'}
               </p>
             </div>
             {result && result.asked.length > 0 ? <p className="text-xs text-muted-foreground" data-testid="uji-asked">Already asked: {result.asked.length} items, will not be repeated.</p> : null}
             <div className="space-y-1.5 border-t border-[hsl(var(--border))] pt-3">
               {payload.checks.map((check, index) => (
                 <p key={index} className="text-xs leading-relaxed text-muted-foreground">
-                  {check.level === 'error' ? 'Issue' : 'Note'}: {check.text}
+                  {check.level === 'error' ? 'Issue' : 'Note'}: {displayCheckText(check, displayLocale)}
                 </p>
               ))}
             </div>

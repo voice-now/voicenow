@@ -45,6 +45,7 @@ def _render_flow_sections(
     agent_name: str,
     tenant_name: str = "",
     locale: str = "en",
+    localize_labels: bool = False,
 ) -> list[str]:
     """Section Alur agen (D-19). [] bila tenant belum punya alur.
 
@@ -68,6 +69,7 @@ def _render_flow_sections(
             persona_name=agent_name,
             vertical_label=_vertical_label(vertical, locale),
             locale=locale,
+            localize_labels=localize_labels,
         )
     except Exception:
         from src import prompt_provenance as _pp
