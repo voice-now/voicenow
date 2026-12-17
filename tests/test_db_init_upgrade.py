@@ -64,8 +64,20 @@ def remember(version: str, checksum: str) -> None:
     rows = ledger_rows()
     if version in rows:
         return
-    with ledger.open("a", encoding="utf-8") as handle:
-        handle.write(f"{version}\\t{checksum}\\n")
+    rows[version] = checksum
+    ledger.write_text(
+        "".join(f"{name}\\t{value}\\n" for name, value in rows.items()),
+        encoding="utf-8",
+    )
+
+
+def replace_checksum(version: str, checksum: str) -> None:
+    rows = ledger_rows()
+    rows[version] = checksum
+    ledger.write_text(
+        "".join(f"{name}\\t{value}\\n" for name, value in rows.items()),
+        encoding="utf-8",
+    )
 
 
 def log(kind: str, value: str) -> None:
@@ -82,6 +94,13 @@ def apply_file(path: str) -> None:
 
 def run_sql(sql: str) -> None:
     if "create table if not exists public.schema_migrations" in sql:
+        return
+    match = re.search(
+        r"select count\\(\\*\\) from public\\.schema_migrations where version = '([^']+)'",
+        sql,
+    )
+    if match:
+        print(1 if match.group(1) in ledger_rows() else 0)
         return
     match = re.search(r"select count\\(\\*\\) from public.schema_migrations", sql)
     if match:
@@ -106,7 +125,15 @@ def run_sql(sql: str) -> None:
         sql,
     )
     if match:
-        remember(match.group(1), match.group(2))
+        replace_checksum(match.group(1), match.group(2))
+        return
+    match = re.search(
+        r"update public\\.schema_migrations set checksum = '([^']+)' "
+        r"where version = '([^']+)'",
+        sql,
+    )
+    if match:
+        replace_checksum(match.group(2), match.group(1))
         return
     # revoke/do blocks and comments are intentionally no-ops here.
 
@@ -126,12 +153,23 @@ def _write_fake_psql(bin_dir: Path) -> None:
     target.chmod(0o755)
 
 
-def _run(tmp_path: Path, objects: list[str], migrations: Path | None = None):
+def _run(
+    tmp_path: Path,
+    objects: list[str],
+    migrations: Path | None = None,
+    initial_ledger: dict[str, str] | None = None,
+    expect_ok: bool = True,
+):
     state = tmp_path / "state"
-    state.mkdir(exist_ok=True)
+    state.mkdir(parents=True, exist_ok=True)
     (state / "objects.txt").write_text("\n".join(objects), encoding="utf-8")
+    if initial_ledger is not None:
+        (state / "ledger.tsv").write_text(
+            "".join(f"{version}\t{checksum}\n" for version, checksum in initial_ledger.items()),
+            encoding="utf-8",
+        )
     bin_dir = tmp_path / "bin"
-    bin_dir.mkdir(exist_ok=True)
+    bin_dir.mkdir(parents=True, exist_ok=True)
     _write_fake_psql(bin_dir)
     workdir = migrations or MIGRATIONS
     env = {
@@ -150,7 +188,8 @@ def _run(tmp_path: Path, objects: list[str], migrations: Path | None = None):
         timeout=120,
         check=False,
     )
-    assert result.returncode == 0, result.stderr + result.stdout
+    if expect_ok:
+        assert result.returncode == 0, result.stderr + result.stdout
     ledger_rows = states(state)
     calls = [
         tuple(line.split("\t", 1))
@@ -176,6 +215,14 @@ def _applied_versions(calls: list[tuple[str, str]]) -> list[str]:
 
 def _checksum(version: str) -> str:
     return hashlib.sha256((MIGRATIONS / f"{version}.sql").read_bytes()).hexdigest()
+
+
+# Released v1.0.0 (2f119ca) and v1.0.1 (3e26527) legacy checksums for the two
+# rewritten baseline files; docker/db-init.sh accepts only these on reconciliation.
+LEGACY_CHECKSUMS = {
+    "0001_init": "d7631751e2598d38e7270a00476a112ddc17ae53c326d8e9a5fd40e00d78642e",
+    "0007_inbox_ai_first": "cda7107e66a25a047a7477e938132447efe46ecccda521d8f17bd40ad335b369",
+}
 
 
 def test_fresh_database_applies_every_migration(tmp_path: Path) -> None:
@@ -310,6 +357,56 @@ def test_unknown_later_migration_is_never_pre_marked(tmp_path: Path) -> None:
         (migrations / "0014_future_feature.sql").read_bytes()
     ).hexdigest()
     assert "0014_future_feature is not present" in result.stdout
+
+
+def _released_ledger(**overrides: str) -> dict[str, str]:
+    ledger = {
+        version: _checksum(version)
+        for version in _VERSIONS
+        if version != "0016_drop_consents"
+    }
+    ledger.update(overrides)
+    return ledger
+
+
+@pytest.mark.parametrize("version", sorted(LEGACY_CHECKSUMS))
+def test_known_released_legacy_checksum_is_reconciled(tmp_path: Path, version: str) -> None:
+    """A recorded released v1.0.x checksum is the only drift accepted without replay."""
+    ledger_in = _released_ledger(**{version: LEGACY_CHECKSUMS[version]})
+    ledger_in["0003_consent_policy_versions"] = "0" * 64
+    result, ledger, calls, _ = _run(
+        tmp_path, objects=["public.consents"], initial_ledger=ledger_in
+    )
+    assert _applied_versions(calls) == ["0016_drop_consents"]
+    assert ledger[version] == _checksum(version)
+    assert ledger["0003_consent_policy_versions"] == "0" * 64
+    assert (
+        f"reconciling known released checksum {LEGACY_CHECKSUMS[version]} -> {_checksum(version)}"
+        in result.stdout
+    )
+    assert "0016_drop_consents permanently and irreversibly deletes legacy consent tables" in result.stderr
+    assert "public.consents" in result.stderr
+    assert "0003_consent_policy_versions is retired" in result.stdout
+
+
+@pytest.mark.parametrize("version", sorted(LEGACY_CHECKSUMS))
+def test_unknown_rewritten_checksum_fails_closed(tmp_path: Path, version: str) -> None:
+    recorded = "f" * 64
+    ledger_in = _released_ledger(**{version: recorded})
+    result, ledger, calls, _ = _run(
+        tmp_path, objects=[], initial_ledger=ledger_in, expect_ok=False
+    )
+    assert result.returncode != 0
+    assert f"{version} is recorded with unknown checksum {recorded}" in result.stderr
+    assert "refusing to reconcile rewritten migration" in result.stderr
+    assert ledger[version] == recorded
+    assert _applied_versions(calls) == []
+    assert "0016_drop_consents" not in ledger
+
+
+def test_0016_preflight_logs_clear_warning_or_nothing_to_back_up(tmp_path: Path) -> None:
+    fresh_result, _, _, _ = _run(tmp_path / "fresh", objects=[])
+    assert "0016_drop_consents preflight: no legacy consent tables detected; nothing to back up" in fresh_result.stdout
 
 
 @pytest.mark.parametrize("version", ["0011_flow_checkpoints", "0012_model_provider_config", "0013_voice_ai_configs"])

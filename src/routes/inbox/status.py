@@ -26,9 +26,10 @@ from src.routes.inbox.common import router
 def inbox_status(request: Request):
     """Tenant access and readiness for the *bound* channels.
 
-    The open-source core has no consent gate or record; access depends only on
-    the tenant state and the bound channel. ``channel_unbound`` therefore only
-    appears when no first-class channel is available at all.
+    The open-source core has no WhatsApp/AI Inbox consent gate or record;
+    access depends only on the tenant state and the bound channel.
+    ``channel_unbound`` therefore only appears when no first-class channel is
+    available at all.
     """
     tenant = _facade._tenant(request)
     _facade._owner(request)

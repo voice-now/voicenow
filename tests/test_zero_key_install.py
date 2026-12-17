@@ -9,7 +9,7 @@ hand-fixes:
 * the optional services publish configurable, non-conflicting host ports;
 * the instance `data/` directory reaches the API container;
 * migrations are applied once through a ledger;
-* the self-hosted core has no consent gate or consent record.
+* the self-hosted core has no WhatsApp/AI Inbox consent gate or record.
 """
 
 from __future__ import annotations

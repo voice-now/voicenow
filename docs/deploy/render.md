@@ -197,7 +197,10 @@ depend on public domains.
 
 - **Upgrade**: push to the connected branch. Render rebuilds both services. If
   a new migration file is added (for example `0002_*.sql`), apply it with
-  `psql` before or right after the API redeploy.
+  `psql` before or right after the API redeploy. `0016_drop_consents.sql`
+  permanently deletes legacy consent tables and rows on v1.0.x installs (no
+  archive); back up or export them first if needed — see
+  [Upgrading from v1.0.x](README.md#upgrading-from-v10x-irreversible-consent-removal).
 - **Logs**: service → Logs. The API prints structured request/automation logs;
   the web service prints Next.js request logs.
 - **Scaling**: keep `voicenow-api` at **one** instance. Automation scheduling

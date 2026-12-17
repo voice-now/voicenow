@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import re
 import stat
@@ -29,6 +30,27 @@ from src.policy_metadata.core import (
 # test memakai path sintetis via DATA_POLICY_STATE.
 STATE_ENV = "DATA_POLICY_STATE"
 STATE_VERSION = 1
+
+# Compatibility window for state files written by v1.0.0/v1.0.1: their hashed
+# body included the removed consent_version ("c1.6") key. Accept that released
+# format long enough to validate and rewrite it in the current format (without
+# consent_version), then drop this branch after the next compatibility release.
+_LEGACY_CONSENT_VERSION = "c1.6"
+_STATE_INTEGRITY_KEYS = (
+    "state_version", "terms_version", "privacy_version", "status",
+    "effective_at", "approved_by",
+)
+_LEGACY_STATE_INTEGRITY_KEYS = (
+    "state_version", "terms_version", "privacy_version", "consent_version",
+    "status", "effective_at", "approved_by",
+)
+
+
+def _state_integrity_hash(data: dict[str, Any], keys: tuple[str, ...]) -> str:
+    body = {k: data[k] for k in keys}
+    return hashlib.sha256(
+        json.dumps(body, ensure_ascii=False, sort_keys=True).encode()
+    ).hexdigest()
 
 
 # ---------- DP-R3: protected runtime activation state -------------------------
@@ -178,8 +200,9 @@ def activate_policy_state(*, confirmed: bool, approved_by: str,
     }
     record = {**body, "gate_receipt_sha256": hashlib.sha256(
         gate_receipt.strip().encode()).hexdigest()}
-    record["integrity_sha256"] = hashlib.sha256(json.dumps(
-        body, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+    record["integrity_sha256"] = _state_integrity_hash(
+        body, _STATE_INTEGRITY_KEYS
+    )
     _atomic_write_json(_state_path(state_file), record)
     return dict(body)
 
@@ -192,6 +215,8 @@ def effective_policy(*, state_file: str | None = None,
     perubahan state/versi eksplisit; effective_at masa depan = terjadwal
     (candidate sampai waktunya tiba, tak pernah premature-active —
     future = terjadwal walaupun hanya +1 detik).
+    State v1.0.0/v1.0.1 yang valid (hash lama menyertakan consent_version)
+    divalidasi lalu ditulis ulang ke format sekarang tanpa consent_version.
     Hilang/rusak/diutak-atik/versi-beda = candidate (fail-closed). Tanpa
     efek samping import; tanpa tulis source."""
     default = current_policy()
@@ -241,12 +266,29 @@ def effective_policy(*, state_file: str | None = None,
         return default
     if len(receipt_hash) != 64 or not re.fullmatch(r"[0-9a-f]{64}", receipt_hash):
         return default
-    if (len(integrity_hash) != 64 or not re.fullmatch(r"[0-9a-f]{64}", integrity_hash)
-            or integrity_hash != hashlib.sha256(json.dumps(
-                {k: data[k] for k in ("state_version", "terms_version", "privacy_version",
-                                      "status", "effective_at", "approved_by")},
-                ensure_ascii=False, sort_keys=True).encode()).hexdigest()):
-        return default
+    current_hash = _state_integrity_hash(data, _STATE_INTEGRITY_KEYS)
+    if integrity_hash != current_hash:
+        legacy_valid = (
+            data.get("consent_version") == _LEGACY_CONSENT_VERSION
+            and len(integrity_hash) == 64
+            and bool(re.fullmatch(r"[0-9a-f]{64}", integrity_hash))
+            and integrity_hash == _state_integrity_hash(
+                data, _LEGACY_STATE_INTEGRITY_KEYS
+            )
+        )
+        if not legacy_valid:
+            return default
+        migrated = {
+            **{k: data[k] for k in _STATE_INTEGRITY_KEYS},
+            "gate_receipt_sha256": receipt_hash,
+            "integrity_sha256": current_hash,
+        }
+        try:
+            _atomic_write_json(dest, migrated)
+        except (OSError, PolicyError) as exc:
+            logging.getLogger(__name__).warning(
+                "legacy policy state validated but could not be rewritten: %s", exc
+            )
     return {
         "terms_version": TERMS_VERSION,
         "privacy_version": PRIVACY_VERSION,

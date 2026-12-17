@@ -1,12 +1,35 @@
 -- ---------------------------------------------------------------------------
 -- 0016 — Remove the legacy consent gate and evidence store
 --
--- The self-hosted open-source core has no consent prompt, consent record or
--- publish consent gate. A fresh database no longer creates any consent object
--- (migrations/0001_init.sql was cleaned in the same release). This migration
--- upgrades an existing self-hosted database in place: it redefines the three
--- publish RPCs without the consent check, then drops only the consent tables,
--- sequence, functions and trigger. It never touches unrelated tables or rows.
+-- The self-hosted open-source core has no WhatsApp or AI Inbox consent prompt,
+-- consent record or publish consent gate. A fresh database no longer creates
+-- any consent object (migrations/0001_init.sql was cleaned in the same
+-- release). This migration upgrades an existing self-hosted database in
+-- place: it redefines the three publish RPCs without the consent check, then
+-- drops only the consent tables, sequence, functions and trigger. It never
+-- touches unrelated tables or rows.
+--
+-- !! IRREVERSIBLE DATA REMOVAL — BACK UP BEFORE UPGRADING !!
+-- On an existing v1.0.x install this migration permanently deletes the legacy
+-- consent/evidence tables and every row in them:
+--   public.consents
+--   public.ai_inbox_consent_evidence
+--   public.ai_inbox_consent_revocations
+-- No archive or copy is retained by default. If you need those rows for your
+-- own records, back up or export them BEFORE applying 0016, for example:
+--
+--   # full database backup (Compose `db` service)
+--   docker compose exec -T db pg_dump -U postgres -d postgres -Fc \
+--     > voicenow-pre-0016.dump
+--   # or export only the legacy consent tables as SQL
+--   docker compose exec -T db pg_dump -U postgres -d postgres \
+--     -t public.consents -t public.ai_inbox_consent_evidence \
+--     -t public.ai_inbox_consent_revocations > voicenow-consent-rows.sql
+--
+-- For a manual `psql` install, run the equivalent `pg_dump "$DATABASE_URL"`
+-- command first. `docker/db-init.sh` prints a preflight warning before
+-- applying 0016 when any of those tables still exist. See README.md and
+-- docs/deploy/README.md.
 --
 -- Idempotent: every statement is CREATE OR REPLACE / DROP ... IF EXISTS, so
 -- applying the file twice leaves the same schema.

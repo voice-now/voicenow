@@ -270,6 +270,11 @@ are multi-GB and not needed by the core stack.
 - **Upgrade**: redeploy the resource after pulling a new commit. `db-init`
   applies only migration files not yet recorded in
   `public.schema_migrations`.
+- **v1.0.x upgrade warning (irreversible)**: `0016_drop_consents.sql`
+  permanently deletes the legacy consent tables and all their rows on upgrade;
+  no archive is kept. Back up or export them before redeploying if you need
+  those records (see [Upgrading from v1.0.x](README.md#upgrading-from-v10x-irreversible-consent-removal)
+  and the [main README](../../README.md#upgrading-from-v10x-irreversible-consent-removal)).
 - **Backups**: back up the `db-data` volume (Coolify shows it under
   **Persistent Storage**) with `pg_dump`:
   `docker exec <db-container> pg_dump -U postgres postgres > backup.sql`.

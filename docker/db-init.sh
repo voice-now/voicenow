@@ -13,7 +13,10 @@
 #
 # Migration SQL files are immutable once recorded, except for the explicitly
 # listed rewritten files below (consent removal in 0016 drops their old
-# objects). The ledger lives here and reconciles only those releases.
+# objects). The ledger lives here and reconciles only known released checksums
+# of those rewritten files; any other drift fails closed. When 0016 is about to
+# delete legacy consent tables, this script prints a clear preflight warning
+# because that removal is irreversible and no copy is kept by default.
 # ---------------------------------------------------------------------------
 set -eu
 
@@ -78,6 +81,29 @@ rewritten_migration() {
   return 1
 }
 
+# Known released legacy checksums for the rewritten files, pinned so
+# reconciliation only accepts a genuine v1.0.0/v1.0.1 ledger row. Tags v1.0.0
+# (2f119ca) and v1.0.1 (3e26527) ship identical 0001/0007 bytes:
+#   0001_init          d7631751e2598d38e7270a00476a112ddc17ae53c326d8e9a5fd40e00d78642e
+#   0007_inbox_ai_first cda7107e66a25a047a7477e938132447efe46ecccda521d8f17bd40ad335b369
+legacy_rewritten_checksum_matches() {
+  version="$1"
+  recorded="$2"
+  case "$version" in
+    0001_init)
+      case "$recorded" in
+        d7631751e2598d38e7270a00476a112ddc17ae53c326d8e9a5fd40e00d78642e) return 0 ;;
+      esac
+      ;;
+    0007_inbox_ai_first)
+      case "$recorded" in
+        cda7107e66a25a047a7477e938132447efe46ecccda521d8f17bd40ad335b369) return 0 ;;
+      esac
+      ;;
+  esac
+  return 1
+}
+
 # Baseline migrations (through 0010) are safe to mark when public.tenants
 # exists: the legacy install ran the baseline chain before the ledger existed.
 is_baseline_version() {
@@ -136,9 +162,13 @@ for sql in "$MIGRATIONS_DIR"/*.sql; do
   if [ -n "$recorded" ]; then
     if [ "$recorded" != "$checksum" ]; then
       if rewritten_migration "$version"; then
-        echo "[db-init] $version was rewritten in this release — updating recorded checksum without replay"
-        psql_db -c "update public.schema_migrations set checksum = '$checksum' where version = '$version'"
-        continue
+        if legacy_rewritten_checksum_matches "$version" "$recorded"; then
+          echo "[db-init] $version was rewritten in this release — reconciling known released checksum $recorded -> $checksum without replay"
+          psql_db -c "update public.schema_migrations set checksum = '$checksum' where version = '$version'"
+          continue
+        fi
+        echo "[db-init] ERROR: $version is recorded with unknown checksum $recorded (current file $checksum); refusing to reconcile rewritten migration. Restore the released file or resolve public.schema_migrations manually." >&2
+        exit 1
       fi
       echo "[db-init] ERROR: $version is recorded but its file changed (recorded $recorded, now $checksum)" >&2
       exit 1
@@ -147,9 +177,27 @@ for sql in "$MIGRATIONS_DIR"/*.sql; do
     continue
   fi
   echo "[db-init] applying $version"
+  if [ "$version" = "0016_drop_consents" ]; then
+    legacy_tables=""
+    for table in public.consents public.ai_inbox_consent_evidence public.ai_inbox_consent_revocations; do
+      if [ "$(row_count "$(psql_value "select to_regclass('$table') is not null")")" = "t" ]; then
+        legacy_tables="${legacy_tables:+$legacy_tables, }$table"
+      fi
+    done
+    if [ -n "$legacy_tables" ]; then
+      echo "[db-init] WARNING: 0016_drop_consents permanently and irreversibly deletes legacy consent tables and every row in them ($legacy_tables). No archive or copy is retained by default. Back up or export them BEFORE applying this migration if you need those rows; see README.md and docs/deploy/README.md." >&2
+    else
+      echo "[db-init] 0016_drop_consents preflight: no legacy consent tables detected; nothing to back up"
+    fi
+  fi
   psql_db --single-transaction -f "$sql" \
     -c "insert into public.schema_migrations (version, checksum) values ('$version', '$checksum')"
   applied=$((applied + 1))
 done
+
+orphan_0003="$(row_count "$(psql_value "select count(*) from public.schema_migrations where version = '0003_consent_policy_versions'")")"
+if [ "$orphan_0003" = "1" ]; then
+  echo "[db-init] note: ledger row 0003_consent_policy_versions is retired (migration file removed; consent versions no longer exist) — keeping the historical row intact"
+fi
 
 echo "[db-init] done ($applied new migration(s))"

@@ -16,8 +16,13 @@ or table that implements it in this repository; a bare filename is unique here.
   `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` is set. Neither name is in `.env.example`.
 - Usage rows stay in your database, in `public.usage_events`
   (`migrations/0001_init.sql`).
-- The self-hosted open-source core has no consent gate and stores no consent
-  records or consent journal.
+- The self-hosted open-source core has no WhatsApp or AI Inbox consent gate
+  and stores no WhatsApp/AI Inbox consent records or consent journal. Two
+  separate features keep their own consent-like data and are listed in §3:
+  broadcast draft contact-permission fields (`public.broadcast_drafts`) and
+  the optional internal demo transcript capture consent/transcript tables
+  (`src/storage/demo_transcripts.py`, enabled only when
+  `DEMO_TRANSCRIPT_CANDIDATE_ENABLED=1`).
 
 Outbound traffic exists only in these cases:
 
@@ -42,9 +47,12 @@ speech URLs with containers on the same host (`compose.local.yml`).
 - The data of your end customers. You are the controller; the software
   processes that data on your server for you.
 - Lawful notices and consent where required in your jurisdiction. The
-  self-hosted open-source core has no consent gate or consent record and does
-  not collect or store consent on your behalf; the operator is responsible for
-  providing any notices and obtaining any consent required for their use.
+  self-hosted open-source core has no WhatsApp or AI Inbox consent gate or
+  record and does not collect or store that consent on your behalf; the
+  separate broadcast contact-permission fields and optional demo transcript
+  capture are operator-enabled features described in §3. The operator is
+  responsible for providing any notices and obtaining any consent required for
+  their use.
 - Identifying the assistant where required. The agent's greeting is editable
   in onboarding and in agent settings; this disclosure is your decision and, in
   many jurisdictions, your legal duty.
@@ -66,6 +74,8 @@ and one SQLite file for the operational rows. Table names below are exact.
 | Conversations and messages | `public.inbox_threads`, `public.inbox_messages` (Postgres); `inbox_conversations`, `inbox_incoming`, `inbox_outbox` (SQLite runtime state) | `migrations/0001_init.sql`, `src/inbox_state/schema.py` |
 | Calls, tickets, reservations, chat events | `calls`, `tickets`, `reservations`, `bookings`, `chat_events`, `message_templates` (SQLite) | `src/storage/schema.py` |
 | Knowledge documents and chunks | `public.rag_documents`, `public.rag_chunks` (Postgres); the static file `data/knowledge.yaml` | `migrations/0001_init.sql`, `docker/api-entrypoint.sh` |
+| Broadcast drafts and contact permission fields | `public.broadcast_drafts` (Postgres; the draft `entries` JSON stores each contact's `consent` and `reference` permission fields from the broadcasts UI) | `migrations/0001_init.sql`, `web/lib/broadcasts.ts` |
+| Optional demo transcript capture (internal canary) | `demo_transcript_consents`, `demo_transcript_sessions`, `demo_transcript_turns` (SQLite `VOICE_AGENT_DB`; written only when `DEMO_TRANSCRIPT_CANDIDATE_ENABLED=1`) | `src/storage/demo_transcripts.py` |
 | Deletion requests | `public.data_policy_delete_requests`, `public.audit_events` (Postgres); `data_policy_delete_requests` (SQLite) | `src/control_plane/data_policy.py`, `src/audit.py`, `src/policy_metadata/` |
 | Audit trail | `public.audit_events` | `migrations/0001_init.sql`, `src/audit.py` |
 | Model and speech keys | Owner-saved destination keys are stored as **Fernet ciphertext only** in `public.tenant_model_config.api_key_ciphertext` and `public.tenant_voice_ai_configs.llm_key_ciphertext` / `stt_key_ciphertext` / `tts_key_ciphertext` (`src/model_credentials.py`). Operator-supplied `LLM_*` / `STT_*` / `TTS_*` environment values are never written to Postgres | `migrations/0012_model_provider_config.sql`, `migrations/0013_voice_ai_configs.sql`, `src/model_credentials.py`, `src/model_config.py`, `src/voice_model_config.py`, `.env.example` |

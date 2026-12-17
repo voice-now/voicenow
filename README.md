@@ -123,6 +123,32 @@ A second `docker compose up -d` on the same volume is a no-op: migrations are
 recorded in `public.schema_migrations` and the SQL under `migrations/` is not
 replayed.
 
+## Upgrading from v1.0.x (irreversible consent removal)
+
+Existing v1.0.x installs may contain the legacy WhatsApp/AI Inbox consent
+tables `public.consents`, `public.ai_inbox_consent_evidence` and
+`public.ai_inbox_consent_revocations`. Migration `0016_drop_consents.sql`
+permanently deletes those tables and every row in them on the next `db-init`
+run (or manual `psql` run); no archive or copy is retained by default. If you
+need those rows for your own records, back up or export them before upgrading:
+
+```sh
+# Full database backup (Docker Compose `db` service)
+docker compose exec -T db pg_dump -U postgres -d postgres -Fc > voicenow-pre-0016.dump
+
+# Or export only the legacy consent tables as SQL
+docker compose exec -T db pg_dump -U postgres -d postgres \
+  -t public.consents -t public.ai_inbox_consent_evidence \
+  -t public.ai_inbox_consent_revocations > voicenow-consent-rows.sql
+```
+
+For a manual `psql` install, run the equivalent `pg_dump "$DATABASE_URL"`
+command first. `docker/db-init.sh` prints a clear preflight warning before
+applying `0016` when those tables are still present. Broadcast draft
+contact-permission fields and the optional demo transcript capture tables are
+separate features and are not dropped; see
+[`docs/setup/privacy-and-data.md`](docs/setup/privacy-and-data.md).
+
 ## What is in the box
 
 | Capability | What ships |
@@ -210,11 +236,11 @@ without a Meta account:
    it sends a visitor message, shows the streamed reply, shows the inbox thread
    with `customer` / `ai` / `human` sender labels, and lets staff take over and
    reply. Replies are delivered to the visitor over a server-sent-events stream.
-   The self-hosted open-source core has no consent gate or consent record, so
-   the AI answers as soon as the install and a bound channel are ready. If the
-   assistant is still starting up, the console explains that the thread moved
-   to your team and keeps the draft so you can click **Return to AI** and send
-   the message again.
+   The self-hosted open-source core has no WhatsApp or AI Inbox consent gate or
+   record, so the AI answers as soon as the install and a bound channel are
+   ready. If the assistant is still starting up, the console explains that the
+   thread moved to your team and keeps the draft so you can click **Return to
+   AI** and send the message again.
 3. Open **`/webchat-demo.html`** to test the embeddable widget. To embed it on
    another site, add that origin to the allow-list and copy the snippet:
 
@@ -422,9 +448,9 @@ tests/               pytest suite (providers, plugins, inbox, Meta, RAG, …)
    admin phone number, `/start/model` configures the LLM, speech and MCP
    settings, and `/start/whatsapp` connects the WhatsApp channel. The
    onboarding flow writes the tenant and a profile row (`auth.users` →
-   `public.profiles` trigger). The self-hosted open-source core has no consent
-   gate or consent record; the operator is responsible for any lawful notices
-   and consent required in their jurisdiction (see
+   `public.profiles` trigger). The self-hosted open-source core has no WhatsApp
+   or AI Inbox consent gate or record; the operator is responsible for any
+   lawful notices and consent required in their jurisdiction (see
    [`docs/setup/privacy-and-data.md`](docs/setup/privacy-and-data.md)).
 3. **Open the setup guide** at `/setup` (also linked from the dashboard). It
    tracks the draft checklist: job and voice, knowledge, agent flow, test,

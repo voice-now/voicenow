@@ -19,13 +19,28 @@ listed once its work is merged.
 
 ### Removed
 
-- Removed the consent feature from the self-hosted open-source core: no consent
-  dialog or onboarding step, no consent gate on publish, AI Inbox activation or
-  channel connect, no consent API routes or records, and no consent tables,
-  functions or journal. `migrations/0016_drop_consents.sql` idempotently drops
-  the legacy consent objects and redefines the publish RPCs for existing
-  databases; the operator is responsible for any lawful notices and consent
-  required in their jurisdiction.
+- Removed the WhatsApp/AI Inbox consent feature from the self-hosted
+  open-source core: no consent dialog or onboarding step, no consent gate on
+  publish, AI Inbox activation or channel connect, no consent API routes or
+  WhatsApp/AI Inbox consent records, and no consent tables, functions or
+  journal. `migrations/0016_drop_consents.sql` idempotently drops the legacy
+  consent objects and redefines the publish RPCs for existing databases. The
+  operator is responsible for any lawful notices and consent required in their
+  jurisdiction; separate features that keep their own consent-like data
+  (broadcast contact-permission fields in `public.broadcast_drafts`, and the
+  optional internal demo transcript capture tables) are documented in
+  [`docs/setup/privacy-and-data.md`](docs/setup/privacy-and-data.md).
+- **Upgrade note (irreversible data removal):** on an existing v1.0.x install,
+  `0016_drop_consents.sql` permanently deletes `public.consents`,
+  `public.ai_inbox_consent_evidence` and `public.ai_inbox_consent_revocations`
+  together with all their rows; no copy or archive is kept by default. Back up
+  or export them before upgrading if you need those records, for example
+  `docker compose exec -T db pg_dump -U postgres -d postgres -Fc >
+  voicenow-pre-0016.dump` or `pg_dump ... -t public.consents -t
+  public.ai_inbox_consent_evidence -t public.ai_inbox_consent_revocations >
+  voicenow-consent-rows.sql`. `docker/db-init.sh` prints a preflight warning
+  before applying `0016` when those tables still exist; see
+  [`README.md`](README.md) and [`docs/deploy/README.md`](docs/deploy/README.md).
 
 ### Added
 
@@ -54,6 +69,10 @@ listed once its work is merged.
 
 ### Fixed
 
+- Existing v1.0.0/v1.0.1 policy activation state files (whose integrity hash
+  included the removed `consent_version`) are validated and rewritten in the
+  current format on read instead of silently downgrading `/api/policy` to
+  `candidate`.
 - Removed residual plan/trial/credit/billing/invoice copy from the active web
   UI and bundled dictionaries (`common`, `help`, `account`, `activity`, shared
   `en`/`id`); deleted unused `invoice` and `admin` dictionaries, dead admin

@@ -35,7 +35,11 @@ def test_privacy_doc_has_no_stale_key_storage_claim_or_missing_paths() -> None:
     assert "src/policy_metadata/" in doc
     assert "public.consents" not in doc
     assert "ai_inbox_consent" not in doc
-    assert "no consent gate" in doc
+    assert "no WhatsApp or AI Inbox consent gate" in doc
+    assert "public.broadcast_drafts" in doc
+    assert "demo_transcript_consents" in doc
+    assert "DEMO_TRANSCRIPT_CANDIDATE_ENABLED" in doc
+    assert "broadcast contact-permission fields" in doc
     # Every explicit `src/...` file or package path named in the doc exists.
     for rel in set(re.findall(r"`(src/[A-Za-z0-9_./-]+)`", doc)):
         path = REPO_ROOT / rel

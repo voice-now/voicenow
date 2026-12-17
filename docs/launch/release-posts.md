@@ -77,7 +77,8 @@ will ship in `v1.0.1` if approved.
   the Graph API. No Meta Tech Provider approval required.
 - **Shared Human Inbox.** WhatsApp and built-in web chat conversations,
   handoff reasons, one-click **Take over** / **Return to AI**, and linked
-  requests. The self-hosted open-source core has no consent gate or record.
+  requests. The self-hosted open-source core has no WhatsApp or AI Inbox
+  consent gate or record.
 - **Offline AI profile.** `docker compose --profile local up -d` adds Ollama,
   faster-whisper and Kokoro (`llama3.2` is pulled on first start).
 - **Plugin contract.** The core ships a typed `PluginManifest`, an HTTP client
@@ -144,7 +145,7 @@ To use your own OpenAI-compatible LLM/STT/TTS endpoints instead, run
 - Live voice calls are not implemented yet; voice support means voice notes.
 - Voice-note transcripts are not stored or shown in the inbox, and the inbox
   does not include a turn-trace drawer yet. The self-hosted open-source core
-  has no consent gate or consent record.
+  has no WhatsApp or AI Inbox consent gate or record.
 - There is no automatic deletion job. Settings → Privacy & security → Delete
   account records an audit entry only; an operator must remove Postgres and
   file data manually per `docs/setup/privacy-and-data.md`.
@@ -296,8 +297,9 @@ Honest limitations: the Compose stack is single-node and automation scheduling
 is in-process, so run one API replica; the offline models are CPU-oriented and
 slow on first load; transcripts are not persisted in the inbox; Delete account
 only records an audit entry and deletion is manual by an operator; the
-self-hosted open-source core has no consent gate or record, so the operator is
-responsible for any lawful notices and consent required in their jurisdiction;
+self-hosted open-source core has no WhatsApp or AI Inbox consent gate or record,
+so the operator is responsible for any lawful notices and consent required in
+their jurisdiction;
 and the demo credentials in .env.example are public values that must be rotated
 for real deployments.
 
@@ -752,7 +754,8 @@ Safe to say:
 - Plugin contract: typed manifest, HMAC-SHA256, SSRF guard, `capture_only`
   fallback returned to the integration. Wiring a plugin into the agent loop is
   an integration step; no third-party plugin is wired by default.
-- The self-hosted open-source core has no consent gate or consent record;
+- The self-hosted open-source core has no WhatsApp or AI Inbox consent gate or
+  record;
   Delete account records an audit entry only and deletion is manual by an
   operator per `docs/setup/privacy-and-data.md`.
 - Repository is public; tag and GitHub Release `v1.0.0` already exist at

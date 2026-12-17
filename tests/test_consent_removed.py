@@ -1,4 +1,4 @@
-"""The self-hosted OSS core has no consent gate, route or record.
+"""The self-hosted OSS core has no WhatsApp/AI Inbox consent gate, route or record.
 
 These tests pin the removal across the API surface, the inbox status contract,
 the publish helpers and the policy metadata so consent cannot quietly return.

@@ -63,6 +63,6 @@ def _chat_access_denial(tenant_id: str, channel: str = "whatsapp") -> str | None
 
     if not inbox_entitlement.inbox_entitled(tenant_id=tenant_id):
         return "not_entitled"
-    # The open-source core has no consent record; an existing, non-deleted
-    # tenant may answer on every bound channel.
+    # The open-source core has no WhatsApp/AI Inbox consent record; an
+    # existing, non-deleted tenant may answer on every bound channel.
     return None

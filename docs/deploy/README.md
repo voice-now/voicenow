@@ -91,6 +91,27 @@ file in order exactly once.
   platform guides) because the database lives outside the application runtime.
   Running only `0001_init.sql` leaves out schema added by later migrations.
 
+### Upgrading from v1.0.x (irreversible consent removal)
+
+Migration `0016_drop_consents.sql` permanently deletes the legacy WhatsApp/AI
+Inbox consent tables `public.consents`, `public.ai_inbox_consent_evidence` and
+`public.ai_inbox_consent_revocations` and every row in them; no copy or archive
+is kept by default. Before applying it on an existing v1.0.x database, back up
+the database or export those tables if you need the rows:
+
+```sh
+# Full Postgres backup
+docker compose exec -T db pg_dump -U postgres -d postgres -Fc > voicenow-pre-0016.dump
+# Or export the legacy tables only (manual psql: pg_dump "$DATABASE_URL" ...)
+docker compose exec -T db pg_dump -U postgres -d postgres \
+  -t public.consents -t public.ai_inbox_consent_evidence \
+  -t public.ai_inbox_consent_revocations > voicenow-consent-rows.sql
+```
+
+`docker/db-init.sh` logs a preflight warning before applying `0016` when those
+tables still exist. See the main README's
+[upgrade section](../../README.md#upgrading-from-v10x-irreversible-consent-removal).
+
 ## Security checklist
 
 - [ ] `ALLOW_OPEN_API=0` on the API.

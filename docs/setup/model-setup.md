@@ -7,8 +7,8 @@ substeps and always opens after `/start/template`, even when the install is
 already verified. The step is optional: "Skip to WhatsApp" advances to
 `/start/whatsapp` without saving the model or claiming AI is ready. The old
 `/start/consent` URL is a retired redirect. The self-hosted open-source core
-has no consent gate or consent record; connecting WhatsApp and publishing the
-agent do not prompt for consent.
+has no WhatsApp or AI Inbox consent gate or record; connecting WhatsApp and
+publishing the agent do not prompt for consent.
 
 This page documents the behaviour an operator can rely on. The code lives in
 `src/model_config.py` (single resolver), `src/model_credentials.py` (cipher),

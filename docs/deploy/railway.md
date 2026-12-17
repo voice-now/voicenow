@@ -194,7 +194,10 @@ repo** and follow steps 1–3 above.
 - **Upgrade**: push to the connected branch; Railway rebuilds the changed
   service according to the watch patterns.
 - **Migrations**: apply new files in order with `psql` before or right after
-  the API redeploy.
+  the API redeploy. `0016_drop_consents.sql` permanently deletes legacy
+  consent tables and rows on v1.0.x installs (no archive); back up or export
+  them first if needed — see
+  [Upgrading from v1.0.x](README.md#upgrading-from-v10x-irreversible-consent-removal).
 - **Scaling**: keep `api` at **one** replica. Automation scheduling and the
   worker are in-process; multiple replicas would double-schedule. `web` can
   scale horizontally.

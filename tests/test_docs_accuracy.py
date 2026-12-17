@@ -33,7 +33,36 @@ def test_model_setup_doc_matches_the_always_open_step_and_skip_route() -> None:
     assert "always opens" in doc
     assert "Skip to WhatsApp" in doc and "/start/whatsapp" in doc
     assert "/start/consent` URL is a retired redirect" in doc
-    assert "no consent gate or consent record" in doc
+    assert "no WhatsApp or AI Inbox consent gate or record" in doc
+
+
+def test_consent_removal_docs_warn_about_irreversible_0016_and_scoped_wording() -> None:
+    migration = (REPO_ROOT / "migrations" / "0016_drop_consents.sql").read_text(encoding="utf-8")
+    assert "IRREVERSIBLE DATA REMOVAL" in migration
+    assert "No archive or copy is retained by default" in migration
+    assert "pg_dump" in migration
+    assert "public.ai_inbox_consent_evidence" in migration
+
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "Upgrading from v1.0.x (irreversible consent removal)" in readme
+    assert "permanently deletes" in readme
+    assert "voicenow-pre-0016.dump" in readme
+    assert "no WhatsApp" in readme and "AI Inbox consent gate or record" in readme
+    assert "Broadcast draft" in readme
+    assert "demo transcript capture" in readme
+
+    deploy = (REPO_ROOT / "docs" / "deploy" / "README.md").read_text(encoding="utf-8")
+    assert "Upgrading from v1.0.x (irreversible consent removal)" in deploy
+    assert "voicenow-pre-0016.dump" in deploy
+    for name in ("coolify.md", "railway.md", "render.md"):
+        guide = (REPO_ROOT / "docs" / "deploy" / name).read_text(encoding="utf-8")
+        assert "0016_drop_consents.sql" in guide, name
+        assert "permanently deletes" in guide, name
+
+    changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert "Upgrade note (irreversible data removal)" in changelog
+    assert "voicenow-pre-0016.dump" in changelog
+    assert "WhatsApp/AI Inbox consent records" in changelog
 
 
 def test_agent_mcp_doc_names_required_classify_argument() -> None:
