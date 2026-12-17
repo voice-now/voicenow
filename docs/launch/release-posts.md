@@ -12,7 +12,7 @@ the owner supplies the hosted demo/video links and release date before posting:
 > replacement body for the existing `v1.0.0` release (tag stays at `2f119ca`);
 > **Draft B** is the planned `v1.0.1` patch release body for after merge/QA
 > approval. See the owner decisions in
-> [README.md](README.md#0-owner-decisions-required-before-publishing).
+> [README.md](README.md#0-owner-decisions-and-remaining-owner-actions).
 
 | Field | Value |
 | --- | --- |
