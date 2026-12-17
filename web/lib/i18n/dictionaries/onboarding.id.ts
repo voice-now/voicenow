@@ -1405,7 +1405,7 @@ export const onboardingId: OnboardingDict = {
     whyTitle: 'Yang perlu Anda tahu',
     why1: 'Ini jalur resmi WhatsApp Business Platform (Cloud API) lewat pendaftaran Meta — bukan WhatsApp Web.',
     why2: 'Pada mode Coexistence, aplikasi WhatsApp Business di HP tetap bisa dipakai, tetapi panggilan telepon AI tidak tersedia.',
-    why3: 'Anda dapat memutus sambungan kapan saja dari Pengaturan → Kanal, atau lewat pengaturan Business Platform di aplikasi WhatsApp.',
+    why3: 'Anda dapat memutus sambungan kapan saja dari kartu status WhatsApp di Dashboard atau halaman Integrasi (/integrations), atau lewat pengaturan Business Platform di aplikasi WhatsApp.',
   },
   consent: {
     // Self-hosted consent copy is English in both locales until a translation is

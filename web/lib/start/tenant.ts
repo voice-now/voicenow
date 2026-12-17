@@ -3,8 +3,8 @@ import { getSupabase } from '@/lib/supabase';
 /**
  * Data awal bisnis untuk alur `/start`.
  *
- * Kontraknya disalin dari wizard lama (`step-business.tsx`) tanpa perubahan
- * bentuk, supaya RPC publish, dashboard, dan backend melihat data yang sama:
+ * Kontrak datanya tetap, supaya RPC publish, dashboard, dan backend melihat
+ * data yang sama:
  * insert `tenants` + `agent_config` dengan `language: 'id'` dan
  * `onboarding_step: 1`, lalu `refreshSession()` supaya klaim `tenant_id` di JWT
  * ikut terbit (dibutuhkan langkah QR).

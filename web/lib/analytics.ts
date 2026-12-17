@@ -10,7 +10,7 @@
  * email, nomor telepon, isi percakapan, atau data pembayaran. URL dipangkas
  * ke origin+path (token reset password/OAuth ada di query/hash). Semua senyap:
  * kegagalan analitik tidak boleh mengganggu alur aplikasi.
- * Kontrak event: docs/14-funnel-and-payment.md#analitik-funnel-posthog.
+ * Hanya event produk yang masih dipakai; tanpa funnel komersial.
  */
 import type { CaptureResult, PostHog } from 'posthog-js';
 
@@ -19,7 +19,6 @@ export type ClientEvent =
   | 'demo_started'
   | 'demo_ended'
   | 'demo_failed'
-  | 'trial_start_clicked'
   | 'signup_completed'
   | 'demo_agent_action'
   // LANDING-V3-T1: jangkauan section beranda dan bukti yang disentuh pengunjung.
@@ -31,7 +30,6 @@ type Props = Record<string, string | number | boolean | null | undefined>;
 
 const DEMO_FLAG = 'vn_ph_demo';
 const LANDING_FLAG = 'vn_ph_landing';
-const PLANS = new Set(['trial', 'starter', 'pro', 'business']);
 let identified: string | null = null;
 // Diikat oleh instrumentation-client.ts setelah init berhasil; tanpa token = null
 // (modul ini sendiri tidak memuat SDK, jadi hook/test tidak ikut memuatnya).
@@ -87,11 +85,6 @@ export function markDemoStarted(): void {
   } catch {}
 }
 
-function plan(v: string | null | undefined): string | null {
-  const p = (v || '').toLowerCase();
-  return PLANS.has(p) ? p : null;
-}
-
 /** Sekali per sesi tab (sejalan dengan persistensi sessionStorage PostHog). */
 export function trackLanding(path: string, referrerHost: string | null): void {
   try {
@@ -105,60 +98,20 @@ export function trackLanding(path: string, referrerHost: string | null): void {
 /** Akun baru dibuat (bukan login ulang). method = email | google | … */
 export function trackSignupCompleted(userId: string, method: string, confirmationPending: boolean): void {
   identifyUser(userId);
-  let intent: string | null = null;
-  try {
-    intent = plan(window.localStorage.getItem('plan_intent'));
-  } catch {}
   track('signup_completed', {
     method: method.slice(0, 20),
     email_confirmation_pending: confirmationPending,
-    plan_intent: intent,
     after_demo: demoSeen(),
   });
 }
 
-function isSignup(u: URL): boolean {
-  return u.origin === window.location.origin && u.pathname.replace(/\/+$/, '') === '/signup';
-}
-
-function trialStart(source: 'link' | 'demo_agent', u: URL, section: string | null): void {
-  if (window.location.pathname.replace(/\/+$/, '') === '/signup') return;
-  track('trial_start_clicked', {
-    source,
-    plan: plan(u.searchParams.get('plan')),
-    cta_section: section,
-    after_demo: demoSeen(),
-  });
-}
-
-/**
- * Satu listener untuk semua CTA ke /signup (navbar, hero, harga, use-case,
- * kartu pasca-demo) + navigasi agen demo ke /signup — tanpa onClick per tombol.
- */
+/** Demo-agent events: in-page navigation target and calculator usage. */
 export function installCtaTracking(): void {
-  document.addEventListener(
-    'click',
-    (e) => {
-      try {
-        const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
-        if (!a) return;
-        const u = new URL(a.href, window.location.href);
-        // LANDING-V3-T2: blok bertanda (mis. kartu pasca-demo) menang atas section induknya.
-        const tagged = a.closest('[data-cta-section]')?.getAttribute('data-cta-section');
-        const box = tagged ? null : a.closest('nav,header,footer,section[id]');
-        const section = (tagged || (box ? box.id || box.tagName.toLowerCase() : '')).slice(0, 40) || null;
-        if (!isSignup(u)) return;
-        trialStart('link', u, section);
-      } catch {}
-    },
-    true,
-  );
   window.addEventListener('voice-now:navigate', (e) => {
     try {
       const raw = (e as CustomEvent<{ url?: string }>).detail?.url;
       if (!raw) return;
       const u = new URL(raw, window.location.href);
-      if (isSignup(u)) trialStart('demo_agent', u, 'demo_agent');
       // DEMO-V2: setiap aksi browser agen (halaman#bagian yang ditunjukkan).
       track('demo_agent_action', { action: 'navigate', target: (u.pathname + u.hash).slice(0, 60) });
     } catch {}

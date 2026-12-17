@@ -111,7 +111,7 @@ export const helpId: HelpDict = {
       // web/app/(marketing)/support/page.tsx:133-135.
       disconnect: {
         q: 'Bagaimana cara memutus WhatsApp dari Voice Now?',
-        a: 'Buka Pengaturan → Kanal lalu putuskan sambungan di sana. Setelah itu agen berhenti menjawab pesan di nomor tersebut. Untuk menghubungkan lagi, ulangi pendaftaran resmi Meta di halaman Hubungkan WhatsApp.',
+        a: 'Buka Dashboard lalu tekan Disconnect di kartu status WhatsApp (kontrol yang sama ada di halaman Integrasi, /integrations). Setelah itu agen berhenti menjawab pesan di nomor tersebut. Untuk menghubungkan lagi, ulangi pendaftaran resmi Meta di halaman Hubungkan WhatsApp.',
         link: 'Buka Koneksi WhatsApp',
       },
       // Sumber: runs/META-COEXISTENCE-20261127/copy-pack.md §6 (copy final); perilaku mode

@@ -24,10 +24,10 @@ legal links in the UI point at the project site.
 > **Release status:** this repository is public. Tag `v1.0.0` and GitHub
 > Release `v1.0.0` were published on 2026-12-16 at commit `2f119ca`. The
 > published release body is an older note that contains stale internal QA
-> wording and is pending an owner-approved replacement or patch release.
-> Commits after `2f119ca` (including the launch-pack and copy corrections on
-> the development branch) are unpublished until the owner merges and publishes
-> them.
+> wording, and the `v1.0.0` tag snapshot also retains stale copy and docs that
+> the candidate patch fixes. The owner has chosen to keep `v1.0.0` at `2f119ca`
+> and publish `v1.0.1` after merging and QA-approving the candidate patch.
+> Commits after `2f119ca` remain unpublished until then.
 
 > **Channels and calls today:** WhatsApp is the only active third-party channel
 > (alongside the built-in web chat). The Messenger, Instagram and TikTok

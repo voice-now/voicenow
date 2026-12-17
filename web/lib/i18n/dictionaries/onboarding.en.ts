@@ -608,7 +608,7 @@ export const onboardingEn = {
     whyTitle: 'What you should know',
     why1: 'This is the official WhatsApp Business Platform (Cloud API) path through Meta signup — not WhatsApp Web.',
     why2: 'In Coexistence mode the WhatsApp Business app on your phone keeps working, but AI phone calls are not available.',
-    why3: 'You can disconnect at any time from Settings → Channels, or from the Business Platform settings in the WhatsApp app.',
+    why3: 'You can disconnect at any time from the WhatsApp status card on the Dashboard or the Integrations page (/integrations), or from the Business Platform settings in the WhatsApp app.',
   },
   consent: {
     title: 'Consent and data',

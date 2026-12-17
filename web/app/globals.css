@@ -327,8 +327,7 @@
   }
 }
 
-/* DEMO-V2: sorotan saat agen demo menunjukkan bagian situs di layar penelepon
-   (call-session-provider menambah/mencabut kelas ini ±2,6 dtk). */
+/* DEMO-V2: sorotan saat agen demo menunjukkan bagian situs di layar penelepon. */
 @keyframes vn-spotlight {
   0%, 100% { outline-color: var(--spotlight-0); }
   15%, 70% { outline-color: var(--spotlight-1); }
@@ -882,7 +881,6 @@
    dihormati supaya markup lama tidak pecah. */
 .vn-console > .vn-side .vn-nav-group-label,
 .vn-console > .vn-side .vn-ws-strip,
-.vn-console > .vn-side .vn-credit,
 .vn-console > .vn-side .vn-profile-body {
   display: none;
 }
@@ -1050,20 +1048,6 @@
   width: 28px;
   height: 28px;
 }
-.vn-console .vn-ws-plan,
-.vn-drawer-side .vn-ws-plan {
-  display: inline-flex;
-  align-items: center;
-  flex: 0 0 auto;
-  height: 20px;
-  padding: 0 var(--space-2);
-  border-radius: 999px;
-  border: var(--rule) solid hsl(var(--sidebar-accent) / 0.28);
-  background: hsl(var(--sidebar-accent) / 0.16);
-  color: hsl(var(--sidebar-accent-foreground));
-  font-size: var(--text-2xs);
-  font-weight: 600;
-}
 /* Nav: satu daftar bergrup. Label grup memakai muka body, sentence case,
    tanpa tracking dan tanpa huruf kapital. */
 .vn-console .vn-nav,
@@ -1172,7 +1156,6 @@
 .vn-console .vn-side[data-collapsed='true'] .vn-nav-group-label,
 .vn-console .vn-side[data-collapsed='true'] .vn-nav-badge,
 .vn-console .vn-side[data-collapsed='true'] .vn-ws-strip,
-.vn-console .vn-side[data-collapsed='true'] .vn-credit-body,
 .vn-console .vn-side[data-collapsed='true'] .vn-profile-body {
   display: none;
 }
@@ -1180,8 +1163,8 @@
   display: block;
 }
 
-/* Footer: sisa kredit terpadu + baris profil akun. Tombol Keluar hanya ada di
-   sini, supaya topbar tidak punya aksi akun ganda. */
+/* Footer: baris profil akun. Tombol Keluar hanya ada di sini, supaya topbar
+   tidak punya aksi akun ganda. */
 .vn-console .vn-side-foot,
 .vn-drawer-side .vn-side-foot {
   flex: 0 0 auto;
@@ -1190,104 +1173,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-}
-.vn-console .vn-credit,
-.vn-drawer-side .vn-credit {
-  display: block;
-  padding: var(--space-3);
-  border-radius: var(--radius-inner);
-  background: hsl(var(--sidebar-surface));
-  border: var(--rule) solid hsl(var(--sidebar-border));
-  color: hsl(var(--sidebar-foreground));
-  text-decoration: none;
-  transition: background-color 120ms var(--ease-out);
-}
-.vn-console a.vn-credit:hover,
-.vn-drawer-side a.vn-credit:hover {
-  background: hsl(var(--sidebar-hover));
-}
-.vn-console .vn-credit-top,
-.vn-drawer-side .vn-credit-top {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
-  font-size: var(--text-xs);
-  color: hsl(var(--sidebar-muted));
-}
-.vn-console .vn-credit-value,
-.vn-drawer-side .vn-credit-value {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: hsl(var(--sidebar-foreground));
-  font-variant-numeric: tabular-nums;
-}
-.vn-console .vn-credit-heading,
-.vn-console .vn-credit-caption,
-.vn-drawer-side .vn-credit-heading,
-.vn-drawer-side .vn-credit-caption {
-  display: block;
-  font-size: var(--text-2xs);
-}
-.vn-console .vn-credit-heading,
-.vn-drawer-side .vn-credit-heading {
-  font-weight: 600;
-  color: hsl(var(--sidebar-foreground));
-}
-.vn-console .vn-credit-caption,
-.vn-drawer-side .vn-credit-caption {
-  color: hsl(var(--sidebar-muted));
-  margin-top: var(--space-1);
-}
-.vn-console .vn-credit-foot,
-.vn-drawer-side .vn-credit-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-1) var(--space-2);
-  margin-top: var(--space-2);
-  font-size: var(--text-2xs);
-  color: hsl(var(--sidebar-muted));
-}
-.vn-console .vn-credit-action,
-.vn-drawer-side .vn-credit-action {
-  display: inline-block;
-  color: hsl(var(--sidebar-accent-foreground));
-  font-size: var(--text-2xs);
-  font-weight: 600;
-}
-.vn-console .vn-credit > .vn-credit-action,
-.vn-drawer-side .vn-credit > .vn-credit-action {
-  margin-top: var(--space-2);
-}
-.vn-console button.vn-credit-action,
-.vn-drawer-side button.vn-credit-action {
-  min-height: 44px;
-}
-.vn-console .vn-credit-track,
-.vn-drawer-side .vn-credit-track {
-  display: block;
-  height: 5px;
-  margin-top: var(--space-2);
-  border-radius: 999px;
-  background: hsl(var(--sidebar-border));
-  overflow: hidden;
-}
-.vn-console .vn-credit-fill,
-.vn-drawer-side .vn-credit-fill {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: hsl(var(--sidebar-accent-foreground));
-}
-.vn-console .vn-credit-fill[data-low='true'],
-.vn-drawer-side .vn-credit-fill[data-low='true'] {
-  background: hsl(var(--warning));
-}
-.vn-console .vn-credit-fill[data-pending='true'],
-.vn-drawer-side .vn-credit-fill[data-pending='true'] {
-  background: hsl(var(--sidebar-muted) / 0.45);
 }
 .vn-console .vn-profile,
 .vn-drawer-side .vn-profile {
@@ -1623,7 +1508,6 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .vn-console .vn-nav-link,
-  .vn-console .vn-credit,
   .vn-console .vn-icon-btn,
   .vn-console .vn-search-trigger,
   .vn-console .tab,

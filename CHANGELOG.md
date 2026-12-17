@@ -10,9 +10,10 @@ listed once its work is merged.
 > **Public release status:** `voice-now/voicenow` is public. Tag `v1.0.0` and
 > GitHub Release `v1.0.0` were published on 2026-12-16 at commit `2f119ca`. The
 > published release body is an older note containing internal QA wording and is
-> pending owner-approved replacement (or a patch release). Everything under
-> `[Unreleased]` is on the development branch and is not part of tag `v1.0.0`
-> until the owner merges and publishes it.
+> pending an optional accurate replacement. The owner has chosen to keep
+> `v1.0.0` at `2f119ca` and publish `v1.0.1` after merging and QA-approving the
+> candidate patch. Everything under `[Unreleased]` is on the development branch
+> and is not part of tag `v1.0.0` until then.
 
 ## [Unreleased]
 
@@ -72,6 +73,15 @@ listed once its work is merged.
   repository-hosted `$id` URLs for the shared JSON schemas. Documented the
   12-vulnerability `npm audit` result and remote GitHub metadata decisions as
   owner actions; no packages were upgraded and no remote settings changed.
+- Pruned the remaining plan/trial funnel metadata from browser analytics
+  (`trial_start_clicked`, `plan_intent`, old plan names) and stale tier
+  navigation regexes from the SSE hook; deleted the dead demo call provider and
+  unused legacy onboarding `step-*` components. Corrected Help and onboarding
+  disconnect guidance to the WhatsApp status card on the Dashboard or
+  `/integrations`, and aligned Meta signup channel-management labels with
+  Settings → Channels. Updated launch notes with the owner's decision to keep
+  `v1.0.0` at `2f119ca` and publish `v1.0.1` after merge/QA approval, complete
+  Draft A stale-snapshot disclosure, and an accurate no-backend-change Draft B.
 
 ## [v1.0.0] — 2026-12-16
 

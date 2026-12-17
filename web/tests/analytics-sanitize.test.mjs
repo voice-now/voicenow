@@ -14,7 +14,7 @@ const js = ts.transpileModule(fs.readFileSync(path.join(web, 'lib/analytics.ts')
 }).outputText;
 const mod = { exports: {} };
 new Function('module', 'exports', 'require', js)(mod, mod.exports, () => ({}));
-const { sanitizeEvent, track, bindAnalytics, installCtaTracking } = mod.exports;
+const { sanitizeEvent, track, bindAnalytics, installCtaTracking, trackSignupCompleted } = mod.exports;
 
 function at(pathname) {
   globalThis.window = { location: { pathname, origin: 'https://voicenow.id', href: `https://voicenow.id${pathname}` } };
@@ -54,34 +54,41 @@ test('track is a silent no-op until the SDK is bound', () => {
   assert.deepEqual(sent, [['demo_started', { context: 'hero' }]]);
 });
 
-// LANDING-V3-T1: CTA hero/penutup kini punya id section; hanya tautan /signup
-// yang dihitung sebagai trial, tautan lain tidak mengirim event.
-test('CTA clicks carry their section id; only /signup is a trial start', () => {
-  const handlers = {};
-  globalThis.document = { addEventListener: (type, fn) => { handlers[type] = fn; } };
+test('analytics has no trial/plan funnel metadata and signup never reads plan_intent', () => {
+  const source = fs.readFileSync(path.join(web, 'lib/analytics.ts'), 'utf8');
+  assert.doesNotMatch(source, /trial_start_clicked|plan_intent|\bPLANS\b|'starter'|'pro'|'business'/);
+  let localStorageReads = 0;
   globalThis.window = {
     location: { pathname: '/', origin: 'https://voicenow.id', href: 'https://voicenow.id/' },
-    addEventListener() {},
+    sessionStorage: { getItem: () => null },
+    localStorage: { getItem: () => { localStorageReads++; return 'trial'; } },
+  };
+  const sent = [];
+  bindAnalytics({ capture: (e, p) => sent.push([e, p]), identify() {}, reset() {} });
+  trackSignupCompleted('user-1', 'email', false);
+  assert.equal(localStorageReads, 0);
+  assert.deepEqual(sent, [
+    ['signup_completed', { method: 'email', email_confirmation_pending: false, after_demo: false }],
+  ]);
+});
+
+test('demo agent navigation and calculator events stay tracked without trial CTA clicks', () => {
+  const listeners = {};
+  globalThis.document = { addEventListener: (type, fn) => { listeners[`document:${type}`] = fn; } };
+  globalThis.window = {
+    location: { pathname: '/', origin: 'https://voicenow.id', href: 'https://voicenow.id/' },
+    addEventListener: (type, fn) => { listeners[type] = fn; },
     sessionStorage: { getItem: () => null },
   };
   const sent = [];
   bindAnalytics({ capture: (e, p) => sent.push([e, p]), identify() {}, reset() {} });
   installCtaTracking();
-  const click = (href, id, tag = null, launchNotice = false) => {
-    const box = { id, tagName: 'SECTION' };
-    const tagged = tag ? { getAttribute: () => tag } : null;
-    const a = { href, hasAttribute: (key) => key === 'data-launch-notice' && launchNotice, closest: (sel) => (sel === 'a[href]' ? a : sel === '[data-cta-section]' ? tagged : box) };
-    handlers.click({ target: { closest: (sel) => a.closest(sel) } });
-  };
-  click('/signup?plan=trial', 'hero');
-  click('https://wa.me/6289676949700?text=halo', 'harga');
-  click('https://wa.me/6289676949700?text=launch', 'harga', null, true);
-  click('/settings', 'faq');
-  // LANDING-V3-T2: kartu pasca-demo di dalam hero tetap terpisah dari tombol hero.
-  click('/signup?plan=trial', 'hero', 'post_call');
+  assert.equal(listeners['document:click'], undefined);
+  listeners['voice-now:navigate']({ detail: { url: '/signup?plan=trial' } });
+  listeners['voice-now:calc']({ detail: { missed: 2, value: 150 } });
   assert.deepEqual(sent, [
-    ['trial_start_clicked', { source: 'link', plan: 'trial', cta_section: 'hero', after_demo: false }],
-    ['trial_start_clicked', { source: 'link', plan: 'trial', cta_section: 'post_call', after_demo: false }],
+    ['demo_agent_action', { action: 'navigate', target: '/signup' }],
+    ['demo_agent_action', { action: 'calc', missed: 2, order_value: 150 }],
   ]);
 });
 

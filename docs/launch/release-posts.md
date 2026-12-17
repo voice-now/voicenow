@@ -5,12 +5,14 @@ the owner supplies the hosted demo/video links and release date before posting:
 
 > **Public state:** `voice-now/voicenow` is public. Tag `v1.0.0` and GitHub
 > Release `v1.0.0` were already published on 2026-12-16 at commit `2f119ca`;
-> the published body is an older note with stale internal QA wording and is
-> pending owner-approved replacement. **Draft A** below replaces the existing
-> `v1.0.0` release body (tag stays at `2f119ca`); **Draft B** is the body for a
-> patch release (suggested `v1.0.1`) if the owner merges the unpublished
-> candidate fixes and cuts a new tag. Nothing here has been published or edited
-> by the preparer. See the owner decisions in [README.md](README.md#0-owner-decisions-required-before-publishing).
+> the published body is an older note with stale internal QA wording. The owner
+> has chosen to keep `v1.0.0` at `2f119ca` and publish `v1.0.1` after merging
+> and QA-approving the candidate patch; nothing has been pushed, tagged or
+> published by the preparer. **Draft A** below is an optional accurate
+> replacement body for the existing `v1.0.0` release (tag stays at `2f119ca`);
+> **Draft B** is the planned `v1.0.1` patch release body for after merge/QA
+> approval. See the owner decisions in
+> [README.md](README.md#0-owner-decisions-required-before-publishing).
 
 | Field | Value |
 | --- | --- |
@@ -19,7 +21,7 @@ the owner supplies the hosted demo/video links and release date before posting:
 | Changelog | `https://github.com/voice-now/voicenow/blob/main/CHANGELOG.md` |
 | `<video-url>` | Demo video URL (owner supplies) |
 | `<demo-url>` | Hosted demo, if any (owner supplies; optional) |
-| `<release-date>` | Date for a patch release, if the owner cuts one (owner supplies) |
+| `<release-date>` | Date for the planned `v1.0.1` patch after merge/QA approval (owner supplies) |
 
 **Voice rules:** write like a maintainer, not a marketer. State what works,
 name the limitations, and never invent benchmarks, customer counts, statistics
@@ -29,11 +31,12 @@ enabled non-WhatsApp channels, live calls, or a hosted Railway template).
 
 ---
 
-## 1A. GitHub Release — Draft A: replacement body for existing v1.0.0
+## 1A. GitHub Release — Draft A: optional accurate replacement for existing v1.0.0
 
-Use this body if the owner keeps the already-published tag `v1.0.0` at commit
-`2f119ca`. It describes that tag snapshot and replaces only the stale release
-body; do not move the tag.
+Use this body only if the owner chooses to replace the body of the
+already-published release `v1.0.0`; keep tag `v1.0.0` at commit `2f119ca` and do
+not move it. The owner's chosen release path is to keep `v1.0.0` at `2f119ca`
+and publish the `v1.0.1` patch with Draft B after merge/QA approval.
 
 **Title:** Voice Now v1.0.0 — self-hosted AI agents for WhatsApp
 
@@ -46,9 +49,10 @@ built-in web chat, handles WhatsApp voice notes end-to-end (speech-to-text →
 agent turn → text-to-speech), and keeps a human in the loop through a shared
 Human Inbox.
 
-This is the `v1.0.0` tag snapshot at commit `2f119ca`. Follow-up documentation
-and copy corrections merged after this tag are tracked in `CHANGELOG.md` under
-Unreleased.
+This is the `v1.0.0` tag snapshot at commit `2f119ca`. Documentation, copy and
+cleanup fixes after this tag are an unreleased candidate patch pending owner
+merge and QA approval; they are tracked in `CHANGELOG.md` under Unreleased and
+will ship in `v1.0.1` if approved.
 
 ## Highlights
 
@@ -147,9 +151,14 @@ To use your own OpenAI-compatible LLM/STT/TTS endpoints instead, run
 - There is no automatic deletion job. Settings → Privacy & security → Delete
   account records an audit entry only; an operator must remove Postgres and
   file data manually per `docs/setup/privacy-and-data.md`.
-- This tag snapshot retains residual plan/trial/billing strings in the web
-  bundle and the legacy `/onboarding` route; those are corrected in the
-  unreleased follow-up on `main`.
+- This tag snapshot retains the earlier stale copy and links that the pending
+  candidate patch fixes: residual plan/trial/billing strings in the web bundle
+  plus the legacy `/onboarding` route; the old Help FAQ contradiction (saying a
+  conversation does not transfer / the agent does not hand off); the old
+  Delete-account dialog promising a 30-day deletion deadline and billing
+  records; the Indonesian `web/public/conversations/README.md` with a broken
+  relative link; and shared JSON schemas whose `$id` URLs return 404. These are
+  fixed in the pending candidate patch, not in tag `v1.0.0`.
 - The plugin contract, client and registry ship and are tested; no third-party
   plugin is wired into the agent loop by default.
 - The offline profile is CPU-oriented; speech quality and latency depend on
@@ -168,35 +177,45 @@ Apache-2.0. Contributions are welcome — see `CONTRIBUTING.md`.
 
 ---
 
-## 1B. Patch release — Draft B (owner-created patch after merging candidate fixes)
+## 1B. GitHub Release — Draft B: planned v1.0.1 patch after merge/QA approval
 
-Use this body only if the owner merges the unpublished candidate fixes, creates
-a new tag (suggested `v1.0.1`), and decides to publish a patch release. Do not
-create the tag or publish from this task.
+Use this body when the owner has merged the candidate patch, QA approval is
+recorded, and the owner creates and pushes tag `v1.0.1` and publishes the patch
+release. Do not create the tag or publish from this task; `v1.0.0` stays
+published at `2f119ca`, and `v1.0.1` is published as a new release (marked
+Latest if the owner chooses).
 
-**Title (suggested):** Voice Now v1.0.1 — copy and documentation corrections
+**Title:** Voice Now v1.0.1 — copy and documentation corrections
 
 **Body:**
 
 ````markdown
-Voice Now v1.0.1 is a corrective patch over v1.0.0. Runtime behaviour is
-unchanged except that the legacy `/onboarding` route now redirects to `/start`.
-It cleans up stale copy and documentation claims so they match the shipped
-self-hosted build.
+Voice Now v1.0.1 is a corrective patch over v1.0.0. There are no backend/API
+behaviour changes. Web changes are copy and cleanup plus the legacy
+`/onboarding` route now redirecting to `/start`: stale plan/trial/billing UI
+copy and dead legacy flow code are removed, the call widget/provider is removed
+from the app and auth layouts, `/activity` no longer appends legacy
+plan/billing suffixes to audit rows, Delete account links to the privacy and
+data guide, and Help copy/links (including the real disconnect path) are
+corrected. Documentation claims were narrowed to match the shipped self-hosted
+build.
 
 ## What changed since v1.0.0
 
 - **Removed stale commercial UI copy.** Plan/trial/credit/billing/invoice
-  strings and dead plan metadata were removed from the shipped web UI and
-  bundled dictionaries. The self-hosted app sells no plans, trials, credits or
-  invoices.
+  strings, dead plan metadata, trial/plan analytics funnel fields and tier
+  navigation fragments were removed from the shipped web UI, bundled
+  dictionaries, browser analytics and dead legacy onboarding/demo sources. The
+  self-hosted app sells no plans, trials, credits or invoices.
 - **Retired legacy onboarding.** `/onboarding` redirects to the first-run
-  `/start` flow; the legacy test-call step and demo call widget were removed.
+  `/start` flow; the legacy test-call step, dead legacy `step-*` components and
+  demo call provider/widget were removed from the app and auth layouts.
 - **Corrected Help and account deletion copy.** The Help FAQ now describes the
-  real Human Inbox handoff/takeover flow, and Delete account explains that the
-  request records an audit entry only and deletion is manual by the operator
-  (`docs/setup/privacy-and-data.md`). Settings section labels are **Privacy &
-  security** and **Agents & API**.
+  real Human Inbox handoff/takeover flow and points disconnect at the WhatsApp
+  status card on the Dashboard or `/integrations` (not Settings → Channels);
+  Delete account explains that the request records an audit entry only and
+  deletion is manual by the operator (`docs/setup/privacy-and-data.md`).
+  Settings section labels are **Privacy & security** and **Agents & API**.
 - **Narrowed claims.** Documented the exact STT/TTS fallbacks
   (`unsupported_media` when unconfigured, `ai_stt_failed` on a failed STT call,
   text reply when TTS is unavailable), consent rows written only on explicit
@@ -207,7 +226,8 @@ self-hosted build.
   `0001`–`0015`; the public conversations README is English; shared JSON
   schemas use repository-hosted `$id` URLs; provider base URLs are marked
   unverified with live credentials; launch notes reflect the already-published
-  v1.0.0 release and owner decisions.
+  v1.0.0 tag/release and the owner decision to keep `v1.0.0` at `2f119ca` and
+  publish this `v1.0.1` patch after merge/QA approval.
 
 Known limitations are unchanged: single-node Compose with one API replica
 recommended, WhatsApp as the only active third-party channel (plus built-in web
@@ -742,8 +762,9 @@ Safe to say:
   Delete account records an audit entry only and deletion is manual by an
   operator per `docs/setup/privacy-and-data.md`.
 - Repository is public; tag and GitHub Release `v1.0.0` already exist at
-  `2f119ca` (release body pending owner-approved replacement); candidate fixes
-  after `2f119ca` are unpublished until the owner merges/releases them.
+  `2f119ca` (old body pending an optional owner replacement). The owner chose
+  to keep that tag and publish `v1.0.1` after merge/QA approval; candidate
+  patches after `2f119ca` are unpublished until then.
 - Deployment: Docker Compose locally, Coolify stack/guide, Render Blueprint,
   Railway config-as-code (no hosted Railway template yet).
 - Offline profile with Ollama, faster-whisper and Kokoro; CPU-oriented, first
@@ -761,8 +782,8 @@ Do **not** say:
 - That Railway or Coolify have a one-click hosted template: Railway ships
   config-as-code, Coolify ships a Compose template/guide, Render has a Blueprint.
 - That nothing is published, that no `v1.0.0` tag/release exists, that the
-  current public release body is final, or that the `v1.0.0` tag already
-  contains the unreleased copy/doc fixes.
+  current public release body is final, that `v1.0.1` already exists, or that
+  the `v1.0.0` tag already contains the unreleased copy/doc fixes.
 - That account deletion happens automatically within 30 days, that invoices or
   billing records exist in this self-hosted app, or that consent is recorded
   merely by completing onboarding.

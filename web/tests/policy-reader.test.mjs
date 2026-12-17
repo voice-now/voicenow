@@ -122,17 +122,18 @@ test('consent-card + queries consume the single reader', () => {
   assert.ok(card.includes('consent-policy-error') && card.includes('consent-policy-retry'), 'card must show retry + block on failure');
   const q = fs.readFileSync(path.join(WEB_DIR, 'lib', 'queries.ts'), 'utf8');
   assert.ok(!q.includes("fetch('/api/policy'"), 'queries must not duplicate raw policy fetch');
-  const pub = fs.readFileSync(path.join(WEB_DIR, 'components', 'onboarding', 'step-publish.tsx'), 'utf8');
-  assert.ok(pub.includes('consentAck') && pub.includes('recordConsent(tenant.id, consentReady, consentAck'), 'publish must pass acknowledged snapshot');
+  const connect = fs.readFileSync(path.join(WEB_DIR, 'components', 'integrations', 'connect-whatsapp-dialog.tsx'), 'utf8');
+  assert.ok(connect.includes('recordConsent(tenantId, true, acknowledged'), 'connect dialog must record the acknowledged snapshot');
+  assert.ok(connect.includes('if (!acknowledged || !consentReady)'), 'connect dialog guards on ready+ack snapshot');
+  assert.ok(connect.includes('onSnapshotChange={setAcknowledged}') && connect.includes('recoveryNonce={recovery}'), 'connect dialog passes snapshot/recovery to the card');
+  const dialog = fs.readFileSync(path.join(WEB_DIR, 'components', 'consent', 'consent-dialog.tsx'), 'utf8');
+  assert.ok(dialog.includes('recordConsent(tenantId, true, snapshot') && dialog.includes('!ready || !snapshot'), 'consent dialog guards and records its acknowledged snapshot');
   const cardAck = fs.readFileSync(path.join(WEB_DIR, 'components', 'onboarding', 'consent-card.tsx'), 'utf8');
   assert.ok(cardAck.includes('onCheckedChange'), 'ack must bind to explicit checkbox event');
   assert.ok(cardAck.includes('setAck(null)'), 'metadata change/unavailable must clear ack');
   assert.ok(cardAck.includes('recoveryNonce') && cardAck.includes('refetchPolicy'), 'card must reread fresh policy on recovery signal');
   assert.ok(!cardAck.includes('ackKey'), 'no auto-ack derived from refetch while checked');
   assert.ok(cardAck.includes('docKey') && cardAck.includes('tenantId') && cardAck.includes('locale'), 'displayed doc identity binds tenant+locale+metadata');
-  assert.ok(pub.includes('if (!consentReady || !consentAck)'), 'publish guards on ready+ack snapshot');
-  assert.ok(pub.includes('setRecoveryNonce') && pub.includes('consent-reread'), 'publish must signal reread + offer explicit recovery');
-  assert.ok(pub.includes('recoveryNonce={recoveryNonce}'), 'publish must pass recovery signal to the card');
 });
 
 // --- readPolicy behavior: actual production function with request spy ---

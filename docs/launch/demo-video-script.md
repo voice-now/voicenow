@@ -9,13 +9,15 @@ in · **Tone:** calm, technical, no hype
 An optional extended cut runs 2:30–3:00; the inserts are at the end of this
 file.
 
-Everything below is a recording plan for the **v1.0.0 release candidate**.
-Stick to what the tree actually does:
+Everything below is a recording plan for the **pending `v1.0.1` patch
+candidate** over `v1.0.0` (or `v1.0.0` itself if recording before release;
+check the public state below). Stick to what the tree actually does:
 
 - **Public state:** the repository is public and tag/GitHub Release `v1.0.0`
-  already exist at `2f119ca` (release body pending owner-approved replacement).
-  Candidate copy/doc fixes after `2f119ca` are unpublished; record only from the
-  final owner-approved commit/tag.
+  already exist at `2f119ca` (old release body pending an optional accurate
+  replacement). The owner chose to keep `v1.0.0` at `2f119ca` and publish
+  `v1.0.1` after merge/QA approval; candidate fixes after `2f119ca` are
+  unpublished. Record only from the final approved commit/tag.
 - Built-in web chat and WhatsApp are the active channels. Messenger, Instagram
   and TikTok adapters are present but disabled; live voice calls are not
   implemented.

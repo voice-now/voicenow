@@ -8,9 +8,9 @@ import { useT } from '@/lib/i18n/use-t';
 
 // mirror src/tools.py NAVIGATE_* — tests/test_navigate_allowlist_sync.py
 // membandingkan literal ini; jangan ubah satu tempat saja.
-const NAVIGATE_ALLOW = /^\/(?:$|booking\/?|pricing\/?|language\/?|compare\/?|use-case\/?|use-case\/[\w-]+\/?|support\/?|security\/?|privacy\/?|terms\/?|refund\/?|signup\/?|login\/?)$/;
+const NAVIGATE_ALLOW = /^\/(?:$|booking\/?|language\/?|use-case\/?|use-case\/[\w-]+\/?|support\/?|security\/?|privacy\/?|terms\/?|refund\/?)$/;
 const NAVIGATE_BLOCK = /^\/(?:api|tickets|knowledge|ops|dashboard|onboarding)(?:\/|$)/;
-const NAVIGATE_FRAG_ALLOW = /^(?:demo|harga|faq|cara-kerja|keamanan|fitur|kalkulator|industri|tier-(?:starter|pro|business))$/;
+const NAVIGATE_FRAG_ALLOW = /^(?:demo|faq|cara-kerja|keamanan|fitur|kalkulator|industri)$/;
 
 function isNavigateUrlAllowed(raw: string): boolean {
   if (!raw) return false;

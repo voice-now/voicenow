@@ -3,7 +3,7 @@
 // 404 /api/integrations/meta/signup/status).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -11,9 +11,8 @@ const WEB_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const read = (rel) => readFileSync(path.join(WEB_DIR, rel), 'utf8');
 
 test('no /api/demo/status probe on public auth pages', () => {
-  const provider = read('components/marketing/call-session-provider.tsx');
+  assert.equal(existsSync(path.join(WEB_DIR, 'components/marketing/call-session-provider.tsx')), false);
   const hook = read('hooks/use-call-session.ts');
-  assert.doesNotMatch(provider, /fetch\([^)]*\/api\/demo\/status/);
   assert.doesNotMatch(hook, /fetch\([^)]*\/api\/demo\/status/);
 });
 

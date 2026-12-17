@@ -52,7 +52,7 @@ export const helpEn = {
       },
       disconnect: {
         q: 'How do I disconnect WhatsApp from Voice Now?',
-        a: 'Open Settings → Channels and disconnect there. The agent then stops answering messages on that number. To connect again, repeat Meta’s official signup from the Connect WhatsApp page.',
+        a: 'Open the Dashboard and use Disconnect in the WhatsApp status card (the same control is on the Integrations page at /integrations). The agent then stops answering messages on that number. To connect again, repeat Meta’s official signup from the Connect WhatsApp page.',
         link: 'Open WhatsApp connection',
       },
       whatsappModes: {

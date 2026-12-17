@@ -12,10 +12,11 @@ reconciled against the shipped v1.0.0 tree and the unpublished candidate fixes.
 > - **GitHub Release `v1.0.0` is already published** (not draft, not prerelease,
 >   marked Latest, no assets) on 2026-12-16T02:47:47Z.
 > - Its published body is an older note containing **stale internal QA wording**
->   and does not match this pack. It must be replaced or superseded by
->   owner-approved copy.
-> - Candidate work after `2f119ca` — `c63125b` plus this rework — is
->   **unpublished** and is not part of tag/release `v1.0.0`.
+>   and does not match this pack. The owner has chosen to keep `v1.0.0` at
+>   `2f119ca` and publish `v1.0.1` after patch approval; optionally the existing
+>   `v1.0.0` body can also be replaced with accurate Draft A copy.
+> - Candidate work after `2f119ca` — `c63125b`, `bbbe13c`, plus this follow-up
+>   rework — is **unpublished** and is not part of tag/release `v1.0.0`.
 > - The preparer did **not** edit the GitHub release, move/push tags, push
 >   commits, post, or publish anything. CI on `2f119ca` is green; candidate
 >   commits are verified locally only.
@@ -27,32 +28,32 @@ reconciled against the shipped v1.0.0 tree and the unpublished candidate fixes.
 > Known repository URLs are filled into the drafts. Remaining placeholders are
 > owner-supplied links/dates only (`<video-url>`, `<demo-url>`, `<release-date>`).
 
-## 0. Owner decisions required before publishing
+## 0. Owner decisions and remaining owner actions
 
-1. **Keep, re-tag, or patch?**
-   - **Option A — keep `v1.0.0` at `2f119ca`.** Replace the published release
-     body with **Draft A** in [release-posts.md](release-posts.md) (it describes
-     the `2f119ca` tag accurately and removes the stale internal QA wording).
-     Then merge/push the candidate copy/docs fixes as normal commits to `main`
-     without moving the tag. Limitation: the `v1.0.0` tag snapshot still
-     contains the residual plan/trial/billing UI strings and legacy onboarding
-     route; those are fixed only on `main`.
-   - **Option B — move/re-tag `v1.0.0`.** Requires an owner decision and a
-     history rewrite/force-push of the public tag/release. Not performed here,
-     not recommended silently.
-   - **Option C — cut a patch release.** After the owner merges and publishes
-     the candidate fixes, tag `v1.0.1` (owner action) and publish it with
-     **Draft B** in [release-posts.md](release-posts.md); optionally also
-     replace the `v1.0.0` body with Draft A. Do not create any tag in this
-     task.
-2. **Approve and merge the candidate fixes** (`c63125b` + this rework) to
-   `main`: public-state truthfulness, stale commercial/billing/trial copy
-   removal, legacy `/onboarding` retirement, Help FAQ/handoff and account
-   deletion copy corrections, Settings label paths, narrowed README/launch
-   claims, English public conversations README, shared schema `$id` URLs, and
-   deploy migration instructions.
-3. **Dependency audit (owner decision; no packages upgraded):** `npm audit`
-   reported **12 vulnerabilities** (10 moderate, 1 high `dompurify` via
+1. **Release path (owner decision: keep `v1.0.0` at `2f119ca`; publish `v1.0.1` after patch).**
+   - Do **not** move, re-tag or force-push `v1.0.0`; keep it published at
+     `2f119ca`.
+   - Merge and QA-approve the candidate patch, then the owner pushes/tags and
+     publishes `v1.0.1` with **Draft B** in
+     [release-posts.md](release-posts.md). Do not create any tag or publish
+     from this task.
+   - Optionally replace the existing `v1.0.0` release body with **Draft A**
+     (without moving the tag) so the published `2f119ca` snapshot is accurately
+     described.
+   - The `2f119ca` tag snapshot keeps stale copy/links: residual
+     plan/trial/billing UI strings and legacy `/onboarding`, old Help FAQ
+     contradiction, old Delete-account 30-day/billing promise, Indonesian
+     `web/public/conversations/README.md` broken link, and 404 schema `$id`
+     URLs. The candidate patch fixes them and ships in `v1.0.1`.
+2. **Approve and merge the candidate fixes** (`c63125b` + `bbbe13c` + this
+   follow-up patch): public-state truthfulness, stale commercial/billing/trial
+   copy and plan/trial analytics metadata removal, dead legacy demo/onboarding
+   source removal, legacy `/onboarding` retirement, Help FAQ/handoff,
+   disconnect-location and account-deletion copy corrections, Settings label
+   paths, narrowed README/launch claims, English public conversations README,
+   shared schema `$id` URLs, and deploy migration instructions.
+3. **Dependency audit (owner decision; no package versions changed):** `npm
+   audit` remains at **12 vulnerabilities** (10 moderate, 1 high `dompurify` via
    `posthog-js`, 1 critical `cross-spawn` in the eslint toolchain);
    production-only (`--omit=dev`) reports **2** (1 high `dompurify`, 1 moderate
    `semver`). Decide whether to upgrade/lock or document triage before
@@ -68,8 +69,8 @@ reconciled against the shipped v1.0.0 tree and the unpublished candidate fixes.
      exists (issue #1 is a closed docs issue). Labels suggested by the checklist
      already exist.
    - Local annotated tag message is `VoiceNow v1.0.0 — OSS release hardening`,
-     which differs from the launch title; reconcile only if the owner decides
-     to move/re-tag.
+     which differs from the launch title; no action because the owner chose to
+     keep `v1.0.0` at `2f119ca` (reconcile only if the owner ever re-tags).
 5. **Launch assets and posting:** supply `<video-url>`, `<demo-url>` and
    `<release-date>` if used, record the 90-second demo from a clean
    environment, capture real UI screenshots (never mock a transcript or
@@ -93,7 +94,7 @@ reconciled against the shipped v1.0.0 tree and the unpublished candidate fixes.
 | --- | --- | --- |
 | Launch checklist & distribution plan | this file | Updated for public release state |
 | 90-second demo video script + extended 2:30–3:00 cut | [demo-video-script.md](demo-video-script.md) | Ready to record |
-| Release notes (Draft A replace / Draft B patch), Show HN, Reddit, Product Hunt, Indonesian and builder communities | [release-posts.md](release-posts.md) | Corrected drafts |
+| Release notes (optional Draft A `v1.0.0` body / planned Draft B `v1.0.1` patch), Show HN, Reddit, Product Hunt, Indonesian and builder communities | [release-posts.md](release-posts.md) | Corrected drafts |
 | Changelog | [`CHANGELOG.md`](../../CHANGELOG.md) | `v1.0.0` published 2026-12-16; candidate fixes under `[Unreleased]` |
 | Self-hosting guide | [docs/deploy/README.md](../deploy/README.md) | Migration steps corrected (all `0001`–`0015`) |
 | Platform guides | [Coolify](../deploy/coolify.md) · [Railway](../deploy/railway.md) · [Render](../deploy/render.md) | Updated |
@@ -146,8 +147,10 @@ Then check the public surface by hand:
 - [ ] The Deploy to Render Blueprint URL points at the final repository. There
       is no hosted Railway template in this release; Railway ships
       config-as-code (`railway.toml` + `deploy/railway/`).
-- [ ] No stale plan/trial/credit/billing/invoice copy remains in the built
-      dashboard chunks (`rg` over `web/.next/static/chunks` for the QA phrases).
+- [ ] No stale plan/trial/credit/billing/invoice copy or plan/trial funnel
+      metadata remains in the built dashboard chunks (`rg` over
+      `web/.next/static/chunks` and `web/.next/server` for the QA phrases,
+      `trial_start_clicked`, `plan_intent` and the old plan array).
 
 ## 2. Repository readiness
 
@@ -155,8 +158,8 @@ Then check the public surface by hand:
 - [ ] Topics, description and homepage reviewed by owner (current topics are
       listed in §0; homepage is empty).
 - [ ] Social preview image (1280×640) uploaded in Settings → General.
-- [ ] Default branch is `main`; owner decides whether to merge candidate
-      commits and/or move the release commit/tag.
+- [ ] Default branch is `main`; owner merges the approved candidate commits
+      and keeps `v1.0.0` at `2f119ca`, then publishes `v1.0.1` after patch QA.
 - [ ] `CONTRIBUTING.md` and `docs/` render correctly on GitHub (no broken
       relative links).
 - [ ] Issues enabled; labels `bug`, `enhancement`, `documentation`,
@@ -170,24 +173,24 @@ Then check the public surface by hand:
 
 The existing public release `v1.0.0` is at
 `https://github.com/voice-now/voicenow/releases/tag/v1.0.0` on tag commit
-`2f119ca`. **Do not create another `v1.0.0` tag or push a moved tag.**
+`2f119ca`. **Owner decision: keep `v1.0.0` at `2f119ca`; publish `v1.0.1`
+after merge/QA approval.** Do not create another `v1.0.0` tag, push a moved tag,
+delete the release, or tag/publish `v1.0.1` from this task.
 
-1. Owner chooses Option A, B, or C from §0.
-2. **Option A:** edit the existing `v1.0.0` release body to **Draft A** from
-   [release-posts.md](release-posts.md); title
-   `Voice Now v1.0.0 — self-hosted AI agents for WhatsApp`. Keep the tag at
-   `2f119ca`.
-3. **Option C:** after merging candidate fixes, owner creates and pushes a new
-   `v1.0.1` tag and publishes a new release with **Draft B**. Keep `v1.0.0`
-   published (do not delete it).
+1. Owner merges the QA-approved candidate patch to `main`, then runs final CI.
+2. After merge/QA approval, owner creates and pushes tag `v1.0.1` and publishes
+   a new release with **Draft B** from [release-posts.md](release-posts.md).
+   Keep `v1.0.0` published (do not delete or move it).
+3. Optionally edit the existing `v1.0.0` release body to **Draft A** (keep tag
+   `2f119ca`) so it accurately discloses its stale snapshot.
 4. Attach the demo video (mp4, 1080p) or link the hosted version, and fill
    `<video-url>` / `<demo-url>` in the social drafts before posting.
-5. Tick **Set as the latest release** only when publishing a new patch
-   release; the existing `v1.0.0` release is already marked Latest.
-6. `CHANGELOG.md` now dates `v1.0.0` to `2026-12-16` and records candidate
-   fixes under `[Unreleased]`. When a patch is released, move those entries to
-   the new version heading with the release date; do not paste marketing copy
-   from `release-posts.md` into it.
+5. Tick **Set as the latest release** when publishing `v1.0.1`; `v1.0.0` stays
+   published as the historical release.
+6. `CHANGELOG.md` dates `v1.0.0` to `2026-12-16` and records candidate fixes
+   under `[Unreleased]`. When `v1.0.1` is released, move those entries to the
+   new version heading with the release date; do not paste marketing copy from
+   `release-posts.md` into it.
 
 ## 4. Demo recording checklist
 
@@ -259,7 +262,7 @@ Times are suggestions; do not post everywhere at once.
 | Time | Action |
 | --- | --- |
 | 00:01 PT | Product Hunt launch goes live (only if using PH). |
-| 07:00 PT | Owner replaces/updates GitHub release notes (Draft A) or publishes patch `v1.0.1` (Draft B). |
+| 07:00 PT | Owner publishes patch `v1.0.1` (Draft B), optionally also replacing the `v1.0.0` body with Draft A. |
 | 07:30 PT | Publish the demo video (90-second primary cut). |
 | 08:00 PT | Post **Show HN** (see the draft) and stay in the thread. |
 | 10:00 PT | Post to r/selfhosted. |
