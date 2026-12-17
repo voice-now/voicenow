@@ -8,7 +8,7 @@ the surrounding Supabase-compatible infrastructure and TLS differ.
 | | Local Docker Compose | Coolify | Railway | Render |
 | --- | --- | --- | --- | --- |
 | **Best for** | Development, evaluation, offline AI | Full self-hosting on your own server | Two-service managed deployment | Fastest public HTTPS demo |
-| **Guide** | [Main README](../../README.md#quickstart-5-minutes) | [coolify.md](coolify.md) | [railway.md](railway.md) | [render.md](render.md) |
+| **Guide** | [Main README](../../README.md#quickstart) | [coolify.md](coolify.md) | [railway.md](railway.md) | [render.md](render.md) |
 | **Template** | `docker-compose.yml` | `deploy/coolify/docker-compose.yml` | `railway.toml`, `deploy/railway/*.toml` | `render.yaml` |
 | **Supabase (Auth + REST)** | Self-hosted in the stack | Self-hosted in the stack | Supabase Cloud or a self-hosted template | Supabase Cloud |
 | **Offline AI (`--profile local`)** | Yes, bundled profile | No — point at external endpoints | No — point at external endpoints | No — point at external endpoints |
@@ -22,8 +22,8 @@ the surrounding Supabase-compatible infrastructure and TLS differ.
 ## Choosing a target
 
 - **Just want to try it?** Use the local [Docker Compose
-  quickstart](../../README.md#quickstart-5-minutes). Nothing external is
-  required, and `--profile local` adds offline LLM/STT/TTS containers.
+  quickstart](../../README.md#quickstart). Nothing external is required, and
+  `--profile local` adds offline LLM/STT/TTS containers.
 - **Want the full stack on your own server, with real domains?** Use
   [Coolify](coolify.md). It is the only target that runs the self-hosted
   Supabase stack (Postgres + GoTrue + PostgREST + Kong) alongside the API and
@@ -73,19 +73,23 @@ the dashboard image does the same, defaulting to `3001`.
 2. Complete onboarding (business profile, language, persona).
 3. Open `/setup` and configure the LLM provider.
 4. Connect WhatsApp with the guided Meta Business portfolio wizard.
-5. Send a test message; voice notes should appear in the Human Inbox.
+5. Send a test message; the conversation (and any audio handoff) should appear
+   in the Human Inbox.
 6. Run `./scripts/check-internal-identifiers.sh` and gitleaks before publishing
    your fork.
 
 ## Migrations
 
-There is one idempotent baseline: `migrations/0001_init.sql`. It is safe to run
-more than once.
+`migrations/` is an ordered set: `0001_init.sql` is the baseline and later
+numbered files (`0002`–`0015`) extend it. On a fresh database, apply every
+file in order exactly once.
 
-- Local Compose and Coolify apply it automatically through the `db-init`
-  one-shot service.
-- Railway and Render expect you to run it once with `psql` (see the platform
-  guides) because the database lives outside the application runtime.
+- Local Compose and Coolify apply all files automatically through the
+  `db-init` one-shot service, recording each version and checksum in
+  `public.schema_migrations` so a second start is a no-op.
+- Railway and Render expect you to run the files in order with `psql` (see the
+  platform guides) because the database lives outside the application runtime.
+  Running only `0001_init.sql` leaves out schema added by later migrations.
 
 ## Security checklist
 

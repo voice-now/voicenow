@@ -14,7 +14,7 @@ is the same stack as the local quickstart, adapted for Coolify's reverse proxy:
 - every secret is a `${VARIABLE:?}` placeholder — nothing secret is committed.
 
 > Looking for the local quickstart instead? See the
-> [main README](../../README.md#quickstart-5-minutes). For a comparison of all
+> [main README](../../README.md#quickstart). For a comparison of all
 > deployment targets, see [docs/deploy/README.md](README.md).
 
 ---
@@ -120,7 +120,7 @@ minimum rotate `JWT_SECRET`, re-sign the two API keys, replace the ES256 JWK in
 `GOTRUE_JWT_KEYS`, rebuild `PGRST_JWT_SECRET`, and update the two `keyauth`
 credentials in [`docker/kong.yml`](../../docker/kong.yml) to the new keys.
 Changing only one value in the set breaks login or the REST gateway. See the
-[security notes](../../README.md#security-notes).
+[security notes](../../README.md#security).
 
 | Variable | Required | Notes |
 | --- | --- | --- |
@@ -175,10 +175,12 @@ would be baked into the browser bundle and break login.
    - `db-roles` sets network passwords for the Supabase auth/authenticator
      roles;
    - `auth` (GoTrue) becomes healthy;
-   - `db-init` applies `migrations/0001_init.sql` with `ON_ERROR_STOP=1`;
+   - `db-init` applies every `migrations/*.sql` file in order, once, with
+     `ON_ERROR_STOP=1`, recording versions in `public.schema_migrations`;
    - `api` starts after `db-init` completes;
    - `web` starts after the API health check passes.
-3. The baseline migration is idempotent, so redeploys re-run it safely.
+3. Already-recorded migrations are skipped on redeploy, so a second `db-init`
+   run is a no-op and a new migration file is applied once.
 
 Verify from the Coolify terminal or any host with network access:
 
@@ -190,16 +192,19 @@ curl -fsS https://supabase.example.com/auth/v1/health # GoTrue
 
 If `db-init` fails, open its logs first: the usual causes are a Postgres
 password mismatch after a manual volume reset, or a migration error. Fix the
-cause and redeploy; there is no partial-migration state because the file runs
-with `ON_ERROR_STOP=1`.
+cause and redeploy; each migration file runs in its own transaction with
+`ON_ERROR_STOP=1`, and applied versions stay recorded in
+`public.schema_migrations`.
 
 ### Manual migration (optional)
 
 If you manage Postgres outside the stack (for example a managed Postgres that
-already has the Supabase roles), apply the baseline yourself:
+already has the Supabase roles), apply every migration file in order yourself:
 
 ```bash
-psql -v ON_ERROR_STOP=1 "$DATABASE_URL" -f migrations/0001_init.sql
+for f in migrations/*.sql; do
+  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f" || break
+done
 ```
 
 ---
@@ -260,9 +265,9 @@ are multi-GB and not needed by the core stack.
 
 ## Upgrades, backups and operations
 
-- **Upgrade**: redeploy the resource after pulling a new commit. The migration
-  baseline is idempotent; future numbered migrations run in order via
-  `db-init`.
+- **Upgrade**: redeploy the resource after pulling a new commit. `db-init`
+  applies only migration files not yet recorded in
+  `public.schema_migrations`.
 - **Backups**: back up the `db-data` volume (Coolify shows it under
   **Persistent Storage**) with `pg_dump`:
   `docker exec <db-container> pg_dump -U postgres postgres > backup.sql`.

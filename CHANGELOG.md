@@ -34,7 +34,7 @@ listed once its work is merged.
   lists the data locations, the outbound calls and the deletion paths that
   exist, including the parts that still need manual SQL.
 
-## [v1.0.0] — not yet tagged
+## [v1.0.0] — pending release date
 
 First public release: the app-only, self-hosted build.
 
@@ -44,6 +44,13 @@ First public release: the app-only, self-hosted build.
   GoTrue, PostgREST, Kong, the FastAPI API and the Next.js dashboard, with an
   optional `--profile local` offline AI profile (Ollama, faster-whisper,
   Kokoro).
+- Built-in first-party web chat channel (console at `/console`, embeddable
+  widget, `migrations/0005_webchat_channel.sql`), so an install can exercise the
+  inbox and agent loop without a Meta account.
+- WhatsApp voice notes: STT → agent turn → TTS reply pipeline with a typed
+  degraded path (`unsupported_media` handoff to the Human Inbox) when speech
+  is not configured. Transcripts are used for the turn and are not persisted
+  or displayed in the inbox in this release.
 - Bring-your-own Meta app onboarding: guided wizard for App ID, WABA ID, Phone
   Number ID and System User token, with the token encrypted at rest (Fernet) and
   a webhook verification step. No Meta Tech Provider review required.
@@ -51,8 +58,10 @@ First public release: the app-only, self-hosted build.
   OpenAI-compatible, faster-whisper and Kokoro adapters, deterministic stubs for
   tests, and Qwen realtime + Qwen TTS adapters matching the WhatsApp
   orchestrator paths.
-- Plugin transport: typed manifest, HMAC-SHA256 request signing, SSRF guard,
-  clock-skew window and a `capture_only` fail-safe.
+- Plugin contract and client: typed manifest, HMAC-SHA256 request signing, SSRF
+  guard, clock-skew window, registry and a `capture_only` fail-safe. Wiring a
+  plugin into an agent loop is a deliberate integration step in this release;
+  no third-party plugin is registered by default.
 - Versioned prompts with a golden-output lock, plus an English-first prompt layer
   (Indonesian available through `locale="id"`).
 - Deployment templates for Coolify, Railway and Render, a repeatable
@@ -90,9 +99,15 @@ First public release: the app-only, self-hosted build.
 
 ### Not included in this release
 
-- A website-chat (webchat) channel adapter: the realtime contract reserves the
-  channel name, but no adapter ships yet.
-- SIP/PBX telephony. WhatsApp is the only channel transport in this release.
+- Messenger, Instagram and TikTok channel adapters: they are present but
+  disabled. WhatsApp is the only active third-party channel in this release
+  (alongside the built-in web chat).
+- Live voice calls: realtime adapters and the Calling API flag exist, but no
+  live call transport is implemented.
+- SIP/PBX telephony.
+- Voice-note transcript persistence, inbox turn traces and a consent-evidence
+  drawer. Consent notice, status and revocation are available through the
+  Settings consent card and Inbox consent dialog.
 
 [Unreleased]: https://github.com/voice-now/voicenow/compare/v1.0.0...HEAD
 [v1.0.0]: https://github.com/voice-now/voicenow/releases/tag/v1.0.0

@@ -116,26 +116,28 @@ Dockerfile declares the matching `ARG`s), but they must exist **before the
 first deploy**. After changing any of them, redeploy with a rebuild — restarting
 the service alone keeps the old bundle.
 
-## 4. Apply the database migration
+## 4. Apply the database migrations
 
-The API does not run migrations at startup. Apply the baseline once (it is
-idempotent):
+The API does not run migrations at startup. Apply every file in `migrations/`
+in order, once, on a fresh database:
 
 ```bash
-psql "postgresql://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require" \
-  -v ON_ERROR_STOP=1 \
-  -f migrations/0001_init.sql
+DATABASE_URL="postgresql://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require"
+for f in migrations/*.sql; do
+  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f" || break
+done
 ```
 
 Or, with the [Railway CLI](https://docs.railway.com/cli) linked to the project:
 
 ```bash
 railway link
-railway run --service api bash -c 'psql "$DATABASE_URL" -f migrations/0001_init.sql'
+railway run --service api bash -c 'for f in migrations/*.sql; do psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f" || break; done'
 ```
 
-If you use Supabase Cloud, you can also paste `migrations/0001_init.sql` into
-the Supabase SQL editor.
+If you use Supabase Cloud, paste every `migrations/*.sql` file into the
+Supabase SQL editor in numeric order (`0001_init.sql` first; later files add
+the usage-alert, webchat, MCP, model-config and voice-AI schema).
 
 ## 5. Public networking and the Meta webhook
 
@@ -213,7 +215,7 @@ repo** and follow steps 1–3 above.
 | Dashboard shows a blank page or hydration errors | `NEXT_PUBLIC_*` variables added after the build | Set them, then redeploy with a rebuild. |
 | `/api/*` requests hang | API and web are in different projects/environments, or the API service is not named `api` | Keep both services together and fix `API_INTERNAL_URL`. |
 | API is unhealthy | It listens on a different port than the health check | Set `PORT=3000` and point public networking at `3000`. |
-| `relation "public.profiles" does not exist` | Migration not applied | Run `migrations/0001_init.sql`. |
+| `relation "public.profiles" does not exist` | Migrations not applied | Apply all `migrations/*.sql` files in order. |
 | Login returns `401` | Supabase project uses HS256-only JWTs | Enable asymmetric JWT signing keys in Supabase, or use a project that supports them. |
 | Meta webhook verification fails | Wrong callback URL or verify token | Match `PUBLIC_BASE_URL`/`META_WEBHOOK_VERIFY_TOKEN` with the Meta app and redeploy. |
 
@@ -224,4 +226,4 @@ repo** and follow steps 1–3 above.
 - Keep the service-role key on `api` only.
 - Rotate `EVENT_INGEST_TOKEN` periodically and `META_TOKEN_ENCRYPTION_KEY` only
   together with re-entering the Meta System User token.
-- See the main [security notes](../../README.md#security-notes).
+- See the main [security notes](../../README.md#security).

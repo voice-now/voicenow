@@ -121,7 +121,7 @@ replayed.
 | **Meta onboarding** | Self-hosted *bring your own* Meta app wizard (App ID, WABA ID, Phone Number ID, System User token). No Meta Tech Provider approval needed |
 | **Agent configuration** | Versioned prompts, knowledge base (RAG with pgvector), flows/automations, tools, and usage metering |
 | **Providers** | One neutral provider seam for LLM, STT, TTS and realtime voice. Ships OpenAI-compatible LLM, faster-whisper STT, Kokoro TTS and stubs for tests |
-| **Plugins** | Manifest-driven HTTP plugins with HMAC-SHA256 signing, SSRF protection and a `capture_only` fail-safe |
+| **Plugins** | Manifest-driven HTTP plugin contract with HMAC-SHA256 signing, SSRF protection and a `capture_only` fail-safe; wiring into an agent loop is an integration step |
 | **Stack** | Docker Compose for Postgres + pgvector, GoTrue, PostgREST, Kong, the API and the dashboard, plus an optional offline AI profile |
 | **Deploy** | Templates for Coolify, Railway and Render that read the same environment variables |
 
@@ -317,11 +317,14 @@ The opt-in standalone WhatsApp reply path is described in
 
 ## Plugins
 
-Booking, ticketing and CRM functionality is not baked into the core. Each
-integration is an HTTP plugin described by a typed manifest; the core signs every
-call (`X-VoiceNow-Signature`, HMAC-SHA256), enforces a 300-second clock skew,
-blocks private addresses (SSRF guard) and never lets a failing plugin break a
-conversation.
+The core ships a plugin contract for integrations such as booking, ticketing
+or CRM. Each integration is an HTTP service described by a typed manifest; the
+core signs every call (`X-VoiceNow-Signature`, HMAC-SHA256), enforces a
+300-second clock skew, blocks private addresses (SSRF guard) and never lets a
+failing plugin break a conversation. Wiring a plugin's tools into an agent loop
+is a deliberate integration step: register the manifest and route tool calls
+through `PluginRegistry.call()`. No third-party plugin is registered by
+default.
 
 ```dotenv
 PLUGINS_ENABLED=booking

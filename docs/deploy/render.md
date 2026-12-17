@@ -137,21 +137,24 @@ build arguments, so:
    networking. Do not point it at the API's public URL unless you also enable
    CORS on the API.
 
-## 5. Apply the database migration
+## 5. Apply the database migrations
 
-The API does not run migrations automatically. Apply the single baseline file
-once per database (it is idempotent, so re-running is safe):
+The API does not run migrations automatically. Apply every file in
+`migrations/` in order, once, on a fresh database:
 
 ```bash
-psql "postgresql://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require" \
-  -v ON_ERROR_STOP=1 \
-  -f migrations/0001_init.sql
+DATABASE_URL="postgresql://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require"
+for f in migrations/*.sql; do
+  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f" || break
+done
 ```
 
 You can run this from your workstation against the Supabase pooler, or paste
-the file into the Supabase SQL editor. The API image ships the SQL files at
-`/app/migrations` but intentionally has no `psql` client, so a Render Shell is
-not the right place to apply migrations.
+each file into the Supabase SQL editor in numeric order (the baseline
+`0001_init.sql` first; do not stop at `0001` — later files add the usage-alert,
+webchat, MCP, model-config and voice-AI schema). The API image ships the SQL
+files at `/app/migrations` but intentionally has no `psql` client, so a Render
+Shell is not the right place to apply migrations.
 
 Verify:
 
@@ -215,7 +218,7 @@ depend on public domains.
 | Login succeeds but every `/api/*` call is `401` | Supabase project uses HS256-only tokens, so the API's JWKS verification fails | Enable asymmetric **JWT signing keys** in Supabase settings, or use a project that supports them. |
 | Dashboard calls `http://localhost:3000` | `NEXT_PUBLIC_API_BASE_URL` was set to localhost | Empty it and rebuild. |
 | API cannot reach the database | Direct Supabase host is IPv6-only | Use the Session pooler connection string. |
-| `relation "public.profiles" does not exist` | Migration not applied | Run `migrations/0001_init.sql` (step 5). |
+| `relation "public.profiles" does not exist` | Migrations not applied | Apply all `migrations/*.sql` files in order (step 5). |
 | Meta webhook verification fails | `PUBLIC_BASE_URL` or verify token mismatch | Match the Meta app configuration, redeploy the API, and retry. |
 | API builds but exits immediately | Missing required environment variable | Check service logs; the API validates critical configuration at startup. |
 
@@ -227,4 +230,4 @@ depend on public domains.
   service.
 - Rotate `META_TOKEN_ENCRYPTION_KEY` only together with re-entering the Meta
   System User token, and rotate `EVENT_INGEST_TOKEN` on a schedule.
-- See the main [security notes](../../README.md#security-notes).
+- See the main [security notes](../../README.md#security).

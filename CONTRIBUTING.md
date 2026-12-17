@@ -168,8 +168,10 @@ Full protocol, signing examples and a reference FastAPI server:
 
 `migrations/` is an ordered, append-only set. `0001_init.sql` is the baseline and
 is idempotent (`IF NOT EXISTS` / `OR REPLACE` / guarded `DO` blocks); later files
-(`0002`–`0004`) are idempotent as well and must apply cleanly on a fresh database
-*and* on one created by an earlier release.
+(`0002`–`0015`) are idempotent as well where they run outside the ledger and
+must apply cleanly on a fresh database *and* on one created by an earlier
+release. `docker/db-init.sh` records each applied version and checksum in
+`public.schema_migrations` so re-runs skip it.
 
 - Never edit a migration that has shipped. Add the next number instead, and keep
   it re-runnable.

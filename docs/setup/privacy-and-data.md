@@ -28,7 +28,7 @@ Outbound traffic exists only in these cases:
 | `graph.facebook.com` (Meta Graph API) | you connect a WhatsApp number, or the agent sends a message | `src/meta_graph_setup/`, `src/channels/whatsapp_meta.py`, `src/unified_server_meta_routes.py` |
 | the model, speech and embedding URLs you set (`LLM_BASE_URL`, `STT_BASE_URL`, `TTS_BASE_URL`, `EMBED_BASE_URL`, `QWEN_REALTIME_URL`) | the agent answers, transcribes audio, speaks, or embeds a knowledge document | `src/pipeline/turn.py`, `src/providers/`, `src/storage/rag_ingest.py` |
 | your SMTP server (`SMTP_HOST`) | you invite a staff member and SMTP is configured | `src/install.py` |
-| your booking plugin (`PLUGIN_BOOKING_URL`) | a booking tool call, when a plugin is configured | `src/plugins/` |
+| your plugin endpoint (`PLUGIN_<NAME>_URL`) | a plugin tool call routed through `PluginRegistry.call()` by your integration | `src/plugins/` |
 | PostHog | only when you set `NEXT_PUBLIC_POSTHOG_KEY` | `web/instrumentation-client.ts` |
 
 The offline profile (`docker compose --profile local up`) replaces the model and
