@@ -1,15 +1,15 @@
 /**
  * Shared policy-metadata reader (PERSONA-UI-COPY): GET /api/policy via the
  * canonical configured-API contract (buildApiUrl/apiFetch). Single reader:
- * both the react-query hook and the consent write path consume this module.
+ * the dashboard consumes this module for legal-document version metadata.
  *
  * Fail-closed contract (UI-R1):
- * - metadata is VALID only when {terms:v1.9, privacy:v1.7, consent:c1.6,
- *   status:candidate|active, effective_at:null|validUTC} and, when
- *   status=active, effective_at is a non-null valid UTC date.
+ * - metadata is VALID only when {terms:v1.9, privacy:v1.7,
+ *   status:candidate|active, effective_at:null|validUTC} and, when status=active,
+ *   effective_at is a non-null valid UTC date.
  * - loading / network error / 401 / 404 / malformed JSON / unknown versions /
  *   malformed date / active-with-null-date => status 'unavailable', NEVER
- *   silent fallback. Callers must show retry and BLOCK consent INSERT/publish.
+ *   silent fallback. Callers must show retry.
  * - the pinned contract default may be DISPLAYED as a draft only (clearly
  *   labeled unavailable/candidate) and must never be stored as accepted.
  */
@@ -19,7 +19,6 @@ import { ApiError, buildApiUrl } from './api';
 export type PolicyMetadata = {
   terms_version: string;
   privacy_version: string;
-  consent_version: string;
   status: 'candidate' | 'active';
   /** null until explicit protected runtime activation; never invented. */
   effective_at: string | null;
@@ -34,28 +33,18 @@ export type PolicyResult = {
   url?: string;
 };
 
-/** Immutable snapshot the user actually saw and acknowledged (UI-R1). The
- *  consent write path must record THESE versions, never a refetched copy. */
-export type AcknowledgedSnapshot = {
-  policy: PolicyMetadata;
-  acknowledgedAt: string;
-};
-
 export const POLICY_DEFAULT: PolicyMetadata = {
   terms_version: 'v1.9',
   privacy_version: 'v1.7',
-  consent_version: 'c1.6',
   status: 'candidate',
   effective_at: null,
 };
 
-// Hanya tuple yang DIRENDER bundle ini: versi yang dicatat di consents harus
-// sama dengan teks yang tampil. API/bundle beda versi saat deploy = unavailable
-// (consent diblokir, retry) — bukan mencatat versi yang tidak dilihat user.
+// Only the tuple rendered by this bundle is valid; a deploy version mismatch
+// makes the metadata unavailable instead of silently accepting another tuple.
 const KNOWN = {
   terms_version: new Set([POLICY_DEFAULT.terms_version]),
   privacy_version: new Set([POLICY_DEFAULT.privacy_version]),
-  consent_version: new Set([POLICY_DEFAULT.consent_version]),
 };
 
 function isValidUtcDate(s: string): boolean {
@@ -100,7 +89,6 @@ export function isPolicyMetadata(v: unknown): v is PolicyMetadata {
   const o = v as Record<string, unknown>;
   if (typeof o.terms_version !== 'string' || !KNOWN.terms_version.has(o.terms_version)) return false;
   if (typeof o.privacy_version !== 'string' || !KNOWN.privacy_version.has(o.privacy_version)) return false;
-  if (typeof o.consent_version !== 'string' || !KNOWN.consent_version.has(o.consent_version)) return false;
   if (o.status !== 'candidate' && o.status !== 'active') return false;
   if (o.effective_at === null) return o.status === 'candidate';
   if (typeof o.effective_at !== 'string' || !isValidUtcDate(o.effective_at)) return false;
@@ -119,21 +107,21 @@ export type PolicyRead =
 export function policyFailureMessage(f: PolicyFailure, lang: 'id' | 'en' = 'id'): string {
   if (lang === 'en') {
     if (f.kind === 'http' && f.status === 401) return 'Policy metadata needs sign-in (401). Retry after signing in.';
-    if (f.kind === 'http' && f.status === 404) return 'Policy metadata not found (404). Retry — consent stays blocked.';
-    if (f.kind === 'http') return `Policy metadata unavailable (HTTP ${f.status}). Retry — consent stays blocked.`;
-    if (f.kind === 'malformed') return 'Policy metadata is invalid. Retry — consent stays blocked.';
-    return 'Policy metadata unreachable. Retry — consent stays blocked.';
+    if (f.kind === 'http' && f.status === 404) return 'Policy metadata not found (404). Retry.';
+    if (f.kind === 'http') return `Policy metadata unavailable (HTTP ${f.status}). Retry.`;
+    if (f.kind === 'malformed') return 'Policy metadata is invalid. Retry.';
+    return 'Policy metadata unreachable. Retry.';
   }
   if (f.kind === 'http' && f.status === 401) return 'Metadata kebijakan perlu masuk (401). Coba lagi setelah masuk.';
-  if (f.kind === 'http' && f.status === 404) return 'Metadata kebijakan tidak ditemukan (404). Coba lagi — persetujuan tetap diblokir.';
-  if (f.kind === 'http') return `Metadata kebijakan tidak tersedia (HTTP ${f.status}). Coba lagi — persetujuan tetap diblokir.`;
-  if (f.kind === 'malformed') return 'Metadata kebijakan tidak valid. Coba lagi — persetujuan tetap diblokir.';
-  return 'Metadata kebijakan tidak terjangkau. Coba lagi — persetujuan tetap diblokir.';
+  if (f.kind === 'http' && f.status === 404) return 'Metadata kebijakan tidak ditemukan (404). Coba lagi.';
+  if (f.kind === 'http') return `Metadata kebijakan tidak tersedia (HTTP ${f.status}). Coba lagi.`;
+  if (f.kind === 'malformed') return 'Metadata kebijakan tidak valid. Coba lagi.';
+  return 'Metadata kebijakan tidak terjangkau. Coba lagi.';
 }
 
 /** Canonical reader: the configured buildApiUrl origin ONLY. A network error
- *  or non-OK status fails closed (callers show retry and block consent) —
- *  never a second-origin attempt. */
+ *  or non-OK status fails closed (callers show retry) — never a second-origin
+ *  attempt. */
 export async function readPolicy(): Promise<PolicyRead> {
   const url = buildApiUrl('/api/policy');
   let res: Response;
@@ -166,7 +154,7 @@ export async function readPolicy(): Promise<PolicyRead> {
 }
 
 /** Legacy-compatible fetch used by read-only UI: valid API metadata, else the
- *  pinned draft default labeled 'fallback' for DISPLAY ONLY (never stored). */
+ *  pinned draft default labeled 'fallback' for display only. */
 export async function fetchPolicy(): Promise<PolicyResult> {
   const read = await readPolicy();
   if (read.ok) return read.result;

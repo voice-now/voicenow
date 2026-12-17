@@ -9,7 +9,7 @@ hand-fixes:
 * the optional services publish configurable, non-conflicting host ports;
 * the instance `data/` directory reaches the API container;
 * migrations are applied once through a ledger;
-* the onboarding consent copy is the canonical notice.
+* the self-hosted core has no consent gate or consent record.
 """
 
 from __future__ import annotations

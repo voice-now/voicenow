@@ -2,7 +2,7 @@
 
 Kontrak HTTP luar dipertahankan semirip mungkin dengan versi container: daftar
 percakapan, riwayat pesan, balas staf, ambil alih / kembalikan ke AI, saklar AI
-per percakapan, consent, dan status. Yang **dihapus**: binding `wa_identity`
+per percakapan, dan status. Yang **dihapus**: binding `wa_identity`
 (DOM/Playwright), proxy ke container tenant, rekonsiliasi dual-writer, dan
 antrean SQLite lokal.
 
@@ -12,7 +12,6 @@ Semua query diskalakan per tenant dan setiap balasan staf melewati
 Split layout (``src/routes/inbox/``), imported in this order:
 
   common         identity/scope seams, channel + readiness guards
-  consent        /consent, /consent/revoke, /consent/revocation-state
   status         /status, /capabilities
   conversations  /conversations, /messages
   controls       mode/reply/ai-switch/channels/state/assign/reconcile
@@ -36,28 +35,15 @@ from src.routes.inbox.common import (  # noqa: F401 - re-exported namespace
     Request,
     TenantResolutionError,
     _channel,
-    _consent_activation,
     _inbox_ready,
     _owner,
     _sub_from_request,
     _tenant,
     _tenant_scope,
-    ai_inbox_consent,
     inbox_wa,
     os,
     resolve_tenant_strict,
     router,
-)
-from src.routes.inbox.consent import (  # noqa: F401 - re-exported namespace
-    BaseModel,
-    ConsentAcceptance,
-    ConsentRevocation,
-    Field,
-    StrictBool,
-    accept_consent,
-    consent_notice,
-    revocation_state,
-    revoke_consent,
 )
 from src.routes.inbox.status import (  # noqa: F401 - re-exported namespace
     _runtime_health,

@@ -81,7 +81,7 @@ the dashboard image does the same, defaulting to `3001`.
 ## Migrations
 
 `migrations/` is an ordered set: `0001_init.sql` is the baseline and later
-numbered files (`0002`–`0015`) extend it. On a fresh database, apply every
+numbered files (`0002`–`0016`) extend it. On a fresh database, apply every
 file in order exactly once.
 
 - Local Compose and Coolify apply all files automatically through the

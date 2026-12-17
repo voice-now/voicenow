@@ -41,8 +41,8 @@ export async function resolvePostAuthPath(): Promise<string | null> {
   try {
     const tenant = await loadMyTenant(ownerId);
     if (tenant) {
-      // Completion is setup progress, so a historical consent outage cannot trap
-      // an existing owner in the first-run flow.
+      // Completion is setup progress, so an existing owner is never trapped in
+      // the first-run flow.
       const complete = hasCompletedStart(tenant);
       return complete ? '/dashboard' : '/start';
     }

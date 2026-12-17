@@ -74,12 +74,12 @@ def _tenant_row(tenant_id: str) -> dict[str, Any] | None:
 
 
 def _promote_draft(tenant_id: str) -> str | None:
-    """Copy the draft into the published config, honouring the consent gate.
+    """Copy the draft into the published config.
 
     The console publishes through ``finish_console_agent_publish``, which needs a
     user JWT to open the attempt. An agent token is not a user session, so this
-    applies the same tenant-row promotion and the same consent predicate the
-    publish RPC checks before it promotes anything.
+    applies the same tenant-row promotion the publish RPC performs, without a
+    user session.
     """
     tid = meta_channel.tenant_uuid(tenant_id)
     raw = meta_channel.query(
@@ -88,7 +88,6 @@ def _promote_draft(tenant_id: str) -> str | None:
         "config_published_at=now() "
         f"WHERE id='{tid}' AND status NOT IN ('deleted','suspended') "
         "AND coalesce(agent_config_draft,'{}'::jsonb) <> '{}'::jsonb "
-        "AND (status <> 'draft' OR public.has_current_consent(id, owner_id)) "
         "RETURNING config_published_at) "
         "SELECT coalesce(json_build_object('published_at',config_published_at)::text,'null') "
         "FROM promoted"

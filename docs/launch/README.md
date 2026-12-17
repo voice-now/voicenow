@@ -224,8 +224,8 @@ keep the extended 2:30–3:00 cut optional.
 - [ ] Burn in captions for social feeds; keep them inside the safe area.
 - [ ] No copyrighted music. Use a licensed or royalty-free bed at low volume.
 - [ ] Export H.264 MP4, AAC audio, 1080p, and a 1:1 or 9:16 vertical cutdown.
-- [ ] Do not show or claim transcript persistence, turn traces, consent-evidence
-      drawers, disabled channels, live calls, or live third-party plugins.
+- [ ] Do not show or claim transcript persistence, turn traces, disabled
+      channels, live calls, or live third-party plugins.
 
 **Publishing**
 

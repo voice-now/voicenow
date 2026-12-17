@@ -12,8 +12,6 @@ export type ActivityActionKey =
   | 'reservation.create'
   | 'reservation.update'
   | 'reservation.delete'
-  | 'inbox.consent_accept'
-  | 'inbox.consent_revoke'
   | 'inbox.takeover'
   | 'inbox.resume'
   | 'inbox.staff_reply'
@@ -123,8 +121,6 @@ export const activityId: ActivityDict = {
     'reservation.create': 'Membuat reservasi',
     'reservation.update': 'Mengubah reservasi',
     'reservation.delete': 'Menghapus reservasi',
-    'inbox.consent_accept': 'Menyetujui AI Inbox',
-    'inbox.consent_revoke': 'Mencabut persetujuan AI Inbox',
     'inbox.takeover': 'Mengambil alih percakapan dari agen',
     'inbox.resume': 'Mengembalikan percakapan ke agen',
     'inbox.staff_reply': 'Membalas chat pelanggan dari dashboard',

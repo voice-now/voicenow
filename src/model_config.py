@@ -19,7 +19,7 @@ Precedence (deterministic, documented in ``docs/setup/model-setup.md``):
 3. **bundled** — the Compose default (the local ``ollama`` service). It is the
    fallback, not an operator promise, so a local model that is down does not
    make the form useless: the form can still save another destination, and
-   "Skip for now" still reaches consent.
+   "Skip for now" still reaches the WhatsApp setup step.
 4. **none** — nothing configured; the runtime degrades to
    ``ProviderNotConfigured`` exactly as before.
 

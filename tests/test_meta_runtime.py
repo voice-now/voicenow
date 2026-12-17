@@ -565,13 +565,13 @@ def test_no_legacy_container_symbols_remain():
     for attr in ("ingest_message", "dispatch", "dispatch_tickets", "receipt", "verified_contact"):
         assert not hasattr(meta_runtime, attr), f"{attr} seharusnya sudah dihapus"
 
-def test_chat_without_current_business_consent_goes_to_staff(pipeline, monkeypatch):
+def test_chat_without_inbox_access_goes_to_staff(pipeline, monkeypatch):
     state, adapter = pipeline
     from src import meta_runtime
 
-    monkeypatch.setattr(meta_runtime, "_chat_access_denial", lambda tenant, channel="whatsapp": "consent_unverified")
+    monkeypatch.setattr(meta_runtime, "_chat_access_denial", lambda tenant, channel="whatsapp": "not_entitled")
     outcome = asyncio.run(meta_runtime.process_event(TENANT, _event()))
-    assert (outcome.action, outcome.reason) == ("human_inbox", "consent_unverified")
+    assert (outcome.action, outcome.reason) == ("human_inbox", "not_entitled")
     assert not state["replies"] and not state["charges"] and not adapter.sent
 
 

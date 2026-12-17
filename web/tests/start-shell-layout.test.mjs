@@ -148,10 +148,10 @@ test('a redirect-only screen renders no progress strip', () => {
   assert.doesNotMatch(markup, /data-testid="start-progress"/);
   assert.doesNotMatch(markup, /aria-current="step"/);
   assert.doesNotMatch(markup, /href="\/start"/);
-  // The consent page is the real caller of this branch and passes no step.
-  const consent = read('app/(auth)/start/consent/page.tsx');
-  assert.doesNotMatch(consent, /stepLabel/);
-  assert.doesNotMatch(consent, /activeStep/);
+  // The retired /start/consent URL is the real caller of this branch and passes no step.
+  const redirect = read('app/(auth)/start/consent/page.tsx');
+  assert.doesNotMatch(redirect, /stepLabel/);
+  assert.doesNotMatch(redirect, /activeStep/);
 });
 
 test('size maps to 896, 1024 and 1152px sheets while legacy wide stays 1152px', () => {
@@ -287,7 +287,7 @@ test('step 4 keeps the wide shell, the progress strip, the exact flow props, and
   assert.match(page, /size="wide"/);
   assert.match(page, /\bwide\b/);
   assert.match(page, /activeStep=\{4\}/);
-  assert.match(page, /<ConnectFlow fromStart embedded declineTo="\/start\/model" \/>/);
+  assert.match(page, /<ConnectFlow fromStart embedded \/>/);
   assert.match(page, /<Link\s+href="\/start\/model"/);
   assert.doesNotMatch(page, /lead=|whatsappLead/);
   assert.doesNotMatch(page, /#[0-9a-fA-F]{3,8}\b/);

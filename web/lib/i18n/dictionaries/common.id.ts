@@ -140,7 +140,7 @@ export type CommonDict = {
   };
   callError: { insecure: string; micDenied: string; micMissing: string; other: string };
   browserPreview: {
-    preview_consent_required: string; preview_draft_required: string; preview_publish_required: string;
+    preview_draft_required: string; preview_publish_required: string;
     preview_callback_not_isolated: string;
     preview_active_mode: string;
     preview_limit: string; preview_unavailable: string; preview_try_again: string;
@@ -364,7 +364,6 @@ export const commonId: CommonDict = {
     fixMarked: 'Perbaiki field bertanda merah untuk melanjutkan.',
   },
   browserPreview: {
-    preview_consent_required: 'Setujui ketentuan penyiapan sebelum menguji suara.',
     preview_draft_required: 'Uji suara ini tersedia untuk bisnis draf sebelum WhatsApp terhubung.',
     preview_publish_required: 'Simpan dan terbitkan draf agen di Agent Studio sebelum menguji suara.',
     preview_active_mode: 'Bisnis aktif memakai Uji otomatis untuk simulasi agen yang terbit. Panggilan browser gratis ini khusus penyiapan awal.',

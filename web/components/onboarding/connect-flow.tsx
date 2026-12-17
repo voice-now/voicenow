@@ -1,15 +1,13 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ConnectWizard } from '@/components/onboarding/connect-wizard';
-import { ConsentDialog } from '@/components/consent/consent-dialog';
 import { usePrelaunch } from '@/components/prelaunch-state';
 import { ComingSoon } from '@/components/marketing/prelaunch';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/lib/i18n/use-t';
 import { getSupabase } from '@/lib/supabase';
-import { hasCurrentWhatsAppConsent } from '@/lib/start/consent';
 import { resolveConnectGate, type ConnectGate } from '@/lib/start/connect-gate';
 import { loadMyTenant } from '@/lib/start/tenant';
 import { cn } from '@/lib/utils';
@@ -17,27 +15,21 @@ import { cn } from '@/lib/utils';
 /**
  * Shared WhatsApp gate + engine. `/connect` renders it in the console shell;
  * `/start/whatsapp` renders the same component in the onboarding shell. Auth,
- * owned tenant and scoped WhatsApp consent are still resolved before the
- * wizard mounts, so the onboarding route is not a consent bypass.
+ * and the owned tenant are resolved before the wizard mounts.
  */
 export function ConnectFlow({
   fromStart = false,
   embedded = false,
-  declineTo = '/dashboard',
 }: {
   fromStart?: boolean;
   /** The onboarding shell already renders the page title and lead. */
   embedded?: boolean;
-  /** Declining the scoped consent goes back to the setup step, not the console. */
-  declineTo?: string;
 }) {
   const { t } = useT();
   const prelaunch = usePrelaunch();
   const router = useRouter();
   const [gate, setGate] = useState<ConnectGate>({ status: 'loading' });
-  const [consentOpen, setConsentOpen] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const accepted = useRef(false);
 
   useEffect(() => {
     if (prelaunch) return;
@@ -48,7 +40,6 @@ export function ConnectFlow({
         next = await resolveConnectGate({
           getSession: () => getSupabase().auth.getSession(),
           loadTenant: (userId) => loadMyTenant(userId),
-          hasConsent: (tenantId, userId) => hasCurrentWhatsAppConsent(tenantId, userId),
           teamRole: async () => {
             const { fetchTeamSelf } = await import('@/lib/team');
             const team = await fetchTeamSelf().catch(() => null);
@@ -68,7 +59,6 @@ export function ConnectFlow({
       }
       if (next.status === 'ready') {
         setGate(next);
-        setConsentOpen(!next.consentCurrent);
         return;
       }
       setGate(next);
@@ -121,24 +111,6 @@ export function ConnectFlow({
   }
 
   return (
-    <>
-      <ConnectWizard fromStart={fromStart} embedded={embedded} />
-      <ConsentDialog
-        open={consentOpen}
-        tenantId={gate.tenantId}
-        onAccepted={() => {
-          accepted.current = true;
-          setConsentOpen(false);
-        }}
-        onOpenChange={(open) => {
-          if (open) {
-            setConsentOpen(true);
-          } else if (!accepted.current) {
-            // Connecting is optional; declining returns to the step that opened it.
-            router.push(declineTo);
-          }
-        }}
-      />
-    </>
+    <ConnectWizard fromStart={fromStart} embedded={embedded} />
   );
 }

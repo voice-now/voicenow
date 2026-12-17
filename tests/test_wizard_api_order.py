@@ -31,12 +31,9 @@ WIZARD_CALLS: list[tuple[str, str, str, str]] = [
     ("template", "POST", "/api/onboarding/template", "lib/flow/api.ts"),
     # 3. Preview: run the published flow against sample utterances.
     ("preview", "POST", "/api/agents/me/flow/uji", "lib/flow/api.ts"),
-    # 4. Consent: read the AI-inbox notice, then record acceptance.
-    ("consent", "GET", "/api/inbox/consent", "components/onboarding/consent-card.tsx"),
-    ("consent", "POST", "/api/inbox/consent", "components/onboarding/consent-card.tsx"),
 ]
 
-STEPS = ["start", "template", "preview", "consent"]
+STEPS = ["start", "template", "preview"]
 
 
 @pytest.fixture(scope="module")
@@ -86,12 +83,16 @@ def test_wizard_walk_reaches_the_end_without_a_404(paths):
     assert [step for step, *_ in WIZARD_CALLS] == sorted(
         [step for step, *_ in WIZARD_CALLS], key=STEPS.index
     )
-    assert walked[-1] == "POST /api/inbox/consent"
+    assert walked[-1] == "POST /api/agents/me/flow/uji"
+
+
+def test_legacy_consent_routes_are_not_registered(paths):
+    for path in ("/api/inbox/consent", "/api/inbox/consent/revoke", "/api/inbox/consent/revocation-state"):
+        assert path not in paths, f"legacy consent route still registered: {path}"
 
 
 def test_wizard_never_calls_the_absent_persona_catalogue():
     wizard_files = [p for p in START.rglob("*.tsx")]
-    wizard_files.append(WEB / "components" / "onboarding" / "consent-card.tsx")
     offenders = [
         str(p.relative_to(ROOT))
         for p in wizard_files
@@ -132,7 +133,6 @@ RETIRED_VOICE_LINK = re.compile(r"""/start/voice(?=['"`?#]|$)""")
 def test_no_wizard_page_links_to_the_retired_voice_step():
     """The retired URL is a redirect for old bookmarks, not a wizard step."""
     wizard_files = list(START.rglob("*.tsx"))
-    wizard_files.append(WEB / "components" / "onboarding" / "consent-card.tsx")
     offenders = [
         str(p.relative_to(ROOT))
         for p in wizard_files

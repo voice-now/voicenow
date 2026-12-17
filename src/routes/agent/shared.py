@@ -88,7 +88,7 @@ def _begin_console_publish(tenant_id: str, attempt: str, token: str) -> dict[str
         raise HTTPException(503, "The publish gate is unreachable.") from exc
     if response.is_success:
         return response.json()
-    for reason in ("consent_required", "publish_in_progress"):
+    for reason in ("publish_in_progress",):
         if reason in response.text:
             raise HTTPException(409, reason)
     if "publish_not_permitted" in response.text:

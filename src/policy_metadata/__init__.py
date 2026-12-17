@@ -51,7 +51,6 @@ from .clock import (  # noqa: F401
     verified_delete_due,
 )
 from .core import (  # noqa: F401
-    CONSENT_VERSION,
     DELETION_LEDGER_MIN_DAYS,
     FULL_AUDIO_TRANSCRIPT_RETAINED,
     PRIVACY_VERSION,

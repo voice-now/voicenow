@@ -322,7 +322,7 @@ def test_messages_resolve_the_channel_from_the_thread(patched, monkeypatch):
 
 def test_webchat_only_install_is_not_channel_unbound(patched, monkeypatch):
     from src import inbox_wa
-    from src.control_plane import ai_inbox_consent, inbox_entitlement
+    from src.control_plane import inbox_entitlement
 
     monkeypatch.setattr(inbox_wa, "readiness_any", lambda tenant: (True, "ready", ("webchat",)))
     monkeypatch.setattr(
@@ -334,7 +334,6 @@ def test_webchat_only_install_is_not_channel_unbound(patched, monkeypatch):
         ],
     )
     monkeypatch.setattr(inbox_entitlement, "entitlement", lambda **kwargs: {"entitled": True})
-    monkeypatch.setattr(ai_inbox_consent, "snapshot", lambda **kwargs: (False, None))
     request = SimpleNamespace(state=SimpleNamespace(team_actor=None))
     out = routes.inbox_status(request)
     assert out["channel_reason"] == "ready"
@@ -342,6 +341,8 @@ def test_webchat_only_install_is_not_channel_unbound(patched, monkeypatch):
     assert out["channel_ready"] is True
     assert out["activation_allowed"] is True
     assert out["reason"] != "channel_unbound"
+    assert "consent_accepted" not in out
+    assert "consent_revision" not in out
 
 
 # ---------------------------------------------------------------------------

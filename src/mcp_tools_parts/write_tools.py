@@ -175,8 +175,8 @@ def publish_flow() -> str:
     if published_at is None:
         raise Refusal(
             "The draft was not published: the business is not allowed to publish "
-            "right now (it may be suspended or still need the consent step). Finish "
-            "onboarding in the dashboard, then retry."
+            "right now (it may be suspended). Check the business status in the "
+            "dashboard, then retry."
         )
     return _json(
         {

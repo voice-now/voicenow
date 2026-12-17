@@ -36,7 +36,7 @@ function load(relative, imports = {}) {
   return evaluated.exports;
 }
 
-test('first-run completion comes from setup progress, not a consent row', () => {
+test('first-run completion comes from setup progress', () => {
   const source = read('lib/start/tenant.ts');
   assert.doesNotMatch(source, /from\('consents'\)/);
   assert.match(source, /onboarding_step/);
@@ -54,7 +54,7 @@ test('completion accepts setup progress and published installs only', () => {
   assert.equal(hasCompletedStart({ status: 'draft', config_published_at: '2026-12-01T00:00:00Z', agent_config: null }), true);
 });
 
-test('the legacy consent URL resolves without recording consent', () => {
+test('the retired start URL resolves without writing state', () => {
   const source = read('app/(auth)/start/consent/page.tsx');
   assert.doesNotMatch(source, /recordConsent|ConsentCard|inboxDisclosure/);
   assert.match(source, /router\.replace/);
@@ -63,35 +63,12 @@ test('the legacy consent URL resolves without recording consent', () => {
   assert.doesNotMatch(source, /const target = destination/);
 });
 
-test('the WhatsApp connect surface keeps a scoped consent gate', () => {
+test('the WhatsApp connect surface mounts without a consent gate', () => {
   const page = read('app/(app)/connect/page.tsx');
   assert.match(page, /ConnectFlow/);
   const source = read('components/onboarding/connect-flow.tsx');
-  assert.match(source, /ConsentDialog/);
-  assert.match(source, /hasCurrentWhatsAppConsent/);
-  assert.match(source, /router\.push\(declineTo\)/);
-  assert.match(source, /declineTo = '\/dashboard'/);
-});
-
-test('the connect consent check compares the current policy tuple and fails closed', async () => {
-  const policy = { consent_version: 'c1', terms_version: 'v1', privacy_version: 'v1' };
-  const withRow = (row, policyOk = true) => load('lib/start/consent.ts', {
-    '@/lib/policy': { readPolicy: async () => (policyOk
-      ? { ok: true, result: { policy, source: 'api' } }
-      : { ok: false, failure: { kind: 'unreachable' } }) },
-    '@/lib/supabase': {
-      getSupabase: () => ({
-        from: () => ({
-          select: () => ({
-            eq: () => ({ eq: () => ({ eq: () => ({ order: () => ({ limit: async () => ({ data: row ? [row] : [], error: null }) }) }) }) }),
-          }),
-        }),
-      }),
-    },
-  }).hasCurrentWhatsAppConsent;
-  assert.equal(await withRow({ doc_version: 'c1', terms_version: 'v1', privacy_version: 'v1' })('t1', 'u1'), true);
-  assert.equal(await withRow({ doc_version: 'c1', terms_version: 'v0', privacy_version: 'v1' })('t1', 'u1'), false);
-  assert.equal(await withRow({ doc_version: 'c1', terms_version: 'v1', privacy_version: 'v1' }, false)('t1', 'u1'), false);
+  assert.doesNotMatch(source, /ConsentDialog|hasCurrentWhatsAppConsent|declineTo/);
+  assert.match(source, /<ConnectWizard/);
 });
 
 test('the template step always opens the model choice, even when a model is ready', () => {
@@ -297,17 +274,11 @@ test('the connect gate fails closed and keeps the routing decisions', async () =
   const deps = (overrides = {}) => ({
     getSession: session(),
     loadTenant: async () => ({ id: 't1' }),
-    hasConsent: async () => true,
     teamRole: async () => 'owner',
     ...overrides,
   });
 
-  assert.deepEqual(await resolveConnectGate(deps()), {
-    status: 'ready', tenantId: 't1', consentCurrent: true,
-  });
-  assert.deepEqual(await resolveConnectGate(deps({ hasConsent: async () => false })), {
-    status: 'ready', tenantId: 't1', consentCurrent: false,
-  });
+  assert.deepEqual(await resolveConnectGate(deps()), { status: 'ready', tenantId: 't1' });
   // A returned auth error and a rejected auth read are both "unreadable", not "signed out".
   assert.deepEqual(
     await resolveConnectGate(deps({ getSession: async () => ({ data: { session: { user: { id: 'u1' } } }, error: new Error('auth down') }) })),
@@ -335,11 +306,6 @@ test('the connect gate fails closed and keeps the routing decisions', async () =
     await resolveConnectGate(deps({ loadTenant: async () => null, teamRole: async () => null })),
     { status: 'redirect', to: '/start' },
   );
-  // A consent read rejection still shows the notice.
-  assert.deepEqual(
-    await resolveConnectGate(deps({ hasConsent: async () => { throw new Error('rls'); } })),
-    { status: 'ready', tenantId: 't1', consentCurrent: false },
-  );
 });
 
 test('the shared connect flow retries a failed bootstrap and withholds the wizard', () => {
@@ -352,7 +318,7 @@ test('the shared connect flow retries a failed bootstrap and withholds the wizar
   assert.match(source, /function retry/);
   assert.match(source, /gate\.status === 'error'/);
   assert.match(source, /gate\.status !== 'ready'/);
-  assert.match(source, /hasCurrentWhatsAppConsent/);
+  assert.doesNotMatch(source, /hasCurrentWhatsAppConsent|ConsentDialog/);
   const wizard = source.indexOf('<ConnectWizard');
   assert.ok(wizard > 0, 'the ready branch renders the wizard');
   assert.ok(source.indexOf("gate.status !== 'ready'") < wizard, 'the wizard only renders after the gate is ready');
@@ -367,8 +333,7 @@ test('WhatsApp stays in the onboarding shell without a new stored step id', () =
   assert.doesNotMatch(page, /onboarding_step|markModelStep/);
   const flow = read('components/onboarding/connect-flow.tsx');
   assert.match(flow, /ConnectWizard/);
-  assert.match(flow, /ConsentDialog/);
-  assert.match(flow, /declineTo/);
+  assert.doesNotMatch(flow, /ConsentDialog|declineTo/);
   const model = read('app/(auth)/start/model/page.tsx');
   assert.match(model, /router\.push\('\/start\/whatsapp'\)/);
   assert.match(model, /markModelStep/);

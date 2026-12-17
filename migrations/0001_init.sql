@@ -9,8 +9,8 @@
 --   * Idempotent: every object is created with IF NOT EXISTS / OR REPLACE, or
 --     behind a DO block that tolerates an existing object. Applying the file
 --     twice must succeed and must not create duplicates.
---   * Dependency ordered: profiles -> tenants -> members -> consents ->
---     channels -> inbox -> knowledge base -> automations -> operations.
+--   * Dependency ordered: profiles -> tenants -> members -> channels ->
+--     inbox -> knowledge base -> automations -> operations.
 --   * Multi-tenant safety: RLS is enabled on every tenant-scoped table and
 --     policies are dropped and recreated so re-runs converge on one predicate.
 --   * Neutral content: no deployment-specific identifiers, no commercial
@@ -177,237 +177,6 @@ revoke all on function public.owns_tenant(uuid) from public, anon;
 grant execute on function public.owns_tenant(uuid) to authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
--- 3. Consent evidence
--- ---------------------------------------------------------------------------
-
-create table if not exists public.consents (
-  id              uuid primary key default gen_random_uuid(),
-  tenant_id       uuid not null references public.tenants(id),
-  user_id         uuid not null references public.profiles(id),
-  kind            text not null check (kind in ('whatsapp_link')),
-  doc_version     text not null,
-  terms_version   text not null,
-  privacy_version text not null,
-  scrolled_to_end boolean not null default false,
-  user_agent      text,
-  accepted_at     timestamptz not null default now()
-);
-
-create index if not exists consents_tenant_idx on public.consents (tenant_id, accepted_at desc);
-
-comment on table public.consents is
-  'Append-only consent evidence per tenant. There are deliberately no UPDATE or DELETE policies.';
-
--- The accepted policy tuple lives in one place so a deployment can bump it in
--- a later migration without touching the helper or its callers.
-create or replace function public.current_consent_versions()
-returns table (doc_version text, terms_version text, privacy_version text)
-language sql
-immutable
-as $$
-  select 'c1'::text as doc_version,
-         'v1'::text as terms_version,
-         'v1'::text as privacy_version
-$$;
-
-revoke all on function public.current_consent_versions() from public, anon, authenticated;
-grant execute on function public.current_consent_versions() to service_role;
-
-create or replace function public.has_current_consent(p_tenant uuid, p_user uuid)
-returns boolean
-language sql
-stable
-security definer
-set search_path = public
-as $$
-  select exists (
-    select 1
-      from public.consents c
-      join public.tenants t on t.id = c.tenant_id and t.owner_id = c.user_id
-      cross join public.current_consent_versions() v
-     where c.tenant_id = p_tenant
-       and c.user_id = p_user
-       and c.kind = 'whatsapp_link'
-       and c.doc_version = v.doc_version
-       and c.terms_version = v.terms_version
-       and c.privacy_version = v.privacy_version)
-$$;
-
-revoke execute on function public.has_current_consent(uuid, uuid) from public, anon, authenticated;
-grant execute on function public.has_current_consent(uuid, uuid) to service_role;
-
-alter table public.consents enable row level security;
-
-drop policy if exists consents_insert_own on public.consents;
-drop policy if exists consents_select_own on public.consents;
-
-create policy consents_insert_own on public.consents
-  for insert to authenticated
-  with check ((select auth.uid()) = user_id and public.owns_tenant(tenant_id));
-
-create policy consents_select_own on public.consents
-  for select to authenticated
-  using (public.owns_tenant(tenant_id));
-
-grant select, insert on public.consents to authenticated;
-grant select, insert, update, delete on public.consents to service_role;
-
--- ---------------------------------------------------------------------------
--- 3b. AI Inbox consent evidence (owner opt-in / revocation audit trail)
--- ---------------------------------------------------------------------------
-
--- Append-only evidence independent of the channel link; no sender or activation
--- flag is changed here. Order is assigned under the tenant row lock so timestamps
--- alone never have to order concurrent requests.
-create sequence if not exists public.ai_inbox_consent_event_sequence;
-revoke all on sequence public.ai_inbox_consent_event_sequence from public, anon, authenticated, service_role;
-grant usage, select on sequence public.ai_inbox_consent_event_sequence to service_role;
-
-create table if not exists public.ai_inbox_consent_evidence (
-  id              uuid primary key default gen_random_uuid(),
-  tenant_id       uuid not null references public.tenants(id),
-  owner_id        uuid not null references public.profiles(id),
-  notice_version  text not null check (length(notice_version) between 1 and 120),
-  notice_text     text not null check (length(notice_text) between 1 and 20000),
-  notice_sha256   text not null check (notice_sha256 ~ '^[0-9a-f]{64}$'),
-  explicit_opt_in boolean not null check (explicit_opt_in is true),
-  event_sequence  bigint not null,
-  accepted_at     timestamptz not null default now()
-);
-
-create index if not exists ai_inbox_consent_lookup on public.ai_inbox_consent_evidence
-  (tenant_id, owner_id, notice_version, event_sequence desc);
-
-create table if not exists public.ai_inbox_consent_revocations (
-  id             uuid primary key default gen_random_uuid(),
-  tenant_id      uuid not null references public.tenants(id),
-  owner_id       uuid not null references public.profiles(id),
-  event_sequence bigint not null,
-  revoked_at     timestamptz not null default now()
-);
-
-create index if not exists ai_inbox_revocation_lookup on public.ai_inbox_consent_revocations
-  (tenant_id, owner_id, event_sequence desc);
-
-alter table public.ai_inbox_consent_evidence enable row level security;
-alter table public.ai_inbox_consent_revocations enable row level security;
-
-revoke all on public.ai_inbox_consent_evidence from public, anon, authenticated, service_role;
-revoke all on public.ai_inbox_consent_revocations from public, anon, authenticated, service_role;
-grant select on public.ai_inbox_consent_evidence to authenticated;
-grant select, insert on public.ai_inbox_consent_evidence to service_role;
-grant select on public.ai_inbox_consent_revocations to authenticated;
-grant select, insert on public.ai_inbox_consent_revocations to service_role;
-
-drop policy if exists ai_inbox_consent_owner_read on public.ai_inbox_consent_evidence;
-create policy ai_inbox_consent_owner_read on public.ai_inbox_consent_evidence
-  for select to authenticated using (
-    owner_id = (select auth.uid())
-    and exists (select 1 from public.tenants t
-                where t.id = tenant_id and t.owner_id = (select auth.uid()))
-  );
-
-drop policy if exists ai_inbox_revocation_owner_read on public.ai_inbox_consent_revocations;
-create policy ai_inbox_revocation_owner_read on public.ai_inbox_consent_revocations
-  for select to authenticated using (
-    owner_id = (select auth.uid())
-    and exists (select 1 from public.tenants t
-                where t.id = tenant_id and t.owner_id = (select auth.uid()))
-  );
-
--- Serialize against ownership changes and never attach evidence to the wrong
--- tenant. Invoker trigger, never an RPC.
-create or replace function public.ai_inbox_consent_owner_guard()
-returns trigger
-language plpgsql
-security invoker
-set search_path = ''
-as $$
-begin
-  perform 1 from public.tenants t
-    where t.id = new.tenant_id and t.owner_id = new.owner_id for update;
-  if not found then
-    raise exception 'tenant_owner_mismatch' using errcode = 'P0001';
-  end if;
-  new.event_sequence := nextval('public.ai_inbox_consent_event_sequence'::regclass);
-  return new;
-end $$;
-
-revoke all on function public.ai_inbox_consent_owner_guard() from public, anon, authenticated, service_role;
-
-drop trigger if exists ai_inbox_consent_owner_guard on public.ai_inbox_consent_evidence;
-create trigger ai_inbox_consent_owner_guard before insert on public.ai_inbox_consent_evidence
-  for each row execute function public.ai_inbox_consent_owner_guard();
-
-drop trigger if exists ai_inbox_revocation_owner_guard on public.ai_inbox_consent_revocations;
-create trigger ai_inbox_revocation_owner_guard before insert on public.ai_inbox_consent_revocations
-  for each row execute function public.ai_inbox_consent_owner_guard();
-
--- A previous owner who regains ownership must not silently revive an earlier
--- opt-in: a revocation is written for the new owner of the changed row.
-create or replace function public.ai_inbox_invalidate_on_owner_change()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-  if new.owner_id is not null and new.owner_id is distinct from old.owner_id then
-    insert into public.ai_inbox_consent_revocations (tenant_id, owner_id)
-      values (new.id, new.owner_id);
-  end if;
-  return new;
-end $$;
-
-revoke all on function public.ai_inbox_invalidate_on_owner_change() from public, anon, authenticated, service_role;
-
-drop trigger if exists ai_inbox_invalidate_on_owner_change on public.tenants;
-create trigger ai_inbox_invalidate_on_owner_change after update of owner_id on public.tenants
-  for each row execute function public.ai_inbox_invalidate_on_owner_change();
-
--- Compare-and-write after the tenant row lock; each statement takes a fresh
--- READ COMMITTED snapshot once the lock is held.
-create or replace function public.ai_inbox_consent_compare_write(
-  p_tenant uuid, p_owner uuid, p_expected bigint, p_action text,
-  p_version text, p_text text, p_digest text
-) returns text
-language plpgsql
-security invoker
-set search_path = ''
-as $$
-declare
-  current_revision bigint;
-  inserted_id uuid;
-begin
-  perform 1 from public.tenants t where t.id=p_tenant and t.owner_id=p_owner for update;
-  if not found then
-    return 'unavailable';
-  end if;
-  select greatest(
-    coalesce((select max(e.event_sequence) from public.ai_inbox_consent_evidence e where e.tenant_id=p_tenant), 0),
-    coalesce((select max(r.event_sequence) from public.ai_inbox_consent_revocations r where r.tenant_id=p_tenant), 0)
-  ) into current_revision;
-  if current_revision <> p_expected then
-    return 'stale';
-  end if;
-  if p_action = 'accept' then
-    insert into public.ai_inbox_consent_evidence
-      (tenant_id,owner_id,notice_version,notice_text,notice_sha256,explicit_opt_in)
-      values (p_tenant,p_owner,p_version,p_text,p_digest,true) returning id into inserted_id;
-  elsif p_action = 'revoke' then
-    insert into public.ai_inbox_consent_revocations (tenant_id,owner_id)
-      values (p_tenant,p_owner) returning id into inserted_id;
-  else
-    return 'unavailable';
-  end if;
-  return inserted_id::text;
-end $$;
-
-revoke all on function public.ai_inbox_consent_compare_write(uuid,uuid,bigint,text,text,text,text)
-  from public, anon, authenticated, service_role;
-grant execute on function public.ai_inbox_consent_compare_write(uuid,uuid,bigint,text,text,text,text) to service_role;
-
--- ---------------------------------------------------------------------------
 -- 4. Tenant helpers used by RLS predicates and RPCs
 -- ---------------------------------------------------------------------------
 
@@ -572,13 +341,12 @@ as $$
 declare
   v_owner uuid := auth.uid();
   v_tenant uuid;
-  v_status text;
   v_now timestamptz := now();
 begin
   if v_owner is null then
     raise exception 'unauthenticated' using errcode = '42501';
   end if;
-  select id, status into v_tenant, v_status
+  select id into v_tenant
     from public.tenants
    where owner_id = v_owner
    order by created_at asc
@@ -586,10 +354,6 @@ begin
    for update;
   if v_tenant is null then
     raise exception 'tenant_not_found';
-  end if;
-  if v_status = 'draft' and not public.has_current_consent(v_tenant, v_owner) then
-    raise exception 'consent_required' using errcode = 'P0001',
-      hint = 'accept the current consent document before publishing';
   end if;
   perform set_config('app.publishing', 'on', true);
   update public.tenants
@@ -760,9 +524,6 @@ begin
   if not found then
     raise exception 'publish_not_permitted';
   end if;
-  if t.status = 'draft' and not public.has_current_consent(t.id, t.owner_id) then
-    raise exception 'consent_required';
-  end if;
   if p_attempt is null then
     raise exception 'invalid_attempt';
   end if;
@@ -814,8 +575,7 @@ begin
   if p_agent is not null then
     if btrim(p_agent) = ''
        or p.owner_id is distinct from t.owner_id
-       or t.status in ('deleted','suspended')
-       or (t.status = 'draft' and not public.has_current_consent(t.id, t.owner_id)) then
+       or t.status in ('deleted','suspended') then
       raise exception 'publish_not_permitted';
     end if;
     perform set_config('app.publishing', 'on', true);

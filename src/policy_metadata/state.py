@@ -16,7 +16,6 @@ from pathlib import Path
 from typing import Any
 
 from src.policy_metadata.core import (
-    CONSENT_VERSION,
     PRIVACY_VERSION,
     STATUS_ACTIVE,
     TERMS_VERSION,
@@ -173,7 +172,6 @@ def activate_policy_state(*, confirmed: bool, approved_by: str,
         "state_version": STATE_VERSION,
         "terms_version": TERMS_VERSION,
         "privacy_version": PRIVACY_VERSION,
-        "consent_version": CONSENT_VERSION,
         "status": STATUS_ACTIVE,
         "effective_at": stamp,
         "approved_by": approved_by.strip(),
@@ -218,7 +216,6 @@ def effective_policy(*, state_file: str | None = None,
     if (
         data.get("terms_version") != TERMS_VERSION
         or data.get("privacy_version") != PRIVACY_VERSION
-        or data.get("consent_version") != CONSENT_VERSION
         or data.get("status") != STATUS_ACTIVE
     ):
         return default
@@ -247,13 +244,12 @@ def effective_policy(*, state_file: str | None = None,
     if (len(integrity_hash) != 64 or not re.fullmatch(r"[0-9a-f]{64}", integrity_hash)
             or integrity_hash != hashlib.sha256(json.dumps(
                 {k: data[k] for k in ("state_version", "terms_version", "privacy_version",
-                                      "consent_version", "status", "effective_at", "approved_by")},
+                                      "status", "effective_at", "approved_by")},
                 ensure_ascii=False, sort_keys=True).encode()).hexdigest()):
         return default
     return {
         "terms_version": TERMS_VERSION,
         "privacy_version": PRIVACY_VERSION,
-        "consent_version": CONSENT_VERSION,
         "status": STATUS_ACTIVE,
         "effective_at": stamp,
     }
@@ -281,7 +277,6 @@ def activate_policy(*, confirmed: bool, approved_by: str,
     return {
         "terms_version": TERMS_VERSION,
         "privacy_version": PRIVACY_VERSION,
-        "consent_version": CONSENT_VERSION,
         "status": STATUS_ACTIVE,
         "effective_at": stamp,
     }

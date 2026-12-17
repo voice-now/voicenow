@@ -14,7 +14,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/vn/status-badge';
 import { ConsoleEmptyIllustration } from '@/components/vn/console-state';
-import { ConsentDialog } from '@/components/consent/consent-dialog';
 import { useFmt } from '@/lib/i18n/use-fmt';
 import {
   channelLabel,
@@ -122,18 +121,6 @@ function InboxPageWorkspace() {
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-card">
-      {ctx.consentMissing && ctx.whatsappBound && (
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-warning-solid/30 bg-warning-soft px-5 py-3 text-sm">
-          <p>
-            <strong className="font-medium">WhatsApp AI Inbox consent is not recorded.</strong>{' '}
-            WhatsApp messages wait for a teammate until you accept the current notice. Web chat keeps working.
-          </p>
-          <Button size="sm" className="min-h-11" onClick={() => ctx.setConsentOpen(true)}>
-            Review consent
-          </Button>
-        </div>
-      )}
-
       <div className="flex min-h-0 flex-1">
         {narrow && !selected && (
           <div
@@ -239,12 +226,6 @@ function InboxPageWorkspace() {
         </section>
       </div>
 
-      <ConsentDialog
-        open={ctx.consentOpen}
-        onOpenChange={ctx.setConsentOpen}
-        tenantId={ctx.tenantId}
-        onAccepted={ctx.refreshConsent}
-      />
     </div>
   );
 }

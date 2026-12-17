@@ -199,7 +199,6 @@ export const commonEn = {
     fixMarked: 'Fix the fields marked in red to continue.',
   },
   browserPreview: {
-    preview_consent_required: 'Accept the setup terms before testing voice.',
     preview_draft_required: 'Voice preview is available for draft businesses before WhatsApp is connected.',
     preview_publish_required: 'Save and publish the draft in Agent Studio before testing voice.',
     preview_active_mode: 'Active businesses can run automated tests on their published agent. This free browser preview is for initial setup.',

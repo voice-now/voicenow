@@ -4,7 +4,7 @@
 Walks the first-run journey exactly as the dashboard does and prints one line
 per step:
 
-    signup -> tenant -> consent -> agent template -> publish -> prompt -> routes
+    signup -> tenant -> legacy consent endpoints absent -> agent template -> publish -> prompt -> routes
 
 Usage (from the repository root, with the stack running):
 
@@ -99,27 +99,17 @@ def main() -> int:
         return 1
     tenant_id = json.loads(body)[0]["id"]
 
-    print("3. Consent")
+    print("3. No consent gate")
     status, body = call("GET", f"{api}/api/inbox/consent?locale=en", headers=auth)
-    notice = json.loads(body) if status == 200 else {}
-    step("inbox consent notice", status == 200, str(status), body)
+    step("legacy inbox consent endpoint removed", status == 404, str(status), body)
     status, body = call("GET", f"{api}/api/policy")
     policy = json.loads(body) if status == 200 else {}
-    step("policy versions", status == 200,
-         f"{policy.get('consent_version')}/{policy.get('terms_version')}/{policy.get('privacy_version')}", body)
+    step("policy metadata without consent version", status == 200 and "consent_version" not in policy,
+         f"{policy.get('terms_version')}/{policy.get('privacy_version')}", body)
     status, body = call("POST", f"{gateway}/rest/v1/consents", {
         "tenant_id": tenant_id, "user_id": user_id, "kind": "whatsapp_link",
-        "doc_version": policy.get("consent_version"), "terms_version": policy.get("terms_version"),
-        "privacy_version": policy.get("privacy_version"), "scrolled_to_end": True,
-        "user_agent": "smoke-compose/1.0",
     }, rest)
-    step("dashboard consent row", status == 201, str(status), body)
-    status, body = call("POST", f"{api}/api/inbox/consent", {
-        "tenant_id": tenant_id, "expected_revision": notice.get("revision"),
-        "version": notice.get("version"), "displayed_text": notice.get("text"),
-        "explicit_opt_in": True, "locale": notice.get("locale"),
-    }, auth)
-    step("inbox consent acceptance", status == 200, str(status), body)
+    step("legacy consents table removed", status == 404, str(status), body)
 
     print("4. Agent template")
     status, body = call("POST", f"{api}/api/onboarding/template", {

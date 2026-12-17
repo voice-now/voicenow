@@ -58,7 +58,7 @@ def _uuid(value) -> str | None:
 
 
 def _literal(value: str) -> str:
-    """SQL string literal, escaped as ai_inbox_consent._literal; NUL cannot travel in a psql argument.
+    """SQL string literal; NUL cannot travel in a psql argument.
 
     Kept for callers that still render literals; new SQL binds ``%s`` params.
     """

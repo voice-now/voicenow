@@ -21,7 +21,7 @@ function read(relative) {
 }
 
 const SETTINGS = read('app/(app)/settings/page.tsx');
-const CONSENT = read('app/(app)/settings/inbox-consent.tsx');
+const INBOX_AI = read('app/(app)/settings/inbox-ai-settings.tsx');
 const TOKENS = read('components/settings/agent-tokens-panel.tsx');
 const PROVIDERS = read('components/integrations/provider-status-panel.tsx');
 const DASHBOARD = read('app/(app)/dashboard/page.tsx');
@@ -46,12 +46,11 @@ test('settings keeps one save action and drops the helper sentences around it', 
   assert.match(SETTINGS, /<DeleteRequest \/>/);
 });
 
-test('the inbox consent card drops the redundant tick-the-box hint', () => {
-  assert.doesNotMatch(CONSENT, /Tick the box after reading/);
-  assert.doesNotMatch(CONSENT, /Centang kotak setelah membaca/);
-  // The consent itself stays explicit.
-  assert.match(CONSENT, /I have read and agree/);
-  assert.match(CONSENT, /Record consent/);
+test('the inbox settings card keeps the reply-scope control and no consent UI', () => {
+  assert.doesNotMatch(INBOX_AI, /Consent notice|Record consent|Withdraw consent/);
+  assert.doesNotMatch(INBOX_AI, /\/api\/inbox\/consent/);
+  assert.match(INBOX_AI, /inbox-reply-scope/);
+  assert.match(INBOX_AI, /inbox_reply_scope/);
 });
 
 test('the studio surfaces drop the repeated explanatory sentences', () => {
@@ -63,7 +62,7 @@ test('the studio surfaces drop the repeated explanatory sentences', () => {
 test('the owned console surfaces stay on DESIGN.md tokens only', () => {
   const sources = [
     ['settings/page.tsx', SETTINGS],
-    ['settings/inbox-consent.tsx', CONSENT],
+    ['settings/inbox-ai-settings.tsx', INBOX_AI],
     ['settings/agent-tokens-panel.tsx', TOKENS],
     ['integrations/provider-status-panel.tsx', PROVIDERS],
     ['dashboard/page.tsx', DASHBOARD],

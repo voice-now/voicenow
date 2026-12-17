@@ -3,7 +3,6 @@ import type { OnboardingDict } from './onboarding.id';
 export const onboardingEn = {
   connect: {
     title: 'Connect WhatsApp',
-    leadConsent: 'Review the terms and publish the draft before connecting WhatsApp.',
     loading: 'Checking connection status…',
     gateError: 'We could not check your workspace access. Nothing changed; try again.',
     noTenant: 'There is no business to connect yet.',
@@ -16,7 +15,6 @@ export const onboardingEn = {
     callingEnabled: 'Calling permission is enabled in Meta, but live phone calls are not available in this build yet.',
     openDashboard: 'Open dashboard',
     stepsTitle: 'What happens next',
-    stepConsent: 'You approve the terms and publish the agent',
     stepMeta: 'Connect the number through Meta’s official signup',
     help: 'Did the Meta signup stop halfway? A step-by-step guide is available.',
     helpLink: 'WhatsApp setup guide',
@@ -43,7 +41,7 @@ export const onboardingEn = {
     previewExample: 'Hello, what are your hours today?',
     previewTry: 'Test the flow',
     previewSpeaker: 'Draft response',
-    previewError: 'The draft preview is unavailable. Try again or continue to consent.',
+    previewError: 'The draft preview is unavailable. Try again.',
     previewSkip: 'Continue without testing',
     templateOptions: {
       receptionist: { name: 'Receptionist', desc: 'Answers questions and records requests.' },
@@ -52,19 +50,12 @@ export const onboardingEn = {
       blank: { name: 'Start from scratch', desc: 'Set the tasks yourself later.' },
     },
     step1: 'Step 1',
-    stepConsent: 'Step 4 of 4',
     stepTemplate: 'Step 2',
     businessTitle: 'Tell us about your business',
     changeLater: 'You can change this later in Settings.',
     next: 'Continue',
     saving: 'Saving…',
     error: 'Could not save yet. Check your connection and try again. Your draft is still here.',
-    consentTitle: 'Consent and data',
-    consentBack: 'Back',
-    consentAgree: 'Agree and continue',
-    consentAgreeTest: 'Agree and open Test agent',
-    consentSaving: 'Saving consent…',
-    consentError: 'Consent could not be saved. Check your connection and try again; you will not continue without a consent record.',
     step2: 'Step 3 of 4',
     voiceTitle: 'Choose your agent’s voice',
     voiceLead: 'Listen to a sample to help you choose.',
@@ -78,17 +69,15 @@ export const onboardingEn = {
     step3: 'Step 3 of 4',
     previewTitle: 'Try your agent’s flow',
     previewLead: 'Type a message to test your draft rules or try a call in your browser.',
-    consentAgreeVoice: 'Agree and return to the test call',
     previewCallAction: 'Try a call',
     previewCallStart: 'Start test call',
-    previewCallConsentLead: 'Review and accept the terms to open the voice test.',
     previewCallPublishLead: 'Publish your business draft agent to test its voice in the browser.',
     previewCallPublish: 'Publish agent for testing',
     previewCallPublishError: 'Publication did not finish. Check the selected voice and try again.',
     previewCallUnavailable: 'Call testing is unavailable. Retry or use the text test.',
     stepModel: 'Step 3',
     redirectTitle: 'Taking you to the next step',
-    redirectLead: 'This consent link now opens the next step of your setup. Nothing is saved on this page.',
+    redirectLead: 'This link now opens the next step of your setup. Nothing is saved on this page.',
     modelTitle: 'Chat & Inbox model',
     modelProviderLabel: 'Provider',
     modelProviders: {
@@ -551,7 +540,7 @@ export const onboardingEn = {
     sub: 'Once published, you connect the number through Meta’s official signup.',
     todayLabel: 'Today',
     todayValue: 'Apache-2.0 · self-hosted',
-    submit: 'Agree & publish agent',
+    submit: 'Publish agent',
     submitting: 'Publishing…',
     toDashboard: 'Open agent dashboard',
     error: {
@@ -560,10 +549,6 @@ export const onboardingEn = {
       slugInvalid: 'invalid slug',
       publishFailed: 'Publish failed, please try again',
       tenantMissing: 'Business not found — start again from step 2',
-      consentStale: 'The terms were updated or your consent was not recorded. Reread the terms above and accept again — the agent has not been published.',
-      consentMissing: 'Read the terms above to the end, then tick the consent box to publish your agent.',
-      consentPolicyUnavailable: 'The terms could not be loaded, so consent cannot be given yet. Press "Retry" in the consent box.',
-      consentRequired: 'Your consent must be given again before WhatsApp is connected. Go back one step, reread the terms, and accept again.',
     },
   },
   testCall: {
@@ -609,45 +594,6 @@ export const onboardingEn = {
     why1: 'This is the official WhatsApp Business Platform (Cloud API) path through Meta signup — not WhatsApp Web.',
     why2: 'In Coexistence mode the WhatsApp Business app on your phone keeps working, but AI phone calls are not available.',
     why3: 'You can disconnect at any time from the WhatsApp status card on the Dashboard or the Integrations page (/integrations), or from the Business Platform settings in the WhatsApp app.',
-  },
-  consent: {
-    title: 'Consent and data',
-    intro:
-      'This installation runs on a server you control, with your own Meta app and your own model provider keys. Below is what it stores, what leaves that server, and what stays your responsibility.',
-    s1Title: '1. What this installation stores',
-    s1a:
-      'Conversations and messages: public.inbox_threads and public.inbox_messages in your Postgres database. Calls, tickets and reservations: the calls, tickets and reservations tables in your local SQLite file. Knowledge documents and text chunks: public.rag_documents and public.rag_chunks in Postgres.',
-    s1b:
-      'Your Meta System User token is stored encrypted (Fernet, META_TOKEN_ENCRYPTION_KEY) in public.meta_channels. Owner-saved model and speech keys are stored encrypted (Fernet, with MODEL_CONFIG_ENCRYPTION_KEY or a key derived from JWT_SECRET) in public.tenant_model_config.api_key_ciphertext and public.tenant_voice_ai_configs.*_key_ciphertext; keys supplied through environment variables stay in the environment.',
-    s2Title: '2. How long data is kept',
-    s2a:
-      'You decide. The software does not delete business data on a schedule, and there is no retention default.',
-    s2b:
-      'Deletion is an operator task, not a dashboard button. docs/setup/privacy-and-data.md lists the commands that exist and the parts that still need manual SQL.',
-    s3Title: '3. What leaves this server',
-    s3a:
-      'Nothing by default. No telemetry, no usage reporting, no phone-home. Telemetry is off, and browser analytics start only if you set a key.',
-    s3b:
-      'When you connect a channel, messages are exchanged with Meta/WhatsApp and replies come from the model provider you configured. Those calls, plus the provider URLs you set, are the only outbound traffic.',
-    s4Title: '4. What is your responsibility',
-    s4a:
-      'Your Meta app, your WhatsApp Business Account and number, your model provider bills, and the data of your customers. You are the controller of that data; this software processes it for you on your server.',
-    s4b:
-      'The assistant can reply with text and synthetic voice notes. Automated assistants must identify themselves where required; you can change the greeting at any time.',
-    inboxTitle: '5. AI Inbox — automatic chat replies (combined permission)',
-    inboxDisclosure:
-      'AI Inbox is the Voice Now feature that helps reply to customer chats on the official WhatsApp number you connected through the WhatsApp Business Platform. With this consent you allow Voice Now to read your customer messages, including supported photos, audio, or documents, and to send automatic text replies composed from your published business knowledge base, without staff approval for each reply. The AI answers in the language the customer used; when no safe answer is available the conversation is handed to your staff and a ticket may be created. Staff can take over the conversation at any time and hand it back to the AI. Ticket quick-action messages still require staff review and approval one by one before sending. AI Inbox is active for as long as your tenant is running; turning it off in Settings stops automatic replies. Content and history needed for the inbox, tickets, and audit may be stored per the Privacy Policy. You can revoke the AI Inbox permission at any time in Settings under Inbox; revocation stops automatic replies and does not affect WhatsApp messaging.',
-    contactTitle: '6. Contact',
-    contactA:
-      'This project is open source under Apache-2.0. Questions and issues go to github.com/voice-now/voicenow/issues.',
-    scrollboxAria: 'Consent and data — scroll to the end to continue',
-    readingProgress: 'Reading progress',
-    lockHintScroll: 'Scroll the text above to the end to unlock this box.',
-    lockHintReady: 'Thank you — tick the box to agree.',
-    scrollDown: '↓ Continue to the bottom',
-    checkboxLabel: 'I have read and accept the points above',
-    saveError: 'Consent could not be saved. Try again — the agent is published only after consent is recorded.',
-    reread: 'Reread',
   },
   wizard: {
     title: 'Connect your WhatsApp number',

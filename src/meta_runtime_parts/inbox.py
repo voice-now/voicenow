@@ -59,20 +59,10 @@ def _handoff(tenant_id: str, event: ChannelInboundEvent, reason: str) -> None:
 
 
 def _chat_access_denial(tenant_id: str, channel: str = "whatsapp") -> str | None:
-    from src.control_plane import ai_inbox_consent, inbox_entitlement
-    from src.postgrest import tenant_owner
+    from src.control_plane import inbox_entitlement
 
     if not inbox_entitlement.inbox_entitled(tenant_id=tenant_id):
         return "not_entitled"
-    # The stored consent notice is the WhatsApp-link consent. First-party web
-    # chat has no WhatsApp account to link, so a web-chat-only install must not
-    # be pushed into the human inbox because that consent row is absent.
-    if channel != "whatsapp":
-        return None
-    try:
-        owner = tenant_owner(tenant_id)
-        if ai_inbox_consent.activation_allowed(tenant_id=tenant_id, owner_id=owner):
-            return None
-    except Exception:
-        log.warning("Chat authorization could not be confirmed")
-    return "consent_unverified"
+    # The open-source core has no consent record; an existing, non-deleted
+    # tenant may answer on every bound channel.
+    return None

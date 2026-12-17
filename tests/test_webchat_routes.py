@@ -122,7 +122,7 @@ def test_message_marks_a_slow_model_handoff_retryable_without_leaking_the_reason
 
 
 def test_message_does_not_mark_an_ordinary_handoff_retryable(client, monkeypatch):
-    outcome = EventOutcome("test-site:" + MESSAGE_ID, "message", "human_inbox", "consent_unverified")
+    outcome = EventOutcome("test-site:" + MESSAGE_ID, "message", "human_inbox", "not_entitled")
     _fake_pipeline(monkeypatch, outcome)
     monkeypatch.setattr(
         webchat, "deliver_blocked", lambda tenant, conversation, event_id, reason: None

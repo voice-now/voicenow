@@ -56,11 +56,11 @@ export async function loadMyTenant(ownerId: string): Promise<StartTenant | null>
 }
 
 /**
- * Completion is derived from setup progress, not from a written consent row.
+ * Completion is derived from setup progress.
  *
  * The last `/start` step (the optional AI model choice) records
  * `onboarding_step: 5`; anything published is complete by definition. Channel
- * and provider gates keep their own scoped consent checks at the point of use.
+ * and provider gates keep their own readiness checks at the point of use.
  *
  * Known limitation (no behaviour change here): stored `5` is shared with the
  * legacy `/onboarding` wizard, where it means "on the Publish screen". See

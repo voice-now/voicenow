@@ -7,11 +7,10 @@ export const chatsEn = {
   error: "The inbox couldn't be loaded. Check your internet connection and try again.",
   unavailable: 'Chat inbox is not available for this business yet',
   unavailableReason: {
-    consent: 'AI Inbox consent is not recorded. Open the consent here to read and approve it so the agent may read and answer chats.',
     notEntitled: 'Chat inbox has not been enabled for this business. Ask the operator of this install to enable it.',
     default: "The chat inbox isn't active for this business right now. Check the channel status and setup, then try again.",
   },
-  manage: 'Agree now',
+  manage: 'Open now',
   health: {
     identityTitle: 'Sending is on hold',
     identityBody: 'The WhatsApp account has not been verified for this business. Verify the channel before sending messages. History and takeover remain available.',
@@ -53,8 +52,6 @@ export const chatsEn = {
   media: {
     note: 'Attachments and voice notes are not read automatically; conversations with media are handed to staff.',
   },
-  consentOk: 'consent recorded',
-  consentMissing: 'Consent not recorded',
   notEntitled: 'Chat inbox has not been enabled',
   agentPaused: 'The agent is paused, AI is not answering chats. Your team can still read and reply here.',
   search: 'Search name, number, or last message',

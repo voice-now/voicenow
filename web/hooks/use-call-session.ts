@@ -33,7 +33,7 @@ import type { QwenDemoEvent } from '@/lib/qwen-demo-call';
 import { QwenWebRTCCall } from '@/lib/qwen-webrtc-call';
 
 const PREVIEW_ERRORS = [
-  'preview_consent_required', 'preview_draft_required', 'preview_publish_required',
+  'preview_draft_required', 'preview_publish_required',
   'preview_limit', 'preview_unavailable', 'preview_try_again', 'preview_owner_required',
   'preview_login_required', 'preview_closed', 'preview_callback_not_isolated', 'preview_active_mode',
 ] as const;

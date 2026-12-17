@@ -202,7 +202,7 @@ services:
       db-init:
         condition: service_completed_successfully
     volumes:
-      # Consent activation journal (outside the database, survives restarts).
+      # Writable runtime state (usage spool), outside the database.
       - api-state:/app/cache
       # Read-only view of the clone's `data/` directory. The image entrypoint
       # seeds the writable /app/data from it, so the documented

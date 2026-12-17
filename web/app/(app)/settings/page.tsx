@@ -13,7 +13,7 @@ import { apiErrorMessage, apiErrorDetail } from '@/lib/i18n/errors';
 import type { Locale } from '@/lib/i18n/locale-context';
 import { toast } from 'sonner';
 import { MessageTemplates } from '../operations/components/message-templates';
-import { InboxConsent } from './inbox-consent';
+import { InboxAiSettings } from './inbox-ai-settings';
 import { AccountSecurity } from './account-security';
 import { DeleteRequest } from './delete-request';
 import { SettingsChannelsSection } from '@/components/settings/channels-integrations-section';
@@ -41,7 +41,7 @@ const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visibl
  * Panel 2 (`SettingsNavPane`) chooses the section via `#set-*`; this page
  * renders only the active section across Panel 3 with no horizontal tabs.
  * Each section leads with one heading and its controls; helper text appears
- * only where it carries non-obvious meaning (validation, consent, danger).
+ * only where it carries non-obvious meaning (validation, danger).
  * The single "Save settings" action belongs to Business profile, the only
  * section with drafted fields — every other control applies immediately.
  */
@@ -358,7 +358,7 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          <InboxConsent />
+          <InboxAiSettings />
           <AccountSecurity />
           <DeleteRequest />
         </section>

@@ -76,10 +76,8 @@ will ship in `v1.0.1` if approved.
   app to the WABA and reads the phone number and webhook status back through
   the Graph API. No Meta Tech Provider approval required.
 - **Shared Human Inbox.** WhatsApp and built-in web chat conversations,
-  handoff reasons, one-click **Take over** / **Return to AI**, consent
-  records (written only when the owner accepts the consent dialog; review or
-  revoke later in Settings → Privacy & security → WhatsApp AI consent) and
-  linked requests.
+  handoff reasons, one-click **Take over** / **Return to AI**, and linked
+  requests. The self-hosted open-source core has no consent gate or record.
 - **Offline AI profile.** `docker compose --profile local up -d` adds Ollama,
   faster-whisper and Kokoro (`llama3.2` is pulled on first start).
 - **Plugin contract.** The core ships a typed `PluginManifest`, an HTTP client
@@ -96,7 +94,7 @@ will ship in `v1.0.1` if approved.
 
 | Capability | What ships |
 | --- | --- |
-| Shared inbox | WhatsApp binding, built-in web chat (console + embeddable widget), shared Human Inbox, handoff, consent records |
+| Shared inbox | WhatsApp binding, built-in web chat (console + embeddable widget), shared Human Inbox, handoff |
 | Voice notes | WhatsApp STT → agent turn → TTS pipeline; unconfigured STT routes audio to the Human Inbox (`unsupported_media`), failed STT hands off (`ai_stt_failed`), unavailable TTS falls back to text; no transcript persistence |
 | Meta onboarding | Three-tab self-hosted *bring your own* Meta app wizard, Fernet token encryption, Verify connection checks |
 | Agent configuration | Versioned prompts, pgvector knowledge base, flows/automations, tools, operator-set usage limits |
@@ -145,9 +143,8 @@ To use your own OpenAI-compatible LLM/STT/TTS endpoints instead, run
   Instagram and TikTok adapters are present but disabled.
 - Live voice calls are not implemented yet; voice support means voice notes.
 - Voice-note transcripts are not stored or shown in the inbox, and the inbox
-  does not include a turn-trace or consent-evidence drawer yet. Consent notice
-  and status are available in Settings → Privacy & security → WhatsApp AI
-  consent and the Inbox consent dialog.
+  does not include a turn-trace drawer yet. The self-hosted open-source core
+  has no consent gate or consent record.
 - There is no automatic deletion job. Settings → Privacy & security → Delete
   account records an audit entry only; an operator must remove Postgres and
   file data manually per `docs/setup/privacy-and-data.md`.
@@ -218,8 +215,7 @@ build.
   Settings section labels are **Privacy & security** and **Agents & API**.
 - **Narrowed claims.** Documented the exact STT/TTS fallbacks
   (`unsupported_media` when unconfigured, `ai_stt_failed` on a failed STT call,
-  text reply when TTS is unavailable), consent rows written only on explicit
-  acceptance, `capture_only` returning a fallback for the integration to
+  text reply when TTS is unavailable), `capture_only` returning a fallback for the integration to
   capture, the optional `openai` RAG extra / `langchain_core` checkpoint
   imports, disk/Docker estimates, and adapter-only Qwen realtime support.
 - **Documentation and hygiene.** Deploy guides now apply all migrations
@@ -272,8 +268,7 @@ WhatsApp with a built-in web chat and a shared Human Inbox.
 What it does today:
 
 - WhatsApp channel binding plus a shared Human Inbox with handoff reasons,
-  one-click takeover and consent records. The built-in web chat works without
-  a Meta account.
+  one-click takeover. The built-in web chat works without a Meta account.
 - Inbound voice notes run STT → agent turn → TTS and return as a voice note
   when TTS is configured, with a text fallback if TTS is unavailable or audio
   send fails. Unconfigured STT routes the audio to the Human Inbox
@@ -300,10 +295,11 @@ What it does today:
 Honest limitations: the Compose stack is single-node and automation scheduling
 is in-process, so run one API replica; the offline models are CPU-oriented and
 slow on first load; transcripts are not persisted in the inbox; Delete account
-only records an audit entry and deletion is manual by an operator; consent rows
-are written only when the owner accepts the consent dialog; and the demo
-credentials in .env.example are public values that must be rotated for real
-deployments.
+only records an audit entry and deletion is manual by an operator; the
+self-hosted open-source core has no consent gate or record, so the operator is
+responsible for any lawful notices and consent required in their jurisdiction;
+and the demo credentials in .env.example are public values that must be rotated
+for real deployments.
 
 Feedback on the Meta wizard flow and the plugin contract would be especially
 useful. Docs and deploy guides are in the repo.
@@ -711,8 +707,7 @@ Voice Now is an Apache-2.0, self-hosted runtime you can deploy per client:
   Human Inbox when STT is unconfigured (`unsupported_media`) or fails
   (`ai_stt_failed`), and a text reply when TTS is unavailable. Transcripts are
   not persisted in the inbox in this release.
-- A Human Inbox for handoff, with consent records and handoff reasons stored in
-  Postgres.
+- A Human Inbox for handoff, with handoff reasons stored in Postgres.
 - A plugin contract for the rest of the stack: booking, CRM, calendar, internal
   APIs. Each plugin is your own HTTP service, described by a small manifest and
   signed with HMAC-SHA256 over `timestamp.raw_body`. The core ships the
@@ -757,8 +752,7 @@ Safe to say:
 - Plugin contract: typed manifest, HMAC-SHA256, SSRF guard, `capture_only`
   fallback returned to the integration. Wiring a plugin into the agent loop is
   an integration step; no third-party plugin is wired by default.
-- Consent rows are written only when the owner accepts the consent dialog
-  (later managed in Settings → Privacy & security → WhatsApp AI consent);
+- The self-hosted open-source core has no consent gate or consent record;
   Delete account records an audit entry only and deletion is manual by an
   operator per `docs/setup/privacy-and-data.md`.
 - Repository is public; tag and GitHub Release `v1.0.0` already exist at
@@ -775,7 +769,7 @@ Safe to say:
 Do **not** say:
 
 - That transcripts or turn traces are stored/displayed in the inbox, or that a
-  ticket drawer contains consent evidence or a full turn trace.
+  ticket drawer contains a full turn trace.
 - That Messenger, Instagram, TikTok or live voice calls work: they are not
   active yet.
 - That booking/sales plugins are wired out of the box.
@@ -785,8 +779,8 @@ Do **not** say:
   current public release body is final, that `v1.0.1` already exists, or that
   the `v1.0.0` tag already contains the unreleased copy/doc fixes.
 - That account deletion happens automatically within 30 days, that invoices or
-  billing records exist in this self-hosted app, or that consent is recorded
-  merely by completing onboarding.
+  billing records exist in this self-hosted app, or that the self-hosted core
+  asks for or records consent during onboarding.
 - "Better than <competitor>" or any comparison or statistic (including "half
   of messages are voice notes") you did not measure.
 - "Production-ready at any scale", "unlimited messages/agents", or uptime/SLA

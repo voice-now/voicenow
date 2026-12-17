@@ -45,7 +45,6 @@ export type MessagesResponse = {
   channel?: string;
   ticket_id?: number | null;
 };
-export type AccessStatus = { entitled: boolean; consent_accepted: boolean; reason: string };
 
 const STATES = new Set(['ai_handling', 'needs_human', 'human', 'closed']);
 const CHANNELS = new Set(['webchat', 'whatsapp', 'messenger', 'instagram', 'tiktok']);
@@ -114,12 +113,9 @@ export type InboxWorkspaceContextValue = {
   teamError: boolean;
   owner: boolean;
   capability: UseQueryResult<Capabilities, Error>;
-  status: UseQueryResult<AccessStatus, Error>;
   conversations: UseQueryResult<ListResponse, Error>;
   messages: UseQueryResult<MessagesResponse, Error>;
   ready: boolean;
-  consentMissing: boolean;
-  whatsappBound: boolean;
   items: InboxConversation[];
   visible: InboxConversation[];
   counts: Record<InboxFilter, number>;
@@ -137,11 +133,7 @@ export type InboxWorkspaceContextValue = {
   notice: string;
   drafts: Record<string, string>;
   setDraft: (id: string, text: string) => void;
-  consentOpen: boolean;
-  setConsentOpen: (open: boolean) => void;
-  tenantId: string | null;
   businessHours: string | null;
-  refreshConsent: () => void;
   transition: UseMutationResult<InboxConversation, Error, 'take_over' | 'return_to_ai' | 'close'>;
   assign: UseMutationResult<InboxConversation, Error, void>;
   send: UseMutationResult<{ message_id: string; status: string }, Error, string>;
@@ -234,7 +226,6 @@ function InboxWorkspaceState({
   const [channel, setChannel] = useState<InboxChannel | 'all'>('all');
   const [query, setQuery] = useState('');
   const [notice, setNotice] = useState('');
-  const [consentOpen, setConsentOpen] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const team = useQuery({
     queryKey: ['team-self'],
@@ -257,16 +248,6 @@ function InboxWorkspaceState({
     refetchInterval: 15000,
   });
   const ready = capability.data?.ready === true;
-  const status = useQuery({
-    queryKey: ['inbox-access-status', userId],
-    queryFn: () => {
-      if (!auth) throw new Error('Not signed in');
-      return apiFetch<AccessStatus>('/api/inbox/status', { headers: auth });
-    },
-    enabled: active && Boolean(identity) && hasActor && owner,
-    retry: false,
-    refetchInterval: 30000,
-  });
   const conversations = useQuery({
     queryKey: ['inbox-conversations', userId],
     queryFn: async () => {
@@ -485,19 +466,6 @@ function InboxWorkspaceState({
     setDrafts((current) => ({ ...current, [id]: text }));
   }, []);
 
-  const refreshConsent = useCallback(() => {
-    void client.invalidateQueries({ queryKey: ['inbox-capabilities', userId] });
-    void client.invalidateQueries({ queryKey: ['inbox-access-status', userId] });
-    void client.invalidateQueries({ queryKey: ['inbox-conversations', userId] });
-  }, [client, userId]);
-
-  const consentMissing =
-    owner && status.data?.entitled === true && status.data?.consent_accepted === false;
-  const whatsappBound = (
-    capability.data?.bound_channels ??
-    channelStatuses.filter((row) => row.ready).map((row) => row.channel)
-  ).includes('whatsapp');
-
   const value = useMemo<InboxWorkspaceContextValue>(
     () => ({
       active,
@@ -508,12 +476,9 @@ function InboxWorkspaceState({
       teamError: team.isError,
       owner,
       capability,
-      status,
       conversations,
       messages,
       ready,
-      consentMissing,
-      whatsappBound,
       items,
       visible,
       counts,
@@ -531,11 +496,7 @@ function InboxWorkspaceState({
       notice,
       drafts,
       setDraft,
-      consentOpen,
-      setConsentOpen,
-      tenantId: business?.tenant_id ?? null,
       businessHours: business?.business_hours ?? null,
-      refreshConsent,
       transition,
       assign,
       send,
@@ -551,12 +512,9 @@ function InboxWorkspaceState({
       team.isError,
       owner,
       capability,
-      status,
       conversations,
       messages,
       ready,
-      consentMissing,
-      whatsappBound,
       items,
       visible,
       counts,
@@ -571,10 +529,7 @@ function InboxWorkspaceState({
       notice,
       drafts,
       setDraft,
-      consentOpen,
-      business?.tenant_id,
       business?.business_hours,
-      refreshConsent,
       transition,
       assign,
       send,
@@ -585,4 +540,3 @@ function InboxWorkspaceState({
 
   return <InboxWorkspaceContext.Provider value={value}>{children}</InboxWorkspaceContext.Provider>;
 }
-

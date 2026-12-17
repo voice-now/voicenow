@@ -25,8 +25,8 @@ check the public state below). Stick to what the tree actually does:
   configured. If STT is unconfigured, audio routes to the Human Inbox
   (`unsupported_media`); a failed STT call hands off (`ai_stt_failed`); a
   missing or failed TTS falls back to a text reply. Transcripts are **not
-  persisted or shown in the inbox**, and there is no turn-trace or
-  consent-evidence drawer in this release.
+  persisted or shown in the inbox**, and there is no turn-trace drawer in this
+  release.
 - `docker compose --profile local up -d` is the zero-key path that starts the
   local LLM, STT and TTS containers. Without `--profile local`
   (`docker compose up -d`), the core stack starts but AI calls need provider
@@ -190,8 +190,8 @@ that Meta needs a public HTTPS origin; use a demo domain or blur the warning.
    is routed to the Human Inbox (`unsupported_media`); a failed STT call also
    hands off (`ai_stt_failed`) instead of being guessed at.
 
-Do **not** record or promise a transcript panel, stored transcript, turn trace
-or consent-evidence drawer: the inbox UI does not render them in this release.
+Do **not** record or promise a transcript panel, stored transcript or turn
+trace: the inbox UI does not render them in this release.
 The inbound voice message appears in the thread without transcript text.
 
 **On-screen text:** `STT → agent → TTS` · `Text fallback if TTS/send fails` ·
@@ -334,8 +334,8 @@ Word count ≈ 216 — at a calm 145–150 words per minute that lands around
 - [ ] Burn in captions inside the safe area; no copyrighted music (use a
       licensed/royalty-free bed ducked under the voiceover).
 - [ ] Blur any real token, phone number or domain not meant for publication.
-- [ ] Do not show or claim transcript persistence, turn traces, consent-evidence
-      drawers, disabled channels, live calls or live third-party plugins.
+- [ ] Do not show or claim transcript persistence, turn traces, disabled
+      channels, live calls or live third-party plugins.
 
 **Publishing**
 
@@ -393,7 +393,7 @@ four-step-wizard, or competitor-pricing claims.
 | Scene 2 | +20 s | README feature strip: shared inbox, voice notes, Meta onboarding, configurable agent, plugins, deployment. Show the architecture path from Meta webhook → API → Postgres → LLM. |
 | Scene 3 | +20 s | Show `.env.example` provider variables and the built-in web chat console (`/console`) / embeddable widget (`/webchat-demo.html`). Mention `--profile local` is CPU-friendly; first Ollama turn can take minutes; `LLM_READ_TIMEOUT_S` / turn budgets are configurable. |
 | Scene 4 | +15 s | Walk the Prepare checklist bullets in order (Meta app, Use cases → Connect with customers through WhatsApp, WhatsApp Manager IDs, System User token) and explain why `subscribed_apps` matters. |
-| Scene 5 | +20 s | Explain the typed degradation path: unconfigured STT → Human Inbox (`unsupported_media`), failed STT → `ai_stt_failed`, unavailable TTS → text reply; show the settings consent card at Settings → Privacy & security (WhatsApp AI consent) rather than claiming a ticket drawer. |
+| Scene 5 | +20 s | Explain the typed degradation path: unconfigured STT → Human Inbox (`unsupported_media`), failed STT → `ai_stt_failed`, unavailable TTS → text reply; show the Settings → Privacy & security AI Inbox reply-scope card rather than claiming a ticket drawer. |
 | Scene 6 | +15 s | Show the reference manifests and SSRF rules in `docs/plugins.md`; explain that the client never raises for upstream failures and returns `capture_only` for the integration to capture. Repeat that wiring the manifest into an agent loop is an integration step in v1.0.0. |
 | Scene 7 | +10 s | Show Render Blueprint, Railway config-as-code and Coolify guide docs; remind viewers that the offline profile is optional and local demo credentials must be rotated. |
 

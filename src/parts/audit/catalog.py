@@ -68,8 +68,6 @@ ROUTES: dict[tuple[str, str], Rule] = {
     ("POST", "/api/reservations"): Rule("reservation.create", "reservations", "reservation:@id"),
     ("PATCH", "/api/reservations/{rid}"): Rule("reservation.update", "reservations", "reservation:{rid}", ("status",)),
     ("DELETE", "/api/reservations/{rid}"): Rule("reservation.delete", "reservations", "reservation:{rid}"),
-    ("POST", "/api/inbox/consent"): Rule("inbox.consent_accept", "inbox"),
-    ("POST", "/api/inbox/consent/revoke"): Rule("inbox.consent_revoke", "inbox"),
     # mode human → inbox.takeover, ai → inbox.resume; the conversation id is a phone number: never kept.
     ("POST", "/api/inbox/mode"): Rule("inbox.mode", "inbox", None, ("mode",)),
     # AI-first handoff: ownership changes are audited as their own actions.

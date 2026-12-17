@@ -5,8 +5,8 @@ import { getSupabase } from '@/lib/supabase';
  *
  * The model step is step 3 of the same four-screen wizard the previous preview
  * used, so it keeps the same progress marker (`agent_config.onboarding_step: 5`)
- * and the consent screen's resume logic continues to work. The update merges
- * into `agent_config`; business and template edits are never overwritten.
+ * and the resume logic continues to work. The update merges into `agent_config`;
+ * business and template edits are never overwritten.
  */
 
 export const MODEL_ONBOARDING_STEP = 5;

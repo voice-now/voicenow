@@ -6,8 +6,9 @@ run, and which model?** It also carries the speech (voice notes) and MCP
 substeps and always opens after `/start/template`, even when the install is
 already verified. The step is optional: "Skip to WhatsApp" advances to
 `/start/whatsapp` without saving the model or claiming AI is ready. The old
-`/start/consent` URL is a retired redirect; WhatsApp consent is requested only
-at the point where a channel is connected/published.
+`/start/consent` URL is a retired redirect. The self-hosted open-source core
+has no consent gate or consent record; connecting WhatsApp and publishing the
+agent do not prompt for consent.
 
 This page documents the behaviour an operator can rely on. The code lives in
 `src/model_config.py` (single resolver), `src/model_credentials.py` (cipher),
@@ -245,5 +246,5 @@ are replaced.
 - No auto-download, console access, billing call or inference request.
 - No arbitrary browser URL beyond the validated `custom_*` templates, no custom
   headers and no proxy behaviour.
-- No change to STT/TTS/realtime providers or the scoped WhatsApp consent policy.
-- No WhatsApp connection from this step; both Finish and Skip advance to `/start/whatsapp`, where the separate WhatsApp consent gate runs.
+- No change to STT/TTS/realtime providers.
+- No WhatsApp connection from this step; both Finish and Skip advance to `/start/whatsapp`.

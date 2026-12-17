@@ -1,7 +1,7 @@
 // Regression for BUG-5 / BUG-12 copy and i18n cleanup.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -61,12 +61,9 @@ test('default flow greeting follows the English UI locale', () => {
   assert.match(journey.greetingOf({ name: 'QA Dental' }, 'agen'), /^Halo, terima kasih sudah menghubungi QA Dental\./);
 });
 
-test('consent dialog and dashboard do not repeat their visible title/CTA', () => {
-  const card = read('components/onboarding/consent-card.tsx');
-  const dialog = read('components/consent/consent-dialog.tsx');
-  assert.match(card, /hideTitle\?: boolean/);
-  assert.match(card, /hideTitle \? null : <h2/);
-  assert.match(dialog, /hideTitle/);
+test('dashboard keeps its setup-guide title without a consent dialog', () => {
+  assert.equal(existsSync(path.join(WEB_DIR, 'components/consent/consent-dialog.tsx')), false);
+  assert.equal(existsSync(path.join(WEB_DIR, 'components/onboarding/consent-card.tsx')), false);
   assert.match(read('components/dashboard/setup-guide.tsx'), /Setup checklist/);
   assert.doesNotMatch(read('components/dashboard/setup-guide.tsx'), /'Finish setup'/);
 });

@@ -11,7 +11,9 @@
 # credit_alerts *view* behind, so replaying 0001 used to abort on
 # `alter table public.credit_alerts enable row level security`.
 #
-# The migration SQL files are never edited: the ledger lives only here.
+# Migration SQL files are immutable once recorded, except for the explicitly
+# listed rewritten files below (consent removal in 0016 drops their old
+# objects). The ledger lives here and reconciles only those releases.
 # ---------------------------------------------------------------------------
 set -eu
 
@@ -63,6 +65,17 @@ migration_object() {
     0013_voice_ai_configs) printf '%s' "public.tenant_voice_ai_configs" ;;
     *) printf '%s' "" ;;
   esac
+}
+
+# Files whose historical content was rewritten in-place, while 0016 drops the
+# legacy objects they used to create. An existing volume that already applied
+# the old body only needs its recorded checksum reconciled; every other file
+# still fails loudly on drift.
+rewritten_migration() {
+  case "$1" in
+    0001_init|0007_inbox_ai_first) return 0 ;;
+  esac
+  return 1
 }
 
 # Baseline migrations (through 0010) are safe to mark when public.tenants
@@ -122,6 +135,11 @@ for sql in "$MIGRATIONS_DIR"/*.sql; do
   recorded="$(row_count "$(psql_value "select checksum from public.schema_migrations where version = '$version'")")"
   if [ -n "$recorded" ]; then
     if [ "$recorded" != "$checksum" ]; then
+      if rewritten_migration "$version"; then
+        echo "[db-init] $version was rewritten in this release — updating recorded checksum without replay"
+        psql_db -c "update public.schema_migrations set checksum = '$checksum' where version = '$version'"
+        continue
+      fi
       echo "[db-init] ERROR: $version is recorded but its file changed (recorded $recorded, now $checksum)" >&2
       exit 1
     fi

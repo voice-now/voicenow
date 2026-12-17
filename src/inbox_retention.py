@@ -26,7 +26,7 @@ def purge(c: sqlite3.Connection, tenant: str, *, days: int = CHAT_DAYS, now: flo
     cut = _cutoff(days, now)
     keep = '''SELECT conversation_id FROM inbox_conversations WHERE tenant_id=? AND mode='needs_human'
               UNION SELECT conversation_id FROM inbox_outbox WHERE tenant_id=? AND status IN ('pending','unknown')'''
-    # STOP opt-outs and "AI tidak membalas" are consent decisions, not chat content:
+    # STOP opt-outs and "AI tidak membalas" are conversation decisions, not chat content:
     # the switch outlives the purged messages (review B3).
     flagged = '''SELECT conversation_id FROM inbox_conversation_meta WHERE tenant_id=? AND (opt_out=1 OR ai_disabled=1)'''
     counts: dict[str, int] = {}

@@ -16,10 +16,8 @@ or table that implements it in this repository; a bare filename is unique here.
   `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` is set. Neither name is in `.env.example`.
 - Usage rows stay in your database, in `public.usage_events`
   (`migrations/0001_init.sql`).
-- The consent activation journal is a local file under `cache/` (written by
-  `src/control_plane/ai_inbox_consent.py`, rooted at `VOICE_NOW_STATE_DIR`), mounted as the
-  `api-state` volume in `docker-compose.yml`. It stores a receipt and an action,
-  never message content.
+- The self-hosted open-source core has no consent gate and stores no consent
+  records or consent journal.
 
 Outbound traffic exists only in these cases:
 
@@ -43,6 +41,10 @@ speech URLs with containers on the same host (`compose.local.yml`).
   provider you choose.
 - The data of your end customers. You are the controller; the software
   processes that data on your server for you.
+- Lawful notices and consent where required in your jurisdiction. The
+  self-hosted open-source core has no consent gate or consent record and does
+  not collect or store consent on your behalf; the operator is responsible for
+  providing any notices and obtaining any consent required for their use.
 - Identifying the assistant where required. The agent's greeting is editable
   in onboarding and in agent settings; this disclosure is your decision and, in
   many jurisdictions, your legal duty.
@@ -64,7 +66,6 @@ and one SQLite file for the operational rows. Table names below are exact.
 | Conversations and messages | `public.inbox_threads`, `public.inbox_messages` (Postgres); `inbox_conversations`, `inbox_incoming`, `inbox_outbox` (SQLite runtime state) | `migrations/0001_init.sql`, `src/inbox_state/schema.py` |
 | Calls, tickets, reservations, chat events | `calls`, `tickets`, `reservations`, `bookings`, `chat_events`, `message_templates` (SQLite) | `src/storage/schema.py` |
 | Knowledge documents and chunks | `public.rag_documents`, `public.rag_chunks` (Postgres); the static file `data/knowledge.yaml` | `migrations/0001_init.sql`, `docker/api-entrypoint.sh` |
-| Consent records | `public.consents` (WhatsApp link), `public.ai_inbox_consent_evidence`, `public.ai_inbox_consent_revocations` | `migrations/0001_init.sql` |
 | Deletion requests | `public.data_policy_delete_requests`, `public.audit_events` (Postgres); `data_policy_delete_requests` (SQLite) | `src/control_plane/data_policy.py`, `src/audit.py`, `src/policy_metadata/` |
 | Audit trail | `public.audit_events` | `migrations/0001_init.sql`, `src/audit.py` |
 | Model and speech keys | Owner-saved destination keys are stored as **Fernet ciphertext only** in `public.tenant_model_config.api_key_ciphertext` and `public.tenant_voice_ai_configs.llm_key_ciphertext` / `stt_key_ciphertext` / `tts_key_ciphertext` (`src/model_credentials.py`). Operator-supplied `LLM_*` / `STT_*` / `TTS_*` environment values are never written to Postgres | `migrations/0012_model_provider_config.sql`, `migrations/0013_voice_ai_configs.sql`, `src/model_credentials.py`, `src/model_config.py`, `src/voice_model_config.py`, `.env.example` |
@@ -136,34 +137,28 @@ No API endpoint deletes a tenant. As the database superuser you can delete the
 tenant row; tables with `on delete cascade` go with it, including
 `public.inbox_threads`, `public.inbox_messages`, `public.rag_documents`,
 `public.rag_chunks`, `public.meta_channels`, `public.channel_bindings` and
-`public.audit_events` (`migrations/0001_init.sql`). Five tables reference
+`public.audit_events` (`migrations/0001_init.sql`). Two tables reference
 `public.tenants` without a cascade and have to be cleared first. Replace
 `:tenant` with the UUID, or pass `-v tenant=<uuid>` to `psql`:
 
 ```sql
 BEGIN;
-DELETE FROM public.consents WHERE tenant_id = :tenant;
-DELETE FROM public.ai_inbox_consent_evidence WHERE tenant_id = :tenant;
-DELETE FROM public.ai_inbox_consent_revocations WHERE tenant_id = :tenant;
 DELETE FROM public.data_policy_delete_requests WHERE tenant_id = :tenant;
 DELETE FROM public.usage_events WHERE tenant_id = :tenant;
 DELETE FROM public.tenants WHERE id = :tenant;  -- cascades the tenant rows
 COMMIT;
 ```
 
-`public.ai_inbox_consent_evidence` and `public.ai_inbox_consent_revocations`
-have no `DELETE` grant for `service_role`; migration `0001` revokes all and
-grants select and insert only. Run this block as the Postgres superuser
-(`postgres` by default in `docker-compose.yml`).
+Run this block as the Postgres superuser (`postgres` by default in
+`docker-compose.yml`).
 
 **Files.**
 The `apply` subcommand for `call-audio` and `call-transcript` removes the audio
 and turn files under `recordings/`; run it with `--help` for the preview-file
 and journal flags. On a single-business install
 the remaining data paths are `data/` (knowledge and profile files) and the
-`api-state` volume (`cache/inbox-consent-journal`); remove them with the API
-stopped. The SQLite file can be deleted whole, which also deletes every
-business in it.
+`api-state` volume (the runtime usage spool); remove them with the API stopped.
+The SQLite file can be deleted whole, which also deletes every business in it.
 
 There is no export endpoint for business data in this release. The only CSV
 routes are admin and demo exports (`src/control_plane/admin.py`,

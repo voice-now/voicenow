@@ -224,6 +224,8 @@ def test_legacy_volume_with_flow_checkpoints_does_not_replay_0011(
         "0014_custom_model_destination",
         # 0015 likewise only adds columns (lead_tag/lead_context) to inbox_threads.
         "0015_sales_lite_lead_tags",
+        # 0016 drops legacy consent objects; its object probe is unknown, so it runs.
+        "0016_drop_consents",
     ]
     assert ledger["0011_flow_checkpoints"] == _checksum("0011_flow_checkpoints")
 
@@ -245,9 +247,10 @@ def test_legacy_volume_with_every_object_is_recorded_without_replay(
     assert _applied_versions(calls) == [
         "0014_custom_model_destination",
         "0015_sales_lite_lead_tags",
+        "0016_drop_consents",
     ]
     assert sorted(ledger) == _VERSIONS
-    assert "2 new migration(s)" in result.stdout
+    assert "3 new migration(s)" in result.stdout
 
 
 def test_second_run_is_a_no_op(tmp_path: Path) -> None:
@@ -301,6 +304,7 @@ def test_unknown_later_migration_is_never_pre_marked(tmp_path: Path) -> None:
         "0014_custom_model_destination",
         "0014_future_feature",
         "0015_sales_lite_lead_tags",
+        "0016_drop_consents",
     ]
     assert ledger["0014_future_feature"] == hashlib.sha256(
         (migrations / "0014_future_feature.sql").read_bytes()

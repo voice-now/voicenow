@@ -1,13 +1,12 @@
 /**
- * /connect bootstrap: auth, owned tenant and WhatsApp-link consent, resolved
- * before the wizard may render.
+ * /connect bootstrap: auth and owned tenant, resolved before the wizard may
+ * render.
  *
  * The page used to await these reads inline; a rejected `getSession()` left the
  * screen on "Checking connection status…" forever. This module keeps the same
  * routing decisions but makes every failure explicit and testable, and it fails
  * closed: an unreadable session or tenant row is `error` (the page offers
- * Retry), never a silent "no consent" and never a redirect that pretends the
- * session does not exist.
+ * Retry), never a redirect that pretends the session does not exist.
  *
  * Pure and dependency-injected: no React, no Supabase import, no writes.
  */
@@ -17,14 +16,13 @@ export type ConnectGate =
   | { status: 'loading' }
   | { status: 'error' }
   | { status: 'redirect'; to: string }
-  | { status: 'ready'; tenantId: string; consentCurrent: boolean };
+  | { status: 'ready'; tenantId: string };
 
 export type ConnectSession = { user: { id: string } };
 
 export type ConnectGateDeps = {
   getSession: () => Promise<{ data: { session: ConnectSession | null }; error?: unknown }>;
   loadTenant: (userId: string) => Promise<{ id: string } | null>;
-  hasConsent: (tenantId: string, userId: string) => Promise<boolean>;
   /** Role lookup for a signed-in user who owns no tenant. */
   teamRole: () => Promise<'owner' | 'staff' | null>;
 };
@@ -59,14 +57,5 @@ export async function resolveConnectGate(deps: ConnectGateDeps): Promise<Connect
     return { status: 'redirect', to: role === 'staff' ? '/dashboard' : '/start' };
   }
 
-  // hasCurrentWhatsAppConsent() already fails closed on any read error; a
-  // rejection here must still mean "consent not verified", never "skip the
-  // notice".
-  let consentCurrent = false;
-  try {
-    consentCurrent = await deps.hasConsent(tenant.id, session.user.id);
-  } catch {
-    consentCurrent = false;
-  }
-  return { status: 'ready', tenantId: tenant.id, consentCurrent };
+  return { status: 'ready', tenantId: tenant.id };
 }

@@ -167,7 +167,7 @@ export const helpId: HelpDict = {
       // web/app/(marketing)/terms/page.tsx:183,288.
       deletion: {
         q: 'Bagaimana cara menghapus akun dan data saya?',
-        a: 'Build ini tidak memiliki penghapusan otomatis. Pengaturan → Privasi & keamanan → Hapus akun hanya mencatat entri audit; operator harus menghapus data Postgres dan file secara manual mengikuti panduan privasi dan data. Catatan persetujuan dan audit tetap ada sampai operator menghapusnya.',
+        a: 'Build ini tidak memiliki penghapusan otomatis. Pengaturan → Privasi & keamanan → Hapus akun hanya mencatat entri audit; operator harus menghapus data Postgres dan file secara manual mengikuti panduan privasi dan data. Entri audit tetap ada sampai operator menghapusnya.',
         link: 'Baca panduan privasi dan data',
       },
     },

@@ -13,7 +13,6 @@ import src.unified_server_inbox_routes as _facade  # late-bound patch seam
 from src import inbox_wa
 from src.channels import gate
 from src.channels.registry import channel_catalog
-from src.control_plane import ai_inbox_consent
 
 from src.routes.inbox.common import router
 
@@ -25,19 +24,14 @@ from src.routes.inbox.common import router
 
 @router.get("/status")
 def inbox_status(request: Request):
-    """Tenant access + consent for the *bound* channels.
+    """Tenant access and readiness for the *bound* channels.
 
-    A web-chat-only install has no WhatsApp account to link, so the stored
-    WhatsApp-link consent is not a precondition. ``channel_unbound`` therefore
-    only appears when no first-class channel is available at all.
+    The open-source core has no consent gate or record; access depends only on
+    the tenant state and the bound channel. ``channel_unbound`` therefore only
+    appears when no first-class channel is available at all.
     """
-    owner = _facade._owner(request)
     tenant = _facade._tenant(request)
-    actor = getattr(request.state, "team_actor", None)
-    if actor and actor.role == "staff":
-        from src.postgrest import tenant_owner as _tenant_owner
-
-        owner = _tenant_owner(tenant)
+    _facade._owner(request)
     from src.control_plane import inbox_entitlement
 
     try:
@@ -47,40 +41,23 @@ def inbox_status(request: Request):
         access_state = {"entitled": bool(access["entitled"])}
     except Exception:  # noqa: BLE001
         access_state = {"entitled": False}
-    try:
-        accepted, revision = ai_inbox_consent.snapshot(tenant_id=tenant, owner_id=owner)
-        consent_state = {"consent_accepted": bool(accepted), "consent_revision": revision}
-    except ai_inbox_consent.ConsentUnavailable:
-        consent_state = {"consent_accepted": False, "consent_revision": None}
     entitled = bool(access_state["entitled"])
-    channel_ready, channel_reason, ready_channels = inbox_wa.readiness_any(tenant)
-    whatsapp_bound = "whatsapp" in ready_channels
-    try:
-        authorized = (
-            ai_inbox_consent.activation_allowed(tenant_id=tenant, owner_id=owner)
-            if whatsapp_bound
-            else True
-        )
-    except ai_inbox_consent.ConsentUnavailable:
-        authorized = not whatsapp_bound
+    channel_ready, channel_reason, _ = inbox_wa.readiness_any(tenant)
     reason = (
         "ready"
-        if entitled and authorized and channel_ready
+        if entitled and channel_ready
         else "not_entitled"
         if not entitled
-        else "consent_unverified"
-        if not authorized
         else channel_reason
     )
     return {
         "tenant_id": tenant,
         **access_state,
-        **consent_state,
         "channel_ready": channel_ready,
         "channel_reason": channel_reason,
         "channels": inbox_wa.channel_statuses(tenant),
         "reason": reason,
-        "activation_allowed": bool(entitled and authorized and channel_ready),
+        "activation_allowed": bool(entitled and channel_ready),
     }
 
 

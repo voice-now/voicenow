@@ -17,6 +17,16 @@ listed once its work is merged.
 
 ## [Unreleased]
 
+### Removed
+
+- Removed the consent feature from the self-hosted open-source core: no consent
+  dialog or onboarding step, no consent gate on publish, AI Inbox activation or
+  channel connect, no consent API routes or records, and no consent tables,
+  functions or journal. `migrations/0016_drop_consents.sql` idempotently drops
+  the legacy consent objects and redefines the publish RPCs for existing
+  databases; the operator is responsible for any lawful notices and consent
+  required in their jurisdiction.
+
 ### Added
 
 - Optional in-app AI model setup on first run (`/start/model`): the owner picks a
@@ -34,9 +44,9 @@ listed once its work is merged.
 
 ### Changed
 
-- Consent step and `.env.example` describe the shipped product: what stays on
-  the operator's server, what is stored in which table, that nothing leaves the
-  box by default, and what the operator owns. The previous text promised a
+- `.env.example` describes the shipped product: what stays on the operator's
+  server, what is stored in which table, that nothing leaves the box by
+  default, and what the operator owns. The previous text promised a
   managed-service trial and retention windows this build does not implement.
 - New operator page [`docs/setup/privacy-and-data.md`](docs/setup/privacy-and-data.md)
   lists the data locations, the outbound calls and the deletion paths that
@@ -61,8 +71,7 @@ listed once its work is merged.
   "Integrations") with self-hosted wording.
 - Narrowed README/launch claims to the shipped behavior: `unsupported_media`
   only for unconfigured STT (`ai_stt_failed` on a failed STT call, text reply
-  when TTS is unavailable), consent rows written only on explicit acceptance,
-  `capture_only` returns a fallback for the integration to capture, optional RAG
+  when TTS is unavailable), `capture_only` returns a fallback for the integration to capture, optional RAG
   uses the `openai` extra while the LLM/STT/TTS turn path is HTTP-only, disk and
   Docker requirements are estimates, and Qwen realtime support is adapter-only.
 - Prepared the unpublished launch-pack corrections: public release status and

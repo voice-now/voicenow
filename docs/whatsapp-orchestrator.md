@@ -18,8 +18,8 @@ tenant profile is unavailable.
 | `elevenlabs` | Alias for `pipeline`, kept so an existing `.env` keeps working |
 
 A replier registered explicitly through `src.meta_voice.register_replier` always
-wins. The runtime gates (channel binding, consent, opt-out, staff mode, service
-window and usage ledger) are unchanged.
+wins. The runtime gates (channel binding, opt-out, staff mode, service window
+and usage ledger) are unchanged.
 
 ## One turn
 

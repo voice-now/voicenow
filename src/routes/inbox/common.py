@@ -11,7 +11,6 @@ from fastapi import APIRouter, HTTPException, Request
 
 import src.unified_server_inbox_routes as _facade  # late-bound patch seam
 from src import inbox_wa
-from src.control_plane import ai_inbox_consent
 from src.tenant_scope import TenantResolutionError, _sub_from_request, resolve_tenant_strict
 
 
@@ -33,8 +32,8 @@ def _tenant(request: Request) -> str:
 
 
 def _owner(request: Request) -> str:
-    # Resolver tenant punya fallback anonim khusus dev; consent tidak boleh
-    # memakai fallback itu sebagai identitas pemilik.
+    # Resolver tenant punya fallback anonim khusus dev; endpoint owner tidak
+    # boleh memakai fallback itu sebagai identitas pemilik.
     owner = _sub_from_request(request)
     if owner is None:
         raise HTTPException(status_code=401, detail="authenticated owner required")
@@ -78,16 +77,3 @@ def _tenant_scope(request: Request) -> str:
     if configured and configured != tenant:
         raise HTTPException(status_code=403, detail="tenant unavailable")
     return tenant
-
-
-def _consent_activation(tenant: str, owner: str) -> bool:
-    """Konsen tercatat + tenant aktif. Gagal baca = tidak aktif (fail-closed)."""
-    from src.control_plane import inbox_entitlement
-
-    try:
-        return bool(
-            ai_inbox_consent.activation_allowed(tenant_id=tenant, owner_id=owner)
-            and inbox_entitlement.inbox_entitled(tenant_id=tenant)
-        )
-    except Exception:  # noqa: BLE001 — status UI tidak boleh 500
-        return False

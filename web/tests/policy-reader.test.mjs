@@ -22,6 +22,7 @@ const policySrc = fs.readFileSync(path.join(WEB_DIR, 'lib', 'policy.ts'), 'utf8'
 assert.ok(policySrc.includes('buildApiUrl'), 'policy.ts must use canonical buildApiUrl');
 assert.ok(!policySrc.includes('window.location.origin'), 'policy.ts must not use same-origin fallback');
 assert.ok(!policySrc.includes("fetch('/api/policy'"), 'policy.ts must not use raw relative fetch');
+assert.doesNotMatch(policySrc, /consent_version|consent stays blocked|AcknowledgedSnapshot/);
 
 const js = ts.transpileModule(policySrc, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
@@ -38,12 +39,12 @@ new Function('module', 'exports', 'require', js)(mod, mod.exports, req);
 const { isPolicyMetadata, policyFailureMessage, POLICY_DEFAULT, readPolicy } = mod.exports;
 
 test('accepts exact contract candidate + active-with-date', () => {
-  assert.equal(isPolicyMetadata({ terms_version: 'v1.9', privacy_version: 'v1.7', consent_version: 'c1.6', status: 'candidate', effective_at: null }), true);
-  assert.equal(isPolicyMetadata({ terms_version: 'v1.9', privacy_version: 'v1.7', consent_version: 'c1.6', status: 'active', effective_at: '2026-11-01T00:00:00Z' }), true);
+  assert.equal(isPolicyMetadata({ terms_version: 'v1.9', privacy_version: 'v1.7', status: 'candidate', effective_at: null }), true);
+  assert.equal(isPolicyMetadata({ terms_version: 'v1.9', privacy_version: 'v1.7', status: 'active', effective_at: '2026-11-01T00:00:00Z' }), true);
 });
 
 test('accepts actual backend UTC +00:00 forms incl fractions', () => {
-  const base = { terms_version: 'v1.9', privacy_version: 'v1.7', consent_version: 'c1.6', status: 'active' };
+  const base = { terms_version: 'v1.9', privacy_version: 'v1.7', status: 'active' };
   assert.equal(isPolicyMetadata({ ...base, effective_at: '2026-10-16T16:33:34.430000+00:00' }), true);
   assert.equal(isPolicyMetadata({ ...base, effective_at: '2026-11-01T00:00:00+00:00' }), true);
   assert.equal(isPolicyMetadata({ ...base, effective_at: '2026-11-01T00:00:00.123456789Z' }), true);
@@ -51,7 +52,7 @@ test('accepts actual backend UTC +00:00 forms incl fractions', () => {
 });
 
 test('accepts Python microsecond rollover fractions without inventing a second', () => {
-  const base = { terms_version: 'v1.9', privacy_version: 'v1.7', consent_version: 'c1.6', status: 'active' };
+  const base = { terms_version: 'v1.9', privacy_version: 'v1.7', status: 'active' };
   for (const high of [
     '2026-11-01T00:00:00.999999Z',
     '2026-11-01T00:00:00.999999+00:00',
@@ -62,7 +63,7 @@ test('accepts Python microsecond rollover fractions without inventing a second',
 });
 
 test('rejects invalid-calendar Z and non-UTC offsets', () => {
-  const base = { terms_version: 'v1.9', privacy_version: 'v1.7', consent_version: 'c1.6', status: 'active' };
+  const base = { terms_version: 'v1.9', privacy_version: 'v1.7', status: 'active' };
   for (const bad of [
     '2026-02-30T00:00:00Z',
     '2026-02-30T00:00:00+00:00',
@@ -80,24 +81,21 @@ test('rejects invalid-calendar Z and non-UTC offsets', () => {
 });
 
 test('rejects unknown versions / malformed date / active-null', () => {
-  const base = { terms_version: 'v1.9', privacy_version: 'v1.7', consent_version: 'c1.6', status: 'candidate', effective_at: null };
+  const base = { terms_version: 'v1.9', privacy_version: 'v1.7', status: 'candidate', effective_at: null };
   assert.equal(isPolicyMetadata({ ...base, terms_version: 'v1.8', privacy_version: 'v1.6' }), false);
   assert.equal(isPolicyMetadata({ ...base, terms_version: 'v9.9' }), false);
   assert.equal(isPolicyMetadata({ ...base, privacy_version: 'v9.9' }), false);
-  assert.equal(isPolicyMetadata({ ...base, consent_version: 'c9.9' }), false);
   assert.equal(isPolicyMetadata({ ...base, status: 'active', effective_at: null }), false);
   assert.equal(isPolicyMetadata({ ...base, status: 'active', effective_at: 'not-a-date' }), false);
   assert.equal(isPolicyMetadata({ ...base, status: 'draft', effective_at: null }), false);
   assert.equal(isPolicyMetadata(null), false);
   assert.equal(isPolicyMetadata([base]), false);
   assert.equal(isPolicyMetadata('v1.6'), false);
-  // NLC-C: tuple kandidat yang dipensiunkan (v1.5/v1.2/c1.2) dan tuple campuran
-  // ditolak — bundle hanya mencatat consent untuk teks yang ia render.
-  assert.equal(isPolicyMetadata({ terms_version: 'v1.5', privacy_version: 'v1.2', consent_version: 'c1.2', status: 'candidate', effective_at: null }), false);
+  assert.equal(isPolicyMetadata({ terms_version: 'v1.5', privacy_version: 'v1.2', status: 'candidate', effective_at: null }), false);
   assert.equal(isPolicyMetadata({ ...base, terms_version: 'v1.5' }), false);
-  assert.equal(isPolicyMetadata({ ...base, consent_version: 'c1.2' }), false);
 });
-test('failure messages block consent with retry', () => {
+
+test('failure messages ask for retry without blocking on consent', () => {
   for (const f of [
     { kind: 'network', detail: 'x' },
     { kind: 'http', status: 401, detail: '' },
@@ -106,41 +104,19 @@ test('failure messages block consent with retry', () => {
   ]) {
     assert.match(policyFailureMessage(f, 'id'), /Coba lagi|masuk/i);
     assert.match(policyFailureMessage(f, 'en'), /Retry|sign-in/i);
+    assert.doesNotMatch(policyFailureMessage(f, 'en').toLowerCase(), /consent/);
+    assert.doesNotMatch(policyFailureMessage(f, 'id').toLowerCase(), /persetujuan/);
   }
 });
 
 test('pinned default is candidate/null draft, never active', () => {
-  assert.deepEqual(POLICY_DEFAULT, { terms_version: 'v1.9', privacy_version: 'v1.7', consent_version: 'c1.6', status: 'candidate', effective_at: null });
-});
-
-test('consent-card + queries consume the single reader', () => {
-  const card = fs.readFileSync(path.join(WEB_DIR, 'components', 'onboarding', 'consent-card.tsx'), 'utf8');
-  assert.ok(card.includes('readPolicy'), 'consent-card must use canonical readPolicy');
-  assert.ok(!card.includes("fetch('/api/policy'"), 'consent-card must not raw-fetch policy');
-  assert.ok(!card.includes('window.location.origin'), 'consent-card must not use same-origin fallback');
-  assert.ok(card.includes('recordConsent') && card.includes('acknowledged'), 'recordConsent must bind acknowledged snapshot');
-  assert.ok(card.includes('consent-policy-error') && card.includes('consent-policy-retry'), 'card must show retry + block on failure');
-  const q = fs.readFileSync(path.join(WEB_DIR, 'lib', 'queries.ts'), 'utf8');
-  assert.ok(!q.includes("fetch('/api/policy'"), 'queries must not duplicate raw policy fetch');
-  const connect = fs.readFileSync(path.join(WEB_DIR, 'components', 'integrations', 'connect-whatsapp-dialog.tsx'), 'utf8');
-  assert.ok(connect.includes('recordConsent(tenantId, true, acknowledged'), 'connect dialog must record the acknowledged snapshot');
-  assert.ok(connect.includes('if (!acknowledged || !consentReady)'), 'connect dialog guards on ready+ack snapshot');
-  assert.ok(connect.includes('onSnapshotChange={setAcknowledged}') && connect.includes('recoveryNonce={recovery}'), 'connect dialog passes snapshot/recovery to the card');
-  const dialog = fs.readFileSync(path.join(WEB_DIR, 'components', 'consent', 'consent-dialog.tsx'), 'utf8');
-  assert.ok(dialog.includes('recordConsent(tenantId, true, snapshot') && dialog.includes('!ready || !snapshot'), 'consent dialog guards and records its acknowledged snapshot');
-  const cardAck = fs.readFileSync(path.join(WEB_DIR, 'components', 'onboarding', 'consent-card.tsx'), 'utf8');
-  assert.ok(cardAck.includes('onCheckedChange'), 'ack must bind to explicit checkbox event');
-  assert.ok(cardAck.includes('setAck(null)'), 'metadata change/unavailable must clear ack');
-  assert.ok(cardAck.includes('recoveryNonce') && cardAck.includes('refetchPolicy'), 'card must reread fresh policy on recovery signal');
-  assert.ok(!cardAck.includes('ackKey'), 'no auto-ack derived from refetch while checked');
-  assert.ok(cardAck.includes('docKey') && cardAck.includes('tenantId') && cardAck.includes('locale'), 'displayed doc identity binds tenant+locale+metadata');
+  assert.deepEqual(POLICY_DEFAULT, { terms_version: 'v1.9', privacy_version: 'v1.7', status: 'candidate', effective_at: null });
 });
 
 // --- readPolicy behavior: actual production function with request spy ---
 const VALID_BODY = {
   terms_version: 'v1.9',
   privacy_version: 'v1.7',
-  consent_version: 'c1.6',
   status: 'candidate',
   effective_at: null,
 };
@@ -212,7 +188,7 @@ test('readPolicy fails closed on 401/404/malformed/null/array bodies', async () 
   const bodies = [
     ['s401', errStatus(401, 'login'), 'http'],
     ['s404', errStatus(404, 'missing'), 'http'],
-    ['badjson-shape', okJson({ policy: { ...VALID_BODY, consent_version: 'c9.9' } }), 'malformed'],
+    ['badjson-shape', okJson({ policy: { ...VALID_BODY, terms_version: 'v9.9' } }), 'malformed'],
     ['null-body', okJson(null), 'malformed'],
     ['array-body', okJson([VALID_BODY]), 'malformed'],
     ['policy-null-json', { ok: true, status: 200, json: async () => { throw new SyntaxError('bad'); }, text: async () => '{' }, 'malformed'],
@@ -230,18 +206,14 @@ test('readPolicy fails closed on 401/404/malformed/null/array bodies', async () 
   }
 });
 
-test('bundle consent version equals the server constant (bump both together)', () => {
-  // LF-063: the c1.5 server bump left the reader on c1.4 → every onboarding
-  // consent was "metadata unavailable" and provisioning answered 409.
-  // The module became a package in the clean-code slice; read every part so a
-  // future split cannot silently hide the constant from this test.
+test('bundle terms/privacy versions equal the server constants', () => {
   const pkg = path.join(WEB_DIR, '..', 'src', 'policy_metadata');
   const py = fs
     .readdirSync(pkg)
     .filter((f) => f.endsWith('.py'))
     .map((f) => fs.readFileSync(path.join(pkg, f), 'utf8'))
     .join('\n');
-  const server = py.match(/^CONSENT_VERSION\s*=\s*"([^"]+)"/m)?.[1];
-  assert.equal(server, POLICY_DEFAULT.consent_version);
+  assert.equal(py.match(/^TERMS_VERSION\s*=\s*"([^"]+)"/m)?.[1], POLICY_DEFAULT.terms_version);
+  assert.equal(py.match(/^PRIVACY_VERSION\s*=\s*"([^"]+)"/m)?.[1], POLICY_DEFAULT.privacy_version);
   assert.equal(isPolicyMetadata({ ...POLICY_DEFAULT }), true);
 });

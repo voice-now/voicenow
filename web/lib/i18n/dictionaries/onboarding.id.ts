@@ -192,10 +192,9 @@ export type OnboardingWizardDict = {
 };
 
 export type OnboardingDict = {
-  /** Halaman /connect — persetujuan lalu Meta Embedded Signup, satu arah. */
+  /** Halaman /connect — Meta Embedded Signup, satu arah. */
   connect: {
     title: string;
-    leadConsent: string;
     loading: string;
     gateError: string;
     noTenant: string;
@@ -208,7 +207,6 @@ export type OnboardingDict = {
     callingEnabled: string;
     openDashboard: string;
     stepsTitle: string;
-    stepConsent: string;
     stepMeta: string;
     help: string;
     helpLink: string;
@@ -216,19 +214,12 @@ export type OnboardingDict = {
   /** Alur /start (Fase 0): tiga layar sebelum console terbuka. */
   start: {
     step1: string;
-    stepConsent: string;
     stepTemplate: string;
     businessTitle: string;
     changeLater: string;
     next: string;
     saving: string;
     error: string;
-    consentTitle: string;
-    consentBack: string;
-    consentAgree: string;
-    consentAgreeTest: string;
-    consentSaving: string;
-    consentError: string;
     step2: string;
     voiceTitle: string;
     voiceLead: string;
@@ -242,10 +233,8 @@ export type OnboardingDict = {
     step3: string;
     previewTitle: string;
     previewLead: string;
-    consentAgreeVoice: string;
     previewCallAction: string;
     previewCallStart: string;
-    previewCallConsentLead: string;
     previewCallPublishLead: string;
     previewCallPublish: string;
     previewCallPublishError: string;
@@ -702,7 +691,7 @@ export type OnboardingDict = {
     summaryTemplate: string;
     summaryVoice: string;
     summaryLanguage: string;
-    /** Langkah terbit: hanya persetujuan dan penerbitan; tanpa pemilih paket. */
+    /** Langkah terbit: hanya penerbitan; tanpa pemilih paket. */
     headline: string;
     sub: string;
     todayLabel: string;
@@ -719,14 +708,6 @@ export type OnboardingDict = {
       slugInvalid: string;
       publishFailed: string;
       tenantMissing: string;
-      /** FU01-A: server menolak publish — consent tak sah untuk versi berlaku (langkah 5). */
-      consentStale: string;
-      /** LF-084: Terbitkan diklik sebelum ketentuan dibaca sampai akhir dan dicentang. */
-      consentMissing: string;
-      /** Review 4 Nov: checkbox locked because the policy text could not be loaded. */
-      consentPolicyUnavailable: string;
-      /** FU01-A: server menolak provisioning — consent perlu diulang (langkah 6). */
-      consentRequired: string;
     };
   };
   testCall: {
@@ -776,31 +757,12 @@ export type OnboardingDict = {
     why2: string;
     why3: string;
   };
-  consent: {
-    title: string;
-    intro: string;
-    s1Title: string; s1a: string; s1b: string;
-    s2Title: string; s2a: string; s2b: string;
-    s3Title: string; s3a: string; s3b: string;
-    s4Title: string; s4a: string; s4b: string;
-    inboxTitle: string; inboxDisclosure: string;
-    contactTitle: string; contactA: string;
-    scrollboxAria: string;
-    scrollDown: string;
-    readingProgress: string;
-    lockHintScroll: string;
-    lockHintReady: string;
-    checkboxLabel: string;
-    saveError: string;
-    reread: string;
-  };
   wizard: OnboardingWizardDict;
 };
 
 export const onboardingId: OnboardingDict = {
   connect: {
     title: 'Hubungkan WhatsApp',
-    leadConsent: 'Tinjau ketentuan dan terbitkan draf sebelum menghubungkan WhatsApp.',
     loading: 'Memeriksa status koneksi…',
     gateError: 'Akses ruang kerja belum bisa diperiksa. Tidak ada yang berubah; coba lagi.',
     noTenant: 'Belum ada bisnis untuk dihubungkan.',
@@ -813,7 +775,6 @@ export const onboardingId: OnboardingDict = {
     callingEnabled: 'Izin Calling aktif di Meta, tetapi panggilan suara langsung belum tersedia di build ini.',
     openDashboard: 'Buka dashboard',
     stepsTitle: 'Yang akan terjadi',
-    stepConsent: 'Anda menyetujui ketentuan dan menerbitkan agen',
     stepMeta: 'Hubungkan nomor lewat pendaftaran resmi Meta',
     help: 'Pendaftaran Meta terputus di tengah jalan? Panduan per langkah tersedia.',
     helpLink: 'Panduan koneksi WhatsApp',
@@ -840,7 +801,7 @@ export const onboardingId: OnboardingDict = {
     previewExample: 'Halo, bagaimana jam buka hari ini?',
     previewTry: 'Coba alur',
     previewSpeaker: 'Jawaban dari draf',
-    previewError: 'Contoh alur belum dapat dimuat. Coba lagi atau lanjut ke persetujuan.',
+    previewError: 'Contoh alur belum dapat dimuat. Coba lagi.',
     previewSkip: 'Lanjut tanpa uji',
     templateOptions: {
       receptionist: { name: 'Resepsionis', desc: 'Menjawab pertanyaan dan mencatat permintaan.' },
@@ -849,19 +810,12 @@ export const onboardingId: OnboardingDict = {
       blank: { name: 'Mulai dari nol', desc: 'Atur sendiri tugas agen nanti.' },
     },
     step1: 'Langkah 1',
-    stepConsent: 'Langkah 4 dari 4',
     stepTemplate: 'Langkah 2',
     businessTitle: 'Profil bisnis',
     changeLater: 'Bisa diubah kapan saja di Pengaturan.',
     next: 'Lanjut',
     saving: 'Menyimpan…',
     error: 'Belum bisa menyimpan. Periksa koneksi lalu coba lagi — draf Anda tidak hilang.',
-    consentTitle: 'Consent and data',
-    consentBack: 'Kembali',
-    consentAgree: 'Setuju dan lanjut',
-    consentAgreeTest: 'Setuju dan buka Uji Agen',
-    consentSaving: 'Menyimpan persetujuan…',
-    consentError: 'Persetujuan belum bisa disimpan. Periksa koneksi lalu coba lagi; Anda tidak akan melanjutkan tanpa bukti persetujuan.',
     step2: 'Langkah 3 dari 4',
     voiceTitle: 'Pilih suara agen',
     voiceLead: 'Dengarkan contoh untuk membantu Anda memilih.',
@@ -875,17 +829,15 @@ export const onboardingId: OnboardingDict = {
     step3: 'Langkah 3 dari 4',
     previewTitle: 'Coba alur agen Anda',
     previewLead: 'Coba alur draf dengan mengetik atau berbicara di browser.',
-    consentAgreeVoice: 'Setuju dan kembali ke uji panggilan',
     previewCallAction: 'Coba panggilan',
     previewCallStart: 'Mulai panggilan',
-    previewCallConsentLead: 'Baca dan setujui ketentuan untuk membuka uji suara.',
     previewCallPublishLead: 'Terbitkan agen draf bisnis Anda untuk uji suara di browser.',
     previewCallPublish: 'Terbitkan agen untuk uji',
     previewCallPublishError: 'Agen belum berhasil diterbitkan. Periksa pilihan suara, lalu coba lagi.',
     previewCallUnavailable: 'Uji panggilan belum tersedia. Coba lagi atau gunakan uji teks.',
     stepModel: 'Langkah 3',
     redirectTitle: 'Mengantar ke langkah berikutnya',
-    redirectLead: 'Tautan persetujuan ini sekarang membuka langkah berikutnya dari penyiapan Anda. Tidak ada yang disimpan di halaman ini.',
+    redirectLead: 'Tautan ini sekarang membuka langkah berikutnya dari penyiapan Anda. Tidak ada yang disimpan di halaman ini.',
     modelTitle: 'Model chat & Inbox',
     modelProviderLabel: 'Penyedia',
     modelProviders: {
@@ -1348,7 +1300,7 @@ export const onboardingId: OnboardingDict = {
     sub: 'Setelah terbit, Anda menghubungkan nomor lewat pendaftaran resmi Meta.',
     todayLabel: 'Hari ini',
     todayValue: 'Apache-2.0 · self-hosted',
-    submit: 'Setuju & terbitkan agen',
+    submit: 'Terbitkan agen',
     submitting: 'Menerbitkan…',
     toDashboard: 'Buka dashboard agen',
     error: {
@@ -1357,10 +1309,6 @@ export const onboardingId: OnboardingDict = {
       slugInvalid: 'slug tidak valid',
       publishFailed: 'Publish gagal, coba lagi',
       tenantMissing: 'Tenant tidak ditemukan — ulangi dari langkah 2',
-      consentStale: 'Ketentuan diperbarui atau persetujuan Anda belum tercatat. Baca ulang ketentuan di atas, lalu setujui lagi — agen belum diterbitkan.',
-      consentMissing: 'Baca ketentuan di atas sampai akhir, lalu centang persetujuan untuk menerbitkan agen.',
-      consentPolicyUnavailable: 'Ketentuan belum berhasil dimuat, jadi persetujuan belum bisa diberikan. Tekan "Coba lagi" di kotak persetujuan.',
-      consentRequired: 'Persetujuan perlu diulang sebelum WhatsApp disambungkan. Kembali ke langkah sebelumnya, baca ulang ketentuan, lalu setujui lagi.',
     },
   },
   testCall: {
@@ -1407,49 +1355,7 @@ export const onboardingId: OnboardingDict = {
     why2: 'Pada mode Coexistence, aplikasi WhatsApp Business di HP tetap bisa dipakai, tetapi panggilan telepon AI tidak tersedia.',
     why3: 'Anda dapat memutus sambungan kapan saja dari kartu status WhatsApp di Dashboard atau halaman Integrasi (/integrations), atau lewat pengaturan Business Platform di aplikasi WhatsApp.',
   },
-  consent: {
-    // Self-hosted consent copy is English in both locales until a translation is
-    // reviewed: the Indonesian text it replaces described a hosted managed
-    // service with its own quotas and "our servers", which is not this build.
-    title: 'Consent and data',
-    intro:
-      'This installation runs on a server you control, with your own Meta app and your own model provider keys. Below is what it stores, what leaves that server, and what stays your responsibility.',
-    s1Title: '1. What this installation stores',
-    s1a:
-      'Conversations and messages: public.inbox_threads and public.inbox_messages in your Postgres database. Calls, tickets and reservations: the calls, tickets and reservations tables in your local SQLite file. Knowledge documents and text chunks: public.rag_documents and public.rag_chunks in Postgres.',
-    s1b:
-      'Your Meta System User token is stored encrypted (Fernet, META_TOKEN_ENCRYPTION_KEY) in public.meta_channels. Owner-saved model and speech keys are stored encrypted (Fernet, with MODEL_CONFIG_ENCRYPTION_KEY or a key derived from JWT_SECRET) in public.tenant_model_config.api_key_ciphertext and public.tenant_voice_ai_configs.*_key_ciphertext; keys supplied through environment variables stay in the environment.',
-    s2Title: '2. How long data is kept',
-    s2a:
-      'You decide. The software does not delete business data on a schedule, and there is no retention default.',
-    s2b:
-      'Deletion is an operator task, not a dashboard button. docs/setup/privacy-and-data.md lists the commands that exist and the parts that still need manual SQL.',
-    s3Title: '3. What leaves this server',
-    s3a:
-      'Nothing by default. No telemetry, no usage reporting, no phone-home. Telemetry is off, and browser analytics start only if you set a key.',
-    s3b:
-      'When you connect a channel, messages are exchanged with Meta/WhatsApp and replies come from the model provider you configured. Those calls, plus the provider URLs you set, are the only outbound traffic.',
-    s4Title: '4. What is your responsibility',
-    s4a:
-      'Your Meta app, your WhatsApp Business Account and number, your model provider bills, and the data of your customers. You are the controller of that data; this software processes it for you on your server.',
-    s4b:
-      'Asisten dapat membalas dengan teks dan voice note sintetis. Asisten otomatis harus menyatakan dirinya bila diwajibkan; sapaan dapat diubah kapan saja.',
-    inboxTitle: '5. AI Inbox — balasan chat otomatis (izin gabungan)',
-    inboxDisclosure:
-      'AI Inbox adalah bagian Voice Now yang membantu membalas chat pelanggan di nomor WhatsApp resmi yang Anda hubungkan melalui WhatsApp Business Platform. Dengan persetujuan ini Anda mengizinkan Voice Now membaca pesan pelanggan Anda, termasuk foto, audio, atau dokumen yang didukung, dan mengirim balasan teks otomatis yang disusun dari knowledge base bisnis yang Anda terbitkan, tanpa persetujuan staf untuk setiap balasan. AI menjawab dalam bahasa pelanggan; bila jawaban tidak tersedia atau tidak aman, percakapan diteruskan ke staf dan tiket dapat dibuat. Staf dapat mengambil alih percakapan kapan saja dan mengembalikannya ke AI. Pesan quick action tiket tetap harus ditinjau dan disetujui staf satu per satu sebelum dikirim. AI Inbox aktif selama tenant Anda berjalan; menonaktifkannya di Pengaturan akan menghentikan balasan otomatis. Isi dan riwayat yang diperlukan untuk inbox, tiket, dan audit dapat disimpan sesuai Kebijakan Privasi. Anda dapat mencabut izin AI Inbox kapan saja di Pengaturan bagian Inbox; pencabutan menghentikan balasan otomatis dan tidak memengaruhi layanan pesan WhatsApp.',
-    contactTitle: '6. Kontak',
-    contactA:
-      'Proyek ini open source di bawah Apache-2.0. Pertanyaan dan masalah bisa dikirim ke github.com/voice-now/voicenow/issues.',
-    scrollboxAria: 'Consent and data — scroll to the end to continue',
-    readingProgress: 'Reading progress',
-    lockHintScroll: 'Scroll the text above to the end to unlock this box.',
-    lockHintReady: 'Thank you — tick the box to agree.',
-    scrollDown: '↓ Continue to the bottom',
-    checkboxLabel: 'I have read and accept the points above',
-    saveError: 'Consent could not be saved. Try again — the agent is published only after consent is recorded.',
-    reread: 'Reread',
-  },
-  // TODO(id): translate
+  // TODO(id): translate the wizard copy (English in both locales).
   wizard: {
     title: 'Connect your WhatsApp number',
     lead: 'Seven short steps. Your progress is saved after each one.',

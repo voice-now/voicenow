@@ -159,7 +159,7 @@ export type AccountDict = {
     statusLabel: string;
     refresh: string;
     note: string;
-    /** LF-046: cara memutus perangkat tertaut, selaras teks persetujuan onboarding. */
+    /** LF-046: cara memutus perangkat tertaut, selaras teks penyiapan onboarding. */
     unlink: string;
   };
 };

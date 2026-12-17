@@ -8,16 +8,14 @@ export type ChatsDict = {
   retry: string;
   error: string;
   unavailable: string;
-  /** Dipilih dari /api/inbox/status: akses lalu persetujuan; selain itu default. */
-  unavailableReason: { consent: string; notEntitled: string; default: string };
+  /** Dipilih dari /api/inbox/status: akses; selain itu default. */
+  unavailableReason: { notEntitled: string; default: string };
   manage: string;
   /** {t} = waktu terakhir pemantau chat merespons. */
   health: { ok: string; paused: string; staleTitle: string; stale: string; staleUnknown: string; staleStep: string; waOff: string; waQr: string; reconnect: string; identityTitle: string; identityBody: string };
   binding: { title: string; connected: string; disconnect: string; connect: string; body: string; codeTitle: string; codeBody: string; codeLabel: string; confirm: string; cancel: string; verifying: string; failed: string; revoked: string; error: string; sent: string };
   unknownQueue: { title: string; body: string; sent: string; cancelled: string; error: string; more: string };
   media: { note: string };
-  consentOk: string;
-  consentMissing: string;
   notEntitled: string;
   /** Pengaturan agent_paused: AI diam, tim tetap memakai Inbox. */
   agentPaused: string;
@@ -93,11 +91,10 @@ export const chatsId: ChatsDict = {
   error: 'Inbox tidak dapat dimuat. Periksa koneksi internet Anda lalu coba lagi.',
   unavailable: 'Inbox chat belum tersedia untuk bisnis ini',
   unavailableReason: {
-    consent: 'Persetujuan AI Inbox belum tercatat. Buka persetujuan di sini untuk membaca dan menyetujui agar agen boleh membaca serta menjawab chat.',
     notEntitled: 'Inbox chat belum diaktifkan untuk bisnis ini. Hubungi operator instalasi Anda untuk mengaktifkannya.',
     default: 'Inbox chat sedang tidak aktif untuk bisnis ini. Periksa status kanal dan penyiapan, lalu coba lagi.',
   },
-  manage: 'Setujui sekarang',
+  manage: 'Buka sekarang',
   health: {
     identityTitle: 'Pengiriman ditahan',
     identityBody: 'Akun WhatsApp belum diverifikasi untuk bisnis ini. Verifikasi kanal sebelum mengirim pesan. Riwayat dan pengambilalihan tetap tersedia.',
@@ -139,8 +136,6 @@ export const chatsId: ChatsDict = {
   media: {
     note: 'Lampiran dan pesan suara tidak dibaca otomatis; percakapan dengan media dialihkan ke staf.',
   },
-  consentOk: 'persetujuan tercatat',
-  consentMissing: 'Persetujuan belum tercatat',
   notEntitled: 'Inbox chat belum diaktifkan',
   agentPaused: 'Agen sedang dijeda, AI tidak membalas chat. Tim tetap dapat membaca dan membalas di sini.',
   search: 'Cari nama, nomor, atau pesan terakhir',

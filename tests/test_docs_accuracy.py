@@ -33,6 +33,7 @@ def test_model_setup_doc_matches_the_always_open_step_and_skip_route() -> None:
     assert "always opens" in doc
     assert "Skip to WhatsApp" in doc and "/start/whatsapp" in doc
     assert "/start/consent` URL is a retired redirect" in doc
+    assert "no consent gate or consent record" in doc
 
 
 def test_agent_mcp_doc_names_required_classify_argument() -> None:

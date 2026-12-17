@@ -1,4 +1,4 @@
-"""Privacy/consent copy must match where the code actually stores keys."""
+"""Privacy copy must match where the code actually stores keys."""
 
 from __future__ import annotations
 
@@ -13,13 +13,12 @@ DICTS = [
 ]
 
 
-def test_consent_copy_describes_encrypted_model_and_speech_key_storage() -> None:
+def test_onboarding_copy_has_no_consent_section_or_stale_key_storage_claim() -> None:
     for path in DICTS:
         text = path.read_text(encoding="utf-8")
         assert "not stored in the database" not in text, path
-        assert "public.tenant_model_config.api_key_ciphertext" in text, path
-        assert "public.tenant_voice_ai_configs.*_key_ciphertext" in text, path
-        assert "MODEL_CONFIG_ENCRYPTION_KEY" in text, path
+        assert "inboxDisclosure:" not in text, path
+        assert "consent: {" not in text, path
 
 
 def test_privacy_doc_has_no_stale_key_storage_claim_or_missing_paths() -> None:
@@ -34,6 +33,9 @@ def test_privacy_doc_has_no_stale_key_storage_claim_or_missing_paths() -> None:
     assert "src/policy_metadata.py" not in doc
     assert "src/meta_graph_setup/" in doc
     assert "src/policy_metadata/" in doc
+    assert "public.consents" not in doc
+    assert "ai_inbox_consent" not in doc
+    assert "no consent gate" in doc
     # Every explicit `src/...` file or package path named in the doc exists.
     for rel in set(re.findall(r"`(src/[A-Za-z0-9_./-]+)`", doc)):
         path = REPO_ROOT / rel

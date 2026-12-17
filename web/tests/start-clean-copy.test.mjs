@@ -115,7 +115,7 @@ test('the template step removes its draft-contents block, phone help and card de
 });
 
 // ---------------------------------------------------------------------------
-// Stage 3/4 shell, wizard and consent
+// Stage 3/4 shell and wizard
 // ---------------------------------------------------------------------------
 
 test('the wizard frames make lead optional and stop repeating the step subtitle', () => {
@@ -136,9 +136,6 @@ test('the wizard frames make lead optional and stop repeating the step subtitle'
   const shell = read('components/start/start-shell.tsx');
   assert.doesNotMatch(shell, /setupNote/);
   assert.doesNotMatch(shell, /footnote=/);
-
-  const consent = read('components/consent/consent-dialog.tsx');
-  assert.doesNotMatch(consent, /consentLead/);
 
   const whatsapp = read('app/(auth)/start/whatsapp/page.tsx');
   assert.doesNotMatch(whatsapp, /whatsappLead|lead=/);
@@ -242,12 +239,23 @@ const REMOVED_START_KEYS = [
   'modelAgentLink', 'voiceSetup', 'voiceModesLead', 'voiceRealtime',
   'voicePipeline', 'voiceNotAvailable', 'voiceTracked',
   'mcpLoading', 'mcpTokenName',
+  'stepConsent', 'consentTitle', 'consentBack', 'consentAgree', 'consentAgreeTest',
+  'consentSaving', 'consentError', 'consentAgreeVoice', 'previewCallConsentLead',
 ];
 
 test('both start dictionaries drop the retired helper keys', () => {
   for (const key of REMOVED_START_KEYS) {
     assert.equal(key in en.start, false, `EN still has start.${key}`);
     assert.equal(key in id.start, false, `ID still has start.${key}`);
+  }
+  for (const key of ['consentStale', 'consentMissing', 'consentPolicyUnavailable', 'consentRequired']) {
+    assert.equal(key in en.publish.error, false, `EN still has publish.error.${key}`);
+    assert.equal(key in id.publish.error, false, `ID still has publish.error.${key}`);
+  }
+  for (const dictionary of [en, id]) {
+    assert.equal('consent' in dictionary, false);
+    assert.equal('leadConsent' in dictionary.connect, false);
+    assert.equal('stepConsent' in dictionary.connect, false);
   }
   assert.equal('checksLabel' in en.wizard.banner, false);
   assert.equal('next' in en.wizard.banner, false);
@@ -310,7 +318,6 @@ test('the owned UI files keep the DESIGN.md rules', () => {
     'components/onboarding/connect-app-check.tsx',
     'components/onboarding/connect-account.tsx',
     'components/onboarding/wizard-parts.tsx',
-    'components/consent/consent-dialog.tsx',
     'components/dashboard/finish-setup-reminder.tsx',
     'components/integrations/whatsapp-status-card.tsx',
   ];

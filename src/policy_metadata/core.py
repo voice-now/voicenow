@@ -10,9 +10,6 @@ from typing import Any
 
 TERMS_VERSION = "v1.9"
 PRIVACY_VERSION = "v1.7"
-# c1.6 (AIH-LAUNCH-20261107): sections 2-3 distinguish incoming chat replies
-# from reviewed ticket follow-ups; a customer need not have made a voice call.
-CONSENT_VERSION = "c1.6"
 STATUS_CANDIDATE = "candidate"
 STATUS_ACTIVE = "active"
 
@@ -55,7 +52,6 @@ def current_policy() -> dict[str, Any]:
     return {
         "terms_version": TERMS_VERSION,
         "privacy_version": PRIVACY_VERSION,
-        "consent_version": CONSENT_VERSION,
         "status": STATUS_CANDIDATE,
         "effective_at": None,
     }
@@ -87,7 +83,6 @@ def validate_policy(payload: object) -> dict[str, Any]:
     if (
         data.get("terms_version") != TERMS_VERSION
         or data.get("privacy_version") != PRIVACY_VERSION
-        or data.get("consent_version") != CONSENT_VERSION
     ):
         return default
     status = data.get("status")
@@ -101,7 +96,6 @@ def validate_policy(payload: object) -> dict[str, Any]:
     return {
         "terms_version": TERMS_VERSION,
         "privacy_version": PRIVACY_VERSION,
-        "consent_version": CONSENT_VERSION,
         "status": status,
         "effective_at": effective,
     }

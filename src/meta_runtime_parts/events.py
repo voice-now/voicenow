@@ -118,7 +118,7 @@ async def process_event(tenant_id: str, event: ChannelInboundEvent) -> EventOutc
             retryable=reply.retryable,
         )
 
-    # Staff takeover or revoked consent can land while the provider is completing the turn.
+    # A staff takeover or access change can land while the provider is completing the turn.
     try:
         dispatch = await asyncio.to_thread(
             inbox_wa.ai_allowed,

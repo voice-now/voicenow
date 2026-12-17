@@ -54,10 +54,10 @@ COPY --chown=voicenow:voicenow migrations ./migrations
 COPY --chown=voicenow:voicenow docker/api-entrypoint.sh /usr/local/bin/api-entrypoint.sh
 RUN chmod 0755 /usr/local/bin/api-entrypoint.sh
 
-# Consent activation keeps an independent journal outside the database (a
-# restore must not resurrect old consent). The API runs unprivileged, so the
-# state directory has to exist and be writable, and Compose mounts a named
-# volume here to keep it across container recreation.
+# Writable state directory for on-disk runtime state (for example the usage
+# spool when Postgres is unreachable). The API runs unprivileged, so the state
+# directory has to exist and be writable, and Compose mounts a named volume
+# here to keep it across container recreation.
 RUN mkdir -p /app/cache && chown voicenow:voicenow /app/cache
 
 ENV PATH="/app/.venv/bin:$PATH" \

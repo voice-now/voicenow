@@ -127,7 +127,7 @@ replayed.
 
 | Capability | What ships |
 | --- | --- |
-| **Shared inbox** | First-party web chat plus WhatsApp channel binding, shared Human Inbox, ticket promises and handoff, consent records |
+| **Shared inbox** | First-party web chat plus WhatsApp channel binding, shared Human Inbox, ticket promises and handoff |
 | **Voice notes** | STT → agent turn → TTS pipeline for WhatsApp audio: unconfigured STT routes audio to the Human Inbox (`unsupported_media`), failed STT hands off with a typed `ai_stt_failed` reason, and missing/failed TTS falls back to a text reply. Transcripts are used for the turn and are not stored in the inbox |
 | **Meta onboarding** | Self-hosted *bring your own* Meta app wizard (App ID, WABA ID, Phone Number ID, System User token). No Meta Tech Provider approval needed |
 | **Agent configuration** | Versioned prompts, knowledge base (RAG with pgvector), flows/automations, tools, and usage metering |
@@ -198,8 +198,8 @@ provider.
 ## Web chat (no third-party account)
 
 The first-party web chat channel proves the whole pipeline — inbound message,
-usage/consent gate, agent flow and knowledge base, Human Inbox, and staff
-handoff — without a Meta account:
+usage gate, agent flow and knowledge base, Human Inbox, and staff handoff —
+without a Meta account:
 
 1. Copy `data/knowledge.example.yaml` to `data/knowledge.yaml` (optional; see
    “Optional: knowledge base” below) and, unless you use `--profile local`,
@@ -210,12 +210,11 @@ handoff — without a Meta account:
    it sends a visitor message, shows the streamed reply, shows the inbox thread
    with `customer` / `ai` / `human` sender labels, and lets staff take over and
    reply. Replies are delivered to the visitor over a server-sent-events stream.
-   The AI replies only after the install has an accepted AI Inbox consent,
-   recorded when the owner accepts the consent dialog in the Connect flow;
-   skipping or declining leaves no consent row, and **Settings → Privacy &
-   security → WhatsApp AI consent** records or revokes it later. If the assistant is still
-   starting up, the console explains that the thread moved to your team and keeps
-   the draft so you can click **Return to AI** and send the message again.
+   The self-hosted open-source core has no consent gate or consent record, so
+   the AI answers as soon as the install and a bound channel are ready. If the
+   assistant is still starting up, the console explains that the thread moved
+   to your team and keeps the draft so you can click **Return to AI** and send
+   the message again.
 3. Open **`/webchat-demo.html`** to test the embeddable widget. To embed it on
    another site, add that origin to the allow-list and copy the snippet:
 
@@ -397,7 +396,7 @@ src/                 FastAPI API, agents, inbox, automations, providers, plugins
 src/providers/       LLM / STT / TTS / realtime contracts + adapters
 src/plugins/         manifest, HMAC signing, HTTP client, registry
 web/                 Next.js 16 dashboard (App Router, shadcn/ui) — the whole UI
-migrations/          Migration files (0001 baseline → 0015: 15 files, including 0012_model_provider_config.sql, 0013_voice_ai_configs.sql, 0014_custom_model_destination.sql and 0015_sales_lite_lead_tags.sql), applied once by docker/db-init.sh
+migrations/          Migration files (0001 baseline → 0016: 15 files, including 0012_model_provider_config.sql, 0013_voice_ai_configs.sql, 0014_custom_model_destination.sql, 0015_sales_lite_lead_tags.sql and 0016_drop_consents.sql), applied once by docker/db-init.sh
 docker/              Kong config, the migration ledger runner and the API entrypoint
 Dockerfile           API image (python:3.13-slim, uv, non-root)
 web/Dockerfile       Dashboard image (node:22-alpine, standalone)
@@ -421,12 +420,12 @@ tests/               pytest suite (providers, plugins, inbox, Meta, RAG, …)
 2. **Onboarding** walks through the first-run wizard: `/start` collects the
    business name and vertical, `/start/template` picks an agent template and the
    admin phone number, `/start/model` configures the LLM, speech and MCP
-   settings, and `/start/whatsapp` connects the WhatsApp channel through the
-   scoped consent gate. The onboarding flow writes the tenant and a profile row
-   (`auth.users` → `public.profiles` trigger); it does not write consent rows.
-   Consent is recorded only when the owner accepts the consent dialog in the
-   Connect flow (or later in Settings → Privacy & security → WhatsApp AI
-   consent).
+   settings, and `/start/whatsapp` connects the WhatsApp channel. The
+   onboarding flow writes the tenant and a profile row (`auth.users` →
+   `public.profiles` trigger). The self-hosted open-source core has no consent
+   gate or consent record; the operator is responsible for any lawful notices
+   and consent required in their jurisdiction (see
+   [`docs/setup/privacy-and-data.md`](docs/setup/privacy-and-data.md)).
 3. **Open the setup guide** at `/setup` (also linked from the dashboard). It
    tracks the draft checklist: job and voice, knowledge, agent flow, test,
    publish, and connect WhatsApp.
@@ -487,8 +486,8 @@ npm run build
 docker compose --profile local config -q
 ```
 
-End-to-end check of a running stack (signup → tenant → consent → agent template
-→ publish → prompt → dashboard routes):
+End-to-end check of a running stack (signup → tenant → agent template →
+publish → prompt → dashboard routes):
 
 ```bash
 docker compose up -d

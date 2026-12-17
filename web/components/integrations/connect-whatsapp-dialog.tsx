@@ -4,26 +4,21 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { ConsoleIllustration } from '@/components/vn/console-state';
-import ConsentCard, { recordConsent } from '@/components/onboarding/consent-card';
 import { MetaSignup, metaSignupPublicError, prepareMetaSignup, useMetaSignupStatus, type PreparedMetaSignup } from '@/components/integrations/meta-signup';
 import type { MetaSignupMode } from '@/components/integrations/meta-channel-mode';
-import { ApiError, apiFetch, getAuthHeader } from '@/lib/api';
+import { apiFetch, getAuthHeader } from '@/lib/api';
 import { metaSignupError, metaSignupLabel, type MetaSignupLabel } from '@/lib/i18n/dictionaries/meta-signup';
 import { useT } from '@/lib/i18n/use-t';
-import type { AcknowledgedSnapshot } from '@/lib/policy';
 import type { AgentMe } from '@/lib/queries';
-import { getSupabase } from '@/lib/supabase';
 
 type Step = 'choose' | 'prepare' | 'meta';
 type Preparation = {
   tenant_id: string;
-  consent_current: boolean;
   binding: 'unbound' | 'linked' | 'reconnect';
   reconnect_mode?: MetaSignupMode | null;
   mode_ready: Record<MetaSignupMode, boolean>;
 };
 type Setup = {
-  consentCurrent: boolean;
   isDraft: boolean;
   publishRequired: boolean;
   binding: Preparation['binding'];
@@ -45,11 +40,9 @@ async function readSetup(tenantId: string, mode: MetaSignupMode): Promise<Setup>
     apiFetch<AgentMe>('/api/agents/me', { cache: 'no-store', headers }),
   ]);
   if (preparation.tenant_id !== tenantId || agent.tenant_id !== tenantId
-      || typeof preparation.consent_current !== 'boolean'
       || typeof preparation.mode_ready?.[mode] !== 'boolean'
       || !['unbound', 'linked', 'reconnect'].includes(preparation.binding)) throw new SetupError('connectUncertain');
   return {
-    consentCurrent: preparation.consent_current,
     isDraft: agent.status === 'draft',
     publishRequired: agent.status === 'draft' && !agent.provider_published_at,
     binding: preparation.binding,
@@ -69,7 +62,7 @@ const modeCopy = [
 ] as const;
 
 export function ConnectWhatsappDialog({ tenantId, reconnectMode }: { tenantId: string; reconnectMode?: MetaSignupMode }) {
-  const { locale, t } = useT();
+  const { locale } = useT();
   const label = (key: MetaSignupLabel) => metaSignupLabel(key, locale);
   const status = useMetaSignupStatus();
   const [open, setOpen] = useState(false);
@@ -79,10 +72,6 @@ export function ConnectWhatsappDialog({ tenantId, reconnectMode }: { tenantId: s
   const [checking, setChecking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [consentReady, setConsentReady] = useState(false);
-  const [acknowledged, setAcknowledged] = useState<AcknowledgedSnapshot | null>(null);
-  const [recovery, setRecovery] = useState(0);
-  const [retryNotice, setRetryNotice] = useState(false);
   const [prepared, setPrepared] = useState<PreparedMetaSignup>();
   const writeLock = useRef(false);
   const generation = useRef(0);
@@ -90,19 +79,12 @@ export function ConnectWhatsappDialog({ tenantId, reconnectMode }: { tenantId: s
   const panel = useRef<HTMLDivElement>(null);
   const mayPrepare = details && matchesBinding(details, reconnectMode) && details.modeReady
     && status.isSuccess && (reconnectMode || status.data.bound === false) && status.data.available === true;
-  const needsConsent = !details?.consentCurrent || retryNotice;
 
   useEffect(() => {
     if (!open) return;
     if (panel.current) panel.current.scrollTop = 0;
     title.current?.focus({ preventScroll: true });
   }, [open, step]);
-
-  function resetAcknowledgement() {
-    setAcknowledged(null);
-    setConsentReady(false);
-    setRecovery(n => n + 1);
-  }
 
   function changeOpen(next: boolean) {
     if (writeLock.current) return;
@@ -113,8 +95,6 @@ export function ConnectWhatsappDialog({ tenantId, reconnectMode }: { tenantId: s
     setPrepared(undefined);
     setChecking(false);
     setError('');
-    setRetryNotice(false);
-    resetAcknowledgement();
     setOpen(next);
     if (next && reconnectMode) void checkSetup(reconnectMode);
   }
@@ -140,7 +120,6 @@ export function ConnectWhatsappDialog({ tenantId, reconnectMode }: { tenantId: s
   function next() {
     if (!mode) return;
     setStep('prepare');
-    resetAcknowledgement();
     void checkSetup();
   }
 
@@ -155,18 +134,16 @@ export function ConnectWhatsappDialog({ tenantId, reconnectMode }: { tenantId: s
     } else {
       setChecking(false);
       setDetails(null);
-      resetAcknowledgement();
       setStep('choose');
     }
   }
 
   async function confirmPreparation() {
     if (!mode || !mayPrepare || checking || writeLock.current) return;
-    if (needsConsent && (!consentReady || !acknowledged)) return;
     writeLock.current = true;
     setBusy(true);
     setError('');
-    let phase: 'check' | 'consent' | 'publish' | 'meta' = 'check';
+    let phase: 'check' | 'publish' | 'meta' = 'check';
     try {
       const [info, latest] = await Promise.all([readSetup(tenantId, mode), status.refetch()]);
       setDetails(info);
@@ -174,16 +151,6 @@ export function ConnectWhatsappDialog({ tenantId, reconnectMode }: { tenantId: s
         throw new SetupError('connectUncertain');
       }
       if (!latest.data.available || !info.modeReady) throw new SetupError('connectSetupBlocked');
-      if (!info.consentCurrent || retryNotice) {
-        phase = 'consent';
-        if (!acknowledged || !consentReady) throw new SetupError('connectConsentRetry');
-        await recordConsent(tenantId, true, acknowledged, {
-          text: t.onboarding.consent.inboxDisclosure,
-          locale,
-        }, { linkAlreadyCurrent: info.consentCurrent });
-        setRetryNotice(false);
-        setDetails({ ...info, consentCurrent: true });
-      }
       phase = 'check';
       if (!reconnectMode && info.publishRequired) {
         phase = 'publish';
@@ -203,13 +170,7 @@ export function ConnectWhatsappDialog({ tenantId, reconnectMode }: { tenantId: s
       setPrepared(nextSession);
       setStep('meta');
     } catch (err) {
-      const stale = err instanceof ApiError && err.status === 409 && err.detail.includes('consent_required');
-      if (phase === 'consent' || stale) {
-        if (phase === 'consent') setRetryNotice(true);
-        resetAcknowledgement();
-        await checkSetup();
-        setError(label('connectConsentRetry'));
-      } else if (err instanceof SetupError) setError(label(err.label));
+      if (err instanceof SetupError) setError(label(err.label));
       else if (phase === 'publish') setError(label('connectPublishFailed'));
       else if (phase === 'meta') setError(metaSignupError(metaSignupPublicError(err), locale));
       else setError(label('connectUncertain'));
@@ -221,7 +182,7 @@ export function ConnectWhatsappDialog({ tenantId, reconnectMode }: { tenantId: s
 
   const modeLabel = mode === 'coexistence' ? label('modeCoexistenceBadge') : 'Cloud API Standard';
   const choose = step === 'choose';
-  const readyToPrepare = mayPrepare && !checking && (!needsConsent || (consentReady && !!acknowledged));
+  const readyToPrepare = mayPrepare && !checking;
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger asChild>
@@ -276,10 +237,6 @@ export function ConnectWhatsappDialog({ tenantId, reconnectMode }: { tenantId: s
               {!checking && details && (!matchesBinding(details, reconnectMode) || (details.modeReady && !mayPrepare)) &&
                 <p role="status" className="text-sm text-muted-foreground">{label('connectUncertain')}</p>}
               {mayPrepare && !reconnectMode && details.publishRequired && <p className="text-sm text-muted-foreground">{label('connectPublishHint')}</p>}
-              {needsConsent
-                ? <ConsentCard tenantId={tenantId} onReadyChange={setConsentReady} onSnapshotChange={setAcknowledged}
-                    readOnly={!mayPrepare || checking || busy} recoveryNonce={recovery} flat />
-                : <p className="text-sm text-muted-foreground">{label('connectConsentCurrent')}</p>}
               {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
             </div>
           ) : mode && prepared ? <MetaSignup mode={mode} prepared={prepared} compact reconnect={!!reconnectMode} /> : null}
@@ -293,7 +250,7 @@ export function ConnectWhatsappDialog({ tenantId, reconnectMode }: { tenantId: s
           {choose ? <Button type="button" disabled={!mode} onClick={next}>{label('connectNext')}</Button>
             : step === 'prepare' && (checking || details && matchesBinding(details, reconnectMode)) ? (
               <Button type="button" disabled={!readyToPrepare || busy} onClick={() => void confirmPreparation()}>
-                {busy ? label('connectPending') : label(needsConsent ? 'connectAgreePrepare' : 'connectPrepare')}
+                {busy ? label('connectPending') : label('connectPrepare')}
               </Button>
             ) : step === 'prepare' ? <Button type="button" variant="outline" onClick={() => void checkSetup()}>{label('retry')}</Button> : null}
         </footer>

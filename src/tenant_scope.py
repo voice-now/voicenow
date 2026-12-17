@@ -135,7 +135,7 @@ def resolve_tenant_strict(request: Request) -> str:
     if sub is None:
         # Pasca-middleware token selalu ada+valid; tanpa sub = tak ada tenant yang bisa di-resolve.
         raise TenantResolutionError("no_tenant")
-    # The owner resolver still owns all settings/billing/consent endpoints. Only
+    # The owner resolver still owns all settings/billing endpoints. Only
     # the enumerated operational routes may fall back to an active staff login.
     def member_or_missing() -> str:
         from src.tenant_staff_access import actor_for, operational_path

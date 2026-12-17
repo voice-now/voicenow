@@ -810,39 +810,6 @@ export function useAdminDemoSessionDetail(id: string | null) {
   });
 }
 
-export type { PolicyMetadata, PolicySource, AcknowledgedSnapshot, PolicyFailure, PolicyRead } from './policy';
-export type { PolicyResult } from './policy';
-export { POLICY_DEFAULT, fetchPolicy, isPolicyMetadata, policyFailureMessage, policyStatusLabel, readPolicy } from './policy';
-
-export type PolicyState = import('./policy').PolicyResult & { failure: import('./policy').PolicyFailure | null };
-
-async function fetchPolicyState(): Promise<PolicyState> {
-  const { readPolicy: read, POLICY_DEFAULT: def } = await import('./policy');
-  const readRes = await read();
-  if (readRes.ok) return { ...readRes.result, failure: null };
-  const err = new Error('policy unavailable') as Error & { policyFailure: import('./policy').PolicyFailure };
-  err.policyFailure = readRes.failure;
-  throw err;
-}
-
-export function usePolicy() {
-  const queryClient = useQueryClient();
-  const query = useQuery({
-    queryKey: ['policy'] as const,
-    queryFn: fetchPolicyState,
-    retry: noAuthRetry,
-    refetchOnWindowFocus: false,
-    staleTime: 60_000,
-  });
-  // UIF03-RECOVERY: force a fresh read even inside staleTime — used after a
-  // failed consent write so the card shows the policy that actually blocked.
-  const refetchFresh = async () => {
-    await queryClient.invalidateQueries({ queryKey: ['policy'] });
-    return query.refetch();
-  };
-  return { ...query, refetch: refetchFresh };
-}
-
 // UI-A07 — admin tenants server query contract (GET /control/v1/admin/tenants).
 // Mirror src/control_plane/admin.py: name-only search, status/vertical filter,
 // sort+order (+ deterministic id tiebreak server-side), offset paging, filtered

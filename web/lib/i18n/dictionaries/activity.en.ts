@@ -37,8 +37,6 @@ export const activityEn = {
     'reservation.create': 'Created a reservation',
     'reservation.update': 'Updated a reservation',
     'reservation.delete': 'Deleted a reservation',
-    'inbox.consent_accept': 'Accepted AI Inbox',
-    'inbox.consent_revoke': 'Withdrew AI Inbox consent',
     'inbox.takeover': 'Took over a conversation from the agent',
     'inbox.resume': 'Handed a conversation back to the agent',
     'inbox.staff_reply': 'Replied to a customer chat from the dashboard',

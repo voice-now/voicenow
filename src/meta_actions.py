@@ -8,7 +8,7 @@ container. Modul ini sekarang tipis:
 * panggilan adapter WhatsApp (satu-satunya jalur Graph API);
 * pencatatan idempotensi di Human Inbox (``intent_id`` = kunci unik).
 
-Otorisasi/consent tetap milik pemanggil (route owner/staf). Tidak ada token yang
+Otorisasi tetap milik pemanggil (route owner/staf). Tidak ada token yang
 pernah dicetak.
 """
 

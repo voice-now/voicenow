@@ -9,8 +9,8 @@ import { useT } from '@/lib/i18n/use-t';
 
 /**
  * The WhatsApp step inside the first-run wizard. It reuses the console gate,
- * scoped consent and seven-screen engine; only the shell changes. It writes no
- * new onboarding step id, so completion and resume semantics stay untouched.
+ * and seven-screen engine; only the shell changes. It writes no new onboarding
+ * step id, so completion and resume semantics stay untouched.
  */
 export default function StartWhatsAppPage() {
   const { t } = useT();
@@ -34,7 +34,7 @@ export default function StartWhatsAppPage() {
         </Link>
       }
     >
-      <ConnectFlow fromStart embedded declineTo="/start/model" />
+      <ConnectFlow fromStart embedded />
     </StartShell>
   );
 }

@@ -96,7 +96,7 @@ export const helpEn = {
       },
       deletion: {
         q: 'How do I delete my account and data?',
-        a: 'This build has no automatic deletion job. Settings → Privacy & security → Delete account records an audit entry only; an operator must remove the Postgres and file data manually using the privacy and data guide. Consent records and audit entries stay until an operator removes them.',
+        a: 'This build has no automatic deletion job. Settings → Privacy & security → Delete account records an audit entry only; an operator must remove the Postgres and file data manually using the privacy and data guide. Audit entries stay until an operator removes them.',
         link: 'Read the privacy and data guide',
       },
     },
