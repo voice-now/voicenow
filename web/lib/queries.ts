@@ -536,7 +536,7 @@ export function usePublishAgent() {
   });
 }
 
-// INT-16 additive — halaman calls/integrations/settings/billing (jangan ubah hooks di atas)
+// INT-16 additive — halaman calls/integrations/settings (jangan ubah hooks di atas)
 
 export type TurnMetric = {
   turn_id?: number;
@@ -854,7 +854,6 @@ export type AdminTenantRow = {
   name: string;
   vertical: string;
   status: string;
-  plan_code: string | null;
   minutes_used: number;
   created_at: string;
 };
@@ -935,8 +934,8 @@ export function isAdminTestIndication(t: Pick<AdminTenantRow, 'name' | 'status'>
 
 // UI-A09 — admin overview + ops (read-only contracts, honest period/source).
 // Mirror src/control_plane/admin.py::admin_overview
-// (all-tenant counts, latest-20 containers, usage total/30d, paid invoices
-// ALL-TIME) and src/unified_server_ops_routes.py::admin_ops
+// (all-tenant counts, latest-20 containers, usage total/30d) and
+// src/unified_server_ops_routes.py::admin_ops
 // ({file: nullable cron snapshot + live 24h summary}). Do NOT touch
 // persona/avatar/tenant blocks above.
 
@@ -947,7 +946,6 @@ export type AdminOverview = {
     rows: { name: string; state: string; port: string | number; last_heartbeat_at: string | null }[];
   };
   usage: { minutes_total: number; minutes_30d: number };
-  invoices: { paid_count: number; paid_amount_idr: number };
 };
 
 // /api/metrics = local-process SQLite stats, NOT platform-wide (verified
@@ -983,20 +981,11 @@ export function useAdminLocalMetrics() {
   });
 }
 
-// Real ops alert kinds — D-24: kredit terpadu (usage/credit guardrail) dan tagihan.
-// Nama prototipe lama (wa_stale/awaiting_qr) sudah tidak berlaku; kind yang tidak
-// dikenal ditampilkan apa adanya dengan status "belum dikenal", bukan ditebak.
+// Real ops alert kinds. Unknown kinds are shown as-is instead of being guessed.
 export const ADMIN_OPS_REAL_KINDS = [
   'usage_24h',
   'ai_paused_usage_limit',
-  'invoice_failed',
-  'invoice_expired',
-  'invoice_overdue',
 ] as const;
-
-export const ADMIN_OPS_PROTOTYPE_KIND_MAP: Record<string, string> = {
-  quota: 'usage_24h',
-};
 
 export type AdminOpsAlert = {
   kind: string;
@@ -1023,8 +1012,6 @@ export type AdminOpsLiveTenant = {
   tenant_id: string;
   name: string | null;
   minutes: number;
-  plan_code: string | null;
-  minutes_quota: number | null;
   percent: number | null;
 };
 
@@ -1052,7 +1039,7 @@ export function useAdminOps() {
 // LF-098 — Log Aktivitas. Mirror src/audit.py GET /api/audit: newest first,
 // paging by next_before; categories are the backend contract (never translated).
 
-export const AUDIT_CATEGORIES = ['reservations', 'inbox', 'agent', 'knowledge', 'settings', 'billing', 'account'] as const;
+export const AUDIT_CATEGORIES = ['reservations', 'inbox', 'agent', 'knowledge', 'settings', 'account'] as const;
 export type AuditCategory = (typeof AUDIT_CATEGORIES)[number];
 
 export type AuditEvent = {
@@ -1061,7 +1048,7 @@ export type AuditEvent = {
   /** Selalu pemilik bisnis (server hanya mencatat pemilik); null bila email tidak ada di sesi. */
   actor_email: string | null;
   action: string;
-  /** "ticket:12", "template:3", "document:<uuid>", "invoice:<uuid>" … */
+  /** "ticket:12", "template:3", "document:<uuid>" … */
   target: string | null;
   /** Hanya field non-pribadi yang di-whitelist server. */
   detail: Record<string, unknown>;

@@ -61,7 +61,7 @@ export function AuthAside({
   tagline: string;
   headline: string;
   features: string[];
-  /** Optional: a self-hosted signup promises no trial, so no footnote is required. */
+  /** Optional: a self-hosted signup has no paid plan, so no footnote is required. */
   footnote?: string;
 }) {
   return (

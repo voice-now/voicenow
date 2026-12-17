@@ -15,9 +15,13 @@ import { projectUrl } from '@/lib/project-site';
 
 const BUILD_SHA = process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? '';
 
+const SUPPORT_DOCS_URL = 'https://github.com/voice-now/voicenow/tree/main/docs';
+const DOCS_PRIVACY_URL = 'https://github.com/voice-now/voicenow/blob/main/docs/setup/privacy-and-data.md';
+const PRIVACY_POLICY_URL = projectUrl('/privacy');
+
 const FAQ_LINKS: Record<HelpFaqId, string> = {
   requests: '/reservations',
-  staff: '/reservations',
+  staff: '/inbox',
   knowledge: '/knowledge',
   test: '/agents/uji',
   disconnect: '/connect',
@@ -28,7 +32,7 @@ const FAQ_LINKS: Record<HelpFaqId, string> = {
   whatsappLimits: '/setup',
   notifications: '/settings#set-team',
   recording: '/inbox',
-  deletion: projectUrl('/privacy'),
+  deletion: DOCS_PRIVACY_URL,
 };
 
 const AGENT_VARIANT: Record<HelpAgentState, StatusBadgeVariant> = {
@@ -37,9 +41,6 @@ const AGENT_VARIANT: Record<HelpAgentState, StatusBadgeVariant> = {
   suspended: 'red',
   expired: 'amber',
 };
-
-const SUPPORT_DOCS_URL = 'https://github.com/voice-now/voicenow/tree/main/docs';
-const PRIVACY_POLICY_URL = projectUrl('/privacy');
 
 /**
  * Help content: compact service status, FAQ, documentation, and legal links.

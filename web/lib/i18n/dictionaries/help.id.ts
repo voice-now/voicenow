@@ -60,19 +60,19 @@ export const helpId: HelpDict = {
     agent: 'Agen',
     waHelp: {
       logged_in: 'Nomor WhatsApp bisnis Anda tertaut ke Voice Now.',
-      qr_pending: 'Nomor sudah tertaut; aktivasi kanal dari Meta masih diproses. Periksa lagi beberapa saat atau hubungi dukungan.',
+      qr_pending: 'Nomor sudah tertaut; aktivasi kanal dari Meta masih diproses. Periksa lagi beberapa saat.',
       offline: 'Agen tidak dapat menjawab pesan sampai WhatsApp bisnis tersambung.',
       unknown: 'Halaman ini mencoba memeriksa lagi secara otomatis.',
     },
     waLink: 'Buka Koneksi WhatsApp',
     agentState: {
-      published: { label: 'Sudah diterbitkan', help: 'Perubahan di Agen Saya baru aktif setelah Anda menerbitkannya.' },
-      draft: { label: 'Belum diterbitkan', help: 'Terbitkan agen di Agen Saya agar dapat menjawab pelanggan.' },
-      suspended: { label: 'Layanan ditangguhkan', help: 'Hubungi tim kami lewat email di bagian Hubungi kami untuk langkah berikutnya.' },
-      expired: { label: 'Layanan berakhir', help: 'Pilih paket di halaman Tagihan untuk mengaktifkan agen lagi.' },
+      published: { label: 'Sudah diterbitkan', help: 'Perubahan di Agent Studio baru aktif setelah Anda menerbitkannya.' },
+      draft: { label: 'Belum diterbitkan', help: 'Terbitkan agen di Agent Studio agar dapat menjawab pelanggan.' },
+      suspended: { label: 'Ditangguhkan', help: 'Workspace ini ditangguhkan. Hubungi operator instalasi ini.' },
+      expired: { label: 'Tidak aktif', help: 'Workspace ini tidak aktif. Hubungi operator instalasi ini atau tinjau batas pemakaian.' },
     },
-    agentLink: 'Buka Agen Saya',
-    readiness: 'WhatsApp terhubung belum tentu berarti agen siap. Kesiapan lengkap, termasuk sisa kuota, tampil di Dashboard.',
+    agentLink: 'Buka Agent Studio',
+    readiness: 'WhatsApp terhubung belum tentu berarti agen siap. Kesiapan lengkap, termasuk batas pemakaian dari operator, tampil di Dashboard.',
     dashboardLink: 'Buka Dashboard',
   },
   faq: {
@@ -90,28 +90,28 @@ export const helpId: HelpDict = {
       // src/ticket.py:490-502 (tiket "minta dihubungi staf"); src/storage.py:724,755 (tampil di /reservations).
       staff: {
         q: 'Bisakah agen mengalihkan chat ke staf?',
-        a: 'Tidak. Agen tidak mengalihkan percakapan yang sedang berlangsung. Bila pelanggan ingin bicara dengan staf, agen mencatat permintaan agar dihubungi kembali, dan permintaan itu muncul di halaman Reservasi. Tim Anda lalu menindaklanjuti pelanggan tersebut.',
-        link: 'Buka Reservasi',
+        a: 'Bisa. Bila agen tidak dapat menjawab atau pelanggan meminta bicara dengan staf, percakapan pindah ke Human Inbox dengan alasan handoff. Tim Anda dapat mengambil alih dari Inbox dan mengembalikan percakapan ke AI saat sudah siap.',
+        link: 'Buka Inbox',
       },
       // Sumber: web/lib/i18n/dictionaries/knowledge.id.ts:57,66,76,79,84; docs/02-architecture.md:55
       // (KB dirender dari konfigurasi terbit); web/app/(marketing)/terms/page.tsx:75-78.
       knowledge: {
         q: 'Dari mana agen mendapatkan jawabannya?',
-        a: 'Dari informasi bisnis yang sudah Anda terbitkan di Agen Saya dan dari dokumen di Basis Pengetahuan. Dokumen dapat berupa file (PDF, DOCX, TXT, MD, atau HTML, maksimal 10 MB), tautan halaman, atau teks, dan dipakai agen setelah statusnya Siap. Isi tautan dibaca sekali saat ditambahkan, jadi tambahkan lagi bila halamannya berubah.',
+        a: 'Dari informasi bisnis yang sudah Anda terbitkan di Agent Studio dan dari dokumen di Basis Pengetahuan. Dokumen dapat berupa file (PDF, DOCX, TXT, MD, atau HTML, maksimal 10 MB), tautan halaman, atau teks, dan dipakai agen setelah statusnya Siap. Isi tautan dibaca sekali saat ditambahkan, jadi tambahkan lagi bila halamannya berubah.',
         link: 'Buka Basis Pengetahuan',
       },
       // Sumber: web/lib/i18n/dictionaries/ops.id.ts:149 (testCall.desc), 163 (booking.open);
       // web/app/(app)/realtime/page.tsx:236-237 (permintaan uji tertaut ke /reservations).
       test: {
         q: 'Bagaimana cara mencoba agen?',
-        a: 'Buka Uji agen lalu ketik pesan untuk mencoba keputusan dan pertanyaan alur. Uji ini berbasis teks; panggilan suara langsung belum diimplementasikan di build ini.',
+        a: 'Buka Uji agen lalu ketik pesan untuk mencoba keputusan dan pertanyaan alur. Halaman uji memeriksa keputusan alur saja; panggilan suara langsung belum diimplementasikan di build ini.',
         link: 'Buka Uji agen',
       },
       // Sumber: web/lib/i18n/dictionaries/account.id.ts:536,542 (qr.desc, qr.unlink);
       // web/app/(marketing)/support/page.tsx:133-135.
       disconnect: {
         q: 'Bagaimana cara memutus WhatsApp dari Voice Now?',
-        a: 'Buka halaman Integrasi di dashboard lalu pilih putuskan sambungan, atau minta tim membantu. Setelah itu agen berhenti menjawab pesan di nomor tersebut. Untuk menghubungkan lagi, ulangi pendaftaran resmi Meta di halaman Hubungkan WhatsApp.',
+        a: 'Buka Pengaturan → Kanal lalu putuskan sambungan di sana. Setelah itu agen berhenti menjawab pesan di nomor tersebut. Untuk menghubungkan lagi, ulangi pendaftaran resmi Meta di halaman Hubungkan WhatsApp.',
         link: 'Buka Koneksi WhatsApp',
       },
       // Sumber: runs/META-COEXISTENCE-20261127/copy-pack.md §6 (copy final); perilaku mode
@@ -137,7 +137,7 @@ export const helpId: HelpDict = {
       whatsappSwitch: {
         q: 'Bisakah saya pindah cara nanti?',
         a: 'Bisa. Putuskan dulu dari aplikasi WhatsApp (Pengaturan → Akun → Business Platform → Disconnect), lalu hubungkan ulang.',
-        link: 'Buka Integrasi',
+        link: 'Buka Kanal',
       },
       // Sumber: copy-pack.md §6; daftar fitur yang hilang dirinci di docs/kb/menghubungkan-whatsapp.md.
       whatsappLimits: {
@@ -153,22 +153,22 @@ export const helpId: HelpDict = {
         a: 'Kami mengirim email ke alamat akun pemilik saat pelanggan minta dihubungi staf, saat WhatsApp bisnis terputus, dan saat batas pemakaian hampir tercapai atau sudah tercapai. Ketiganya aktif sejak awal dan dapat dimatikan satu per satu di Pengaturan, bagian Notifikasi email.',
         link: 'Buka Pengaturan',
       },
-      // Batas pemakaian dijelaskan di docs dan halaman dukungan; tidak ada
-      // paket, trial, atau top-up di produk self-hosted ini.
+      // Batas pemakaian dijelaskan di docs; produk self-hosted ini tidak menjual
+      // paket atau langganan.
 
       // Sumber: web/app/(marketing)/privacy/page.tsx:450,456-460 (Pasal 9); src/main.py:858 (WAV hanya debug);
       // src/metrics.py:126 (metrik tanpa audio/teks); web/app/(app)/calls/page.tsx:142 (ekspor CSV).
       recording: {
         q: 'Apakah percakapan direkam?',
-        a: 'Tidak ada audio yang direkam. Panggilan suara langsung belum diimplementasikan di build ini. Pesan chat pelanggan disimpan di Inbox agar tim Anda dapat membaca dan menjawabnya.',
+        a: 'Tidak ada audio yang direkam atau disimpan. Voice note masuk ditranskripsi untuk giliran agen, dan transkripnya tidak disimpan di Inbox pada rilis ini. Panggilan suara langsung belum diimplementasikan di build ini. Pesan chat pelanggan disimpan di Inbox agar tim Anda dapat membaca dan menjawabnya.',
         link: 'Buka Inbox',
       },
       // Sumber: web/app/(marketing)/privacy/page.tsx:257 (Pasal 5), 293 (Pasal 6);
       // web/app/(marketing)/terms/page.tsx:183,288.
       deletion: {
         q: 'Bagaimana cara menghapus akun dan data saya?',
-        a: 'Ajukan dari Pengaturan → Akun → Minta penghapusan akun (atau lihat kontak di halaman Kebijakan Privasi). Penghapusan selesai paling lambat 30 hari setelah permintaan diterima. Catatan tagihan dan bukti persetujuan tetap disimpan sesuai kewajiban hukum.',
-        link: 'Baca Kebijakan Privasi',
+        a: 'Build ini tidak memiliki penghapusan otomatis. Pengaturan → Privasi & keamanan → Hapus akun hanya mencatat entri audit; operator harus menghapus data Postgres dan file secara manual mengikuti panduan privasi dan data. Catatan persetujuan dan audit tetap ada sampai operator menghapusnya.',
+        link: 'Baca panduan privasi dan data',
       },
     },
   },

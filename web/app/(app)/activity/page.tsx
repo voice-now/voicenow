@@ -52,14 +52,9 @@ function describe(ev: AuditEvent, a: ActivityDict, common: CommonDict, fmt: Fmt)
     const label = pick(common.ticketStatus, status) ?? pick(common.reservationStatus, status);
     if (label) parts.push(fill(a.detail.status, { value: label }));
   }
-  for (const label of [pick(a.detail.outcome, d.outcome), pick(a.detail.messageKind, d.action),
-    pick(a.detail.billingKind, d.kind)]) {
+  for (const label of [pick(a.detail.outcome, d.outcome), pick(a.detail.messageKind, d.action)]) {
     if (label) parts.push(label);
   }
-  const plan = pick(a.detail.planNames, d.plan_code);
-  if (plan) parts.push(fill(a.detail.plan, { plan }));
-  const cycle = pick(a.detail.billingCycle, d.billing_cycle);
-  if (cycle) parts.push(cycle);
   if (Array.isArray(d.fields)) {
     const names = d.fields.map((f) => pick(a.detail.fieldNames, f)).filter((n): n is string => !!n);
     if (names.length) parts.push(fill(a.detail.fields, { value: names.join(', ') }));

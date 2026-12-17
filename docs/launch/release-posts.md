@@ -3,6 +3,15 @@
 Ready-to-edit drafts and release notes. Known repository links are filled in;
 the owner supplies the hosted demo/video links and release date before posting:
 
+> **Public state:** `voice-now/voicenow` is public. Tag `v1.0.0` and GitHub
+> Release `v1.0.0` were already published on 2026-12-16 at commit `2f119ca`;
+> the published body is an older note with stale internal QA wording and is
+> pending owner-approved replacement. **Draft A** below replaces the existing
+> `v1.0.0` release body (tag stays at `2f119ca`); **Draft B** is the body for a
+> patch release (suggested `v1.0.1`) if the owner merges the unpublished
+> candidate fixes and cuts a new tag. Nothing here has been published or edited
+> by the preparer. See the owner decisions in [README.md](README.md#0-owner-decisions-required-before-publishing).
+
 | Field | Value |
 | --- | --- |
 | Repository | `https://github.com/voice-now/voicenow` |
@@ -10,7 +19,7 @@ the owner supplies the hosted demo/video links and release date before posting:
 | Changelog | `https://github.com/voice-now/voicenow/blob/main/CHANGELOG.md` |
 | `<video-url>` | Demo video URL (owner supplies) |
 | `<demo-url>` | Hosted demo, if any (owner supplies; optional) |
-| `<release-date>` | Launch date, also added to the `CHANGELOG.md` v1.0.0 heading |
+| `<release-date>` | Date for a patch release, if the owner cuts one (owner supplies) |
 
 **Voice rules:** write like a maintainer, not a marketer. State what works,
 name the limitations, and never invent benchmarks, customer counts, statistics
@@ -20,18 +29,26 @@ enabled non-WhatsApp channels, live calls, or a hosted Railway template).
 
 ---
 
-## 1. GitHub Release — v1.0.0
+## 1A. GitHub Release — Draft A: replacement body for existing v1.0.0
+
+Use this body if the owner keeps the already-published tag `v1.0.0` at commit
+`2f119ca`. It describes that tag snapshot and replaces only the stale release
+body; do not move the tag.
 
 **Title:** Voice Now v1.0.0 — self-hosted AI agents for WhatsApp
 
 **Body:**
 
-```markdown
+````markdown
 Voice Now v1.0.0 is the first public release: an Apache-2.0, self-hosted,
 model-agnostic AI agent platform. It answers customers on WhatsApp and the
 built-in web chat, handles WhatsApp voice notes end-to-end (speech-to-text →
 agent turn → text-to-speech), and keeps a human in the loop through a shared
 Human Inbox.
+
+This is the `v1.0.0` tag snapshot at commit `2f119ca`. Follow-up documentation
+and copy corrections merged after this tag are tracked in `CHANGELOG.md` under
+Unreleased.
 
 ## Highlights
 
@@ -43,10 +60,11 @@ Human Inbox.
   set `LLM_*` / `STT_*` / `TTS_*` in `.env`.
 - **Voice notes, with an honest fallback.** Inbound WhatsApp voice notes run
   STT → agent turn → TTS and return as a voice note when TTS is configured,
-  with a text fallback if audio send fails. When STT is not configured, the
-  audio is routed to the Human Inbox (`unsupported_media`) instead of being
-  guessed at. Transcripts are used for the turn and are not persisted or
-  displayed in the inbox in this release.
+  with a text fallback if TTS is unavailable or audio send fails. When STT is
+  unconfigured, the audio is routed to the Human Inbox (`unsupported_media`);
+  a failed STT call also hands off (`ai_stt_failed`) instead of being guessed
+  at. Transcripts are used for the turn and are not persisted or displayed in
+  the inbox in this release.
 - **Bring your own Meta app.** A three-tab wizard at `/setup` (Prepare,
   Credentials, Verify) collects the App ID, WABA ID, Phone Number ID, webhook
   verify token and System User token. Tokens are encrypted at rest with
@@ -55,7 +73,8 @@ Human Inbox.
   the Graph API. No Meta Tech Provider approval required.
 - **Shared Human Inbox.** WhatsApp and built-in web chat conversations,
   handoff reasons, one-click **Take over** / **Return to AI**, consent
-  records (Settings → WhatsApp AI consent and the Inbox consent dialog) and
+  records (written only when the owner accepts the consent dialog; review or
+  revoke later in Settings → Privacy & security → WhatsApp AI consent) and
   linked requests.
 - **Offline AI profile.** `docker compose --profile local up -d` adds Ollama,
   faster-whisper and Kokoro (`llama3.2` is pulled on first start).
@@ -63,7 +82,8 @@ Human Inbox.
   with HMAC-SHA256 signing over `timestamp.raw_body` (±300 s clock skew), an
   SSRF guard and a `capture_only` fail-safe. Wiring a plugin into an agent
   loop is a deliberate integration step in this release; no third-party plugin
-  is registered by default.
+  is registered by default. A failed call returns the `capture_only` fallback;
+  the integration decides whether to capture the request for a human.
 - **Deploy where it fits.** Docker Compose locally, a Coolify Compose stack
   for a full self-hosted deployment, a Render Blueprint, and Railway
   config-as-code (no hosted Railway template is published yet).
@@ -73,11 +93,11 @@ Human Inbox.
 | Capability | What ships |
 | --- | --- |
 | Shared inbox | WhatsApp binding, built-in web chat (console + embeddable widget), shared Human Inbox, handoff, consent records |
-| Voice notes | WhatsApp STT → agent turn → TTS pipeline with a typed degraded path to the Human Inbox; no transcript persistence |
+| Voice notes | WhatsApp STT → agent turn → TTS pipeline; unconfigured STT routes audio to the Human Inbox (`unsupported_media`), failed STT hands off (`ai_stt_failed`), unavailable TTS falls back to text; no transcript persistence |
 | Meta onboarding | Three-tab self-hosted *bring your own* Meta app wizard, Fernet token encryption, Verify connection checks |
 | Agent configuration | Versioned prompts, pgvector knowledge base, flows/automations, tools, operator-set usage limits |
 | Providers | OpenAI-compatible LLM, faster-whisper STT, Kokoro TTS, neutral provider seam (realtime adapters exist; live calls are not implemented) |
-| Plugin contract | Manifest-driven HTTP plugin contract, signed client, SSRF guard, `capture_only` fallback (wiring is an integration step) |
+| Plugin contract | Manifest-driven HTTP plugin contract, signed client, SSRF guard, `capture_only` fallback returned to the integration (wiring is an integration step) |
 | Deployment | Compose, Coolify stack/guide, Render Blueprint, Railway config-as-code |
 
 ## Quickstart
@@ -122,8 +142,14 @@ To use your own OpenAI-compatible LLM/STT/TTS endpoints instead, run
 - Live voice calls are not implemented yet; voice support means voice notes.
 - Voice-note transcripts are not stored or shown in the inbox, and the inbox
   does not include a turn-trace or consent-evidence drawer yet. Consent notice
-  and status are available in Settings → WhatsApp AI consent and the Inbox
-  consent dialog.
+  and status are available in Settings → Privacy & security → WhatsApp AI
+  consent and the Inbox consent dialog.
+- There is no automatic deletion job. Settings → Privacy & security → Delete
+  account records an audit entry only; an operator must remove Postgres and
+  file data manually per `docs/setup/privacy-and-data.md`.
+- This tag snapshot retains residual plan/trial/billing strings in the web
+  bundle and the legacy `/onboarding` route; those are corrected in the
+  unreleased follow-up on `main`.
 - The plugin contract, client and registry ship and are tested; no third-party
   plugin is wired into the agent loop by default.
 - The offline profile is CPU-oriented; speech quality and latency depend on
@@ -138,7 +164,72 @@ To use your own OpenAI-compatible LLM/STT/TTS endpoints instead, run
 Apache-2.0. Contributions are welcome — see `CONTRIBUTING.md`.
 
 **Full changelog:** https://github.com/voice-now/voicenow/blob/main/CHANGELOG.md
+````
+
+---
+
+## 1B. Patch release — Draft B (owner-created patch after merging candidate fixes)
+
+Use this body only if the owner merges the unpublished candidate fixes, creates
+a new tag (suggested `v1.0.1`), and decides to publish a patch release. Do not
+create the tag or publish from this task.
+
+**Title (suggested):** Voice Now v1.0.1 — copy and documentation corrections
+
+**Body:**
+
+````markdown
+Voice Now v1.0.1 is a corrective patch over v1.0.0. Runtime behaviour is
+unchanged except that the legacy `/onboarding` route now redirects to `/start`.
+It cleans up stale copy and documentation claims so they match the shipped
+self-hosted build.
+
+## What changed since v1.0.0
+
+- **Removed stale commercial UI copy.** Plan/trial/credit/billing/invoice
+  strings and dead plan metadata were removed from the shipped web UI and
+  bundled dictionaries. The self-hosted app sells no plans, trials, credits or
+  invoices.
+- **Retired legacy onboarding.** `/onboarding` redirects to the first-run
+  `/start` flow; the legacy test-call step and demo call widget were removed.
+- **Corrected Help and account deletion copy.** The Help FAQ now describes the
+  real Human Inbox handoff/takeover flow, and Delete account explains that the
+  request records an audit entry only and deletion is manual by the operator
+  (`docs/setup/privacy-and-data.md`). Settings section labels are **Privacy &
+  security** and **Agents & API**.
+- **Narrowed claims.** Documented the exact STT/TTS fallbacks
+  (`unsupported_media` when unconfigured, `ai_stt_failed` on a failed STT call,
+  text reply when TTS is unavailable), consent rows written only on explicit
+  acceptance, `capture_only` returning a fallback for the integration to
+  capture, the optional `openai` RAG extra / `langchain_core` checkpoint
+  imports, disk/Docker estimates, and adapter-only Qwen realtime support.
+- **Documentation and hygiene.** Deploy guides now apply all migrations
+  `0001`–`0015`; the public conversations README is English; shared JSON
+  schemas use repository-hosted `$id` URLs; provider base URLs are marked
+  unverified with live credentials; launch notes reflect the already-published
+  v1.0.0 release and owner decisions.
+
+Known limitations are unchanged: single-node Compose with one API replica
+recommended, WhatsApp as the only active third-party channel (plus built-in web
+chat), no live voice calls, no persisted voice-note transcripts or turn-trace
+drawer, plugins as a shipped contract requiring integration, CPU-oriented
+offline models, and public demo credentials in `.env.example` that must be
+rotated for real deployments.
+
+## Quickstart
+
+```bash
+git clone https://github.com/voice-now/voicenow.git
+cd voicenow
+cp .env.example .env
+docker compose --profile local up -d
 ```
+
+Open http://127.0.0.1:3001, create the first account on `/signup`, and follow
+onboarding and `/setup`.
+
+**Full changelog:** https://github.com/voice-now/voicenow/blob/main/CHANGELOG.md
+````
 
 ---
 
@@ -164,10 +255,11 @@ What it does today:
   one-click takeover and consent records. The built-in web chat works without
   a Meta account.
 - Inbound voice notes run STT → agent turn → TTS and return as a voice note
-  when TTS is configured, with a text fallback. If STT is not configured, the
-  audio is routed to the Human Inbox instead of being guessed at. Transcripts
-  are used for the turn and are not stored or displayed in the inbox in this
-  release.
+  when TTS is configured, with a text fallback if TTS is unavailable or audio
+  send fails. Unconfigured STT routes the audio to the Human Inbox
+  (`unsupported_media`); a failed STT call hands off (`ai_stt_failed`) instead
+  of being guessed at. Transcripts are used for the turn and are not stored or
+  displayed in the inbox in this release.
 - A guided bring-your-own-Meta-app wizard at /setup (Prepare, Credentials,
   Verify): App ID, WABA ID, Phone Number ID, webhook verify token and System
   User token. The token is encrypted at rest with Fernet and never returned by
@@ -179,14 +271,17 @@ What it does today:
   endpoints.
 - Plugin contract in src/plugins: typed manifest, HMAC-SHA256 over
   timestamp.raw_body (±300 s window), SSRF guard and a capture_only fail-safe.
-  Wiring a plugin into the agent loop is a deliberate integration step; no
-  third-party plugin is wired by default.
+  A failed call returns the capture_only fallback for the integration to
+  capture. Wiring a plugin into the agent loop is a deliberate integration
+  step; no third-party plugin is wired by default.
 - Deploy guides/templates for Compose, Coolify, Render (Blueprint) and Railway
   (config-as-code; no hosted Railway template yet).
 
 Honest limitations: the Compose stack is single-node and automation scheduling
 is in-process, so run one API replica; the offline models are CPU-oriented and
-slow on first load; transcripts are not persisted in the inbox; and the demo
+slow on first load; transcripts are not persisted in the inbox; Delete account
+only records an audit entry and deletion is manual by an operator; consent rows
+are written only when the owner accepts the consent dialog; and the demo
 credentials in .env.example are public values that must be rotated for real
 deployments.
 
@@ -232,9 +327,10 @@ What you get:
 - A shared Human Inbox for WhatsApp and a built-in web chat (no Meta account
   needed to try the web chat).
 - A WhatsApp voice-note pipeline: STT → agent turn → TTS, with a text fallback
-  if audio send fails. If STT/TTS is not configured, audio is routed to the
-  Human Inbox instead of being dropped. Transcripts are not stored or shown in
-  the inbox in this release.
+  if TTS is unavailable or audio send fails. Unconfigured STT routes audio to
+  the Human Inbox (`unsupported_media`); a failed STT call also hands off
+  (`ai_stt_failed`). Transcripts are not stored or shown in the inbox in this
+  release.
 - Self-hosted Supabase-compatible auth/REST (Postgres 15 + pgvector, GoTrue,
   PostgREST, Kong) in the same Compose project.
 - A guided bring-your-own Meta app wizard (App ID, WABA ID, Phone Number ID,
@@ -242,8 +338,8 @@ What you get:
   app to the WABA and reads the phone number back from Meta.
 - An offline profile: Ollama + faster-whisper + Kokoro, all local.
 - A plugin contract (typed manifest, HMAC-SHA256 signing, SSRF guard,
-  capture_only fail-safe); wiring a plugin into the agent loop is an
-  integration step in this release.
+  capture_only fail-safe returned to the integration); wiring a plugin into
+  the agent loop is an integration step in this release.
 
 Quickstart:
 
@@ -252,10 +348,10 @@ Quickstart:
     cp .env.example .env
     docker compose --profile local up -d
 
-Core stack is roughly 5 GB of disk; the offline model profile needs more RAM
-and disk. Everything binds to 127.0.0.1 by default. The example credentials are
-public demo values; rotate the matched auth key set before exposing it to a
-network you do not own.
+Core stack disk use is estimated at roughly 5 GB — measure it on your own
+machine; the offline model profile needs more RAM and disk. Everything binds to
+127.0.0.1 by default. The example credentials are public demo values; rotate
+the matched auth key set before exposing it to a network you do not own.
 
 There are deploy guides for Coolify, Render (Blueprint) and Railway
 (config-as-code) in docs/deploy.
@@ -263,8 +359,9 @@ There are deploy guides for Coolify, Render (Blueprint) and Railway
 Limitations I am aware of: single-node stack, one API replica recommended
 because automation scheduling is in-process, WhatsApp is the only active
 third-party channel, live calls are not implemented, and transcripts are not
-persisted in the inbox. Feedback on Compose ergonomics and the backup story is
-very welcome.
+persisted in the inbox. Delete account only records an audit entry; deletion
+is manual by an operator. Feedback on Compose ergonomics and the backup story
+is very welcome.
 ```
 
 ### r/LocalLLaMA
@@ -304,14 +401,18 @@ set them in `.env` only to use another provider:
     TTS_BASE_URL=http://tts:8880/v1
 
 Everything else (built-in web chat, WhatsApp inbox, knowledge base, agent
-flows) is the same stack you would run with a cloud provider. The agent does
-not import vendor SDKs; the provider seam is a small adapter interface, so
-swapping in another local server is an env change.
+flows) is the same stack you would run with a cloud provider. The LLM/STT/TTS
+turn path talks plain HTTP and imports no model-vendor SDKs; optional RAG
+embeddings use the optional `openai` extra, and flow checkpoints import
+`langchain_core`/`langgraph`. The provider seam is a small adapter interface,
+so swapping in another local server is an env change.
 
-If a speech provider is missing, the system does not hallucinate a transcript:
-the audio message goes to the Human Inbox as an `unsupported_media` handoff.
-Voice-note transcripts are not persisted or shown in the inbox in this release.
-On CPU, the first Ollama turn can take a few minutes while the model loads.
+If STT is unconfigured (empty endpoint), the system does not hallucinate a
+transcript: the audio message goes to the Human Inbox as an `unsupported_media`
+handoff; a failed STT call hands off as `ai_stt_failed`. If TTS is unavailable
+or audio send fails, the reply falls back to text. Voice-note transcripts are
+not persisted or shown in the inbox in this release. On CPU, the first Ollama
+turn can take a few minutes while the model loads.
 
 Repo (Apache-2.0): https://github.com/voice-now/voicenow
 Docs: https://github.com/voice-now/voicenow/tree/main/docs
@@ -350,7 +451,8 @@ Voice Now is an Apache-2.0, self-hosted runtime for that:
 - Plugin client: HMAC-SHA256 over `timestamp.raw_body`, with a 300-second
   clock-skew window. Private/loopback addresses are blocked, timeouts are
   enforced, and failures return `{"ok": false, "fallback": "capture_only",
-  ...}` so the conversation can continue and a human sees the request.
+  ...}` so the conversation can continue and the integration can capture the
+  request for a human.
 
 Why this design: plugin authors keep their own deploy and release cycle, and
 the core stays small. It also lets an agency ship one integration per client
@@ -397,17 +499,19 @@ Yang sudah ada di rilis v1.0.0:
 - Inbox bersama untuk WhatsApp dan web chat bawaan (web chat bisa dicoba tanpa
   akun Meta).
 - Voice note WhatsApp diproses STT → agen → TTS, lalu dibalas dengan voice
-  note bila TTS aktif (ada fallback teks). Bila STT belum dikonfigurasi, audio
-  diteruskan ke Human Inbox, bukan ditebak. Transkrip belum disimpan atau
-  ditampilkan di inbox pada rilis ini.
+  note bila TTS aktif (ada fallback teks bila TTS tidak tersedia atau kirim
+  audio gagal). Bila STT belum dikonfigurasi, audio diteruskan ke Human Inbox
+  (`unsupported_media`); bila panggilan STT gagal, handoff sebagai
+  `ai_stt_failed`. Transkrip belum disimpan atau ditampilkan di inbox pada
+  rilis ini.
 - Wizard "bring your own Meta app" di /setup (Prepare, Credentials, Verify):
   App ID, WABA ID, Phone Number ID, verify token dan System User token;
   token dienkripsi dengan Fernet. Verify connection mengecek langganan WABA dan
   membaca profil nomor lewat Graph API.
 - Profil offline: Ollama + faster-whisper + Kokoro berjalan lokal.
 - Kontrak plugin HTTP dengan manifest bertipe, tanda tangan HMAC-SHA256, guard
-  SSRF dan fallback capture_only. Menyambungkan plugin ke agent loop masih
-  langkah integrasi di rilis ini.
+  SSRF dan fallback capture_only yang dikembalikan ke integrasi. Menyambungkan
+  plugin ke agent loop masih langkah integrasi di rilis ini.
 - Panduan deploy Coolify, Render (Blueprint) dan Railway (config-as-code).
 
 Quickstart:
@@ -451,8 +555,9 @@ di server/VPS sendiri untuk membantu membalas chat dan voice note WhatsApp.
 - Chat WhatsApp dan web chat masuk ke satu inbox; tim bisa mengambil alih
   percakapan kapan saja.
 - Voice note masuk ditranskripsi untuk agen, lalu dijawab lewat teks atau
-  voice note bila layanan suara dikonfigurasi. Bila layanan suara belum ada,
-  audio masuk ke inbox untuk ditangani staf.
+  voice note bila layanan suara dikonfigurasi. Bila STT belum dikonfigurasi,
+  audio masuk ke inbox untuk ditangani staf; bila TTS tidak tersedia, balasan
+  dikirim sebagai teks.
 - Pakai aplikasi Meta Anda sendiri lewat wizard di /setup; token akses
   disimpan terenkripsi.
 - Bisa jalan lokal dengan model AI lokal (Ollama, faster-whisper, Kokoro) atau
@@ -508,9 +613,11 @@ Voice Now v1.0.0 is Apache-2.0 and runs with Docker Compose:
   is encrypted at rest with Fernet; Verify connection subscribes the app to the
   WABA and reads the phone number back from Meta. No Meta Tech Provider
   approval.
-- Voice notes: STT → agent turn → TTS, with a text fallback if audio send
-  fails; if STT isn't configured, audio goes to the Human Inbox. Transcripts
-  are not persisted or shown in the inbox in this release.
+- Voice notes: STT → agent turn → TTS, with a text fallback if TTS is
+  unavailable or audio send fails; if STT is unconfigured, audio goes to the
+  Human Inbox (`unsupported_media`), and a failed STT call hands off as
+  `ai_stt_failed`. Transcripts are not persisted or shown in the inbox in this
+  release.
 - Human Inbox with handoff reasons and one-click takeover/return to AI, for
   WhatsApp and the built-in web chat.
 - Plugin contract (typed manifest, HMAC-SHA256 signing, SSRF guard,
@@ -527,8 +634,9 @@ Voice Now v1.0.0 is Apache-2.0 and runs with Docker Compose:
 We are at v1.0.0, so please be honest: tell us what breaks, what is missing,
 and what you would need before running it for real customers. Known limits:
 single-node Compose, one API replica recommended, CPU local models are slow on
-first load, and demo credentials in .env.example must be rotated. I will be
-here all day to answer questions.
+first load, Delete account records an audit entry only and deletion is manual
+by an operator, and demo credentials in .env.example must be rotated. I will
+be here all day to answer questions.
 ```
 
 **Screenshot / gallery shot list (1272×760 or 16:10):**
@@ -580,8 +688,9 @@ Voice Now is an Apache-2.0, self-hosted runtime you can deploy per client:
 - WhatsApp inbound, normalized into one conversation model, plus a built-in web
   chat channel.
 - Voice notes: STT → agent → TTS, with a typed fallback that routes audio to the
-  Human Inbox when speech is not configured. Transcripts are not persisted in
-  the inbox in this release.
+  Human Inbox when STT is unconfigured (`unsupported_media`) or fails
+  (`ai_stt_failed`), and a text reply when TTS is unavailable. Transcripts are
+  not persisted in the inbox in this release.
 - A Human Inbox for handoff, with consent records and handoff reasons stored in
   Postgres.
 - A plugin contract for the rest of the stack: booking, CRM, calendar, internal
@@ -594,7 +703,7 @@ That last part is the useful bit for automation builders: you can put an n8n
 webhook (or a small FastAPI service) behind the contract, keep your client
 logic in your own repo, and avoid forking the agent core. Failures return a
 `capture_only` fallback when a tool call is wired, so the conversation can
-continue and a human sees the request.
+continue and the integration can capture the request for a human.
 
 Deploy: Docker Compose locally, Coolify guide for a client server, or Render
 Blueprint / Railway config-as-code for a managed test environment. Offline
@@ -613,18 +722,28 @@ Meta onboarding flow.
 
 Safe to say:
 
-- Apache-2.0, self-hosted, model-agnostic, no vendor SDKs in the core.
+- Apache-2.0, self-hosted, model-agnostic. The LLM/STT/TTS turn path talks
+  plain HTTP and imports no model-vendor SDKs; optional RAG embeddings use the
+  optional `openai` extra and flow checkpoints import `langchain_core`.
 - WhatsApp is the only active third-party channel; the built-in web chat also
   works without a Meta account.
-- Voice notes: STT → agent turn → TTS, with a text fallback and typed
-  degradation to the Human Inbox (`unsupported_media`) when STT is missing.
-  Transcripts are used for the turn and are not stored or displayed in the inbox.
+- Voice notes: STT → agent turn → TTS. Unconfigured STT routes audio to the
+  Human Inbox (`unsupported_media`); a failed STT call hands off
+  (`ai_stt_failed`); missing/failed TTS falls back to a text reply. Transcripts
+  are used for the turn and are not stored or displayed in the inbox.
 - Guided three-tab bring-your-own Meta app wizard (Prepare, Credentials,
   Verify); tokens encrypted with Fernet; Verify connection checks the WABA
   subscription, phone number and webhook values.
 - Plugin contract: typed manifest, HMAC-SHA256, SSRF guard, `capture_only`
-  fallback. Wiring a plugin into the agent loop is an integration step; no
-  third-party plugin is wired by default.
+  fallback returned to the integration. Wiring a plugin into the agent loop is
+  an integration step; no third-party plugin is wired by default.
+- Consent rows are written only when the owner accepts the consent dialog
+  (later managed in Settings → Privacy & security → WhatsApp AI consent);
+  Delete account records an audit entry only and deletion is manual by an
+  operator per `docs/setup/privacy-and-data.md`.
+- Repository is public; tag and GitHub Release `v1.0.0` already exist at
+  `2f119ca` (release body pending owner-approved replacement); candidate fixes
+  after `2f119ca` are unpublished until the owner merges/releases them.
 - Deployment: Docker Compose locally, Coolify stack/guide, Render Blueprint,
   Railway config-as-code (no hosted Railway template yet).
 - Offline profile with Ollama, faster-whisper and Kokoro; CPU-oriented, first
@@ -641,6 +760,12 @@ Do **not** say:
 - That booking/sales plugins are wired out of the box.
 - That Railway or Coolify have a one-click hosted template: Railway ships
   config-as-code, Coolify ships a Compose template/guide, Render has a Blueprint.
+- That nothing is published, that no `v1.0.0` tag/release exists, that the
+  current public release body is final, or that the `v1.0.0` tag already
+  contains the unreleased copy/doc fixes.
+- That account deletion happens automatically within 30 days, that invoices or
+  billing records exist in this self-hosted app, or that consent is recorded
+  merely by completing onboarding.
 - "Better than <competitor>" or any comparison or statistic (including "half
   of messages are voice notes") you did not measure.
 - "Production-ready at any scale", "unlimited messages/agents", or uptime/SLA

@@ -2,7 +2,7 @@
 import type { OnboardingDict } from '@/lib/i18n/dictionaries/onboarding.id';
 
 /** Detail mentah backend → kalimat siap tampil. Pencocokan tetap pada teks/kode backend (bukan UI).
- *  A self-hosted install has no checkout, plan or container provisioning, so only
+ *  A self-hosted install has no checkout or container provisioning, so only
  *  consent, authorization, session and slug failures are mapped; anything else is
  *  shown as the server sent it. */
 export function friendlyErr(msg: string, m: OnboardingDict['publish']['error']): string {

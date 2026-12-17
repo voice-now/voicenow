@@ -90,7 +90,7 @@ export type AccountDict = {
         failed: string;
       };
     };
-    /** Permintaan hapus akun mandiri (menggantikan LF-040); email privasi (Kebijakan Privasi Pasal 5) tetap jadi alternatif. */
+    /** Permintaan hapus akun: mencatat entri audit untuk ditindaklanjuti operator secara manual. */
     danger: {
       title: string;
       desc: string;
@@ -98,9 +98,9 @@ export type AccountDict = {
       loading: string;
       loadError: string;
       notOwner: string;
-      /** {date} = tanggal diterima, {deadline} = tenggat dari server */
+      /** {date} = tanggal permintaan dicatat */
       status: string;
-      /** {email} dirender sebagai tautan mailto */
+      /** {email} dirender sebagai tautan panduan privasi dan data */
       cancelHint: string;
       alt: string;
       done: string;
@@ -217,7 +217,7 @@ export const accountId: AccountDict = {
         label: 'WhatsApp terputus',
         helper: 'WhatsApp perlu dihubungkan lagi.',
       },
-      quota: { label: 'Kuota menit menipis', helper: 'Tersisa 20% atau habis.' },
+      quota: { label: 'Batas pemakaian hampir tercapai', helper: 'Tersisa 20% atau kurang.' },
     },
     // Zona waktu dihapus: pilihannya hanya tersimpan di perangkat dan tidak dipakai di mana pun.
     prefs: { title: 'Preferensi' },
@@ -272,30 +272,30 @@ export const accountId: AccountDict = {
     },
     danger: {
       title: 'Hapus akun',
-      desc: 'Menghapus akun dan data bisnis dalam 30 hari.',
+      desc: 'Mencatat permintaan penghapusan akun untuk ditindaklanjuti operator (manual di build ini).',
       request: 'Minta penghapusan',
       loading: 'Memeriksa status permintaan penghapusan…',
       loadError: 'Status permintaan penghapusan belum dapat diperiksa. Coba lagi sebelum mengirim permintaan.',
       notOwner: 'Hanya pemilik akun yang dapat meminta penghapusan.',
-      status: 'Permintaan diterima {date} · diproses paling lambat {deadline}',
-      cancelHint: 'Untuk membatalkan, hubungi kami lewat {email} sebelum permintaan diproses.',
-      alt: 'Atau minta lewat {email}.',
-      done: 'Permintaan penghapusan akun diterima.',
+      status: 'Permintaan dicatat {date} · operator harus memprosesnya secara manual',
+      cancelHint: 'Untuk membatalkan atau bertanya tentang permintaan ini, hubungi operator instalasi ini. Lihat {email} untuk langkah manualnya.',
+      alt: 'Atau lihat {email} untuk langkah operator.',
+      done: 'Permintaan penghapusan akun dicatat.',
       dialog: {
-        title: 'Minta penghapusan akun?',
-        desc: 'Tinjau yang akan terjadi sebelum mengirim.',
-        deleted: 'Akun dan data bisnis Anda, termasuk catatan panggilan, pesanan, tiket, dan chat, dihapus paling lambat 30 hari setelah permintaan diterima.',
-        kept: 'Catatan tagihan (invoice) dan bukti persetujuan tetap disimpan sesuai kewajiban hukum, seperti dijelaskan di {link}.',
-        keptLink: 'Kebijakan Privasi Pasal 6',
+        title: 'Catat permintaan penghapusan akun?',
+        desc: 'Tinjau apa yang dilakukan sebelum mengirim.',
+        deleted: 'Build self-hosted ini tidak memiliki penghapusan otomatis. Mengirim permintaan ini hanya mencatat entri audit; operator harus menghapus data bisnis secara manual.',
+        kept: 'Lihat {link} untuk tabel dan berkas yang menyimpan data, langkah penghapusan manual, dan apa yang harus dihapus operator.',
+        keptLink: 'Panduan privasi dan data',
         newTab: '(membuka tab baru)',
-        agent: 'Setelah permintaan diproses, agen berhenti menjawab panggilan dan penghapusan tidak bisa dibatalkan.',
-        cancel: 'Berubah pikiran? Kirim email ke {email} sebelum permintaan diproses.',
+        agent: 'Permintaan yang dicatat tidak menghapus data atau menghentikan agen secara otomatis.',
+        cancel: 'Untuk membatalkan atau bertanya tentang permintaan ini, hubungi operator instalasi ini; lihat {email}.',
         word: 'HAPUS',
         confirmLabel: 'Ketik {word} untuk konfirmasi',
         confirmError: 'Ketik {word} untuk mengirim permintaan',
         submit: 'Kirim permintaan penghapusan',
         forbidden: 'Hanya pemilik akun yang dapat meminta penghapusan. Permintaan tidak dicatat.',
-        unavailable: 'Permintaan belum dapat dicatat karena layanan sedang tidak tersedia. Coba lagi nanti, atau lihat halaman Kebijakan Privasi.',
+        unavailable: 'Permintaan belum dapat dicatat karena layanan sedang tidak tersedia. Coba lagi nanti; tidak ada penghapusan otomatis yang dijalankan.',
         uncertain: 'Kami belum dapat memastikan permintaan tercatat. Coba lagi; permintaan yang sama tidak akan tercatat dua kali.',
       },
     },

@@ -65,6 +65,11 @@ id, and a fixed built-in refuses a `base_url`.
 | `custom_openai` | owner-supplied `base_url` | required; validated HTTPS URL |
 | `custom_anthropic` | owner-supplied `base_url` | required; validated HTTPS URL, path empty or `/v1` |
 
+> These base URLs are the providers' documented endpoints as wired in
+> `src/model_config.py`. They were **not** live-verified with real provider
+> credentials for the v1.0.0 release (plain unauthenticated requests may return
+> 4xx); confirm the URL against your provider before saving a key.
+
 `bundled_ollama` is offered only when the process actually points at the bundled
 target. An operator-configured custom endpoint stays on the environment path and
 appears as read-only (`source: operator`); it is not selectable from the browser

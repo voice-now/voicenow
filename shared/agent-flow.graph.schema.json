@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://voicenow.id/schemas/agent-flow.graph.schema.json",
+  "$id": "https://raw.githubusercontent.com/voice-now/voicenow/main/shared/agent-flow.graph.schema.json",
   "title": "Alur agen (graf) versi 2",
   "description": "Declarative conversation graph executed by the LangGraph adapter (run 2b). Structural shape only: the semantic rules (one start_node, edge_order completeness, reachability, condition and message modes, expression depth, injected tool names, update limits) are enforced by src/flow/graph/validate.py and src/flow/graph/expr.py. Version 1 of shared/agent-flow.schema.json remains the legacy rules document and is untouched.",
   "type": "object",

@@ -25,14 +25,20 @@ This guide covers:
 
 ## Design rules
 
-1. **One seam.** `src/providers/` is the only package allowed to import a
-   vendor SDK or speak a vendor wire format. Core modules import the protocols,
-   never an adapter implementation.
+1. **One seam for model calls.** `src/providers/` is where LLM, STT, TTS and
+   realtime adapters import vendor SDKs or speak vendor wire formats; core turn
+   modules import the protocols, never an adapter implementation. Documented
+   exceptions outside the turn path: optional RAG embeddings lazily import the
+   `openai` SDK from the optional `rag` extra
+   (`src/storage/parts/rag_ingest/config.py`), and flow checkpoints use
+   `langgraph` / `langchain_core` (`src/flow/graph/checkpoints.py`).
 2. **Typed degradation.** Unconfigured providers raise
    `ProviderNotConfigured`; callers use `resolve_or_none()` (or the helper
    `src.meta_voice.registry_replier`) and take a documented fallback. For
    example, an inbound WhatsApp voice note with no STT configured is forwarded
-   to the Human Inbox instead of being translated into a made-up transcript.
+   to the Human Inbox (`unsupported_media`) instead of being translated into a
+   made-up transcript; a failed STT call also hands off (`ai_stt_failed`), and
+   a missing/failed TTS falls back to a text reply.
 3. **No secrets in logs or responses.** Adapters never log API keys, full vendor
    error bodies, or audio bytes. The status endpoint reports capability names
    only.

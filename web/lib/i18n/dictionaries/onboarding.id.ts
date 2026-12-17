@@ -702,14 +702,12 @@ export type OnboardingDict = {
     summaryTemplate: string;
     summaryVoice: string;
     summaryLanguage: string;
-    /** TRL-03: tidak ada pemilih paket di onboarding — trial otomatis, paket dipilih
-     *  nanti di /billing dari pemakaian nyata (docs/14 §1 baris 3b, 2026-09-23). */
+    /** Langkah terbit: hanya persetujuan dan penerbitan; tanpa pemilih paket. */
     headline: string;
     sub: string;
     todayLabel: string;
     todayValue: string;
-    /** Jam trial mulai saat nomor WhatsApp tersambung lewat Meta; tidak ada tagihan otomatis. */
-    /** Tautan sekunder halus ke /billing (bukan pemilih paket). */
+    /** Tautan sekunder tipis di layar terbit. */
     submit: string;
     submitting: string;
     toDashboard: string;
@@ -1354,7 +1352,7 @@ export const onboardingId: OnboardingDict = {
     submitting: 'Menerbitkan…',
     toDashboard: 'Buka dashboard agen',
     error: {
-      activation: 'Gagal aktivasi, hubungi support',
+      activation: 'Gagal aktivasi. Periksa konfigurasi instalasi lalu coba lagi.',
       sessionExpired: 'Sesi habis, silakan login kembali',
       slugInvalid: 'slug tidak valid',
       publishFailed: 'Publish gagal, coba lagi',
@@ -1399,7 +1397,7 @@ export const onboardingId: OnboardingDict = {
     statusChecking: 'Memeriksa kesiapan pendaftaran Meta…',
     statusWaiting: 'Siap dimulai — pilih cara menghubungkan di bawah.',
     statusConnected: 'Nomor sudah tertaut ke Voice Now.',
-    statusUnavailable: 'Pendaftaran resmi Meta belum tersedia di lingkungan ini. Hubungi tim bila Anda butuh menghubungkan nomor sekarang.',
+    statusUnavailable: 'Pendaftaran resmi Meta belum tersedia di lingkungan ini. Periksa konfigurasi instalasi lalu coba lagi nanti.',
     successTitle: 'WhatsApp berhasil terhubung!',
     successBody:
       'Nomor WhatsApp untuk {name} telah tertaut.',
@@ -1407,7 +1405,7 @@ export const onboardingId: OnboardingDict = {
     whyTitle: 'Yang perlu Anda tahu',
     why1: 'Ini jalur resmi WhatsApp Business Platform (Cloud API) lewat pendaftaran Meta — bukan WhatsApp Web.',
     why2: 'Pada mode Coexistence, aplikasi WhatsApp Business di HP tetap bisa dipakai, tetapi panggilan telepon AI tidak tersedia.',
-    why3: 'Anda dapat memutus sambungan kapan saja dari Integrasi, atau lewat pengaturan Business Platform di aplikasi WhatsApp.',
+    why3: 'Anda dapat memutus sambungan kapan saja dari Pengaturan → Kanal, atau lewat pengaturan Business Platform di aplikasi WhatsApp.',
   },
   consent: {
     // Self-hosted consent copy is English in both locales until a translation is
@@ -1439,9 +1437,9 @@ export const onboardingId: OnboardingDict = {
     inboxTitle: '5. AI Inbox — balasan chat otomatis (izin gabungan)',
     inboxDisclosure:
       'AI Inbox adalah bagian Voice Now yang membantu membalas chat pelanggan di nomor WhatsApp resmi yang Anda hubungkan melalui WhatsApp Business Platform. Dengan persetujuan ini Anda mengizinkan Voice Now membaca pesan pelanggan Anda, termasuk foto, audio, atau dokumen yang didukung, dan mengirim balasan teks otomatis yang disusun dari knowledge base bisnis yang Anda terbitkan, tanpa persetujuan staf untuk setiap balasan. AI menjawab dalam bahasa pelanggan; bila jawaban tidak tersedia atau tidak aman, percakapan diteruskan ke staf dan tiket dapat dibuat. Staf dapat mengambil alih percakapan kapan saja dan mengembalikannya ke AI. Pesan quick action tiket tetap harus ditinjau dan disetujui staf satu per satu sebelum dikirim. AI Inbox aktif selama tenant Anda berjalan; menonaktifkannya di Pengaturan akan menghentikan balasan otomatis. Isi dan riwayat yang diperlukan untuk inbox, tiket, dan audit dapat disimpan sesuai Kebijakan Privasi. Anda dapat mencabut izin AI Inbox kapan saja di Pengaturan bagian Inbox; pencabutan menghentikan balasan otomatis dan tidak memengaruhi layanan pesan WhatsApp.',
-    contactTitle: '6. Contact',
+    contactTitle: '6. Kontak',
     contactA:
-      'This project is open source under Apache-2.0. Questions and issues go to github.com/voice-now/voicenow/issues.',
+      'Proyek ini open source di bawah Apache-2.0. Pertanyaan dan masalah bisa dikirim ke github.com/voice-now/voicenow/issues.',
     scrollboxAria: 'Consent and data — scroll to the end to continue',
     readingProgress: 'Reading progress',
     lockHintScroll: 'Scroll the text above to the end to unlock this box.',

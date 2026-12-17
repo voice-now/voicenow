@@ -272,8 +272,10 @@ When a plugin cannot produce a real answer, the core returns:
 {"ok": false, "fallback": "capture_only", "reason": "<reason>"}
 ```
 
-The agent then captures the request (ticket, callback, manual confirmation)
-instead of inventing availability, prices or booking ids. Reasons you may see:
+The core does not create a ticket or capture row itself: the integration that
+routed the tool call can capture the request (ticket, callback, manual
+confirmation) instead of inventing availability, prices or booking ids. Reasons
+you may see:
 
 | Reason | Source | What happened |
 | --- | --- | --- |

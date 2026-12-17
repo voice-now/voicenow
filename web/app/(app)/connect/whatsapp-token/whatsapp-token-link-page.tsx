@@ -118,7 +118,7 @@ export default function WhatsAppTokenLinkPage() {
               Back to channel setup
             </Link>
             <Link href="/settings#set-agents" className="btn btn--quiet btn--sm">
-              Agent access settings
+              Agents &amp; API
             </Link>
           </div>
         </section>

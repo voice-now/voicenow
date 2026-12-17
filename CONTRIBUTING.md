@@ -121,14 +121,18 @@ Notes:
 
 ## Provider guidelines
 
-Providers are the only place that performs AI vendor I/O. The rules:
+Providers are the seam for model calls (LLM, STT, TTS, realtime). The rules:
 
 1. Implement one of the protocols in `src/providers/` — `LLMProvider`,
    `STTProvider`, `TTSProvider`, `RealtimeVoiceProvider`. The runtime check is
    structural (`@runtime_checkable` Protocol), so subclassing is optional.
-2. No vendor imports outside `src/providers/`. The rest of the core talks to
-   providers through the registry and neutral types (`LLMRequest`,
-   `Transcript`, `AudioClip`, `Usage`, …).
+2. No vendor imports in the turn path outside `src/providers/`. The rest of the
+   core talks to providers through the registry and neutral types
+   (`LLMRequest`, `Transcript`, `AudioClip`, `Usage`, …). Two optional
+   non-turn-path exceptions exist: RAG ingestion lazily imports the `openai`
+   SDK from the optional `rag` extra
+   (`src/storage/parts/rag_ingest/config.py`), and flow checkpoints use
+   `langgraph` / `langchain_core` (`src/flow/graph/checkpoints.py`).
 3. Map failures onto the typed errors in `src/providers/base.py`
    (`ProviderNotConfigured`, `ProviderTimeout`, `ProviderRateLimited`,
    `ProviderAuthError`, `ProviderUnavailable`, `ProviderUnsupported`). Never

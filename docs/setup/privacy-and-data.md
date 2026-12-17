@@ -101,10 +101,11 @@ and it changes nothing without an explicit `apply` and a preview file.
 There is no supported one-command deletion in this release. What exists:
 
 **A request from the dashboard (audit record only).**
-`Settings → Privacy & data → Delete account` calls
+`Settings → Privacy & security → Delete account` calls
 `POST /api/account/deletion-request` (`src/audit.py`). It inserts one
 `public.audit_events` row with action `account.deletion_requested` and shows a
-30-day deadline. It deletes nothing. The request is listed by an operator
+notice that an operator must process it manually. It deletes nothing. The
+request is listed by an operator
 alert (`pending_deletions()` in `src/control_plane/ops_alerts.py`), and no code turns it into a
 deletion.
 

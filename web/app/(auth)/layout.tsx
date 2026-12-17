@@ -1,7 +1,6 @@
 'use client';
 import { usePathname } from 'next/navigation';
 import { AuthAuroraBackdrop } from '@/components/auth/auth-backdrop';
-import { FloatingCallWidget } from '@/components/marketing/floating-call-widget';
 
 // INT-12: /login & /signup memakai split panel full-bleed (panel hijau + form).
 // /onboarding memakai kartu wizard LEBAR bertingkat (responsif: max-w-md →
@@ -12,13 +11,10 @@ import { FloatingCallWidget } from '@/components/marketing/floating-call-widget'
 const SPLIT_AUTH_PATHS = ['/login', '/signup'];
 const WIDE_AUTH_PATHS = ['/onboarding', '/start', '/start/consent', '/start/template', '/start/preview', '/start/model', '/start/whatsapp'];
 
-// DEMO-V2: agen demo boleh membuka /signup tanpa memutus panggilan — kontrol
-// bisu/tutup tetap ada selama panggilan hidup (widget hanya tampil saat live).
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
       <AuthFrame>{children}</AuthFrame>
-      <FloatingCallWidget liveOnly />
     </>
   );
 }

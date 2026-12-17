@@ -1,155 +1,8 @@
 /**
- * Batas kemampuan Agent Studio untuk build self-hosted OSS.
- *
- * Modul murni: tanpa React, tanpa fetch, tanpa state. Matriks `PLAN_FEATURES_D24`
- * dipertahankan sebagai kontrak kompatibilitas API dengan backend self-hosted;
- * tidak ada paket berbayar, kredit, atau funnel pendaftaran yang dijual di sini.
- * Nilai bawaan (termasuk kode yang tidak dikenal) memakai batas Starter.
+ * Pure Agent Studio constants and labels for the self-hosted OSS build.
+ * No React, no fetch, no state. The build sells no plans or credits, so no
+ * commercial feature matrix or plan metadata lives here.
  */
-
-import type { PlanCode } from './elevenagents-api';
-
-export type PlanFeatures = {
-  templates: boolean;
-  workflow_branches: number | null;
-  procedures_max: number;
-  evaluation: boolean;
-  data_collection_fields: number;
-  audio_advanced: boolean;
-  queue: boolean;
-  queue_slots: number;
-  queue_custom_hold_audio: boolean;
-  llm_presets: string[];
-  tools: string[];
-  kb_limit: number | null;
-  kb_crawl: boolean;
-  guardrails_custom: boolean;
-  voice_cloning: boolean;
-  topics: boolean;
-  testing_runs_per_month: number;
-  testing_credit_fee: number;
-};
-
-/** Nilai beku CONTRACTS.md §1 — jangan diubah di UI saja. */
-export const PLAN_FEATURES_D24: Record<PlanCode, PlanFeatures> = {
-  starter: {
-    templates: true,
-    workflow_branches: 1,
-    procedures_max: 0,
-    evaluation: false,
-    data_collection_fields: 3,
-    audio_advanced: false,
-    queue: false,
-    queue_slots: 0,
-    queue_custom_hold_audio: false,
-    llm_presets: ['hemat'],
-    tools: ['handoff', 'note'],
-    kb_limit: 5,
-    kb_crawl: false,
-    guardrails_custom: false,
-    voice_cloning: false,
-    topics: false,
-    testing_runs_per_month: 5,
-    testing_credit_fee: 5,
-  },
-  pro: {
-    templates: true,
-    workflow_branches: null,
-    procedures_max: 5,
-    evaluation: true,
-    data_collection_fields: 10,
-    audio_advanced: true,
-    queue: true,
-    queue_slots: 3,
-    queue_custom_hold_audio: false,
-    llm_presets: ['hemat', 'mendalam'],
-    tools: ['handoff', 'note', 'booking', 'notify'],
-    kb_limit: 20,
-    kb_crawl: true,
-    guardrails_custom: false,
-    voice_cloning: false,
-    topics: true,
-    testing_runs_per_month: 25,
-    testing_credit_fee: 5,
-  },
-  business: {
-    templates: true,
-    workflow_branches: null,
-    procedures_max: 20,
-    evaluation: true,
-    data_collection_fields: 20,
-    audio_advanced: true,
-    queue: true,
-    queue_slots: 5,
-    queue_custom_hold_audio: true,
-    llm_presets: ['hemat', 'mendalam'],
-    tools: ['handoff', 'note', 'booking', 'notify', 'webhook'],
-    kb_limit: null,
-    kb_crawl: true,
-    guardrails_custom: true,
-    voice_cloning: true,
-    topics: true,
-    testing_runs_per_month: 100,
-    testing_credit_fee: 5,
-  },
-  trial: {
-    templates: true,
-    workflow_branches: 1,
-    procedures_max: 0,
-    evaluation: false,
-    data_collection_fields: 3,
-    audio_advanced: false,
-    queue: false,
-    queue_slots: 0,
-    queue_custom_hold_audio: false,
-    llm_presets: ['hemat'],
-    tools: ['handoff', 'note'],
-    kb_limit: 5,
-    kb_crawl: false,
-    guardrails_custom: false,
-    voice_cloning: false,
-    topics: false,
-    testing_runs_per_month: 5,
-    testing_credit_fee: 5,
-  },
-};
-
-export const PLAN_LABEL: Record<PlanCode, string> = {
-  starter: 'Starter',
-  pro: 'Pro',
-  business: 'Bisnis',
-  trial: 'Trial',
-};
-
-/** Urutan tampil kode paket kompatibilitas (tanpa trial). */
-export const PAID_PLAN_ORDER: PlanCode[] = ['starter', 'pro', 'business'];
-
-export function planLabel(code: string | null | undefined): string {
-  if (code && code in PLAN_LABEL) return PLAN_LABEL[code as PlanCode];
-  return 'Starter';
-}
-
-/**
- * Fitur untuk kode paket kompatibilitas. Kode tak dikenal (termasuk `null`)
- * memakai fitur bawaan Starter, sama dengan backend — batas tampil jujur, bukan kosong.
- */
-export function planFeatures(code: string | null | undefined): PlanFeatures {
-  if (code && code in PLAN_FEATURES_D24) return { ...PLAN_FEATURES_D24[code as PlanCode] };
-  return { ...PLAN_FEATURES_D24.starter };
-}
-
-/** Kode paket kompatibilitas minimum yang memuat fitur boolean; `null` bila tidak ada. */
-export function minimumPlanFor(
-  check: (features: PlanFeatures) => boolean,
-): PlanCode | null {
-  return PAID_PLAN_ORDER.find((code) => check(PLAN_FEATURES_D24[code])) ?? null;
-}
-
-/** "5 dokumen", "tanpa batas angka" untuk limit nullable. */
-export function formatLimit(value: number | null | undefined, unit: string): string {
-  if (value == null) return `tanpa batas ${unit}`;
-  return `${value} ${unit}`;
-}
 
 // ---------------------------------------------------------------- tab studio --
 // Urutan beku CONTRACTS.md §5.1. `agents-tabs.tsx` membaca daftar ini supaya
@@ -175,7 +28,7 @@ export const AGENT_STUDIO_TABS: AgentStudioTab[] = [
 ];
 
 // ------------------------------------------------------------- status uji --
-// Label jujur untuk `POST /api/agents/tests/run` (§4.7).
+// Honest labels for `POST /api/agents/tests/run`.
 
 export type TestStatus = 'lulus' | 'perlu_perbaikan' | 'gagal' | 'menunggu';
 
@@ -285,32 +138,27 @@ export const QUEUE_HOLD_AUDIO_COPY: { code: string; label: string }[] = [
 /** Katalog aksi terkelola (§3.5) — fallback bila katalog server belum termuat. */
 export const MANAGED_TOOL_COPY: Record<
   string,
-  { label: string; description: string; requires_plan: PlanCode }
+  { label: string; description: string }
 > = {
   handoff: {
     label: 'Alihkan ke staf',
     description: 'Teruskan panggilan ke staf saat pelanggan minta bicara dengan orang.',
-    requires_plan: 'starter',
   },
   note: {
     label: 'Catat pesan',
     description: 'Simpan pesan pelanggan menjadi permintaan agar staf bisa menindaklanjuti.',
-    requires_plan: 'starter',
   },
   booking: {
     label: 'VoiceNow Booking',
     description: 'Periksa jadwal dan buat reservasi setelah pelanggan menyetujui rincian. Staf menangani permintaan yang perlu ditinjau.',
-    requires_plan: 'pro',
   },
   notify: {
     label: 'Notifikasi lead ke staf',
     description: 'Kirim ringkasan lead ke WhatsApp atau email staf setelah panggilan.',
-    requires_plan: 'pro',
   },
   webhook: {
     label: 'Konektor CRM & webhook',
     description: 'Kirim data terstruktur ke sistem bisnis Anda lewat alamat HTTPS yang aman.',
-    requires_plan: 'business',
   },
 };
 
@@ -372,6 +220,6 @@ export const EVALUATION_CRITERIA_PRESETS: {
   },
 ];
 
-/** Teks bantuan kunci akses — dipakai form konektor tanpa menyebut istilah teknis. */
+/** Access-key help text used by the connector form. */
 export const ACCESS_KEY_HELP =
-  'Kunci akses hanya dikirim sekali saat disimpan dan tidak pernah ditampilkan lagi.';
+  'The access key is sent once when saved and is never shown again.';

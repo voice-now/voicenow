@@ -15,8 +15,6 @@
  */
 import { apiFetch } from './api';
 
-export type PlanCode = 'starter' | 'pro' | 'business' | 'trial';
-
 export type FeatureFlags = {
   procedures_max: number;
   data_collection_fields: number;
@@ -150,7 +148,6 @@ export type Blueprint = {
 
 export type BlueprintResponse = {
   blueprint: Blueprint | null;
-  plan_code: PlanCode;
   published: { agent_id: string; status: string; published_at: string } | null;
   features: FeatureFlags;
 };
@@ -164,7 +161,6 @@ export type TemplateSummary = {
   tagline: string;
   industries: string[];
   step_count: number;
-  recommended_plan: string;
 };
 
 export type TemplateStep = {
@@ -193,7 +189,6 @@ export type TemplateDetail = {
   industries: string[];
   greeting: string;
   business_focus: string;
-  recommended_plan: string;
   steps: TemplateStep[];
   data_fields: DataCollectionField[];
   evaluation: EvaluationCriterion[];
@@ -221,7 +216,6 @@ export type ToolCatalogItem = {
   label: string;
   description: string;
   available: boolean;
-  requires_plan: string;
 };
 
 // ------------------------------------------------------------------ insight --
@@ -256,13 +250,6 @@ export type EvaluationOverview = {
 
 // ------------------------------------------------------------- uji otomatis --
 
-export type TestQuota = {
-  limit: number;
-  used: number;
-  remaining: number;
-  cycle_key: string;
-};
-
 export type TestResultRow = {
   test_id: string;
   name: string;
@@ -282,14 +269,13 @@ function enc(value: string): string {
 export function fetchTemplates(
   q?: string,
   vertical?: string,
-): Promise<{ templates: TemplateSummary[]; plan_code: PlanCode; can_use: boolean; note: string }> {
+): Promise<{ templates: TemplateSummary[]; can_use: boolean; note: string }> {
   return apiFetch('/api/agents/templates', { params: { q: q || undefined, vertical: vertical || undefined } });
 }
 
 export function fetchTemplate(templateId: string): Promise<{
   template: TemplateDetail;
   flow: { nodes: BlueprintWorkflowNode[]; edges: BlueprintWorkflowEdge[] };
-  plan_code: PlanCode;
   can_use: boolean;
 }> {
   return apiFetch(`/api/agents/templates/${enc(templateId)}`);
@@ -336,18 +322,8 @@ export function publishBlueprint(): Promise<{
   });
 }
 
-export function fetchLlmPresets(): Promise<{ presets: LlmPreset[]; plan_code: PlanCode }> {
+export function fetchLlmPresets(): Promise<{ presets: LlmPreset[] }> {
   return apiFetch('/api/agents/llm-presets');
-}
-
-export function estimateLlmUsage(
-  minutes: number,
-  preset: string,
-): Promise<{ estimated_credits: number; estimated_cost_idr: number | null; note: string }> {
-  return apiFetch('/api/agents/me/llm-usage/estimate', {
-    method: 'POST',
-    body: JSON.stringify({ minutes, preset }),
-  });
 }
 
 // --------------------------------------------------------------- procedures --
@@ -397,7 +373,7 @@ export function compileProcedures(): Promise<{
 
 // ---------------------------------------------------------------- aksi/tools --
 
-export function fetchToolsCatalog(): Promise<{ tools: ToolCatalogItem[]; plan_code: PlanCode }> {
+export function fetchToolsCatalog(): Promise<{ tools: ToolCatalogItem[] }> {
   return apiFetch('/api/agents/tools');
 }
 
@@ -449,8 +425,6 @@ export function fetchEvaluations(days = 28): Promise<EvaluationOverview> {
 
 export function fetchTests(): Promise<{
   scenarios: TestScenario[];
-  quota: TestQuota;
-  credit_fee: number;
   suggested: TestScenario[];
 }> {
   return apiFetch('/api/agents/tests');
@@ -481,14 +455,14 @@ export function deleteTest(testId: string): Promise<{ scenarios: TestScenario[] 
 export function runTests(
   testIds: string[],
   simulate = true,
-): Promise<{ results: TestResultRow[]; units_charged: number; quota: TestQuota; warnings: string[] }> {
+): Promise<{ results: TestResultRow[]; warnings: string[] }> {
   return apiFetch('/api/agents/tests/run', {
     method: 'POST',
     body: JSON.stringify({ test_ids: testIds, simulate }),
   });
 }
 
-export function fetchTestResults(days = 30): Promise<{ results: TestResultRow[]; quota: TestQuota }> {
+export function fetchTestResults(days = 30): Promise<{ results: TestResultRow[] }> {
   return apiFetch('/api/agents/tests/results', { params: { days: String(days) } });
 }
 

@@ -186,7 +186,7 @@ export default function StepAgentConfig({
         ) : null}
 
         {/* TRL-05: nomor WhatsApp admin — opsional, disimpan ke profiles.phone untuk
-            pengingat trial & bantuan. Bukan nomor yang dijawab agen. */}
+            pengingat operasional. Bukan nomor yang dijawab agen. */}
         <div className={`space-y-2 ${phoneErr ? 'has-error' : ''}`}>
           <Label htmlFor="biz-phone" className="flex flex-wrap items-center gap-2">
             {tb.phoneLabel}

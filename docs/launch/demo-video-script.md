@@ -12,12 +12,19 @@ file.
 Everything below is a recording plan for the **v1.0.0 release candidate**.
 Stick to what the tree actually does:
 
+- **Public state:** the repository is public and tag/GitHub Release `v1.0.0`
+  already exist at `2f119ca` (release body pending owner-approved replacement).
+  Candidate copy/doc fixes after `2f119ca` are unpublished; record only from the
+  final owner-approved commit/tag.
 - Built-in web chat and WhatsApp are the active channels. Messenger, Instagram
   and TikTok adapters are present but disabled; live voice calls are not
   implemented.
 - Voice notes are transcribed for the agent turn and answered with TTS when
-  configured. Transcripts are **not persisted or shown in the inbox**, and
-  there is no turn-trace or consent-evidence drawer in this release.
+  configured. If STT is unconfigured, audio routes to the Human Inbox
+  (`unsupported_media`); a failed STT call hands off (`ai_stt_failed`); a
+  missing or failed TTS falls back to a text reply. Transcripts are **not
+  persisted or shown in the inbox**, and there is no turn-trace or
+  consent-evidence drawer in this release.
 - `docker compose --profile local up -d` is the zero-key path that starts the
   local LLM, STT and TTS containers. Without `--profile local`
   (`docker compose up -d`), the core stack starts but AI calls need provider
@@ -170,21 +177,22 @@ that Meta needs a public HTTPS origin; use a demo domain or blur the warning.
    sent audio bubble.
 2. On the backend, STT transcribes it, the agent answers from the knowledge
    base, and TTS synthesizes the reply. The reply arrives in WhatsApp as a
-   voice note (text fallback if audio send fails).
+   voice note when TTS is configured; if TTS is unavailable or audio send
+   fails, the reply is sent as text.
 3. Cut to the dashboard Human Inbox: the conversation is in the queue, the
    agent reply is recorded in the thread, and **Take over** / **Return to AI**
    move ownership between the AI and a teammate. Show the handoff banner and
    the **Handoff** / **Linked request** sections in the conversation details
    pane where available.
 4. If time allows, mention the degraded path: with STT unconfigured, the audio
-   is routed to the Human Inbox (`unsupported_media`) instead of being guessed
-   at.
+   is routed to the Human Inbox (`unsupported_media`); a failed STT call also
+   hands off (`ai_stt_failed`) instead of being guessed at.
 
 Do **not** record or promise a transcript panel, stored transcript, turn trace
 or consent-evidence drawer: the inbox UI does not render them in this release.
 The inbound voice message appears in the thread without transcript text.
 
-**On-screen text:** `STT → agent → TTS` · `Text fallback if audio send fails` ·
+**On-screen text:** `STT → agent → TTS` · `Text fallback if TTS/send fails` ·
 `Human takeover in one click`
 
 **Voiceover:**
@@ -383,8 +391,8 @@ four-step-wizard, or competitor-pricing claims.
 | Scene 2 | +20 s | README feature strip: shared inbox, voice notes, Meta onboarding, configurable agent, plugins, deployment. Show the architecture path from Meta webhook → API → Postgres → LLM. |
 | Scene 3 | +20 s | Show `.env.example` provider variables and the built-in web chat console (`/console`) / embeddable widget (`/webchat-demo.html`). Mention `--profile local` is CPU-friendly; first Ollama turn can take minutes; `LLM_READ_TIMEOUT_S` / turn budgets are configurable. |
 | Scene 4 | +15 s | Walk the Prepare checklist bullets in order (Meta app, Use cases → Connect with customers through WhatsApp, WhatsApp Manager IDs, System User token) and explain why `subscribed_apps` matters. |
-| Scene 5 | +20 s | Explain the typed degradation path and the text fallback when audio send fails; show settings consent card at `/settings` (WhatsApp AI consent) rather than claiming a ticket drawer. |
-| Scene 6 | +15 s | Show the reference manifests and SSRF rules in `docs/plugins.md`; explain that the client never raises for upstream failures and returns `capture_only`. Repeat that wiring the manifest into an agent loop is an integration step in v1.0.0. |
+| Scene 5 | +20 s | Explain the typed degradation path: unconfigured STT → Human Inbox (`unsupported_media`), failed STT → `ai_stt_failed`, unavailable TTS → text reply; show the settings consent card at Settings → Privacy & security (WhatsApp AI consent) rather than claiming a ticket drawer. |
+| Scene 6 | +15 s | Show the reference manifests and SSRF rules in `docs/plugins.md`; explain that the client never raises for upstream failures and returns `capture_only` for the integration to capture. Repeat that wiring the manifest into an agent loop is an integration step in v1.0.0. |
 | Scene 7 | +10 s | Show Render Blueprint, Railway config-as-code and Coolify guide docs; remind viewers that the offline profile is optional and local demo credentials must be rotated. |
 
 Extended voiceover inserts (≈120 words):
@@ -400,8 +408,8 @@ Extended voiceover inserts (≈120 words):
 >
 > On the plugin side, the core ships the contract, the signed HTTP client and
 > the registry. Each plugin is its own service with a typed manifest, HMAC
-> signing, an SSRF guard and a `capture_only` fail-safe. You decide when and how
-> to wire it into your agent loop.
+> signing, an SSRF guard and a `capture_only` fail-safe returned to the
+> integration. You decide when and how to wire it into your agent loop.
 
 At ~140–150 words per minute, the combined read lands around 2:30–2:50; trim
 inserts if it runs past 3:00.

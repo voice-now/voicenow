@@ -22,13 +22,15 @@ is the same stack as the local quickstart, adapted for Coolify's reverse proxy:
 ## What you need
 
 - A server with Docker Engine 24+ and Docker Compose 2.25+ (Coolify installs
-  and manages both).
+  and manages both; these are baseline versions, not verified across older
+  releases).
 - A Coolify project/environment where you can create a new resource.
 - A Git remote Coolify can read (public repository or a deploy key).
 - Optional but recommended: a wildcard DNS record (for example
   `*.apps.example.com`) so Coolify can generate domains automatically.
-- About 5 GB of free disk for the core stack. The offline AI models are **not**
-  part of this template (see [AI providers](#ai-providers)).
+- Roughly 5 GB of free disk for the core stack is an estimate — measure your
+  own disk use. The offline AI models are **not** part of this template (see
+  [AI providers](#ai-providers)).
 
 ---
 

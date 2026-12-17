@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://voicenow.id/schemas/agent-flow.schema.json",
+  "$id": "https://raw.githubusercontent.com/voice-now/voicenow/main/shared/agent-flow.schema.json",
   "title": "Alur agen",
   "description": "Satu sumber bentuk alur agen (D-19). Dibaca validator Python (src/flow/schema.py) dan dijaga setara dengan tipe TypeScript (web/lib/flow/schema.ts) oleh test paritas.",
   "type": "object",

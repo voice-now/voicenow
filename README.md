@@ -3,8 +3,8 @@
 Self-hosted AI receptionist for WhatsApp: chats, voice notes and a shared human
 inbox, running on your own infrastructure.
 
-- **Apache-2.0** — no vendor lock-in, no paid tier inside the code, no account to
-  create before you can run it.
+- **Apache-2.0** — no vendor lock-in, no paid tier or billing UI in the shipped
+  app, no account to create before you can run it.
 - **Bring your own Meta app** — you connect your own WhatsApp Business number
   with your own Meta app, WABA and System User token (guided wizard in the app).
 - **Bring your own model keys** — LLM, speech-to-text, text-to-speech and realtime
@@ -21,6 +21,14 @@ legal links in the UI point at the project site.
 - Privacy policy: <https://voicenow.id/privacy>
 - Terms: <https://voicenow.id/terms>
 
+> **Release status:** this repository is public. Tag `v1.0.0` and GitHub
+> Release `v1.0.0` were published on 2026-12-16 at commit `2f119ca`. The
+> published release body is an older note that contains stale internal QA
+> wording and is pending an owner-approved replacement or patch release.
+> Commits after `2f119ca` (including the launch-pack and copy corrections on
+> the development branch) are unpublished until the owner merges and publishes
+> them.
+
 > **Channels and calls today:** WhatsApp is the only active third-party channel
 > (alongside the built-in web chat). The Messenger, Instagram and TikTok
 > adapters are present but disabled, and live voice calls are not implemented
@@ -30,8 +38,11 @@ legal links in the UI point at the project site.
 
 ## Quickstart
 
-Requirements: Docker Engine 24+ with the Compose v2 plugin, and ~5 GB of free
-disk for the core stack. Nothing else — no cloud account, no API keys.
+Requirements: Docker with the Compose v2 plugin (Docker Engine 24+ is a
+reasonable baseline; not verified across versions). The core stack is
+estimated at roughly 5 GB of free disk — measure your own disk use; the
+`--profile local` model images need substantially more. Nothing else — no cloud
+account, no API keys.
 
 ```bash
 git clone https://github.com/voice-now/voicenow.git
@@ -116,12 +127,12 @@ replayed.
 
 | Capability | What ships |
 | --- | --- |
-| **Shared inbox** | First-party web chat plus WhatsApp channel binding, shared Human Inbox, ticket promises and handoff, consent evidence |
-| **Voice notes** | STT → agent turn → TTS pipeline for WhatsApp audio messages, with a typed degraded path that routes audio to the inbox instead of guessing |
+| **Shared inbox** | First-party web chat plus WhatsApp channel binding, shared Human Inbox, ticket promises and handoff, consent records |
+| **Voice notes** | STT → agent turn → TTS pipeline for WhatsApp audio: unconfigured STT routes audio to the Human Inbox (`unsupported_media`), failed STT hands off with a typed `ai_stt_failed` reason, and missing/failed TTS falls back to a text reply. Transcripts are used for the turn and are not stored in the inbox |
 | **Meta onboarding** | Self-hosted *bring your own* Meta app wizard (App ID, WABA ID, Phone Number ID, System User token). No Meta Tech Provider approval needed |
 | **Agent configuration** | Versioned prompts, knowledge base (RAG with pgvector), flows/automations, tools, and usage metering |
-| **Providers** | One neutral provider seam for LLM, STT, TTS and realtime voice. Ships OpenAI-compatible LLM, faster-whisper STT, Kokoro TTS and stubs for tests |
-| **Plugins** | Manifest-driven HTTP plugin contract with HMAC-SHA256 signing, SSRF protection and a `capture_only` fail-safe; wiring into an agent loop is an integration step |
+| **Providers** | One neutral provider seam for LLM, STT, TTS and realtime voice: OpenAI-compatible LLM, faster-whisper STT, Kokoro TTS, Qwen realtime/TTS adapters and test stubs. Realtime adapters ship; live voice calls are not implemented |
+| **Plugins** | Manifest-driven HTTP plugin contract with HMAC-SHA256 signing, SSRF protection and a `capture_only` fail-safe. The failing call returns the fallback; the integration decides whether to capture it for a human. Wiring into an agent loop is an integration step |
 | **Stack** | Docker Compose for Postgres + pgvector, GoTrue, PostgREST, Kong, the API and the dashboard, plus an optional offline AI profile |
 | **Deploy** | Templates for Coolify, Railway and Render that read the same environment variables |
 
@@ -169,7 +180,9 @@ Request paths in one line each:
 - GoTrue signs user tokens with the local ES256 demo key; the API verifies them
   against `http://kong:8000/auth/v1/.well-known/jwks.json`.
 - The API talks to Postgres directly (psycopg) and calls AI providers over plain
-  HTTP; no vendor SDKs are imported by the core.
+  HTTP; the LLM/STT/TTS turn path imports no model-vendor SDKs. Optional RAG
+  ingestion lazily imports the `openai` SDK from the optional `rag` extra, and
+  flow checkpoints import `langchain_core`/`langgraph`.
 
 ## Bring your own model keys
 
@@ -197,9 +210,10 @@ handoff — without a Meta account:
    it sends a visitor message, shows the streamed reply, shows the inbox thread
    with `customer` / `ai` / `human` sender labels, and lets staff take over and
    reply. Replies are delivered to the visitor over a server-sent-events stream.
-   The AI replies only after the install has an accepted AI Inbox consent;
-   onboarding records it when the wizard is completed, and **Settings → Privacy
-   & data → WhatsApp AI consent** does it later. If the assistant is still
+   The AI replies only after the install has an accepted AI Inbox consent,
+   recorded when the owner accepts the consent dialog in the Connect flow;
+   skipping or declining leaves no consent row, and **Settings → Privacy &
+   security → WhatsApp AI consent** records or revokes it later. If the assistant is still
    starting up, the console explains that the thread moved to your team and keeps
    the draft so you can click **Return to AI** and send the message again.
 3. Open **`/webchat-demo.html`** to test the embeddable widget. To embed it on
@@ -408,8 +422,11 @@ tests/               pytest suite (providers, plugins, inbox, Meta, RAG, …)
    business name and vertical, `/start/template` picks an agent template and the
    admin phone number, `/start/model` configures the LLM, speech and MCP
    settings, and `/start/whatsapp` connects the WhatsApp channel through the
-   scoped consent gate. The baseline schema creates the tenant, consent evidence
-   and a profile row (`auth.users` → `public.profiles` trigger).
+   scoped consent gate. The onboarding flow writes the tenant and a profile row
+   (`auth.users` → `public.profiles` trigger); it does not write consent rows.
+   Consent is recorded only when the owner accepts the consent dialog in the
+   Connect flow (or later in Settings → Privacy & security → WhatsApp AI
+   consent).
 3. **Open the setup guide** at `/setup` (also linked from the dashboard). It
    tracks the draft checklist: job and voice, knowledge, agent flow, test,
    publish, and connect WhatsApp.
@@ -419,7 +436,8 @@ tests/               pytest suite (providers, plugins, inbox, Meta, RAG, …)
 5. **Publish and test** the agent, then send a test message to the bound
    WhatsApp number. Voice notes are transcribed, answered by the agent, and
    (when TTS is configured) answered with a voice note. Everything is visible in
-   the inbox.
+   the inbox as the inbound message and agent reply; the voice-note transcript
+   itself is not stored.
 
 ## Optional: knowledge base
 

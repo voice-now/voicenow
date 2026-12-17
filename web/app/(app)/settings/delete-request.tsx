@@ -18,12 +18,12 @@ import { Input } from '@/components/ui/input';
 import { FieldError, focusFirstField } from '@/components/ui/field-error';
 import { SectionHead } from '@/components/vn/section-head';
 import { ApiError, apiFetch } from '@/lib/api';
-import { projectUrl } from '@/lib/project-site';
 import { useFmt } from '@/lib/i18n/use-fmt';
 import { useT } from '@/lib/i18n/use-t';
 
-// Deletion requests go to the privacy channel, as in the Privacy Policy (Pasal 5) and the Help page.
-const PRIVACY = projectUrl('/privacy');
+// Deletion is manual in this build: the request records an audit entry and the
+// operator follows docs/setup/privacy-and-data.md.
+const PRIVACY_GUIDE = 'https://github.com/voice-now/voicenow/blob/main/docs/setup/privacy-and-data.md';
 const PATH = '/api/account/deletion-request';
 const KEY = ['account-deletion-request'] as const;
 
@@ -65,7 +65,7 @@ export function DeleteRequest() {
 
   const mail = (text: string) => {
     const [pre, post] = text.split('{email}');
-    return <>{pre}<a href={PRIVACY} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline underline-offset-2">{en ? 'Privacy Policy' : 'Kebijakan Privasi'}</a>{post}</>;
+    return <>{pre}<a href={PRIVACY_GUIDE} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline underline-offset-2">{en ? 'privacy and data guide' : 'panduan privasi dan data'}</a>{post}</>;
   };
   const [keptPre, keptPost] = dl.kept.split('{link}');
   const [labelPre, labelPost] = dl.confirmLabel.split('{word}');
@@ -175,7 +175,7 @@ export function DeleteRequest() {
             <li>{dl.deleted}</li>
             <li>
               {keptPre}
-              <Link href={projectUrl('/privacy')} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline underline-offset-2">
+              <Link href={PRIVACY_GUIDE} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline underline-offset-2">
                 {dl.keptLink}<span className="sr-only"> {dl.newTab}</span>
               </Link>
               {keptPost}

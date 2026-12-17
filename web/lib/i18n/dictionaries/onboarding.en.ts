@@ -555,7 +555,7 @@ export const onboardingEn = {
     submitting: 'Publishing…',
     toDashboard: 'Open agent dashboard',
     error: {
-      activation: 'Activation failed, please contact support',
+      activation: 'Activation failed. Check the install configuration and try again.',
       sessionExpired: 'Session expired, please sign in again',
       slugInvalid: 'invalid slug',
       publishFailed: 'Publish failed, please try again',
@@ -600,7 +600,7 @@ export const onboardingEn = {
     statusChecking: 'Checking Meta signup availability…',
     statusWaiting: 'Ready — choose how to connect below.',
     statusConnected: 'The number is linked to Voice Now.',
-    statusUnavailable: 'Official Meta signup is not available in this environment yet. Contact the team if you need to connect a number now.',
+    statusUnavailable: 'Official Meta signup is not available in this environment yet. Check the install configuration and try again later.',
     successTitle: 'WhatsApp connected successfully!',
     successBody:
       'The WhatsApp number for {name} is linked.',
@@ -608,7 +608,7 @@ export const onboardingEn = {
     whyTitle: 'What you should know',
     why1: 'This is the official WhatsApp Business Platform (Cloud API) path through Meta signup — not WhatsApp Web.',
     why2: 'In Coexistence mode the WhatsApp Business app on your phone keeps working, but AI phone calls are not available.',
-    why3: 'You can disconnect at any time from Integrations, or from the Business Platform settings in the WhatsApp app.',
+    why3: 'You can disconnect at any time from Settings → Channels, or from the Business Platform settings in the WhatsApp app.',
   },
   consent: {
     title: 'Consent and data',

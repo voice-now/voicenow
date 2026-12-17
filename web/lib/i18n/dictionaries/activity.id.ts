@@ -29,8 +29,6 @@ export type ActivityActionKey =
   | 'template.create'
   | 'template.update'
   | 'template.delete'
-  | 'billing.invoice_create'
-  | 'billing.checkout'
   | 'export.calls'
   | 'export.tickets'
   | 'export.inbox'
@@ -44,7 +42,7 @@ export type ActivityDict = {
   listTitle: string;
   listSub: string;
   filterLabel: string;
-  categories: Record<'all' | 'reservations' | 'inbox' | 'agent' | 'knowledge' | 'settings' | 'billing' | 'account', string>;
+  categories: Record<'all' | 'reservations' | 'inbox' | 'agent' | 'knowledge' | 'settings' | 'account', string>;
   loadingLabel: string;
   emptyTitle: string;
   emptyBody: string;
@@ -64,13 +62,9 @@ export type ActivityDict = {
     status: string;
     fields: string;
     rows: string;
-    plan: string;
     unreadable: string;
     outcome: Record<'sent' | 'failed' | 'cancelled' | 'connected' | 'no_answer' | 'other', string>;
     messageKind: Record<'confirm' | 'follow_up', string>;
-    billingKind: Record<'subscription' | 'topup', string>;
-    billingCycle: Record<'monthly' | 'annual', string>;
-    planNames: Record<'starter' | 'pro' | 'business' | 'enterprise', string>;
     fieldNames: Record<
       | 'persona_id'
       | 'persona'
@@ -105,7 +99,6 @@ export const activityId: ActivityDict = {
     agent: 'Agen',
     knowledge: 'Pengetahuan',
     settings: 'Pengaturan',
-    billing: 'Tagihan',
     account: 'Akun',
   },
   loadingLabel: 'Memuat log aktivitas…',
@@ -147,8 +140,6 @@ export const activityId: ActivityDict = {
     'template.create': 'Membuat template pesan',
     'template.update': 'Mengubah template pesan',
     'template.delete': 'Menghapus template pesan',
-    'billing.invoice_create': 'Membuat tagihan',
-    'billing.checkout': 'Membuka halaman pembayaran',
     'export.calls': 'Mengekspor riwayat panggilan',
     'export.tickets': 'Mengekspor reservasi',
     'export.inbox': 'Mengekspor percakapan Inbox',
@@ -161,7 +152,6 @@ export const activityId: ActivityDict = {
     status: 'Status: {value}',
     fields: 'Bagian: {value}',
     rows: '{count} baris',
-    plan: 'Paket {plan}',
     unreadable: 'Isi dokumen belum terbaca',
     outcome: {
       sent: 'Terkirim',
@@ -172,9 +162,6 @@ export const activityId: ActivityDict = {
       other: 'Lainnya',
     },
     messageKind: { confirm: 'Konfirmasi', follow_up: 'Tindak lanjut' },
-    billingKind: { subscription: 'Langganan', topup: 'Tambah kuota' },
-    billingCycle: { monthly: 'Bulanan', annual: 'Tahunan' },
-    planNames: { starter: 'Starter', pro: 'Pro', business: 'Bisnis', enterprise: 'Enterprise' },
     fieldNames: {
       persona_id: 'Persona',
       persona: 'Kepribadian',

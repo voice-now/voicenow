@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://voicenow.id/schemas/automation.schema.json",
+  "$id": "https://raw.githubusercontent.com/voice-now/voicenow/main/shared/automation.schema.json",
   "title": "Otomasi",
   "description": "Satu sumber bentuk otomasi (D-19). Langkah bercabang disimpan sebagai pohon yes/no; kedalaman dibatasi saat dijalankan, bukan saat disimpan.",
   "type": "object",

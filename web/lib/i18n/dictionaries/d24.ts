@@ -1,10 +1,8 @@
 /**
  * Teks lintas layar untuk demo suara dan katalog kanal ("Segera Hadir").
  *
- * A self-hosted install sells no plans or credits, so the previous credit/plan
- * sections were removed together with the credit meter. This file keeps only the
- * copy that is still rendered, as ID/EN pairs, so the same sentence is never
- * copied into several page dictionaries.
+ * This file keeps the small shared copy that is still rendered, as ID/EN pairs,
+ * so the same sentence is never copied into several page dictionaries.
  */
 
 export const d24Id = {
@@ -20,12 +18,12 @@ export const d24Id = {
     soonAria: '{name} — segera hadir, belum tersedia',
   },
   demo: {
-    unconfiguredTitle: 'Demo belum dikonfigurasi',
+    unconfiguredTitle: 'Panggilan uji belum dikonfigurasi',
     unconfiguredBody:
-      'Demo suara belum aktif di lingkungan ini. Anda tetap bisa meninggalkan nomor agar kami menghubungi saat demo siap.',
-    signedUrlFailed: 'Demo belum dapat dimulai. Coba lagi beberapa saat lagi.',
-    connecting: 'Menghubungkan ke agen demo…',
-    notConfiguredShort: 'Demo belum tersedia',
+      'Panggilan uji langsung belum dikonfigurasi di server ini. Gunakan Uji agen berbasis teks atau selesaikan penyiapan.',
+    signedUrlFailed: 'Panggilan uji tidak dapat dimulai. Coba lagi nanti atau gunakan Uji agen berbasis teks.',
+    connecting: 'Menghubungkan panggilan uji…',
+    notConfiguredShort: 'Belum tersedia',
   },
 };
 
@@ -44,11 +42,11 @@ export const d24En: D24Dict = {
     soonAria: '{name} — coming soon, not available yet',
   },
   demo: {
-    unconfiguredTitle: 'Demo is not configured',
+    unconfiguredTitle: 'Live call test is not configured',
     unconfiguredBody:
-      'The voice demo is not active in this environment yet. You can still leave your number and we will contact you when it is ready.',
-    signedUrlFailed: 'The demo could not start. Please try again shortly.',
-    connecting: 'Connecting to the demo agent…',
-    notConfiguredShort: 'Demo not available yet',
+      'Live call testing is not configured on this server. Use the text Test agent or finish setup.',
+    signedUrlFailed: 'The test call could not start. Try again later or use the text Test agent.',
+    connecting: 'Connecting the test call…',
+    notConfiguredShort: 'Not available',
   },
 };

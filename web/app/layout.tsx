@@ -7,7 +7,6 @@ import { LocaleProvider } from '@/lib/i18n/locale-context';
 import { chosenLocale, resolveServerLocale } from '@/lib/i18n/server-locale';
 import { siteUrl } from '@/lib/site-url';
 import { PrelaunchStateProvider } from '@/components/prelaunch-state';
-import { CallSessionProvider } from '@/components/marketing/call-session-provider';
 import { runtimeEnvOverrides, runtimeEnvScript } from '@/lib/runtime-env.server';
 import { TOKEN_LINK_CAPTURE_SCRIPT } from '@/lib/whatsapp-token-link';
 
@@ -19,15 +18,14 @@ const instrument = localFont({ src: '../public/fonts/instrument-sans-latin.woff2
 const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-mono' });
 // Brand faces, exposed as the `brand` family in tailwind.config.ts. The app's
 // own chrome is Rubik (`sans`); these stay opt-in for brand surfaces that use
-// `font-brand` — the demo-call widget and the placeholder screen still render
-// inside `.marketing-scope`.
+// `font-brand` — the placeholder screen still renders inside `.marketing-scope`.
 const jakarta = Plus_Jakarta_Sans({ subsets: ['latin'], variable: '--font-jakarta' });
 const bricolage = Bricolage_Grotesque({ subsets: ['latin'], variable: '--font-bricolage' });
 
 // App-only build: this deployment is the product, not the public site. Metadata
 // describes the dashboard that is actually served here and marks the whole
-// origin `noindex`; the marketing pages (features, pricing questions, legal
-// documents) live on the project site and are no longer routes in this repo.
+// origin `noindex`; the public site pages (features and legal documents) live
+// on the project site and are no longer routes in this repo.
 //
 // `metadataBase` still matters: the auth flow builds absolute callback URLs from
 // it, so a deployment must set NEXT_PUBLIC_SITE_URL instead of shipping the
@@ -66,8 +64,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         />
         <Providers>
           <LocaleProvider initial={locale} initialChoice={choice}><PrelaunchStateProvider>
-            {/* DEMO-V2: satu sesi panggilan demo untuk marketing + daftar (lihat provider). */}
-            <CallSessionProvider>{children}</CallSessionProvider>
+            {children}
           </PrelaunchStateProvider></LocaleProvider>
         </Providers>
         {/* POSTHOG-01: analitik di instrumentation-client.ts; Vercel Web Analytics dihapus. */}

@@ -16,7 +16,7 @@ export type OrbCallCardProps = {
     tenant?: boolean;
     preview?: { persona_id?: string | null; voice_id?: string | null; personality?: string | null };
   };
-  /** Baris bantu saat idle (mis. sisa kuota preview) — di bawah orb. */
+  /** Baris bantu saat idle (mis. sisa kesempatan uji) — di bawah orb. */
   idleHint?: string;
   startLabel?: string;
   hangupLabel?: string;

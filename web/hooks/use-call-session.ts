@@ -141,12 +141,10 @@ export function useCallSession({ idle = false }: { idle?: boolean } = {}) {
   const [metricByTurn, setMetricByTurn] = useState<Map<string, number>>(new Map());
   const [ticketPreview, setTicketPreview] = useState<{ id?: number; vertical?: string; slots?: Record<string, unknown> } | null>(null);
   const [isMuted, setIsMuted] = useState(false);
-  // MIR-03: varian kartu CTA pasca-panggilan.
-  const [postCallCta, setPostCallCta] = useState<'trial' | 'demo-lagi' | null>(null);
   const [devices, setDevices] = useState<DeviceInfo[]>([]);
   const [selectedMic, setSelectedMic] = useState<string>('');
   const [elapsedMs, setElapsedMs] = useState(0);
-  // TRIAL-CTA: panggilan terakhir pernah tersambung (bukan sekadar dicoba).
+  // True after the last call actually connected (not just attempted).
   const [wasLive, setWasLive] = useState(false);
 
   // LAT-G6: panen token Turnstile sejak permukaan panggilan ter-mount.
@@ -374,7 +372,6 @@ export function useCallSession({ idle = false }: { idle?: boolean } = {}) {
     setErrorCode('');
     setTranscriptStatus('');
     setEvents([]);
-    setPostCallCta(null);
     setWasLive(false);
     setLastMetric(null);
     setMetricByTurn(new Map());
@@ -898,7 +895,6 @@ export function useCallSession({ idle = false }: { idle?: boolean } = {}) {
     hangup,
     sendPageView,
     sendScreen,
-    postCallCta,
     transcriptStatus,
     elapsedMs,
     wasLive,

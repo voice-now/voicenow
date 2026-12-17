@@ -84,17 +84,6 @@ export type CommonDict = {
   readiness: Record<'template' | 'voice' | 'prompt' | 'escalation' | 'integration', string>;
   agentLanguage: Record<'id' | 'en' | 'auto', string>;
   units: { sec: string; min: string; ms: string; minute: string };
-  /** TRL-04 — banner status trial/kuota di shell aplikasi. Muncul hanya bila ada yang perlu dikatakan. */
-  /** Status paket untuk kartu sidebar dan Tagihan (empty state 17 Nov). */
-  plan: {
-    trialTitle: string;
-    notStarted: string;
-    trialLeft: string;
-    paidTitle: string;
-    paidLeft: string;
-    endedTitle: string;
-    endedLine: string;
-  };
   /** Empty state halaman kerja selama tenant belum aktif. {persona}, {done}, {total}. */
   setupEmpty: {
     cta: string;
@@ -121,18 +110,6 @@ export type CommonDict = {
     ai: string;
     staff: string;
     closedNote: string;
-  };
-  trialBanner: {
-    notStarted: string;
-    connect: string;
-    status: string;
-    viewPlans: string;
-    choosePlan: string;
-    exhausted: string;
-    ended: string;
-    lowPaid: string;
-    topUp: string;
-    dismiss: string;
   };
   httpError: {
     network: string;
@@ -334,15 +311,6 @@ export const commonId: CommonDict = {
   },
   agentLanguage: { id: 'Indonesia', en: 'English', auto: 'Indonesia, English, Auto-detect' },
   units: { sec: 'dtk', min: 'mnt', ms: 'mdtk', minute: 'menit' },
-  plan: {
-    trialTitle: 'Coba gratis',
-    notStarted: '{credits} kredit untuk {days} hari setelah WhatsApp terhubung.',
-    trialLeft: 'Sisa {minutes} menit, berakhir {date}',
-    paidTitle: 'Paket {plan}',
-    paidLeft: '{remaining} dari {total} menit tersisa',
-    endedTitle: 'Masa coba berakhir',
-    endedLine: 'Pilih paket agar agen menyala lagi.',
-  },
   setupEmpty: {
     cta: 'Lanjutkan persiapan, {done} dari {total}',
     requests: { title: 'Belum ada permintaan', body: '{persona} mulai mencatat setelah terbit dan WhatsApp terhubung.' },
@@ -356,8 +324,8 @@ export const commonId: CommonDict = {
     open: 'Chat dengan tim Voice Now',
     close: 'Tutup chat',
     unread: 'Ada balasan baru dari tim',
-    greeting: 'Halo! Saya bisa membantu menyiapkan agen Anda atau menjawab soal paket.',
-    quick: ['Langkah saya berikutnya apa?', 'Kapan trial mulai?', 'Bicara dengan tim'],
+    greeting: 'Halo! Saya bisa membantu menyiapkan agen Anda atau menjawab pertanyaan tentang Voice Now.',
+    quick: ['Langkah saya berikutnya apa?', 'Bagaimana cara menghubungkan WhatsApp?', 'Bicara dengan tim'],
     placeholder: 'Tulis pertanyaan…',
     send: 'Kirim',
     handoff: 'Teruskan ke tim',
@@ -367,19 +335,6 @@ export const commonId: CommonDict = {
     ai: 'Asisten',
     staff: 'Tim Voice Now',
     closedNote: 'Percakapan dengan tim disimpan 30 hari.',
-  },
-  trialBanner: {
-    notStarted:
-      'Trial 7 hari baru mulai saat WhatsApp tersambung, agen yang tidak pernah tersambung dihentikan setelah 7 hari, konfigurasi Anda tetap tersimpan.',
-    connect: 'Sambungkan WhatsApp',
-    status: 'Sisa {credits} kredit trial hingga {date}.',
-    viewPlans: 'Lihat paket',
-    choosePlan: 'Pilih paket',
-    exhausted: 'Kredit trial habis. AI dijeda sampai tersedia kredit.',
-    ended: 'Masa coba berakhir. AI dijeda karena saldo kredit habis.',
-    lowPaid: 'Sisa {credits} kredit.',
-    topUp: 'Tambah kredit',
-    dismiss: 'Tutup pemberitahuan',
   },
   httpError: {
     network: 'Tidak terhubung ke server. Periksa koneksi internet Anda lalu coba lagi.',
@@ -410,7 +365,7 @@ export const commonId: CommonDict = {
   },
   browserPreview: {
     preview_consent_required: 'Setujui ketentuan penyiapan sebelum menguji suara.',
-    preview_draft_required: 'Uji suara ini tersedia untuk bisnis draf sebelum WhatsApp terhubung dan trial aktif.',
+    preview_draft_required: 'Uji suara ini tersedia untuk bisnis draf sebelum WhatsApp terhubung.',
     preview_publish_required: 'Simpan dan terbitkan draf agen di Agent Studio sebelum menguji suara.',
     preview_active_mode: 'Bisnis aktif memakai Uji otomatis untuk simulasi agen yang terbit. Panggilan browser gratis ini khusus penyiapan awal.',
     preview_callback_not_isolated: 'Uji suara menunggu pengaturan callback yang terisolasi. Gunakan Tes Manual dulu.',

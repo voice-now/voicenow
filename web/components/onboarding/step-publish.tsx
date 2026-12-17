@@ -10,17 +10,15 @@ import type { AcknowledgedSnapshot } from '@/lib/policy';
 import { friendlyErr } from '@/lib/onboarding-provision';
 import { useT } from '@/lib/i18n/use-t';
 
-// Langkah 5: Terbitkan & sambungkan WhatsApp. TRL-03 menghapus pemilih paket dari
-// SELURUH onboarding (docs/14 §1 baris 3b, keputusan user 2026-09-23): setiap akun
-// otomatis dapat trial fitur Pro 50 menit, jamnya mulai saat QR tersambung, tidak ada
-// tagihan otomatis, dan paket dipilih nanti di /billing dari pemakaian nyata.
+// Langkah 5: Terbitkan & sambungkan WhatsApp. Self-hosted: tidak ada pemilih
+// paket, trial, atau tagihan; wizard hanya menerbitkan konfigurasi tersimpan.
 // CNS-05 (keputusan user 2026-09-23): layar ini = LAYAR PERSETUJUAN + tindakan terbit.
 // ONB-L2 (keputusan user 6 Okt 2026): layar ini HANYA consent → draft → RPC publish
 // (cepat, detik) lalu langsung pindah ke langkah 6. Provision container yang lama
 // (1–2 menit) dijalankan DI langkah 6 dengan panel interaktif in-page — tombol
 // "Menerbitkan…" tidak lagi menggantung menutupi seluruh durasi provision.
 // Alur: recordConsent (WAJIB lebih dulu — gagal = tidak menerbitkan apa pun) →
-// plan_intent (sinyal lead) + onboarding_step=6 → tulis draft
+// onboarding_step=6 → tulis draft
 // (agent_config_draft/workflow_config) → RPC /api/agents/me/publish → onPublished()
 // (wizard lanjut ke langkah 6 yang menjalankan provisionDraftTenant).
 export default function StepPublish({
@@ -237,9 +235,8 @@ export default function StepPublish({
   return (
     <div data-testid="wizard-step-publish" className="flex flex-col flex-1 min-h-0">
       <div className="flex-1 space-y-3 px-6 pb-6 sm:space-y-4 sm:px-8">
-        {/* Temuan uji mobile 24 Sep: strip ringkasan + judul + sub + kotak trial = 4 blok
-            bertumpuk sebelum dokumen persetujuan terlihat. Dipadatkan jadi DUA blok —
-            konteks bisnis menempel di bawah judul, trial jadi satu baris polos
+        {/* Mobile review: ringkasan + judul + sub = dua blok — konteks bisnis
+            menempel di bawah judul, ringkasan jadi satu baris polos
             (docs/16 Clarity First: jangan tumpuk elemen dengan prioritas visual sama;
             penekanan hijau disisakan untuk tombol utama saja). Testid dipertahankan. */}
         <div>

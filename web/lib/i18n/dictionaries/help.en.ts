@@ -11,19 +11,19 @@ export const helpEn = {
     agent: 'Agent',
     waHelp: {
       logged_in: 'Your business WhatsApp number is linked to Voice Now.',
-      qr_pending: 'The number is linked; Meta is still activating the channel. Check again shortly or contact support.',
+      qr_pending: 'The number is linked; Meta is still activating the channel. Check again shortly.',
       offline: 'The agent cannot answer messages until your business WhatsApp is connected.',
       unknown: 'This page checks again automatically.',
     },
     waLink: 'Open WhatsApp connection',
     agentState: {
-      published: { label: 'Published', help: 'Changes in My Agent take effect only after you publish them.' },
-      draft: { label: 'Not published yet', help: 'Publish the agent in My Agent so it can answer customers.' },
-      suspended: { label: 'Service suspended', help: 'Email our team, listed under Contact us, for the next step.' },
-      expired: { label: 'Service ended', help: 'Choose a plan on the Billing page to turn the agent back on.' },
+      published: { label: 'Published', help: 'Changes in Agent Studio take effect only after you publish them.' },
+      draft: { label: 'Not published yet', help: 'Publish the agent in Agent Studio so it can answer customers.' },
+      suspended: { label: 'Suspended', help: 'This workspace is suspended. Check with the operator of this install.' },
+      expired: { label: 'Inactive', help: 'This workspace is not active. Check with the operator of this install or review the usage limits.' },
     },
-    agentLink: 'Open My Agent',
-    readiness: 'A connected WhatsApp does not always mean the agent is ready. Full readiness, including remaining minutes, is shown on the Dashboard.',
+    agentLink: 'Open Agent Studio',
+    readiness: 'A connected WhatsApp does not always mean the agent is ready. Full readiness, including operator-set usage limits, is shown on the Dashboard.',
     dashboardLink: 'Open Dashboard',
   },
   faq: {
@@ -37,22 +37,22 @@ export const helpEn = {
       },
       staff: {
         q: 'Can the agent transfer a chat to my staff?',
-        a: 'No. The agent does not transfer a conversation in progress. When a customer wants to speak with staff, the agent records a call-back request, and it appears on the Reservations page. Your team then follows up with the customer.',
-        link: 'Open Reservations',
+        a: 'Yes. When the agent cannot answer or the customer asks for a person, the conversation moves to the Human Inbox with a handoff reason. Your team can take over from the Inbox and hand the conversation back to the AI when ready.',
+        link: 'Open Inbox',
       },
       knowledge: {
         q: 'Where does the agent get its answers?',
-        a: 'From the business information you have published in My Agent and from the documents in the Knowledge Base. A document can be a file (PDF, DOCX, TXT, MD or HTML, up to 10 MB), a web page link or text, and the agent uses it once its status is Ready. A link is read once when you add it, so add it again if the page changes.',
+        a: 'From the business information you have published in Agent Studio and from the documents in the Knowledge Base. A document can be a file (PDF, DOCX, TXT, MD or HTML, up to 10 MB), a web page link or text, and the agent uses it once its status is Ready. A link is read once when you add it, so add it again if the page changes.',
         link: 'Open Knowledge Base',
       },
       test: {
         q: 'How do I try the agent?',
-        a: 'Open Test agent and type a message to try the flow’s decisions and questions. The test is text-only; live voice calls are not implemented in this build yet.',
+        a: 'Open Test agent and type a message to try the flow’s decisions and questions. The test checks flow decisions only; live voice calls are not implemented in this build.',
         link: 'Open Test agent',
       },
       disconnect: {
         q: 'How do I disconnect WhatsApp from Voice Now?',
-        a: 'Open the Integrations page in the dashboard and disconnect, or ask the team for help. The agent then stops answering messages on that number. To connect again, repeat Meta’s official signup on the Connect WhatsApp page.',
+        a: 'Open Settings → Channels and disconnect there. The agent then stops answering messages on that number. To connect again, repeat Meta’s official signup from the Connect WhatsApp page.',
         link: 'Open WhatsApp connection',
       },
       whatsappModes: {
@@ -73,7 +73,7 @@ export const helpEn = {
       whatsappSwitch: {
         q: 'Can I switch modes later?',
         a: 'Yes. Disconnect first from the WhatsApp app (Settings → Account → Business Platform → Disconnect), then connect again.',
-        link: 'Open Integrations',
+        link: 'Open Channels',
       },
       whatsappLimits: {
         q: 'What does not work in coexistence?',
@@ -91,13 +91,13 @@ export const helpEn = {
 
       recording: {
         q: 'Are conversations recorded?',
-        a: 'No audio is recorded. Live voice calls are not implemented in this build yet. Customer chat messages are stored in the Inbox so your team can read and answer them.',
+        a: 'No audio is recorded or stored. Inbound voice notes are transcribed for the agent turn, and the transcript is not stored in the Inbox in this release. Live voice calls are not implemented in this build. Customer chat messages are stored in the Inbox so your team can read and answer them.',
         link: 'Open Inbox',
       },
       deletion: {
         q: 'How do I delete my account and data?',
-        a: 'Request it in Settings → Account → Request account deletion (or use the contact details on the Privacy Policy page). Deletion is completed within 30 days of receiving the request. Billing records and consent proofs are kept as the law requires.',
-        link: 'Read the Privacy Policy',
+        a: 'This build has no automatic deletion job. Settings → Privacy & security → Delete account records an audit entry only; an operator must remove the Postgres and file data manually using the privacy and data guide. Consent records and audit entries stay until an operator removes them.',
+        link: 'Read the privacy and data guide',
       },
     },
   },

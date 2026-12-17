@@ -10,7 +10,7 @@ import { LocaleSwitcher } from './locale-switcher';
  * Placeholder for a screen this build does not ship yet.
  *
  * The self-hosted build has no admission gate: accounts are open, so this is a
- * plain "not in this build yet" notice instead of a launch/trial funnel, and it
+ * plain "not in this build yet" notice instead of an admission funnel, and it
  * links only to routes that exist here (`/dashboard`, `/help`, `/login`).
  *
  * LF-030: `resume` = shown inside onboarding, where the visitor may already have a saved

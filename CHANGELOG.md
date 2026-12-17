@@ -7,6 +7,13 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 Entries describe what is **in the tree**, not what is planned; a version is only
 listed once its work is merged.
 
+> **Public release status:** `voice-now/voicenow` is public. Tag `v1.0.0` and
+> GitHub Release `v1.0.0` were published on 2026-12-16 at commit `2f119ca`. The
+> published release body is an older note containing internal QA wording and is
+> pending owner-approved replacement (or a patch release). Everything under
+> `[Unreleased]` is on the development branch and is not part of tag `v1.0.0`
+> until the owner merges and publishes it.
+
 ## [Unreleased]
 
 ### Added
@@ -34,7 +41,39 @@ listed once its work is merged.
   lists the data locations, the outbound calls and the deletion paths that
   exist, including the parts that still need manual SQL.
 
-## [v1.0.0] — pending release date
+### Fixed
+
+- Removed residual plan/trial/credit/billing/invoice copy from the active web
+  UI and bundled dictionaries (`common`, `help`, `account`, `activity`, shared
+  `en`/`id`); deleted unused `invoice` and `admin` dictionaries, dead admin
+  editor components, the unused invoice helper, and plan helpers / dead plan
+  metadata in `agent-features.ts` / `elevenagents-api.ts`. Retired the legacy
+  `/onboarding` wizard route to a redirect to `/start`, removed its test-call
+  step and unmounted the demo call provider/widget from the app and auth
+  layouts.
+- Corrected Help FAQ and account-deletion copy to match the shipped build:
+  agents hand off conversations to the Human Inbox and staff can take over or
+  return them to AI; Delete account records an audit entry only and deletion is
+  manual by an operator; Settings section labels are **Privacy & security** and
+  **Agents & API**. Replaced stale managed-service labels in dashboard, chat
+  and onboarding copy ("My Agent", "Service suspended", "contact support",
+  "Integrations") with self-hosted wording.
+- Narrowed README/launch claims to the shipped behavior: `unsupported_media`
+  only for unconfigured STT (`ai_stt_failed` on a failed STT call, text reply
+  when TTS is unavailable), consent rows written only on explicit acceptance,
+  `capture_only` returns a fallback for the integration to capture, optional RAG
+  uses the `openai` extra while the LLM/STT/TTS turn path is HTTP-only, disk and
+  Docker requirements are estimates, and Qwen realtime support is adapter-only.
+- Prepared the unpublished launch-pack corrections: public release status and
+  owner-decision checklist, 90-second demo script plus extended cut, corrected
+  Draft A/B release notes and social drafts (including Indonesian community
+  copy), deploy-doc migration steps for all `0001`–`0015` files, model-provider
+  URL unverified note, English `web/public/conversations/README.md`, and
+  repository-hosted `$id` URLs for the shared JSON schemas. Documented the
+  12-vulnerability `npm audit` result and remote GitHub metadata decisions as
+  owner actions; no packages were upgraded and no remote settings changed.
+
+## [v1.0.0] — 2026-12-16
 
 First public release: the app-only, self-hosted build.
 
@@ -47,17 +86,19 @@ First public release: the app-only, self-hosted build.
 - Built-in first-party web chat channel (console at `/console`, embeddable
   widget, `migrations/0005_webchat_channel.sql`), so an install can exercise the
   inbox and agent loop without a Meta account.
-- WhatsApp voice notes: STT → agent turn → TTS reply pipeline with a typed
-  degraded path (`unsupported_media` handoff to the Human Inbox) when speech
-  is not configured. Transcripts are used for the turn and are not persisted
-  or displayed in the inbox in this release.
+- WhatsApp voice notes: STT → agent turn → TTS reply pipeline with typed
+  degradation. Unconfigured STT routes audio to the Human Inbox
+  (`unsupported_media`); a failed STT call hands off with `ai_stt_failed`; a
+  missing or failed TTS falls back to a text reply. Transcripts are used for the
+  turn and are not persisted or displayed in the inbox in this release.
 - Bring-your-own Meta app onboarding: guided wizard for App ID, WABA ID, Phone
   Number ID and System User token, with the token encrypted at rest (Fernet) and
   a webhook verification step. No Meta Tech Provider review required.
 - Neutral provider seam for LLM, STT, TTS and realtime voice, with
   OpenAI-compatible, faster-whisper and Kokoro adapters, deterministic stubs for
   tests, and Qwen realtime + Qwen TTS adapters matching the WhatsApp
-  orchestrator paths.
+  orchestrator paths. Realtime support is adapter-only; live calls are not
+  implemented.
 - Plugin contract and client: typed manifest, HMAC-SHA256 request signing, SSRF
   guard, clock-skew window, registry and a `capture_only` fail-safe. Wiring a
   plugin into an agent loop is a deliberate integration step in this release;
@@ -77,16 +118,17 @@ First public release: the app-only, self-hosted build.
   no longer served from this codebase. `/` is a server-side redirect to `/login`
   (signed-in visitors continue to their dashboard through the reverse auth
   gate), and the privacy policy and terms live on the project site.
-- **De-commercialized.** No plans, tiers, credits, quotas, trials or checkout
-  remain in the product surface, the database or the wire contract. Usage
-  limits are expressed as deployment limits, not paid tiers, and a test guard
+- **De-commercialized wire names.** `credit_alerts` is now `usage_alerts` and
+  the inbox handoff reason `ai_paused_quota` is now `ai_paused_usage_limit`
+  (migration `0004`); the rename is idempotent and keeps one release of
+  compatibility in both directions (an updatable view for the old table name,
+  and a normalizer that accepts both handoff spellings on read). Usage limits
+  are deployment limits, not paid tiers, and a test guard
   (`tests/test_oss_copy_guard.py`) plus `scripts/check-internal-identifiers.sh`
-  fail the build if commercial copy returns.
-- **Neutral wire names.** `credit_alerts` is now `usage_alerts` and the inbox
-  handoff reason `ai_paused_quota` is now `ai_paused_usage_limit` (migration
-  `0004`); the rename is idempotent and keeps one release of compatibility in
-  both directions (an updatable view for the old table name, and a normalizer
-  that accepts both handoff spellings on read).
+  fail the build if banned commercial plan/trial/signup copy returns under
+  `src/`. Residual plan/trial/billing UI strings that remained in the web
+  bundle at tag `v1.0.0` are removed in the unreleased follow-up above, not in
+  tag `v1.0.0`.
 - Robots, sitemap and llms.txt no longer advertise pages that do not exist: the
   app-only origin is closed to crawlers and the stale sitemap was removed.
 - Dashboard moved to the Next.js App Router with shadcn/ui, and the dashboard,
@@ -94,8 +136,10 @@ First public release: the app-only, self-hosted build.
 
 ### Removed
 
-- Marketing components that only served the deleted pages, and the
-  `/languages` → `/language` redirects that pointed at them.
+- The deleted marketing pages and `/languages` → `/language` redirects that
+  pointed at them. Shared presentation components still used by active app
+  screens (call orb/transcript visuals and the prelaunch notice) remain; unused
+  demo call-widget files were removed in the unreleased follow-up.
 
 ### Not included in this release
 

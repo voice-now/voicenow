@@ -1,11 +1,9 @@
 /**
  * Indonesian locale dictionary.
  *
- * English (`en.ts`) is the canonical source of truth and its exported type is
- * the contract every dictionary must satisfy. Indonesian copy is served as a
- * safe fallback to the canonical dictionary until reviewed translations land;
- * this keeps the type exact and prevents outdated commercial or currency copy from
- * leaking into either locale.
+ * English (`en.ts`) is the canonical source of truth for the minimal shared
+ * dictionary and its exported type is the contract both locales satisfy.
+ * Namespaced Indonesian dictionaries provide the localized page copy.
  */
 import { enDict, type Dictionary } from './en';
 

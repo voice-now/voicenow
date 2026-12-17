@@ -1,5 +1,5 @@
 /**
- * The `/api/mcp` URL shown in Settings → Agent access.
+ * The `/api/mcp` URL shown in Settings → Agents & API.
  *
  * A self-hosted API runs behind the dashboard proxy, so `request.base_url` in
  * the API container is an internal service address that no agent can reach.

@@ -24,21 +24,17 @@ import { opsEn } from './dictionaries/ops.en';
 import { operationsEn } from './dictionaries/operations.en';
 import { accountId } from './dictionaries/account.id';
 import { accountEn } from './dictionaries/account.en';
-import { adminId } from './dictionaries/admin.id';
-import { adminEn } from './dictionaries/admin.en';
 import { chatsId } from './dictionaries/chats.id';
 import { chatsEn } from './dictionaries/chats.en';
 import { activityId } from './dictionaries/activity.id';
 import { activityEn } from './dictionaries/activity.en';
 import { helpId } from './dictionaries/help.id';
 import { helpEn } from './dictionaries/help.en';
-import { invoiceId } from './dictionaries/invoice.id';
-import { invoiceEn } from './dictionaries/invoice.en';
 import { graphEditorId } from './dictionaries/graph-editor.id';
 import { graphEditorEn } from './dictionaries/graph-editor.en';
 import { d24Id, d24En } from './dictionaries/d24';
 
-// Namespace, bukan flat merge — key marketing (pricing, security, footer…) tidak boleh tertimpa.
+// Namespace, bukan flat merge — tiap kamus tetap terpisah.
 // Digabung sekali di module scope, bukan tiap render.
 const ID = {
   ...idDict,
@@ -52,11 +48,9 @@ const ID = {
   ops: opsId,
   operations: operationsId,
   account: accountId,
-  admin: adminId,
   chats: chatsId,
   activity: activityId,
   help: helpId,
-  invoice: invoiceId,
   graphEditor: graphEditorId,
   d24: d24Id,
 };
@@ -73,11 +67,9 @@ const EN = {
   ops: opsEn,
   operations: operationsEn,
   account: accountEn,
-  admin: adminEn,
   chats: chatsEn,
   activity: activityEn,
   help: helpEn,
-  invoice: invoiceEn,
   graphEditor: graphEditorEn,
   d24: d24En,
 };
