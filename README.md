@@ -22,12 +22,15 @@ legal links in the UI point at the project site.
 - Terms: <https://voicenow.id/terms>
 
 > **Release status:** this repository is public. Tag `v1.0.0` and GitHub
-> Release `v1.0.0` were published on 2026-12-16 at commit `2f119ca`. The
-> published release body is an older note that contains stale internal QA
-> wording, and the `v1.0.0` tag snapshot also retains stale copy and docs that
-> the candidate patch fixes. The owner has chosen to keep `v1.0.0` at `2f119ca`
-> and publish `v1.0.1` after merging and QA-approving the candidate patch.
-> Commits after `2f119ca` remain unpublished until then.
+> Release `v1.0.0` were published on 2026-12-16 at commit `2f119ca`. Tag
+> `v1.0.1` (`3e26527`) and its GitHub Release are also published; `v1.0.1`
+> shipped the copy, documentation and commercial-cleanup corrections over
+> `v1.0.0`. The next release candidate, `v1.0.2`, is in this tree and ready for
+> release review: it removes the WhatsApp/AI Inbox consent feature and its
+> records (`migrations/0016_drop_consents.sql` irreversibly drops the legacy
+> consent tables, so back up first), and fixes the intermittent first-owner
+> signup claim race. `v1.0.2` has not been tagged or published yet; the owner
+> supplies the release date and hosted demo/video links after Meta E2E.
 
 > **Channels and calls today:** WhatsApp is the only active third-party channel
 > (alongside the built-in web chat). The Messenger, Instagram and TikTok
@@ -125,7 +128,7 @@ replayed.
 
 ## Upgrading from v1.0.x (irreversible consent removal)
 
-Existing v1.0.x installs may contain the legacy WhatsApp/AI Inbox consent
+Existing `v1.0.0` (`2f119ca`) and `v1.0.1` (`3e26527`) installs may contain the legacy WhatsApp/AI Inbox consent
 tables `public.consents`, `public.ai_inbox_consent_evidence` and
 `public.ai_inbox_consent_revocations`. Migration `0016_drop_consents.sql`
 permanently deletes those tables and every row in them on the next `db-init`

@@ -77,6 +77,39 @@ class ConcurrentStore:
         raise AssertionError(f"unexpected SQL: {sql}")
 
 
+class SameOwnerRaceStore(ConcurrentStore):
+    """Reproduces two concurrent claim calls from the SAME account.
+
+    Both requests pass the initial membership lookup before either commits.
+    The winner inserts the singleton ``install_claim`` row and creates the
+    tenant; the loser's ``claim_install_owner`` call returns ``claimed`` (as
+    the Postgres insert-conflict branch does). A later membership lookup must
+    then see the committed owner so the loser resolves as owner, not refused.
+    """
+
+    def __call__(self, sql: str) -> str:
+        self.calls.append(sql)
+        if "install_member_role" in sql:
+            uid = UUID_RE.search(sql).group(1)
+            with self.lock:
+                if uid in self.tenants:
+                    return json.dumps({"role": "owner", "tenant_id": self.tenants[uid]})
+                return json.dumps({"role": "none", "tenant_id": None})
+        if "claim_install_owner" in sql:
+            uid = UUID_RE.search(sql).group(1)
+            if self.barrier is not None:
+                self.barrier.wait(timeout=5)
+            with self.lock:
+                if self.claim_user is not None:
+                    return json.dumps({"status": "claimed", "tenant_id": self.claim_tenant, "created": False})
+                tenant = str(uuid.uuid5(uuid.NAMESPACE_URL, f"install:{uid}"))
+                self.claim_user = uid
+                self.claim_tenant = tenant
+                self.tenants[uid] = tenant
+                return json.dumps({"status": "owner", "tenant_id": tenant, "created": True})
+        raise AssertionError(f"unexpected SQL: {sql}")
+
+
 @pytest.fixture(autouse=True)
 def _default_install_env(monkeypatch):
     for name in (
@@ -264,6 +297,52 @@ def test_concurrent_first_signup_exactly_one_owner(monkeypatch):
     assert len(claim_calls) == 2  # exactly one atomic claim call per signup
     owners = [result for result in results.values() if result["status"] == "owner"]
     assert owner_tenant(owners[0]) == store.claim_tenant
+
+
+def test_concurrent_same_owner_claim_is_idempotent(monkeypatch):
+    """A duplicate concurrent claim by the winning owner stays an owner.
+
+    The race loser gets ``claimed`` from the insert-conflict branch, but the
+    committed membership row proves the caller is the owner. It must resolve
+    to the same tenant (never ``refused``), so the client does not sign the
+    new owner out or bounce them to ``/login``.
+    """
+    monkeypatch.setenv("PUBLIC_SIGNUP_MODE", "owner_only")
+    store = SameOwnerRaceStore(barrier=2)
+    monkeypatch.setattr(install, "_service", store)
+    uid = _uid()
+    results: dict[int, dict] = {}
+    errors: list[BaseException] = []
+
+    def claim(index: int) -> None:
+        try:
+            results[index] = install.claim_install(uid, "owner@example.com")
+        except BaseException as exc:  # noqa: BLE001 - surfaced by the assertion below
+            errors.append(exc)
+
+    threads = [threading.Thread(target=claim, args=(i,)) for i in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=10)
+    assert not errors
+    assert len(results) == 2
+    assert [result["status"] for result in results.values()] == ["owner", "owner"]
+    assert {str(result["tenant_id"]) for result in results.values()} == {store.claim_tenant}
+    assert len(store.tenants) == 1
+    claim_calls = [sql for sql in store.calls if "claim_install_owner" in sql]
+    assert len(claim_calls) == 2
+
+
+def test_different_second_user_after_claim_is_still_refused(monkeypatch):
+    monkeypatch.setenv("PUBLIC_SIGNUP_MODE", "owner_only")
+    store = ConcurrentStore()
+    monkeypatch.setattr(install, "_service", store)
+    owner = install.claim_install(_uid(), "owner@example.com")
+    second = install.claim_install(_uid(), "second@example.com")
+    assert owner["status"] == "owner"
+    assert second["status"] == "refused"
+    assert "invitation" in second["message"].lower()
 
 
 def owner_tenant(result: dict) -> str:

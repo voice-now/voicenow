@@ -1,4 +1,4 @@
-# Demo video script — Voice Now v1.0.0
+# Demo video script — Voice Now v1.0.2 (release candidate)
 
 **Primary cut title:** _Voice Now v1.0 — self-hosted WhatsApp agents that hear
 voice notes_
@@ -9,15 +9,16 @@ in · **Tone:** calm, technical, no hype
 An optional extended cut runs 2:30–3:00; the inserts are at the end of this
 file.
 
-Everything below is a recording plan for the **pending `v1.0.1` patch
-candidate** over `v1.0.0` (or `v1.0.0` itself if recording before release;
-check the public state below). Stick to what the tree actually does:
+Everything below is a recording plan for the **pending `v1.0.2` release
+candidate** over published `v1.0.1` (`3e26527`); the `v1.0.0` tag stays at
+`2f119ca`. Stick to what the tree actually does:
 
-- **Public state:** the repository is public and tag/GitHub Release `v1.0.0`
-  already exist at `2f119ca` (old release body pending an optional accurate
-  replacement). The owner chose to keep `v1.0.0` at `2f119ca` and publish
-  `v1.0.1` after merge/QA approval; candidate fixes after `2f119ca` are
-  unpublished. Record only from the final approved commit/tag.
+- **Public state:** the repository is public and tags/GitHub Releases `v1.0.0`
+  (`2f119ca`) and `v1.0.1` (`3e26527`) are published. The `v1.0.2` candidate
+  in this tree removes the WhatsApp/AI Inbox consent gate and records (with an
+  irreversible `0016_drop_consents.sql` upgrade warning) and fixes the
+  first-owner signup race; it is unpublished pending owner merge, QA approval
+  and Meta E2E. Record only from the final approved commit/tag.
 - Built-in web chat and WhatsApp are the active channels. Messenger, Instagram
   and TikTok adapters are present but disabled; live voice calls are not
   implemented.
@@ -394,7 +395,7 @@ four-step-wizard, or competitor-pricing claims.
 | Scene 3 | +20 s | Show `.env.example` provider variables and the built-in web chat console (`/console`) / embeddable widget (`/webchat-demo.html`). Mention `--profile local` is CPU-friendly; first Ollama turn can take minutes; `LLM_READ_TIMEOUT_S` / turn budgets are configurable. |
 | Scene 4 | +15 s | Walk the Prepare checklist bullets in order (Meta app, Use cases → Connect with customers through WhatsApp, WhatsApp Manager IDs, System User token) and explain why `subscribed_apps` matters. |
 | Scene 5 | +20 s | Explain the typed degradation path: unconfigured STT → Human Inbox (`unsupported_media`), failed STT → `ai_stt_failed`, unavailable TTS → text reply; show the Settings → Privacy & security AI Inbox reply-scope card rather than claiming a ticket drawer. |
-| Scene 6 | +15 s | Show the reference manifests and SSRF rules in `docs/plugins.md`; explain that the client never raises for upstream failures and returns `capture_only` for the integration to capture. Repeat that wiring the manifest into an agent loop is an integration step in v1.0.0. |
+| Scene 6 | +15 s | Show the reference manifests and SSRF rules in `docs/plugins.md`; explain that the client never raises for upstream failures and returns `capture_only` for the integration to capture. Repeat that wiring the manifest into an agent loop is an integration step in this release. |
 | Scene 7 | +10 s | Show Render Blueprint, Railway config-as-code and Coolify guide docs; remind viewers that the offline profile is optional and local demo credentials must be rotated. |
 
 Extended voiceover inserts (≈120 words):

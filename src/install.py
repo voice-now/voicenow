@@ -183,6 +183,19 @@ def _uuid(value: str) -> str:
         raise InstallError("invalid user") from exc
 
 
+def _member_role(uid: str) -> dict[str, Any]:
+    """Committed membership for ``uid`` (owner/staff/none).
+
+    Called before the signup policy and again after a claim conflict so a
+    duplicate request from the account that just won the install race is
+    recognised as the owner instead of being reported as claimed by someone
+    else.
+    """
+    return _json_row(
+        _service(f"select public.install_member_role('{uid}'::uuid)::text")
+    )
+
+
 def install_state() -> InstallState:
     sql = (
         "select json_build_object("
@@ -229,9 +242,7 @@ def claim_install(user_id: str, email: str, *, mode: str | None = None,
     # An existing member (owner or active staff) is never treated as a new
     # signup: sign-in must keep working even when public signup is closed.
     if not use_additional:
-        member = _json_row(
-            _service(f"select public.install_member_role('{uid}'::uuid)::text")
-        )
+        member = _member_role(uid)
         if member.get("role") in ("owner", "staff"):
             return {
                 "status": member["role"],
@@ -257,6 +268,28 @@ def claim_install(user_id: str, email: str, *, mode: str | None = None,
         return {**result, "mode": selected_mode, "message": "You own this business."}
 
     if result.get("status") == "claimed":
+        # The singleton row is written by whoever crossed the insert first.
+        # A concurrent request from that SAME owner can reach the conflict
+        # before its initial membership lookup saw the commit; re-read the
+        # committed role so an idempotent own-claim stays an owner (200) while
+        # a different second account still follows the signup policy.
+        member = _member_role(uid)
+        if member.get("role") == "owner":
+            return {
+                "status": "owner",
+                "tenant_id": member.get("tenant_id") or result.get("tenant_id"),
+                "created": False,
+                "mode": selected_mode,
+                "message": "You own this business.",
+            }
+        if member.get("role") == "staff":
+            return {
+                "status": "staff",
+                "tenant_id": member.get("tenant_id") or result.get("tenant_id"),
+                "created": False,
+                "mode": selected_mode,
+                "message": STAFF_JOINED_MESSAGE,
+            }
         if selected_mode == "staff":
             joined = _json_row(
                 _service(

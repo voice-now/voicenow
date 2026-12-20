@@ -2,24 +2,28 @@
 
 Prepared for owner approval. This pack contains the corrected checklist, the
 90-second demo script (plus an optional 2:30–3:00 cut), and release/social copy
-reconciled against the shipped v1.0.0 tree and the unpublished candidate fixes.
+reconciled against the published `v1.0.0` and `v1.0.1` releases and the
+unpublished `v1.0.2` release candidate.
 
 > **Public state, verified by Wave 2 QA against `origin` and the GitHub API:**
 >
 > - `voice-now/voicenow` is **public**.
-> - Annotated tag `v1.0.0` (object `8456af7f…`) already exists **on origin** at
->   commit `2f119ca`. Remote `origin/main` is also `2f119ca`.
-> - **GitHub Release `v1.0.0` is already published** (not draft, not prerelease,
->   marked Latest, no assets) on 2026-12-16T02:47:47Z.
-> - Its published body is an older note containing **stale internal QA wording**
->   and does not match this pack. The owner has chosen to keep `v1.0.0` at
->   `2f119ca` and publish `v1.0.1` after patch approval; optionally the existing
->   `v1.0.0` body can also be replaced with accurate Draft A copy.
-> - Candidate work after `2f119ca` — `c63125b`, `bbbe13c`, plus this follow-up
->   rework — is **unpublished** and is not part of tag/release `v1.0.0`.
+> - Annotated tag `v1.0.0` (object `8456af7f…` -> commit `2f119ca`) is published
+>   **on origin**; **GitHub Release `v1.0.0`** was published on
+>   2026-12-16T02:47:47Z.
+> - Annotated tag `v1.0.1` (object `8461ee28…` -> commit `3e26527`) and its
+>   GitHub Release are also **published**; `v1.0.1` shipped the copy,
+>   documentation and commercial-cleanup corrections over `v1.0.0`.
+> - The `v1.0.2` candidate in this tree (removes the WhatsApp/AI Inbox consent
+>   feature and records with the irreversible `0016_drop_consents.sql` upgrade
+>   warning, and fixes the first-owner signup race) is **unpublished** and is
+>   ready for release review. It is not part of tags `v1.0.0` or `v1.0.1`.
+> - Optionally the existing `v1.0.0` release body can be replaced with accurate
+>   Draft A copy (keeping the tag at `2f119ca`); Draft B is now the `v1.0.2`
+>   release body for after owner merge, QA approval and Meta E2E.
 > - The preparer did **not** edit the GitHub release, move/push tags, push
->   commits, post, or publish anything. CI on `2f119ca` is green; candidate
->   commits are verified locally only.
+>   commits, post, or publish anything. CI on `2f119ca`/`3e26527` is green;
+>   candidate commits are verified locally only.
 >
 > **Stop gates:** no tag move, force-push, release edit, public post, deploy or
 > publish without explicit owner approval. Do not move the existing `v1.0.0`
@@ -30,28 +34,28 @@ reconciled against the shipped v1.0.0 tree and the unpublished candidate fixes.
 
 ## 0. Owner decisions and remaining owner actions
 
-1. **Release path (owner decision: keep `v1.0.0` at `2f119ca`; publish `v1.0.1` after patch).**
-   - Do **not** move, re-tag or force-push `v1.0.0`; keep it published at
-     `2f119ca`.
-   - Merge and QA-approve the candidate patch, then the owner pushes/tags and
-     publishes `v1.0.1` with **Draft B** in
-     [release-posts.md](release-posts.md). Do not create any tag or publish
-     from this task.
+1. **Release path (owner decision: keep `v1.0.0` at `2f119ca`; `v1.0.1` published at `3e26527`; review and publish `v1.0.2` candidate after approval).**
+   - Do **not** move, re-tag or force-push `v1.0.0` (`2f119ca`) or `v1.0.1`
+     (`3e26527`); both stay published.
+   - Merge and QA-approve the `v1.0.2` candidate, then the owner pushes/tags and
+     publishes `v1.0.2` with **Draft B** in
+     [release-posts.md](release-posts.md) after the Meta E2E checkpoint. Do not
+     create any tag or publish from this task.
    - Optionally replace the existing `v1.0.0` release body with **Draft A**
      (without moving the tag) so the published `2f119ca` snapshot is accurately
      described.
-   - The `2f119ca` tag snapshot keeps stale copy/links: residual
-     plan/trial/billing UI strings and legacy `/onboarding`, old Help FAQ
-     contradiction, old Delete-account 30-day/billing promise, Indonesian
-     `web/public/conversations/README.md` broken link, and 404 schema `$id`
-     URLs. The candidate patch fixes them and ships in `v1.0.1`.
-2. **Approve and merge the candidate fixes** (`c63125b` + `bbbe13c` + this
-   follow-up patch): public-state truthfulness, stale commercial/billing/trial
-   copy and plan/trial analytics metadata removal, dead legacy demo/onboarding
-   source removal, legacy `/onboarding` retirement, Help FAQ/handoff,
-   disconnect-location and account-deletion copy corrections, Settings label
-   paths, narrowed README/launch claims, English public conversations README,
-   shared schema `$id` URLs, and deploy migration instructions.
+   - The `2f119ca` tag snapshot keeps stale copy/links fixed in `v1.0.1`
+     (`3e26527`): residual plan/trial/billing UI strings and legacy
+     `/onboarding`, old Help FAQ contradiction, old Delete-account 30-day/billing
+     promise, Indonesian `web/public/conversations/README.md` broken link, and
+     404 schema `$id` URLs. The `v1.0.2` candidate additionally removes the
+     legacy WhatsApp/AI Inbox consent gate and records (`0016_drop_consents.sql`
+     irreversibly drops the consent tables, so upgrades need a backup) and fixes
+     the first-owner signup claim race.
+2. **Approve and merge the `v1.0.2` candidate fixes** (consent removal and
+   privacy scoping, `0016_drop_consents.sql` irreversible-upgrade warnings,
+   legacy policy-state and migration-ledger compatibility, first-owner signup
+   claim race fix, and release-status documentation).
 3. **Dependency audit (owner decision; no package versions changed):** `npm
    audit` remains at **12 vulnerabilities** (10 moderate, 1 high `dompurify` via
    `posthog-js`, 1 critical `cross-spawn` in the eslint toolchain);
@@ -94,9 +98,9 @@ reconciled against the shipped v1.0.0 tree and the unpublished candidate fixes.
 | --- | --- | --- |
 | Launch checklist & distribution plan | this file | Updated for public release state |
 | 90-second demo video script + extended 2:30–3:00 cut | [demo-video-script.md](demo-video-script.md) | Ready to record |
-| Release notes (optional Draft A `v1.0.0` body / planned Draft B `v1.0.1` patch), Show HN, Reddit, Product Hunt, Indonesian and builder communities | [release-posts.md](release-posts.md) | Corrected drafts |
-| Changelog | [`CHANGELOG.md`](../../CHANGELOG.md) | `v1.0.0` published 2026-12-16; candidate fixes under `[Unreleased]` |
-| Self-hosting guide | [docs/deploy/README.md](../deploy/README.md) | Migration steps corrected (all `0001`–`0015`) |
+| Release notes (optional Draft A `v1.0.0` body / planned Draft B `v1.0.2` release), Show HN, Reddit, Product Hunt, Indonesian and builder communities | [release-posts.md](release-posts.md) | Corrected drafts |
+| Changelog | [`CHANGELOG.md`](../../CHANGELOG.md) | `v1.0.0` (2026-12-16) and `v1.0.1` published; `v1.0.2` candidate pending release review |
+| Self-hosting guide | [docs/deploy/README.md](../deploy/README.md) | Migration steps corrected (all `0001`–`0016`) |
 | Platform guides | [Coolify](../deploy/coolify.md) · [Railway](../deploy/railway.md) · [Render](../deploy/render.md) | Updated |
 
 ## 1. Pre-push gates
@@ -158,8 +162,9 @@ Then check the public surface by hand:
 - [ ] Topics, description and homepage reviewed by owner (current topics are
       listed in §0; homepage is empty).
 - [ ] Social preview image (1280×640) uploaded in Settings → General.
-- [ ] Default branch is `main`; owner merges the approved candidate commits
-      and keeps `v1.0.0` at `2f119ca`, then publishes `v1.0.1` after patch QA.
+- [ ] Default branch is `main`; owner merges the approved `v1.0.2` candidate,
+      keeps `v1.0.0` at `2f119ca` and `v1.0.1` at `3e26527` published, then
+      publishes `v1.0.2` after QA and Meta E2E.
 - [ ] `CONTRIBUTING.md` and `docs/` render correctly on GitHub (no broken
       relative links).
 - [ ] Issues enabled; labels `bug`, `enhancement`, `documentation`,
@@ -171,26 +176,29 @@ Then check the public surface by hand:
 
 ## 3. GitHub release (already published — owner action only)
 
-The existing public release `v1.0.0` is at
-`https://github.com/voice-now/voicenow/releases/tag/v1.0.0` on tag commit
-`2f119ca`. **Owner decision: keep `v1.0.0` at `2f119ca`; publish `v1.0.1`
-after merge/QA approval.** Do not create another `v1.0.0` tag, push a moved tag,
-delete the release, or tag/publish `v1.0.1` from this task.
+The existing public releases are
+`https://github.com/voice-now/voicenow/releases/tag/v1.0.0` (tag commit
+`2f119ca`) and
+`https://github.com/voice-now/voicenow/releases/tag/v1.0.1` (tag commit
+`3e26527`). **Owner decision: keep both published; review and publish the
+`v1.0.2` candidate after merge/QA approval and Meta E2E.** Do not create another
+`v1.0.0`/`v1.0.1` tag, push a moved tag, delete a release, or tag/publish
+`v1.0.2` from this task.
 
-1. Owner merges the QA-approved candidate patch to `main`, then runs final CI.
-2. After merge/QA approval, owner creates and pushes tag `v1.0.1` and publishes
-   a new release with **Draft B** from [release-posts.md](release-posts.md).
-   Keep `v1.0.0` published (do not delete or move it).
+1. Owner merges the QA-approved `v1.0.2` candidate to `main`, then runs final CI.
+2. After merge/QA approval and the Meta E2E checkpoint, owner creates and pushes
+   tag `v1.0.2` and publishes a new release with **Draft B** from
+   [release-posts.md](release-posts.md). Keep `v1.0.0` and `v1.0.1` published
+   (do not delete or move them).
 3. Optionally edit the existing `v1.0.0` release body to **Draft A** (keep tag
    `2f119ca`) so it accurately discloses its stale snapshot.
 4. Attach the demo video (mp4, 1080p) or link the hosted version, and fill
    `<video-url>` / `<demo-url>` in the social drafts before posting.
-5. Tick **Set as the latest release** when publishing `v1.0.1`; `v1.0.0` stays
-   published as the historical release.
-6. `CHANGELOG.md` dates `v1.0.0` to `2026-12-16` and records candidate fixes
-   under `[Unreleased]`. When `v1.0.1` is released, move those entries to the
-   new version heading with the release date; do not paste marketing copy from
-   `release-posts.md` into it.
+5. Tick **Set as the latest release** when publishing `v1.0.2`; `v1.0.0` and
+   `v1.0.1` stay published as historical releases.
+6. `CHANGELOG.md` records `v1.0.0` (2026-12-16), `v1.0.1` (2026-12-17) and the
+   `v1.0.2` candidate. When `v1.0.2` is released, update its heading/date and
+   links; do not paste marketing copy from `release-posts.md` into it.
 
 ## 4. Demo recording checklist
 
@@ -262,7 +270,7 @@ Times are suggestions; do not post everywhere at once.
 | Time | Action |
 | --- | --- |
 | 00:01 PT | Product Hunt launch goes live (only if using PH). |
-| 07:00 PT | Owner publishes patch `v1.0.1` (Draft B), optionally also replacing the `v1.0.0` body with Draft A. |
+| 07:00 PT | Owner publishes patch `v1.0.2` (Draft B), optionally also replacing the `v1.0.0` body with Draft A. |
 | 07:30 PT | Publish the demo video (90-second primary cut). |
 | 08:00 PT | Post **Show HN** (see the draft) and stay in the thread. |
 | 10:00 PT | Post to r/selfhosted. |
@@ -311,8 +319,8 @@ Track and record, without publishing vanity metrics:
 
 ## Rollback plan
 
-- Keep the previous release tagged and deployable (the already-public `v1.0.0`
-  stays published).
+- Keep the previous releases tagged and deployable (the already-public `v1.0.0`
+  and `v1.0.1` stay published).
 - If a launch blocker appears, edit the release notes to add a known-issues
   note and publish a patch release; do not delete the release.
 - For deployment regressions, point users at the previous tag in the pinned

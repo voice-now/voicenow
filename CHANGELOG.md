@@ -8,14 +8,16 @@ Entries describe what is **in the tree**, not what is planned; a version is only
 listed once its work is merged.
 
 > **Public release status:** `voice-now/voicenow` is public. Tag `v1.0.0` and
-> GitHub Release `v1.0.0` were published on 2026-12-16 at commit `2f119ca`. The
-> published release body is an older note containing internal QA wording and is
-> pending an optional accurate replacement. The owner has chosen to keep
-> `v1.0.0` at `2f119ca` and publish `v1.0.1` after merging and QA-approving the
-> candidate patch. Everything under `[Unreleased]` is on the development branch
-> and is not part of tag `v1.0.0` until then.
+> GitHub Release `v1.0.0` were published on 2026-12-16 at commit `2f119ca`.
+> Tag `v1.0.1` (`3e26527`, tag dated 2026-12-17) and its GitHub Release are also
+> published; `v1.0.1` shipped the copy, documentation and commercial-cleanup
+> corrections over `v1.0.0`. The `v1.0.2` candidate listed below is in the tree
+> ready for release review and has **not** been tagged or published yet. It
+> removes the WhatsApp/AI Inbox consent feature, documents the irreversible
+> `0016_drop_consents.sql` upgrade path, and fixes the intermittent first-owner
+> signup claim race.
 
-## [Unreleased]
+## [v1.0.2] — candidate, pending release review
 
 ### Removed
 
@@ -41,6 +43,37 @@ listed once its work is merged.
   voicenow-consent-rows.sql`. `docker/db-init.sh` prints a preflight warning
   before applying `0016` when those tables still exist; see
   [`README.md`](README.md) and [`docs/deploy/README.md`](docs/deploy/README.md).
+
+### Changed
+
+- Release status and upgrade documentation now distinguish the published
+  `v1.0.0` (`2f119ca`) and `v1.0.1` (`3e26527`) releases from this `v1.0.2`
+  candidate, and scope the no-consent wording to the WhatsApp/AI Inbox consent
+  feature while documenting broadcast draft contact-permission fields and the
+  optional demo transcript capture in
+  [`docs/setup/privacy-and-data.md`](docs/setup/privacy-and-data.md).
+- `docker/db-init.sh` logs the rewritten legacy migration checksums and the
+  orphan `0003` ledger row, fails closed on unknown drift, and accepts/re-writes
+  legacy `v1.0.0`/`v1.0.1` policy activation state files in the current format
+  instead of silently downgrading `/api/policy` to `candidate`.
+
+### Fixed
+
+- First-owner signup race: `POST /api/install/claim` now re-reads committed
+  membership after a concurrent claim conflict, so a duplicate claim from the
+  owner who just won returns `200` with that tenant instead of `403
+  install_claimed`; a different second account still receives `403
+  install_claimed`. The dashboard also single-flights the install claim across
+  the signup handler, auth callback and reverse auth gate and re-checks
+  membership before signing anyone out, so fresh first-run signup lands on
+  `/start` without a console 403 or a logout. Targeted backend pytest,
+  frontend Node test and headless browser regression cover the concurrent
+  first-owner case, duplicate own-claim idempotency and second-user rejection.
+
+## [v1.0.1] — 2026-12-17
+
+Published at commit `3e26527`: copy, documentation and commercial-cleanup
+corrections over `v1.0.0`.
 
 ### Added
 
@@ -69,10 +102,6 @@ listed once its work is merged.
 
 ### Fixed
 
-- Existing v1.0.0/v1.0.1 policy activation state files (whose integrity hash
-  included the removed `consent_version`) are validated and rewritten in the
-  current format on read instead of silently downgrading `/api/policy` to
-  `candidate`.
 - Removed residual plan/trial/credit/billing/invoice copy from the active web
   UI and bundled dictionaries (`common`, `help`, `account`, `activity`, shared
   `en`/`id`); deleted unused `invoice` and `admin` dictionaries, dead admin
@@ -188,8 +217,10 @@ First public release: the app-only, self-hosted build.
   live call transport is implemented.
 - SIP/PBX telephony.
 - Voice-note transcript persistence, inbox turn traces and a consent-evidence
-  drawer. Consent notice, status and revocation are available through the
-  Settings consent card and Inbox consent dialog.
+  drawer. The `v1.0.0` snapshot still includes the legacy WhatsApp/AI Inbox
+  consent notice, status and revocation UI; that consent feature is removed in
+  the `v1.0.2` candidate (see `[v1.0.2]`).
 
-[Unreleased]: https://github.com/voice-now/voicenow/compare/v1.0.0...HEAD
+[v1.0.2]: https://github.com/voice-now/voicenow/compare/v1.0.1...HEAD
+[v1.0.1]: https://github.com/voice-now/voicenow/releases/tag/v1.0.1
 [v1.0.0]: https://github.com/voice-now/voicenow/releases/tag/v1.0.0

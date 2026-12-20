@@ -79,6 +79,57 @@ def test_claim_refusal_is_403_with_code(monkeypatch, client):
     assert "invitation" in body["detail"].lower()
 
 
+def test_claim_duplicate_own_race_returns_owner_200(monkeypatch, client):
+    """A same-owner concurrent claim conflict resolves to 200, not 403."""
+    import src.unified_server_install_routes as routes
+
+    calls: list[str] = []
+    member_lookups = 0
+
+    def race_store(sql: str) -> str:
+        nonlocal member_lookups
+        calls.append(sql)
+        if "install_member_role" in sql:
+            member_lookups += 1
+            if member_lookups == 1:
+                return json.dumps({"role": "none", "tenant_id": None})
+            return json.dumps({"role": "owner", "tenant_id": _SUB})
+        if "claim_install_owner" in sql:
+            return json.dumps({"status": "claimed", "tenant_id": _SUB, "created": False})
+        raise AssertionError(f"unexpected SQL: {sql}")
+
+    monkeypatch.setattr(routes, "_sub_from_request", lambda request: _SUB)
+    monkeypatch.setattr(routes, "_profile_email", lambda uid: "owner@example.com")
+    monkeypatch.setattr(routes.install, "_service", race_store)
+    response = client.post("/api/install/claim", headers={"Authorization": "Bearer x"}, json={})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["status"] == "owner"
+    assert body["tenant_id"] == _SUB
+    assert member_lookups == 2
+    assert sum("claim_install_owner" in sql for sql in calls) == 1
+
+
+def test_claim_conflict_for_different_user_stays_403_install_claimed(monkeypatch, client):
+    import src.unified_server_install_routes as routes
+
+    def second_store(sql: str) -> str:
+        if "install_member_role" in sql:
+            return json.dumps({"role": "none", "tenant_id": None})
+        if "claim_install_owner" in sql:
+            return json.dumps({"status": "claimed", "tenant_id": _SUB, "created": False})
+        raise AssertionError(f"unexpected SQL: {sql}")
+
+    monkeypatch.setattr(routes, "_sub_from_request", lambda request: _SUB)
+    monkeypatch.setattr(routes, "_profile_email", lambda uid: "second@example.com")
+    monkeypatch.setattr(routes.install, "_service", second_store)
+    response = client.post("/api/install/claim", headers={"Authorization": "Bearer x"}, json={})
+    assert response.status_code == 403
+    body = response.json()
+    assert body["code"] == "install_claimed"
+    assert body["status"] == "refused"
+
+
 def test_claim_disabled_is_403_with_code(monkeypatch, client):
     import src.unified_server_install_routes as routes
 

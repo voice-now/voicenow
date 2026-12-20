@@ -93,19 +93,20 @@ test('Draft A discloses the 2f119ca stale snapshot and avoids claiming merge to 
   const posts = readRoot('docs/launch/release-posts.md');
   const draftA = posts.split('## 1A.')[1].split('## 1B.')[0];
   assert.match(draftA, /old Help FAQ contradiction/);
-  assert.match(draftA, /Delete-account dialog promising a 30-day deletion deadline/);
+  assert.match(draftA, /Delete-account\s+dialog promising a 30-day deletion deadline/);
   assert.match(draftA, /web\/public\/conversations\/README\.md/);
   assert.match(draftA, /\$id` URLs return 404/);
-  assert.match(draftA, /unreleased candidate patch pending owner\s+merge and QA approval/);
+  assert.match(draftA, /shipped in `v1\.0\.1` at commit\s+`3e26527`/);
+  assert.match(draftA, /fixed in tag\s+`v1\.0\.1` \(`3e26527`\), not in tag `v1\.0\.0`/);
   assert.doesNotMatch(draftA, /on `main`|merged after this tag/);
 });
 
-test('owner decision and Draft B no-backend-change scope are documented', () => {
+test('owner decision and Draft B v1.0.2 scope are documented', () => {
   const launch = readRoot('docs/launch/README.md');
   const posts = readRoot('docs/launch/release-posts.md');
-  assert.match(launch, /keep `v1\.0\.0` at `2f119ca`; publish `v1\.0\.1` after patch/);
+  assert.match(launch, /keep `v1\.0\.0` at `2f119ca`; `v1\.0\.1` published at `3e26527`; review and publish `v1\.0\.2` candidate after approval/);
   assert.match(launch, /12 vulnerabilities/);
-  assert.match(posts, /There are no backend\/API\s+behaviour changes/);
-  assert.match(posts, /\/activity` no longer appends legacy\s+plan\/billing suffixes/);
-  assert.match(posts, /Help copy\/links \(including the real disconnect path\)/);
+  assert.match(posts, /Voice Now v1\.0\.2 is a patch over v1\.0\.1/);
+  assert.match(posts, /0016_drop_consents\.sql` permanently deletes/);
+  assert.match(posts, /First-owner signup race fixed/);
 });
