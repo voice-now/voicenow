@@ -28,6 +28,7 @@ const DASHBOARD = read('app/(app)/dashboard/page.tsx');
 const SETUP_GUIDE = read('components/dashboard/setup-guide.tsx');
 const ALUR = read('app/(app)/agents/alur/page.tsx');
 const TEMPLATE = read('components/agents/config/ConfigTemplateSection.tsx');
+const CONSOLE = read('app/(app)/console/page.tsx');
 
 test('settings keeps one save action and drops the helper sentences around it', () => {
   assert.doesNotMatch(SETTINGS, /One save applies to every section\./);
@@ -81,4 +82,12 @@ test('the owned console surfaces stay on DESIGN.md tokens only', () => {
   assert.doesNotMatch(PROVIDERS, /\bamber-/);
   assert.match(TOKENS, /bg-warning-soft/);
   assert.match(TOKENS, /border-border/);
+});
+
+test('the console grid sections can shrink so failed webchat errors never overflow 390px', () => {
+  const grid_sections = CONSOLE.match(/<section className="flex min-h-\[560px\][^"]*">/g) ?? [];
+  assert.equal(grid_sections.length, 2, 'both console grid sections stay present');
+  for (const section of grid_sections) {
+    assert.match(section, /\bmin-w-0\b/);
+  }
 });

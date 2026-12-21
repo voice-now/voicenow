@@ -282,7 +282,7 @@ export default function WebchatConsolePage() {
       ) : null}
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="flex min-h-[560px] flex-col rounded-xl border bg-card">
+        <section className="flex min-h-[560px] min-w-0 flex-col rounded-xl border bg-card">
           <div className="flex items-center justify-between gap-3 border-b px-4 py-3">
             <div className="min-w-0">
               <p className="font-medium">{site.data?.display_name || 'Web chat'}</p>
@@ -351,7 +351,7 @@ export default function WebchatConsolePage() {
           </form>
         </section>
 
-        <section className="flex min-h-[560px] flex-col rounded-xl border bg-card">
+        <section className="flex min-h-[560px] min-w-0 flex-col rounded-xl border bg-card">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
             <div>
               <p className="font-medium">Human Inbox · web chat</p>
