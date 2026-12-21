@@ -193,7 +193,8 @@ def list_messages(
     size = max(1, min(int(limit), 500))
     rows = _pkg._json(
         f"""SELECT coalesce(jsonb_agg(row_to_json(q) ORDER BY q.created_at),'[]'::jsonb) FROM (
-          SELECT id,direction,sender,body,media,status,provider_message_id,actor_id,created_at
+          SELECT id,direction,sender,body,media,status,provider_message_id,
+                 provider_error,actor_id,created_at
           FROM public.inbox_messages
           WHERE tenant_id='{tid}' AND channel={literal(channel)}
             AND conversation_id={literal(conversation)}

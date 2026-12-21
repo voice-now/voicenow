@@ -31,6 +31,7 @@ from src.channels.whatsapp_meta import (
     PENDING_COEXISTENCE_FIELDS,
 )
 from src.channels.parts.whatsapp_meta.helpers import _epoch, _media_of, _rows, _text
+from src.provider_errors import provider_error_summary
 
 
 class _IngressMixin:
@@ -196,6 +197,15 @@ class _IngressMixin:
             if not provider_id or state not in ("sent", "delivered", "read", "failed"):
                 continue
             callback = _text(status.get("biz_opaque_callback_data"), 512) or ""
+            raw: dict[str, Any] = {
+                "provider_id": provider_id,
+                "status": state,
+                "callback": callback,
+            }
+            if state == "failed":
+                error = provider_error_summary(status.get("errors"))
+                if error:
+                    raw["provider_error"] = error
             events.append(
                 ChannelInboundEvent(
                     channel=self.kind,
@@ -207,7 +217,7 @@ class _IngressMixin:
                     occurred_at=_epoch(status.get("timestamp")) or datetime.now(timezone.utc),
                     text=str(state),
                     provider_thread_id=peer,
-                    raw={"provider_id": provider_id, "status": state, "callback": callback},
+                    raw=raw,
                 )
             )
         return events

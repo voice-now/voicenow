@@ -40,6 +40,7 @@ type InboxMessage = {
   direction: 'incoming' | 'outgoing';
   sender?: 'customer' | 'ai' | 'human' | 'system' | string;
   dispatch_status?: string | null;
+  provider_error?: string | null;
 };
 
 type MessageList = { items: InboxMessage[]; complete: boolean };
@@ -426,6 +427,11 @@ export default function WebchatConsolePage() {
                     {row.dispatch_status ? <span>{row.dispatch_status}</span> : null}
                   </p>
                   <p className="whitespace-pre-wrap">{row.content || '—'}</p>
+                  {row.provider_error ? (
+                    <p className="mt-1 break-words text-xs text-destructive" data-testid="inbox-provider-error">
+                      {row.provider_error}
+                    </p>
+                  ) : null}
                 </div>
               ))
             )}

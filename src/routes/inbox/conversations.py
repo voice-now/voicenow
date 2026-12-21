@@ -154,6 +154,7 @@ def messages(
                 "kind": "message",
                 "dispatch_status": None if inbound else row.get("status"),
                 "provider_message_id": row.get("provider_message_id"),
+                "provider_error": None if inbound else row.get("provider_error"),
                 "provider_receipt": None
                 if inbound
                 else (row.get("status") if row.get("status") in ("delivered", "read") else None),

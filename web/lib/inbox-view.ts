@@ -45,6 +45,7 @@ export type InboxMessage = {
   kind?: string;
   dispatch_status?: string | null;
   provider_receipt?: string | null;
+  provider_error?: string | null;
 };
 
 export const FILTERS: { key: InboxFilter; label: string }[] = [

@@ -530,7 +530,10 @@ function ThreadMessages({
             const outgoing = message.direction === 'outgoing';
             const sender = message.sender === 'ai' ? 'AI' : message.sender === 'customer' ? 'Customer' : 'Team';
             return (
-              <li key={message.message_id} className={outgoing ? 'flex justify-end' : 'flex justify-start'}>
+              <li
+                key={message.message_id}
+                className={outgoing ? 'flex flex-col items-end' : 'flex flex-col items-start'}
+              >
                 <article className={`bubble ${outgoing ? 'bubble--out' : 'bubble--in'}`}>
                   <p className="whitespace-pre-wrap break-words leading-snug">{message.content || '(empty message)'}</p>
                   <p className="mt-1 flex items-center justify-end gap-1.5 text-[11px] text-muted-foreground">
@@ -541,6 +544,14 @@ function ThreadMessages({
                     {message.dispatch_status && <span>({message.dispatch_status})</span>}
                   </p>
                 </article>
+                {outgoing && message.provider_error ? (
+                  <p
+                    className="mt-1 max-w-[82%] break-words text-xs text-destructive"
+                    data-testid="inbox-provider-error"
+                  >
+                    {message.provider_error}
+                  </p>
+                ) : null}
               </li>
             );
           })}

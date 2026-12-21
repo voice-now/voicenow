@@ -72,19 +72,34 @@ class _RedactUrlTokens(logging.Filter):
     """Never log bearer tokens passed as query parameters.
 
     EventSource/WebSocket clients must pass the login JWT as ``?token=`` because
-    they cannot set custom headers; uvicorn's access log must not carry it.
+    they cannot set custom headers; uvicorn's access log must not carry it. Meta
+    webhook handshakes also reach the access log with the verify token repeated
+    as dotted, underscore, URL-encoded or mixed-case query parameters, so every
+    verify-token spelling is redacted wherever it appears in a query string.
     """
 
-    _RE = re.compile(r"(?i)([?&](?:token|access_token|ticket|hub\.verify_token)=)[^&\s\"]+")
+    _RE = re.compile(
+        r"(?i)([?&](?:token|access_token|ticket|"
+        r"(?:hub(?:[._-]|%2e|%5f))?verify(?:[._-]|%2e|%5f)?token)=)[^&\s\"']+"
+    )
 
     def filter(self, record: logging.LogRecord) -> bool:
-        if isinstance(record.args, tuple) and record.args:
+        if isinstance(record.msg, str):
+            record.msg = self._RE.sub(r"\1[redacted]", record.msg)
+        if isinstance(record.args, tuple):
             record.args = tuple(
                 self._RE.sub(r"\1[redacted]", a) if isinstance(a, str) else a
                 for a in record.args
             )
-        elif isinstance(record.msg, str):
-            record.msg = self._RE.sub(r"\1[redacted]", record.msg)
+        elif isinstance(record.args, dict):
+            record.args = {
+                key: self._RE.sub(r"\1[redacted]", value)
+                if isinstance(value, str)
+                else value
+                for key, value in record.args.items()
+            }
+        elif isinstance(record.args, str):
+            record.args = self._RE.sub(r"\1[redacted]", record.args)
         return True
 
 

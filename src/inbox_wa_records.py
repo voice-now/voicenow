@@ -142,8 +142,17 @@ def record_outbound(
     return {"id": str(row.get("id") or ""), "created_at": row.get("created_at")}
 
 
-def mark_receipt(tenant_id: str, provider_message_id: str, status: str) -> int:
-    """Perbarui status pesan keluar dari webhook ``statuses[]`` (tenant-scoped)."""
+def mark_receipt(
+    tenant_id: str,
+    provider_message_id: str,
+    status: str,
+    provider_error: str | None = None,
+) -> int:
+    """Perbarui status pesan keluar dari webhook ``statuses[]`` (tenant-scoped).
+
+    A failed receipt may carry a bounded, sanitized provider error summary;
+    successful receipts leave any existing error untouched.
+    """
     if status not in ("sent", "delivered", "read", "failed"):
         return 0
     tid = tenant_uuid(tenant_id)
@@ -151,8 +160,15 @@ def mark_receipt(tenant_id: str, provider_message_id: str, status: str) -> int:
     if not key:
         return 0
     mapped = "sent" if status == "sent" else status
+    error_sql = ""
+    if provider_error:
+        from src.provider_errors import sanitize_provider_error
+
+        clean = sanitize_provider_error(provider_error)
+        if clean:
+            error_sql = f",provider_error={literal(clean)}"
     raw = _pkg._query(
-        f"""WITH changed AS (UPDATE public.inbox_messages SET status={literal(mapped)},updated_at=now()
+        f"""WITH changed AS (UPDATE public.inbox_messages SET status={literal(mapped)}{error_sql},updated_at=now()
         WHERE tenant_id='{tid}' AND direction='outbound'
           AND provider_message_id={literal(key)} RETURNING 1)
         SELECT count(*) FROM changed"""

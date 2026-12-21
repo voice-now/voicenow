@@ -25,17 +25,30 @@ async def process_event(tenant_id: str, event: ChannelInboundEvent) -> EventOutc
     if event.kind == "status":
         matched = 0
         from src import booking_notifications
+        if booking_notifications.configured(tenant_id):
+            try:
+                await asyncio.to_thread(booking_notifications.receipt, tenant_id, str(event.raw.get("provider_id") or event.event_id.split(":")[0]),
+                                              str(event.raw.get("callback") or ""), event.text or "")
+            except Exception as exc:
+                log.warning("Booking receipt unavailable (%s)", type(exc).__name__)
+        provider_id = str(event.raw.get("provider_id") or event.event_id.split(":")[0])
+        state = str(event.raw.get("status") or event.text or "").strip().lower()
+        provider_error = None
+        if state == "failed":
+            from src.provider_errors import provider_error_summary, sanitize_provider_error
+
+            raw_error = event.raw.get("provider_error")
+            if isinstance(raw_error, str) and raw_error.strip():
+                provider_error = sanitize_provider_error(raw_error)
+            else:
+                provider_error = provider_error_summary(event.raw.get("errors"))
         try:
-            await asyncio.to_thread(booking_notifications.receipt, tenant_id, str(event.raw.get("provider_id") or event.event_id.split(":")[0]),
-                                          str(event.raw.get("callback") or ""), event.text or "")
-        except Exception as exc:
-            log.warning("Booking receipt unavailable (%s)", type(exc).__name__)
-        try:
-            matched = inbox_wa.mark_receipt(
-                tenant_id,
-                str(event.raw.get("provider_id") or event.event_id.split(":")[0]),
-                event.text or "",
-            )
+            if provider_error:
+                matched = inbox_wa.mark_receipt(
+                    tenant_id, provider_id, state, provider_error=provider_error
+                )
+            else:
+                matched = inbox_wa.mark_receipt(tenant_id, provider_id, state)
         except Exception as exc:  # noqa: BLE001
             log.warning("receipt update failed (%s)", type(exc).__name__)
         return EventOutcome(event.event_id, event.kind, "receipt", "matched" if matched else "unmatched")

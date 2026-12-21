@@ -69,6 +69,16 @@ listed once its work is merged.
   `/start` without a console 403 or a logout. Targeted backend pytest,
   frontend Node test and headless browser regression cover the concurrent
   first-owner case, duplicate own-claim idempotency and second-user rejection.
+- Webhook verify-token logging: uvicorn access logs now redact every
+  verify-token query spelling (`hub.verify_token`, `hub_verify_token`,
+  `verify_token`, URL-encoded and mixed-case variants, including repeated
+  occurrences) so handshake tokens never reach container logs.
+- Failed Meta status webhooks now persist a bounded, sanitized summary from
+  `errors[]` (for example `131031: Business Account locked`) into
+  `inbox_messages.provider_error`, and `/inbox` exposes it on the failed message.
+- Meta status webhooks skip the optional Booking receipt update unless Booking
+  is configured or enabled, removing `Booking receipt unavailable` warning
+  noise from standard OSS installs while keeping real Booking failures visible.
 
 ## [v1.0.1] — 2026-12-17
 
@@ -194,8 +204,8 @@ First public release: the app-only, self-hosted build.
   (`tests/test_oss_copy_guard.py`) plus `scripts/check-internal-identifiers.sh`
   fail the build if banned commercial plan/trial/signup copy returns under
   `src/`. Residual plan/trial/billing UI strings that remained in the web
-  bundle at tag `v1.0.0` are removed in the unreleased follow-up above, not in
-  tag `v1.0.0`.
+  bundle at tag `v1.0.0` are removed in the follow-up published in v1.0.1, not
+  in tag `v1.0.0`.
 - Robots, sitemap and llms.txt no longer advertise pages that do not exist: the
   app-only origin is closed to crawlers and the stale sitemap was removed.
 - Dashboard moved to the Next.js App Router with shadcn/ui, and the dashboard,
@@ -206,7 +216,7 @@ First public release: the app-only, self-hosted build.
 - The deleted marketing pages and `/languages` → `/language` redirects that
   pointed at them. Shared presentation components still used by active app
   screens (call orb/transcript visuals and the prelaunch notice) remain; unused
-  demo call-widget files were removed in the unreleased follow-up.
+  demo call-widget files were removed in the follow-up published in v1.0.1.
 
 ### Not included in this release
 

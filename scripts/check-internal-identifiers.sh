@@ -18,7 +18,7 @@ PATTERN='(voice-now-sales-engine|voicenow-booking|vn-booking-api|/home/lenovo/|/
 if rg --hidden --line-number --color never \
     --glob '!.git' \
     --glob '!.git/**' \
-    --glob '!node_modules/**' \
+    --glob '!**/node_modules/**' \
     --glob '!.next/**' \
     --glob '!.venv/**' \
     --glob '!.env' \

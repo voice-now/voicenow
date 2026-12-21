@@ -2,10 +2,43 @@
 
 import hashlib
 import json
+import os
 import re
 
 from src.control_plane import db
 from src.inbox_wa import tenant_uuid
+
+
+def configured(tenant: str) -> bool:
+    """True when the optional Booking integration is active for this install/tenant.
+
+    Standard OSS installs have no booking tables and leave booking settings
+    empty, so status webhooks must not attempt (and warn on) receipt updates.
+    An enabled Booking plugin, a published booking agent tool, or configured
+    booking credentials/tables all mean the integration is active and real
+    failures should still be surfaced.
+    """
+    try:
+        from src.plugins.registry import get_plugin_registry
+
+        if get_plugin_registry().is_enabled("booking"):
+            return True
+    except Exception:  # noqa: BLE001 - registry unavailable means not configured
+        pass
+    try:
+        from src import booking_conversation
+
+        if booking_conversation.agent_enabled(tenant):
+            return True
+    except Exception:  # noqa: BLE001 - unreadable agent store means not configured
+        pass
+    return bool(
+        os.environ.get("BOOKING_INTERNAL_API_KEY", "").strip()
+        or os.environ.get("BOOKING_API_URL", "").strip()
+        or os.environ.get("BOOKING_TOOL_KEY", "").strip()
+        or os.environ.get("PLUGIN_BOOKING_URL", "").strip()
+        or os.environ.get("PLUGIN_BOOKING_SECRET", "").strip()
+    )
 
 
 def dispatch_intent(kind: str, reservation: str, variables: dict[str, str], supplied: str | None) -> str:
