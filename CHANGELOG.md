@@ -72,10 +72,10 @@ receipt gating) plus the `/console` 390px overflow fix.
 ### Changed
 
 - Release status and upgrade documentation now distinguish the published
-  `v1.0.0` (`2f119ca`) and `v1.0.1` (`3e26527`) releases from this `v1.0.2`
-  candidate, and scope the no-consent wording to the WhatsApp/AI Inbox consent
-  feature while documenting broadcast draft contact-permission fields and the
-  optional demo transcript capture in
+  `v1.0.0` (`2f119ca`) and `v1.0.1` (`3e26527`) releases from the published
+  `v1.0.2` (`0b85975`) release, and scope the no-consent wording to the
+  WhatsApp/AI Inbox consent feature while documenting broadcast draft
+  contact-permission fields and the optional demo transcript capture in
   [`docs/setup/privacy-and-data.md`](docs/setup/privacy-and-data.md).
 - `docker/db-init.sh` logs the rewritten legacy migration checksums and the
   orphan `0003` ledger row, fails closed on unknown drift, and accepts/re-writes

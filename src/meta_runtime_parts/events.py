@@ -179,6 +179,9 @@ async def process_event(tenant_id: str, event: ChannelInboundEvent) -> EventOutc
         last_inbound_at=inbound_at,
         idempotency_key=event.event_id,
     )
+    from src.provider_errors import sanitize_provider_error
+
+    safe_detail = sanitize_provider_error(result.detail) or ""
     try:
         inbox_wa.record_ai_reply(
             tenant_id,
@@ -189,7 +192,11 @@ async def process_event(tenant_id: str, event: ChannelInboundEvent) -> EventOutc
             **({"booking_offer": reply.booking_offer} if getattr(reply, "booking_offer", None) and result.ok else {}),
             provider_message_id=result.provider_message_id,
             status="sent" if result.ok else result.status,
-            provider_error=None if result.ok else (result.error_code or result.detail)[:200],
+            provider_error=(
+                None
+                if result.ok
+                else sanitize_provider_error(result.error_code or result.detail)
+            ),
         )
     except Exception as exc:  # noqa: BLE001
         log.warning("ai reply audit failed (%s)", type(exc).__name__)
@@ -205,7 +212,7 @@ async def process_event(tenant_id: str, event: ChannelInboundEvent) -> EventOutc
         result.status,
         units_charged=1 if result.ok else 0,
         provider_message_id=result.provider_message_id,
-        detail=result.detail,
+        detail=safe_detail,
     )
 
 

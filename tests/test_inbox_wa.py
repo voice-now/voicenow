@@ -424,6 +424,96 @@ def test_staff_reply_without_binding_fails_typed(monkeypatch):
     assert state["sent"] == []
 
 
+@pytest.mark.parametrize("prefix", ["EAA", "EAG", "EAZ"])
+def test_staff_reply_failure_provider_error_is_sanitized_and_bounded(monkeypatch, prefix):
+    from src.channels.base import ChannelSendResult
+    from src.provider_errors import MAX_PROVIDER_ERROR_CHARS
+
+    state = _prepare_send(monkeypatch, last_inbound_at=_iso(1))
+    import src.channels.whatsapp_meta as wa
+
+    token = prefix + "a" * 220
+    detail = (
+        "131000: Business Account locked\n"
+        f"verify_token=plainSecret Bearer eyJ.secret {token} " + "x" * 300
+    )
+
+    async def failing_send(binding, to, text, *, last_inbound_at=None, idempotency_key=None):
+        return ChannelSendResult.failed(detail)
+
+    monkeypatch.setattr(wa, "send_text", failing_send)
+    result = asyncio.run(
+        inbox_wa.send_staff_reply(
+            TENANT,
+            "628111222333",
+            "halo",
+            actor_id="owner-1",
+            idempotency_key="fail-1",
+        )
+    )
+    assert result["status"] == "failed"
+    error = state["recorded"][0]["provider_error"]
+    assert error is not None
+    assert len(error) <= MAX_PROVIDER_ERROR_CHARS
+    assert error.startswith("131000: Business Account locked")
+    assert token not in error
+    assert "plainSecret" not in error
+    assert "eyJ.secret" not in error
+    assert result["reason"] is not None
+    assert len(result["reason"]) <= MAX_PROVIDER_ERROR_CHARS
+    assert token not in result["reason"]
+    assert "plainSecret" not in result["reason"]
+
+
+@pytest.mark.parametrize("prefix", ["EAA", "EAG", "EAZ"])
+def test_record_outbound_sanitizes_provider_error_at_storage_boundary(monkeypatch, prefix):
+    from src.provider_errors import MAX_PROVIDER_ERROR_CHARS, sanitize_provider_error
+
+    captured: list[str] = []
+    monkeypatch.setattr(
+        inbox_wa, "_json", lambda sql, default: captured.append(sql) or {"id": "m1", "created_at": None}
+    )
+    token = prefix + "a" * 220
+    raw = (
+        "131000: Business Account locked\n"
+        f"verify_token=plainSecret Bearer eyJ.secret {token} " + "x" * 300
+    )
+    expected = sanitize_provider_error(raw)
+    assert expected is not None and len(expected) <= MAX_PROVIDER_ERROR_CHARS
+    inbox_wa.record_outbound(
+        TENANT,
+        conversation="628111",
+        text="halo",
+        sender="staff",
+        idempotency_key="out:k",
+        status="failed",
+        provider_error=raw,
+    )
+    sql = captured[0]
+    assert expected.encode().hex() in sql
+    assert token.encode().hex() not in sql
+    assert "plainSecret".encode().hex() not in sql
+    assert "eyJ.secret".encode().hex() not in sql
+
+
+def test_record_outbound_keeps_normal_provider_error_text_intact(monkeypatch):
+    captured: list[str] = []
+    monkeypatch.setattr(
+        inbox_wa, "_json", lambda sql, default: captured.append(sql) or {"id": "m1", "created_at": None}
+    )
+    message = "131000: Business Account locked"
+    inbox_wa.record_outbound(
+        TENANT,
+        conversation="628111",
+        text="halo",
+        sender="staff",
+        idempotency_key="out:normal",
+        status="failed",
+        provider_error=message,
+    )
+    assert message.encode().hex() in captured[0]
+
+
 # ---------------------------------------------------------------------------
 # Kompatibilitas legacy (fail-closed)
 # ---------------------------------------------------------------------------

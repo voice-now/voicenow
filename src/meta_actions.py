@@ -20,6 +20,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from src import inbox_wa
+from src.provider_errors import sanitize_provider_error
 
 log = logging.getLogger(__name__)
 
@@ -86,14 +87,18 @@ async def send_action(action: MetaAction) -> dict[str, Any]:
                 idempotency_key="out:" + action.intent_id,
                 status="sent" if result.ok else result.status,
                 provider_message_id=result.provider_message_id,
-                provider_error=None if result.ok else (result.error_code or result.detail)[:200],
+                provider_error=(
+                    None
+                    if result.ok
+                    else sanitize_provider_error(result.error_code or result.detail)
+                ),
             )
         except Exception as exc:  # noqa: BLE001
             log.warning("outbound audit failed (%s)", type(exc).__name__)
         return {
             "status": _status_of(result),
             "provider_id": result.provider_message_id,
-            "reason": result.detail,
+            "reason": sanitize_provider_error(result.detail) or "",
         }
 
     call_id = (action.call_id or "").strip()
@@ -107,7 +112,10 @@ async def send_action(action: MetaAction) -> dict[str, Any]:
     return {
         "status": _status_of(result) if result.ok else "failed",
         "provider_id": result.provider_message_id,
-        "reason": result.detail or result.error_code or "calling_unproven",
+        "reason": sanitize_provider_error(
+            result.detail or result.error_code or "calling_unproven"
+        )
+        or "calling_unproven",
     }
 
 

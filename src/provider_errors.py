@@ -13,7 +13,10 @@ import re
 from typing import Any, Mapping
 
 MAX_PROVIDER_ERROR_CHARS = 240
-META_ACCESS_TOKEN_RE = re.compile(r"\bEA[A-Z][A-Za-z0-9_-]{8,}\b")
+# Meta access tokens are over 100 characters (usually ~200+). Requiring at
+# least 23 characters total keeps ordinary ALL-CAPS words/identifiers such as
+# EARTHQUAKES, EARLY_START and EAGERNESSES intact.
+META_ACCESS_TOKEN_RE = re.compile(r"\bEA[A-Z][A-Za-z0-9_-]{20,}\b")
 
 _CONTROL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]+")
 _SPACE_RE = re.compile(r"\s+")

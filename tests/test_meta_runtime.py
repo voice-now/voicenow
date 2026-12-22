@@ -79,7 +79,7 @@ def pipeline(monkeypatch):
     def record_ai_reply(tenant, *, conversation, text, inbound_event_id, provider_message_id, status="sent", provider_error=None, channel="whatsapp", booking_offer=None):
         state["records"].append(
             {"conversation": conversation, "text": text, "event": inbound_event_id, "status": status,
-             "booking_offer": booking_offer}
+             "booking_offer": booking_offer, "provider_error": provider_error}
         )
         state["replied"].add(inbound_event_id)
         return {"id": "m1"}
@@ -178,6 +178,32 @@ def test_failed_meta_delivery_is_visible_to_staff(pipeline):
     assert outcome.action == "human_inbox"
     assert state["handoffs"] == ["provider_send_failed"]
     assert state["records"][0]["status"] == "failed"
+
+
+@pytest.mark.parametrize("prefix", ["EAA", "EAG", "EAZ"])
+def test_failed_ai_reply_provider_error_is_sanitized_and_bounded(pipeline, prefix):
+    from src import meta_runtime
+    from src.provider_errors import MAX_PROVIDER_ERROR_CHARS
+
+    state, adapter = pipeline
+    token = prefix + "a" * 220
+    adapter.result = ChannelSendResult.failed(
+        "131000: Business Account locked\n"
+        f"verify_token=plainSecret Bearer eyJ.secret {token} " + "x" * 300
+    )
+    outcome = asyncio.run(meta_runtime.process_event(TENANT, _event()))
+    assert outcome.action == "human_inbox"
+    error = state["records"][0]["provider_error"]
+    assert error is not None
+    assert len(error) <= MAX_PROVIDER_ERROR_CHARS
+    assert error.startswith("131000: Business Account locked")
+    assert token not in error
+    assert "plainSecret" not in error
+    assert "eyJ.secret" not in error
+    assert outcome.detail is not None
+    assert len(outcome.detail) <= MAX_PROVIDER_ERROR_CHARS
+    assert token not in outcome.detail
+    assert "plainSecret" not in outcome.detail
 
 
 def test_zero_balance_stops_ai_and_keeps_human_inbox_fallback(pipeline, monkeypatch):

@@ -258,3 +258,53 @@ def test_end_call_without_binding_is_not_enabled(monkeypatch):
     monkeypatch.setattr(meta_channel, "binding_for_tenant", lambda tenant: None)
     result = asyncio.run(meta_voice.end_call(TENANT, "call-1"))
     assert result.status == "not_enabled"
+
+
+@pytest.mark.parametrize("prefix", ["EAA", "EAG", "EAZ"])
+def test_send_action_failure_provider_error_is_sanitized_and_bounded(monkeypatch, prefix):
+    from src import meta_actions, inbox_wa
+    from src.channels.base import ChannelSendResult
+    from src.provider_errors import MAX_PROVIDER_ERROR_CHARS
+
+    recorded: list[dict] = []
+    token = prefix + "a" * 220
+    detail = (
+        "131000: Business Account locked\n"
+        f"verify_token=plainSecret Bearer eyJ.secret {token} " + "x" * 300
+    )
+
+    class FailingAdapter:
+        async def send_text(self, *args, **kwargs):
+            return ChannelSendResult.failed(detail)
+
+    monkeypatch.setattr(meta_actions, "_binding", lambda tenant: {"phone_number_id": "123"})
+    monkeypatch.setattr("src.channels.registry.get_adapter", lambda kind: FailingAdapter())
+    monkeypatch.setattr(inbox_wa, "conversation_id_of", lambda to: "628111222333")
+    monkeypatch.setattr(inbox_wa, "last_inbound_at", lambda *a, **k: None)
+    monkeypatch.setattr(
+        inbox_wa,
+        "record_outbound",
+        lambda tenant, **kwargs: recorded.append(kwargs) or {"id": "m1"},
+    )
+    response = asyncio.run(
+        meta_actions.send_action(
+            meta_actions.MetaAction(
+                tenant_id=TENANT,
+                operation="text",
+                intent_id="fail-1",
+                to="628111222333",
+                text="halo",
+            )
+        )
+    )
+    assert response["status"] == "failed"
+    error = recorded[0]["provider_error"]
+    assert error is not None
+    assert len(error) <= MAX_PROVIDER_ERROR_CHARS
+    assert error.startswith("131000: Business Account locked")
+    assert token not in error
+    assert "plainSecret" not in error
+    assert "eyJ.secret" not in error
+    assert len(response["reason"]) <= MAX_PROVIDER_ERROR_CHARS
+    assert token not in response["reason"]
+    assert "plainSecret" not in response["reason"]

@@ -17,6 +17,7 @@ from src.inbox_wa_store import (
     tenant_uuid,
     timestamp,
 )
+from src.provider_errors import sanitize_provider_error
 
 
 # ---------------------------------------------------------------------------
@@ -114,6 +115,7 @@ def record_outbound(
         raise InboxError("invalid conversation")
     if status not in OUTBOUND_STATUSES:
         raise InboxError("unknown outbound message status")
+    provider_error = sanitize_provider_error(provider_error)
     offer_column = ",booking_offer" if booking_offer else ""
     offer_value = "," + literal(booking_offer) if booking_offer else ""
     row = _pkg._json(
@@ -162,8 +164,6 @@ def mark_receipt(
     mapped = "sent" if status == "sent" else status
     error_sql = ""
     if provider_error:
-        from src.provider_errors import sanitize_provider_error
-
         clean = sanitize_provider_error(provider_error)
         if clean:
             error_sql = f",provider_error={literal(clean)}"

@@ -97,3 +97,27 @@ def test_mapping_args_are_redacted_as_well():
     assert "mapSecret" not in message
     assert "hub_verify_token=[redacted]" in message
     assert "hub.challenge=7" in message
+
+
+@pytest.mark.parametrize("prefix", ["EAA", "EAG", "EAZ"])
+@pytest.mark.parametrize("length", [23, 223])
+def test_uvicorn_logs_redact_long_ea_tokens_and_keep_all_caps_words(prefix, length):
+    token = prefix + "b" * (length - len(prefix))
+    words = (
+        "EARTHQUAKES EAGERNESSES EASTERNMOST EARLY_RETURN EARLY_START "
+        "EARTHSHAKING EARTH EAGER EASY"
+    )
+    record = logging.LogRecord(
+        "uvicorn.error",
+        logging.INFO,
+        __file__,
+        0,
+        f"provider rejected {token} {words}",
+        (),
+        None,
+    )
+    _RedactUrlTokens().filter(record)
+    message = record.getMessage()
+    assert token not in message
+    assert "[redacted]" in message
+    assert words in message

@@ -9,6 +9,7 @@ import src.inbox_wa as _pkg  # late-bound: callers patch these names on the pack
 from src.inbox_wa_errors import InboxError
 from src.inbox_wa_schema import CHANNEL, MAX_BODY
 from src.inbox_wa_store import _parse_ts, literal, tenant_uuid
+from src.provider_errors import sanitize_provider_error
 
 
 # ---------------------------------------------------------------------------
@@ -171,14 +172,18 @@ async def send_staff_reply(
         idempotency_key="out:" + key,
         status=status,
         provider_message_id=result.provider_message_id,
-        provider_error=None if result.ok else (result.error_code or result.detail)[:200],
+        provider_error=(
+            None
+            if result.ok
+            else sanitize_provider_error(result.error_code or result.detail)
+        ),
         actor_id=actor_id,
         channel=channel,
     )
     return {
         "ok": result.ok,
         "status": status,
-        "reason": result.detail,
+        "reason": sanitize_provider_error(result.detail) or "",
         "provider_message_id": result.provider_message_id,
         "retryable": result.retryable,
         "message_id": record["id"],
