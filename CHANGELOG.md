@@ -11,13 +11,38 @@ listed once its work is merged.
 > GitHub Release `v1.0.0` were published on 2026-12-16 at commit `2f119ca`.
 > Tag `v1.0.1` (`3e26527`, tag dated 2026-12-17) and its GitHub Release are also
 > published; `v1.0.1` shipped the copy, documentation and commercial-cleanup
-> corrections over `v1.0.0`. The `v1.0.2` candidate listed below is in the tree
-> ready for release review and has **not** been tagged or published yet. It
-> removes the WhatsApp/AI Inbox consent feature, documents the irreversible
-> `0016_drop_consents.sql` upgrade path, and fixes the intermittent first-owner
-> signup claim race.
+> corrections over `v1.0.0`. Tag `v1.0.2` (`0b85975`, tag dated 2026-12-22) and
+> its GitHub Release are published; `v1.0.2` removes the WhatsApp/AI Inbox
+> consent feature, documents the irreversible `0016_drop_consents.sql` upgrade
+> path, fixes the intermittent first-owner signup claim race, ships the three
+> live-E2E webhook fixes and the `/console` 390px overflow fix. The `v1.0.3`
+> candidate listed below is in the tree ready for release review and has
+> **not** been tagged or published yet; it accepts Meta access tokens that
+> start with `EA` followed by an uppercase letter (such as `EAA` and `EAG`)
+> and redacts all `EA[A-Z]` tokens from provider errors and logs.
 
-## [v1.0.2] — candidate, pending release review
+## [v1.0.3] — candidate, pending release review
+
+### Fixed
+
+- Meta access token validation now accepts any token starting with `EA`
+  followed by an uppercase ASCII letter, including legacy `EAA…` and modern
+  `EAG…` tokens. Tokens must be over 100 characters and contain only letters,
+  digits, `_` or `-`; 32-character app secrets or verify tokens, non-`EA`
+  values, short values and values with whitespace are still rejected. Backend
+  setup validation and the onboarding/token-link forms share the same rule and
+  honest error copy in English and Indonesian.
+- Provider error and log redaction now masks all `EA[A-Z]` Meta tokens (such as
+  `EAA…`, `EAG…` and `EAZ…`) instead of only `EAA…`, so modern tokens cannot
+  leak into `inbox_messages.provider_error` or logs. Short English words such
+  as `EARTH`, `EAGER` and `EASY` are left intact.
+
+## [v1.0.2] — 2026-12-22
+
+Published at commit `0b85975` on 2026-12-22. It shipped the consent removal,
+the first-owner signup claim race fix, the three live-E2E webhook fixes
+(verify-token log redaction, persisted status `provider_error`, and Booking
+receipt gating) plus the `/console` 390px overflow fix.
 
 ### Removed
 
@@ -79,6 +104,8 @@ listed once its work is merged.
 - Meta status webhooks skip the optional Booking receipt update unless Booking
   is configured or enabled, removing `Booking receipt unavailable` warning
   noise from standard OSS installs while keeping real Booking failures visible.
+- Console mobile layout: the two `/console` grid sections now set `min-w-0`,
+  so a failed webchat error cannot overflow the 390px viewport.
 
 ## [v1.0.1] — 2026-12-17
 
@@ -229,8 +256,9 @@ First public release: the app-only, self-hosted build.
 - Voice-note transcript persistence, inbox turn traces and a consent-evidence
   drawer. The `v1.0.0` snapshot still includes the legacy WhatsApp/AI Inbox
   consent notice, status and revocation UI; that consent feature is removed in
-  the `v1.0.2` candidate (see `[v1.0.2]`).
+  `v1.0.2` (see `[v1.0.2]`).
 
-[v1.0.2]: https://github.com/voice-now/voicenow/compare/v1.0.1...HEAD
+[v1.0.3]: https://github.com/voice-now/voicenow/compare/v1.0.2...HEAD
+[v1.0.2]: https://github.com/voice-now/voicenow/compare/v1.0.1...v1.0.2
 [v1.0.1]: https://github.com/voice-now/voicenow/releases/tag/v1.0.1
 [v1.0.0]: https://github.com/voice-now/voicenow/releases/tag/v1.0.0

@@ -34,15 +34,18 @@ PERMISSION_CODES = frozenset({200, 10})
 # Meta's two throttling codes. They are retryable, unlike a rejected parameter.
 RATE_LIMIT_CODES = frozenset({4, 613})
 
-# A Meta user/system-user token starts with ``EAA`` and is far longer than the
+# A Meta user/system-user token starts with ``EA`` followed by an uppercase
+# ASCII letter (legacy ``EAA``, modern ``EAG``) and is far longer than the
 # 32-character app secret or webhook verify token a self-hoster sometimes
 # pastes instead. The shape is checked before spending a Graph round trip and
 # the value itself is never echoed.
-ACCESS_TOKEN_PREFIX = "EAA"
+ACCESS_TOKEN_PREFIX = "EA"
+ACCESS_TOKEN_PATTERN = re.compile(r"EA[A-Z][A-Za-z0-9_-]*")
 ACCESS_TOKEN_MIN_LENGTH = 100
 INVALID_TOKEN_FORMAT_MESSAGE = (
-    "This is not a WhatsApp access token. An access token starts with `EAA` and is "
-    "about 200 characters; a 32-character value is an app secret or a verify token."
+    "This is not a WhatsApp access token. An access token starts with `EA` "
+    "(such as `EAA` or `EAG`), is over 100 characters (about 200), and uses only "
+    "letters, digits, `_` or `-`; a 32-character value is an app secret or a verify token."
 )
 # Graph code 190 covers both expired tokens and a value Meta cannot parse at all.
 _TOKEN_FORMAT_MARKERS = ("cannot parse access token", "invalid token format")

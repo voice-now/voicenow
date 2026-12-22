@@ -73,11 +73,13 @@ from .client import (  # noqa: F401
 from .config import (  # noqa: F401
     graph_base_url,
     graph_version,
+    is_valid_access_token,
     redact_secrets,
     token_shape,
 )
 from .constants import (  # noqa: F401
     ACCESS_TOKEN_MIN_LENGTH,
+    ACCESS_TOKEN_PATTERN,
     ACCESS_TOKEN_PREFIX,
     GRAPH_BASE_DEFAULT,
     GRAPH_DEFAULT_VERSION,
@@ -119,6 +121,7 @@ from .verify import verify_setup  # noqa: F401
 
 __all__ = [
     "ACCESS_TOKEN_MIN_LENGTH",
+    "ACCESS_TOKEN_PATTERN",
     "ACCESS_TOKEN_PREFIX",
     "GRAPH_BASE_DEFAULT",
     "GRAPH_DEFAULT_VERSION",
@@ -134,6 +137,7 @@ __all__ = [
     "force_ipv4_resolution",
     "graph_base_url",
     "graph_version",
+    "is_valid_access_token",
     "is_address_family_error",
     "problem_for_payload",
     "redact_secrets",

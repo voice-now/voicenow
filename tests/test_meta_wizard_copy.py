@@ -75,7 +75,9 @@ def test_wizard_keeps_the_documents_warnings():
     assert "32-character value is an app secret or a verify token" in source
     assert "docker compose restart" in source and "does not" in source
     assert "CONNECTED" in source
-    assert "EAA" in source and "about 200 characters" in source
+    assert "EAA" in source and "EAG" in source and "about 200 characters" in source
+    assert "starts with EA (such as EAA or EAG)" in source
+    assert "over 100 characters" in source
     assert "message_template_status_update" in source
     assert "unpublished app still receives real messages" in source
 

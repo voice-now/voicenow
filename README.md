@@ -25,12 +25,17 @@ legal links in the UI point at the project site.
 > Release `v1.0.0` were published on 2026-12-16 at commit `2f119ca`. Tag
 > `v1.0.1` (`3e26527`) and its GitHub Release are also published; `v1.0.1`
 > shipped the copy, documentation and commercial-cleanup corrections over
-> `v1.0.0`. The next release candidate, `v1.0.2`, is in this tree and ready for
-> release review: it removes the WhatsApp/AI Inbox consent feature and its
-> records (`migrations/0016_drop_consents.sql` irreversibly drops the legacy
-> consent tables, so back up first), and fixes the intermittent first-owner
-> signup claim race. `v1.0.2` has not been tagged or published yet; the owner
-> supplies the release date and hosted demo/video links after Meta E2E.
+> `v1.0.0`. Tag `v1.0.2` (`0b85975`) and its GitHub Release were published on
+> 2026-12-22: it removes the WhatsApp/AI Inbox consent feature and its records
+> (`migrations/0016_drop_consents.sql` irreversibly drops the legacy consent
+> tables, so back up first), fixes the intermittent first-owner signup claim
+> race, and ships the three live-E2E webhook fixes plus the `/console` 390px
+> overflow fix. The next release candidate, `v1.0.3`, is in this tree and ready
+> for release review: it accepts Meta access tokens that start with `EA`
+> followed by an uppercase letter (such as `EAA` or `EAG`) and redacts all
+> `EA[A-Z]` tokens from provider errors and logs. `v1.0.3` has not been tagged
+> or published yet; the owner supplies the release date and hosted demo/video
+> links after release review.
 
 > **Channels and calls today:** WhatsApp is the only active third-party channel
 > (alongside the built-in web chat). The Messenger, Instagram and TikTok

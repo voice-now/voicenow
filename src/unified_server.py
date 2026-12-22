@@ -26,6 +26,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
 from src.auth import get_bearer_token, verify_jwt
+from src.provider_errors import META_ACCESS_TOKEN_RE
 from src.unified_server_agent_routes import router as agent_router
 from src.unified_server_knowledge_routes import router as knowledge_router
 from src.unified_server_ops_routes import router as ops_router
@@ -84,22 +85,26 @@ class _RedactUrlTokens(logging.Filter):
     )
 
     def filter(self, record: logging.LogRecord) -> bool:
+        def scrub(text: str) -> str:
+            text = self._RE.sub(r"\1[redacted]", text)
+            return META_ACCESS_TOKEN_RE.sub("[redacted]", text)
+
         if isinstance(record.msg, str):
-            record.msg = self._RE.sub(r"\1[redacted]", record.msg)
+            record.msg = scrub(record.msg)
         if isinstance(record.args, tuple):
             record.args = tuple(
-                self._RE.sub(r"\1[redacted]", a) if isinstance(a, str) else a
+                scrub(a) if isinstance(a, str) else a
                 for a in record.args
             )
         elif isinstance(record.args, dict):
             record.args = {
-                key: self._RE.sub(r"\1[redacted]", value)
+                key: scrub(value)
                 if isinstance(value, str)
                 else value
                 for key, value in record.args.items()
             }
         elif isinstance(record.args, str):
-            record.args = self._RE.sub(r"\1[redacted]", record.args)
+            record.args = scrub(record.args)
         return True
 
 

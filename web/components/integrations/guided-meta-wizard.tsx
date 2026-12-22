@@ -138,7 +138,7 @@ const PREPARE_STEPS: { title: string; body: string; href?: string; linkLabel?: s
   },
   {
     title: 'Get the access token',
-    body: 'Use Step 1. Try it out, or generate a System User token with whatsapp_business_messaging and whatsapp_business_management. A real token starts with EAA, about 200 characters; a 32-character value is an app secret or a verify token, not a Cloud API token.',
+    body: 'Use Step 1. Try it out, or generate a System User token with whatsapp_business_messaging and whatsapp_business_management. A real token starts with EA (such as EAA or EAG), is over 100 characters (about 200 characters); a 32-character value is an app secret or a verify token, not a Cloud API token.',
     href: LINKS.systemUsers,
     linkLabel: 'Open Business Settings',
   },
@@ -162,6 +162,9 @@ const STEP_VARIANT: Record<StepState, 'default' | 'secondary' | 'destructive' | 
   failed: 'destructive',
   skipped: 'outline',
 };
+
+const INVALID_TOKEN_MESSAGE =
+  'This is not a WhatsApp access token. A token starts with EA (such as EAA or EAG), is over 100 characters (about 200), and uses only letters, digits, _ or -. A 32-character value is an app secret or a verify token.';
 
 function stepLabel(step: Step, labels: Record<StepState, string>): string {
   return labels[step.state];
@@ -315,7 +318,7 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
           app_id: appId.trim(),
           waba_id: wabaId.trim(),
           phone_number_id: phoneNumberId.trim(),
-          access_token: accessToken,
+          access_token: accessToken.trim(),
           verify_token: verifyToken.trim() || null,
           mode: 'standard',
         }),
@@ -334,6 +337,15 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
       setError(cause instanceof ApiError ? cause.detail || cause.message : 'Could not save the Meta credentials.');
     },
   });
+
+  function saveCredentials() {
+    const token = accessToken.trim();
+    if (!/^EA[A-Z][A-Za-z0-9_-]*$/.test(token) || token.length <= 100) {
+      setError(INVALID_TOKEN_MESSAGE);
+      return;
+    }
+    save.mutate();
+  }
 
   const verify = useMutation({
     mutationFn: () => apiFetch<SetupReport>('/api/integrations/meta/verify', { method: 'POST' }),
@@ -517,9 +529,9 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
             <Field
               id="meta-access-token"
               label="Access token"
-              hint="Starts with EAA, about 200 characters. Stored encrypted and never shown again."
+              hint="Starts with EA (such as EAA or EAG), over 100 characters (about 200). Stored encrypted and never shown again."
               type="password"
-              placeholder="EAAG..."
+              placeholder="EAA... or EAG..."
               value={accessToken}
               onChange={(event) => setAccessToken(event.target.value)}
               autoComplete="new-password"
@@ -558,7 +570,7 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
                 className="min-h-11"
                 loading={save.isPending}
                 disabled={!appId.trim() || !wabaId.trim() || !phoneNumberId.trim() || !accessToken.trim()}
-                onClick={() => save.mutate()}
+                onClick={() => saveCredentials()}
                 data-testid="meta-byo-save"
               >
                 Save credentials

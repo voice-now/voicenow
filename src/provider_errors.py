@@ -13,6 +13,7 @@ import re
 from typing import Any, Mapping
 
 MAX_PROVIDER_ERROR_CHARS = 240
+META_ACCESS_TOKEN_RE = re.compile(r"\bEA[A-Z][A-Za-z0-9_-]{8,}\b")
 
 _CONTROL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]+")
 _SPACE_RE = re.compile(r"\s+")
@@ -25,7 +26,7 @@ _SECRET_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
         ),
         r"\1=[redacted]",
     ),
-    (re.compile(r"\bEAA[A-Za-z0-9_-]{8,}\b"), "[redacted]"),
+    (META_ACCESS_TOKEN_RE, "[redacted]"),
     (
         re.compile(r"\b(?:sk|pk|rk|ghp|gho|ghu|ghs|github_pat|xox[baprs])[-_][A-Za-z0-9_-]{12,}\b"),
         "[redacted]",
@@ -97,6 +98,7 @@ def provider_error_summary(
 
 __all__ = [
     "MAX_PROVIDER_ERROR_CHARS",
+    "META_ACCESS_TOKEN_RE",
     "provider_error_summary",
     "sanitize_provider_error",
 ]

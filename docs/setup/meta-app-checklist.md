@@ -85,10 +85,11 @@ unpublished.
    `whatsapp_business_management`, choose an expiry where the form offers one,
    and copy the value. It is shown once.
 
-**You should see** a string that starts with `EAA` and is long — roughly 200
-characters. A 32-character value is an **app secret or a verify token**, not a
-Cloud API token; Meta answers `190 "Cannot parse access token"` for it, which is
-a different failure from an expired token.
+**You should see** a string that starts with `EA` followed by an uppercase
+letter (for example `EAA` or `EAG`) and is long — over 100 characters, roughly
+200. A 32-character value is an **app secret or a verify token**, not a Cloud
+API token; Meta answers `190 "Cannot parse access token"` for it, which is a
+different failure from an expired token.
 
 ## 5. Set the server values first
 
@@ -230,7 +231,7 @@ token, a callback form, a number with a status) rather than on an exact label.
 | --- | --- | --- |
 | Webhook callback verifies in Meta, but the app receives nothing | The app is not in `GET /{waba_id}/subscribed_apps` | Run step 6 (`POST /{waba_id}/subscribed_apps`, or **Verify connection**), then read it back |
 | Every delivery answers `403` | `META_APP_SECRET` is missing, a placeholder, or from another app, so `X-Hub-Signature-256` never matches | Put the real **App secret** from **App settings → Basic** in `.env` and run `docker compose up -d` |
-| Meta answers `190 "Cannot parse access token"` | A 32-character value was pasted: an app secret or a verify token, not a Cloud API token | Paste the `EAA…` token from step 4 (about 200 characters long) |
+| Meta answers `190 "Cannot parse access token"` | A 32-character value was pasted: an app secret or a verify token, not a Cloud API token | Paste the `EA…` token from step 4 (for example `EAA…` or `EAG…`, over 100 characters and about 200 characters long) |
 | Meta answers `190` about an expired or invalid token | The System User token was revoked, expired, or regenerated elsewhere | Generate a new token (step 4) and save it again in the wizard |
 | Meta answers `200` / `10` (missing permission) | The token lacks `whatsapp_business_management` (or `whatsapp_business_messaging` for sending) | Grant the permission to the System User and generate a new token |
 | Meta cannot verify the callback at all | The install is on `localhost`, is plain HTTP, or `PUBLIC_BASE_URL` points somewhere else | Put the stack behind a public HTTPS origin, set `PUBLIC_BASE_URL`, run `docker compose up -d` |
@@ -254,8 +255,9 @@ token, a callback form, a number with a status) rather than on an exact label.
 - **`.env` is read by `up -d`, not by `restart`.**
 - **Signature first, payload second.** With no usable `META_APP_SECRET`, every
   event is rejected with `403` before anything is parsed.
-- **Token shape matters.** `EAA…` and long is a real Cloud API token; 32
-  characters is a secret and produces the parse error above.
+- **Token shape matters.** A token starting with `EA` followed by an uppercase
+  letter (such as `EAA…` or `EAG…`), over 100 characters, is a real Cloud API
+  token; 32 characters is a secret and produces the parse error above.
 - **IPv6-only routing breaks Graph calls** on hosts without an IPv6 route.
 - **Unpublished is fine for your own number.** Publishing is for serving other
   businesses' numbers.

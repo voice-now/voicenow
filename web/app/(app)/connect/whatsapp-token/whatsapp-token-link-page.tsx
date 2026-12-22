@@ -30,7 +30,8 @@ function failureText(error: unknown): string {
     }
     if (error.status === 401) return 'Sign in as the business owner, then open the link again.';
     if (error.status === 403) return 'Only the business owner can store the WhatsApp access token.';
-    if (error.status === 422) return 'That value does not look like a WhatsApp access token.';
+    if (error.status === 422)
+      return 'That value does not look like a WhatsApp access token. A token starts with EA (such as EAA or EAG) and is over 100 characters.';
     if (error.status === 503) return 'The token could not be saved. Nothing was stored; try again.';
     if (error.status === 0) return 'The server is unreachable. Check the connection and try again.';
     return `The token could not be saved (HTTP ${error.status}).`;
@@ -73,6 +74,12 @@ export default function WhatsAppTokenLinkPage() {
     const token = value.trim();
     if (!token) {
       setError('Paste the WhatsApp access token first.');
+      return;
+    }
+    if (!/^EA[A-Z][A-Za-z0-9_-]*$/.test(token) || token.length <= 100) {
+      setError(
+        'This is not a WhatsApp access token. A token starts with EA (such as EAA or EAG), is over 100 characters (about 200), and uses only letters, digits, _ or -. A 32-character value is an app secret or a verify token.',
+      );
       return;
     }
     setBusy(true);
@@ -147,7 +154,7 @@ export default function WhatsAppTokenLinkPage() {
                 spellCheck={false}
                 value={value}
                 onChange={(e) => setValue(e.target.value)}
-                placeholder="EAAG…"
+                placeholder="EAA… or EAG…"
               />
               <Button
                 type="button"

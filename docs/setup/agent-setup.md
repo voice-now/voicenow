@@ -27,7 +27,7 @@ belongs to the human:
    token is typed into the signed-in dashboard, never into the conversation.
 2. **Never log, echo, repeat or store a token.** Not in a tool argument, not in
    a file, not in a commit, not in an error message, not in a summary. When you
-   must mention one, reduce it to `EAA…`. The same rule covers the app secret,
+   must mention one, reduce it to `EA…`. The same rule covers the app secret,
    the verify token and `appsecret_proof`.
 3. **Stop at any login, OAuth consent, 2FA or password prompt.** Ask the human
    to complete it and wait. Never try to solve a challenge, reuse a session, or
@@ -68,7 +68,7 @@ Values the human or Meta supplies, always as placeholders in your output:
 | `<APP_ID>` | Meta app id, digits only |
 | `<WABA_ID>` | WhatsApp Business Account id, digits only |
 | `<PHONE_NUMBER_ID>` | Phone Number id, digits only |
-| `<SYSTEM_USER_TOKEN>` | Starts with `EAA`, about 200 characters |
+| `<SYSTEM_USER_TOKEN>` | Starts with `EA` followed by an uppercase letter (such as `EAA` or `EAG`), over 100 characters, about 200 characters |
 
 ## Ordered calls
 
@@ -227,7 +227,7 @@ see.
 
 | Response | Kind | What the agent does |
 | --- | --- | --- |
-| `190`, Meta's own message is “Cannot parse access token” | `token_expired` | The value is not a Cloud API token: 32 characters means an app secret or verify token. Ask the human for an `EAA…` token through the one-time link; never ask for it in chat |
+| `190`, Meta's own message is “Cannot parse access token” | `token_expired` | The value is not a Cloud API token: 32 characters means an app secret or verify token. Ask the human for an `EA…` token (such as `EAA…` or `EAG…`) through the one-time link; never ask for it in chat |
 | `190`, expired or revoked | `token_expired` | Stop; ask the human to generate a new System User token and paste it through a fresh one-time link |
 | `200` or `10` | `missing_permission` | Stop; the System User needs `whatsapp_business_management` (and `whatsapp_business_messaging` to send) |
 | `100` | `invalid_parameter` | Compare `<APP_ID>`, `<WABA_ID>` and `<PHONE_NUMBER_ID>` with Meta; quote Meta's own message, never the request |

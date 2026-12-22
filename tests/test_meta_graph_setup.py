@@ -28,7 +28,7 @@ TENANT_ID = "11111111-1111-1111-1111-111111111111"
 APP_ID = "123456789012345"
 WABA_ID = "222222222222222"
 PHONE_ID = "333333333333333"
-# Realistic *shape* (starts with EAA, longer than 100 chars) without looking
+# Realistic *shape* (starts with EA, longer than 100 chars) without looking
 # like a live Graph token to a secret scanner. It is never printed or logged.
 ACCESS_TOKEN = "EAA" + "test-only-not-a-real-token-" * 6
 VERIFY_TOKEN = "tenant-verify-token-value"
@@ -235,8 +235,10 @@ def test_graph_code_190_cannot_parse_is_a_format_problem_not_an_expired_token():
     assert problem["kind"] == "invalid_token_format"
     assert problem["graph_code"] == 190
     assert problem["message"] == meta_graph_setup.INVALID_TOKEN_FORMAT_MESSAGE
-    assert "starts with `EAA`" in problem["message"]
-    assert "about 200 characters" in problem["message"]
+    assert "starts with `EA`" in problem["message"]
+    assert "`EAA` or `EAG`" in problem["message"]
+    assert "over 100 characters" in problem["message"]
+    assert "32-character value is an app secret or a verify token" in problem["message"]
     assert "Use cases" in problem["next_step"]
     assert "Step 1. Try it out" in problem["next_step"]
     assert "System users" in problem["next_step"]
@@ -248,13 +250,22 @@ def test_graph_code_190_cannot_parse_is_a_format_problem_not_an_expired_token():
     assert ACCESS_TOKEN not in json.dumps(report)
 
 
-def test_token_shape_is_pure_prefix_and_length_only():
+def test_token_shape_accepts_ea_uppercase_prefix_and_rejects_bad_shapes():
     shape = meta_graph_setup.token_shape
 
     assert shape("EAA" + "a" * 98) == "access_token"  # 101 characters
+    assert shape("EAG" + "g" * 160) == "access_token"
+    assert shape("EAZ" + "z" * 120) == "access_token"
+    assert shape("EAG" + "aB3_-" * 30) == "access_token"
     assert shape("EAA" + "a" * 97) == "invalid_token_format"  # exactly 100
     assert shape("  EAA" + "-" * 205 + "  ") == "access_token"
     assert shape("eaa" + "a" * 205) == "invalid_token_format"
+    assert shape("Eaa" + "a" * 205) == "invalid_token_format"
+    assert shape("EA1" + "a" * 205) == "invalid_token_format"
+    assert shape("XAA" + "a" * 205) == "invalid_token_format"
+    assert shape("EAA" + "a" * 50 + " " + "a" * 60) == "invalid_token_format"
+    assert shape("EAA" + "a" * 50 + "\n" + "a" * 60) == "invalid_token_format"
+    assert shape("EAG" + "a" * 50 + "+" + "a" * 60) == "invalid_token_format"
     assert shape("deadbeef" * 4) == "invalid_token_format"  # a 32-char app secret
     assert shape("voice-now-verify-token") == "invalid_token_format"
     assert shape("") == "invalid_token_format"
@@ -668,6 +679,15 @@ def test_redaction_covers_token_and_appsecret_proof():
     redacted = meta_graph_setup.redact_secrets(text, ACCESS_TOKEN)
     assert ACCESS_TOKEN not in redacted
     assert "deadbeef" not in redacted
+    assert "[redacted]" in redacted
+
+
+def test_redaction_masks_eag_token_even_without_explicit_token_argument():
+    token = "EAG" + "modern-secret-value-" * 8
+    text = f"Meta rejected value {token} in the request"
+    redacted = meta_graph_setup.redact_secrets(text)
+    assert token not in redacted
+    assert "EAG" not in redacted
     assert "[redacted]" in redacted
 
 

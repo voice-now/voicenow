@@ -48,6 +48,10 @@ def test_shape_validation_accepts_a_real_looking_triple():
     credentials = verify_mod.validate_credentials("1234567890", "a" * 32, "EAA" + "b" * 160)
     assert credentials.app_id == "1234567890"
     assert credentials.app_secret == "a" * 32
+    eag = verify_mod.validate_credentials("1234567890", "a" * 32, "EAG" + "c" * 160)
+    assert eag.token == "EAG" + "c" * 160
+    other = verify_mod.validate_credentials("1234567890", "a" * 32, "EAZ" + "d" * 160)
+    assert other.token == "EAZ" + "d" * 160
 
 
 @pytest.mark.parametrize(
@@ -57,6 +61,11 @@ def test_shape_validation_accepts_a_real_looking_triple():
         ("1234567890", "not-hex", "EAA" + "b" * 160, "app_secret"),
         ("1234567890", "a" * 32, "short", "token"),
         ("1234567890", "a" * 32, "b" * 200, "token"),
+        ("1234567890", "a" * 32, "EAA" + "b" * 97, "token"),
+        ("1234567890", "a" * 32, "eaa" + "b" * 160, "token"),
+        ("1234567890", "a" * 32, "Eaa" + "b" * 160, "token"),
+        ("1234567890", "a" * 32, "EAA" + "b" * 80 + " " + "b" * 80, "token"),
+        ("1234567890", "a" * 32, "deadbeef" * 4, "token"),
     ],
 )
 def test_shape_validation_rejects_with_the_exact_sentence(app_id, secret, token, field):

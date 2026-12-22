@@ -3,9 +3,10 @@
 Two jobs, kept apart so each is testable without the other:
 
 * **Shape first.** An App ID is all digits, the App secret is 32 hex characters
-  and a Meta access token starts with ``EAA`` and is longer than 100
-  characters. A wrong shape is refused before anything is stored or sent to
-  Meta, with a sentence that says which field it is and what shape it expects.
+  and a Meta access token starts with ``EA`` followed by an uppercase letter
+  (such as ``EAA`` or ``EAG``) and is longer than 100 characters. A wrong shape
+  is refused before anything is stored or sent to Meta, with a sentence that
+  says which field it is and what shape it expects.
 * **Reachability.** A webhook only makes sense when Meta can reach this
   install. The probe calls our own handshake with a random challenge and
   compares the answer, which proves the public URL works and the verify token
@@ -29,13 +30,12 @@ from urllib.parse import urlsplit
 import httpx
 
 from src.meta_graph_setup import (
-    ACCESS_TOKEN_MIN_LENGTH,
-    ACCESS_TOKEN_PREFIX,
     GraphError,
     GraphProblem,
     MetaGraphClient,
     graph_base_url,
     graph_version,
+    is_valid_access_token,
     problem_for_payload,
     redact_secrets,
 )
@@ -55,8 +55,9 @@ MESSAGES = {
         "copy the secret, then paste it again."
     ),
     "token": (
-        "This is not a WhatsApp access token. A token starts with EAA and is about 200 "
-        "characters. A 32-character value is an app secret or a verify token."
+        "This is not a WhatsApp access token. A token starts with EA (such as EAA or EAG), "
+        "is over 100 characters (about 200), and uses only letters, digits, _ or -. "
+        "A 32-character value is an app secret or a verify token."
     ),
 }
 
@@ -94,9 +95,7 @@ def validate_credentials(app_id: Any, app_secret: Any, token: Any) -> Credential
         raise InvalidCredential("app_id")
     if not APP_SECRET_PATTERN.fullmatch(secret):
         raise InvalidCredential("app_secret")
-    if not (
-        access.startswith(ACCESS_TOKEN_PREFIX) and len(access) > ACCESS_TOKEN_MIN_LENGTH
-    ):
+    if not is_valid_access_token(access):
         raise InvalidCredential("token")
     return Credentials(app_id=app, app_secret=secret, token=access)
 

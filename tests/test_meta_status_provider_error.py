@@ -164,6 +164,23 @@ def test_status_error_summary_sanitizes_control_chars_secrets_and_length():
     assert summary.startswith("131031: Locked")
 
 
+@pytest.mark.parametrize("prefix", ["EAA", "EAG", "EAZ"])
+def test_status_error_summary_redacts_all_ea_uppercase_meta_tokens(prefix):
+    token = prefix + "synthetic-not-a-real-token-" * 4
+    clean = sanitize_provider_error(f"131000: rejected token {token} by Graph")
+    assert clean is not None
+    assert token not in clean
+    assert prefix not in clean
+    assert "[redacted]" in clean
+
+
+def test_status_error_summary_leaves_short_english_words_intact():
+    clean = sanitize_provider_error(
+        "131000: EARTH EAGER EASY EARTHQUAKE EAGERNESS were not redacted"
+    )
+    assert clean == "131000: EARTH EAGER EASY EARTHQUAKE EAGERNESS were not redacted"
+
+
 def test_delivered_and_read_statuses_do_not_set_provider_error(monkeypatch):
     from src import inbox_wa, meta_runtime
 

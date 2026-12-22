@@ -16,6 +16,13 @@ const META_APPS = 'https://developers.facebook.com/apps/';
 const SYSTEM_USERS = 'https://business.facebook.com/settings/system-users';
 const APP_SECRET_SHAPE = /^[0-9a-fA-F]{32}$/;
 const APP_ID_SHAPE = /^[0-9]{1,32}$/;
+const ACCESS_TOKEN_SHAPE = /^EA[A-Z][A-Za-z0-9_-]*$/;
+
+/** Meta user/System User tokens: EA plus an uppercase letter, over 100 chars. */
+export function isValidMetaAccessToken(value: string): boolean {
+  const token = value.trim();
+  return token.length > 100 && ACCESS_TOKEN_SHAPE.test(token);
+}
 
 /** Resolve Meta App Dashboard Basic Settings when a valid App ID is filled. */
 export function metaAppSettingsUrl(appId: string): string {
@@ -90,8 +97,7 @@ export function ValuesScreen({
     const next: Record<string, string> = {};
     if (!APP_ID_SHAPE.test(appId.trim())) next.app_id = w.invalidAppId;
     if (!APP_SECRET_SHAPE.test(secret.trim())) next.app_secret = w.invalidSecret;
-    const access = token.trim();
-    if (!access.startsWith('EAA') || access.length <= 100) next.token = w.invalidToken;
+    if (!isValidMetaAccessToken(token)) next.token = w.invalidToken;
     setErrors(next);
     const first = ['app_id', 'app_secret', 'token'].find((key) => next[key]);
     if (first) document.getElementById(ids[first === 'app_id' ? 'appId' : first === 'app_secret' ? 'secret' : 'token'])?.focus();
