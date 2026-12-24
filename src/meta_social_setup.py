@@ -31,8 +31,8 @@ from src.provider_errors import sanitize_provider_error
 _ASSET_RE = re.compile(r"[0-9]{1,32}")
 
 
-def _clean(value: Any, token: str) -> str:
-    return sanitize_provider_error(value, secrets=(token,)) or ""
+def _clean(value: Any, secrets: tuple[str, ...]) -> str:
+    return sanitize_provider_error(value, secrets=secrets) or ""
 
 
 def _checked_at(now: datetime | None) -> str:
@@ -61,34 +61,34 @@ def _step(
     }
 
 
-def _problem_dict(problem: GraphProblem, token: str) -> dict[str, Any]:
+def _problem_dict(problem: GraphProblem, secrets: tuple[str, ...]) -> dict[str, Any]:
     return {
         "kind": problem.kind,
-        "message": _clean(problem.message, token),
-        "next_step": _clean(problem.next_step, token),
+        "message": _clean(problem.message, secrets),
+        "next_step": _clean(problem.next_step, secrets),
         "graph_code": problem.graph_code,
         "http_status": problem.http_status,
     }
 
 
-def _failed(problem: GraphProblem, token: str, **extra: Any) -> dict[str, Any]:
+def _failed(problem: GraphProblem, secrets: tuple[str, ...], **extra: Any) -> dict[str, Any]:
     return _step(
         "failed",
         False,
-        detail=_clean(problem.message, token),
-        next_step=_clean(problem.next_step, token),
-        error=_problem_dict(problem, token),
+        detail=_clean(problem.message, secrets),
+        next_step=_clean(problem.next_step, secrets),
+        error=_problem_dict(problem, secrets),
         **extra,
     )
 
 
-def _skipped(problem: GraphProblem, token: str, **extra: Any) -> dict[str, Any]:
+def _skipped(problem: GraphProblem, secrets: tuple[str, ...], **extra: Any) -> dict[str, Any]:
     return _step(
         "skipped",
         False,
-        detail=_clean(f"Not checked: {problem.message}", token),
-        next_step=_clean(problem.next_step, token),
-        error=_problem_dict(problem, token),
+        detail=_clean(f"Not checked: {problem.message}", secrets),
+        next_step=_clean(problem.next_step, secrets),
+        error=_problem_dict(problem, secrets),
         **extra,
     )
 
@@ -115,7 +115,9 @@ def _blocking(step: dict[str, Any]) -> GraphProblem | None:
     )
 
 
-def _check_asset(client: MetaGraphClient, asset_id: str, kind: str, token: str) -> dict[str, Any]:
+def _check_asset(
+    client: MetaGraphClient, asset_id: str, kind: str, secrets: tuple[str, ...]
+) -> dict[str, Any]:
     label = "Page" if kind == "messenger" else "Instagram account"
     try:
         payload = client.request(
@@ -131,20 +133,21 @@ def _check_asset(client: MetaGraphClient, asset_id: str, kind: str, token: str) 
             permission="pages_show_list",
         )
     except GraphError as exc:
-        return _failed(exc.problem, token, asset_id=asset_id, name=None, token_asset_id=None)
+        return _failed(exc.problem, secrets, asset_id=asset_id, name=None, token_asset_id=None)
     except ProviderUnavailable:
-        return _failed(_provider_problem(), token, asset_id=asset_id, name=None, token_asset_id=None)
+        return _failed(_provider_problem(), secrets, asset_id=asset_id, name=None, token_asset_id=None)
 
     returned_id = str(payload.get("id") or "").strip()
     token_id = str(me.get("id") or "").strip()
-    name = str(payload.get("name") or me.get("name") or "").strip() or None
+    raw_name = str(payload.get("name") or me.get("name") or "").strip()
+    name = (_clean(raw_name, secrets) or None) if raw_name else None
     if returned_id != asset_id:
         problem = GraphProblem(
             kind="invalid_parameter",
             message=f"Meta returned {label} {returned_id or 'without an id'}, not {asset_id}.",
             next_step="Compare the Page ID with Meta Business Suite and save the corrected value.",
         )
-        return _failed(problem, token, asset_id=asset_id, name=name, token_asset_id=token_id)
+        return _failed(problem, secrets, asset_id=asset_id, name=name, token_asset_id=token_id)
     if token_id != asset_id:
         problem = GraphProblem(
             kind="wrong_asset",
@@ -160,9 +163,9 @@ def _check_asset(client: MetaGraphClient, asset_id: str, kind: str, token: str) 
         return _step(
             "attention",
             False,
-            detail=_clean(problem.message, token),
-            next_step=_clean(problem.next_step, token),
-            error=_problem_dict(problem, token),
+            detail=_clean(problem.message, secrets),
+            next_step=_clean(problem.next_step, secrets),
+            error=_problem_dict(problem, secrets),
             asset_id=asset_id,
             name=name,
             token_asset_id=token_id,
@@ -170,7 +173,7 @@ def _check_asset(client: MetaGraphClient, asset_id: str, kind: str, token: str) 
     return _step(
         "ok",
         True,
-        detail=_clean(f"Meta confirmed {label} {asset_id}" + (f" ({name})." if name else "."), token),
+        detail=_clean(f"Meta confirmed {label} {asset_id}" + (f" ({name})." if name else "."), secrets),
         asset_id=asset_id,
         name=name,
         token_asset_id=token_id,
@@ -180,12 +183,12 @@ def _check_asset(client: MetaGraphClient, asset_id: str, kind: str, token: str) 
 def _check_permissions(
     client: MetaGraphClient,
     kind: str,
-    token: str,
+    secrets: tuple[str, ...],
     blocker: GraphProblem | None,
 ) -> dict[str, Any]:
     required = list(REQUIRED_PERMISSIONS[kind])
     if blocker is not None:
-        return _skipped(blocker, token, required=required, granted=[], missing=required)
+        return _skipped(blocker, secrets, required=required, granted=[], missing=required)
     try:
         payload = client.request(
             "GET",
@@ -193,9 +196,9 @@ def _check_permissions(
             permission=required[0] if required else "pages_show_list",
         )
     except GraphError as exc:
-        return _failed(exc.problem, token, required=required, granted=[], missing=required)
+        return _failed(exc.problem, secrets, required=required, granted=[], missing=required)
     except ProviderUnavailable:
-        return _failed(_provider_problem(), token, required=required, granted=[], missing=required)
+        return _failed(_provider_problem(), secrets, required=required, granted=[], missing=required)
     data = payload.get("data")
     rows = [row for row in data if isinstance(row, dict)] if isinstance(data, list) else []
     granted = [
@@ -217,9 +220,9 @@ def _check_permissions(
         return _step(
             "attention",
             False,
-            detail=_clean(problem.message, token),
-            next_step=_clean(problem.next_step, token),
-            error=_problem_dict(problem, token),
+            detail=_clean(problem.message, secrets),
+            next_step=_clean(problem.next_step, secrets),
+            error=_problem_dict(problem, secrets),
             required=required,
             granted=granted,
             missing=missing,
@@ -227,7 +230,7 @@ def _check_permissions(
     return _step(
         "ok",
         True,
-        detail=_clean(f"All required permissions are granted: {', '.join(required)}.", token),
+        detail=_clean(f"All required permissions are granted: {', '.join(required)}.", secrets),
         required=required,
         granted=granted,
         missing=[],
@@ -281,13 +284,13 @@ def _check_subscription(
     app_id: str | None,
     *,
     subscribe: bool,
-    token: str,
+    secrets: tuple[str, ...],
     blocker: GraphProblem | None,
 ) -> dict[str, Any]:
     required = list(REQUIRED_SUBSCRIBED_FIELDS) if kind == "messenger" else ["messages"]
     if blocker is not None:
         return _skipped(
-            blocker, token, apps=[], subscribed_fields=[], required_fields=required, fields_reported=False
+            blocker, secrets, apps=[], subscribed_fields=[], required_fields=required, fields_reported=False
         )
     try:
         if subscribe:
@@ -301,7 +304,7 @@ def _check_subscription(
     except GraphError as exc:
         return _failed(
             exc.problem,
-            token,
+            secrets,
             apps=[],
             subscribed_fields=[],
             required_fields=required,
@@ -310,7 +313,7 @@ def _check_subscription(
     except ProviderUnavailable:
         return _failed(
             _provider_problem(),
-            token,
+            secrets,
             apps=[],
             subscribed_fields=[],
             required_fields=required,
@@ -337,9 +340,9 @@ def _check_subscription(
         return _step(
             "attention",
             False,
-            detail=_clean(problem.message, token),
-            next_step=_clean(problem.next_step, token),
-            error=_problem_dict(problem, token),
+            detail=_clean(problem.message, secrets),
+            next_step=_clean(problem.next_step, secrets),
+            error=_problem_dict(problem, secrets),
             **base_extra,
         )
     if app_id and app_id not in {app["id"] for app in apps}:
@@ -357,9 +360,9 @@ def _check_subscription(
         return _step(
             "attention",
             False,
-            detail=_clean(problem.message, token),
-            next_step=_clean(problem.next_step, token),
-            error=_problem_dict(problem, token),
+            detail=_clean(problem.message, secrets),
+            next_step=_clean(problem.next_step, secrets),
+            error=_problem_dict(problem, secrets),
             **base_extra,
         )
     if fields_reported:
@@ -373,9 +376,9 @@ def _check_subscription(
             return _step(
                 "attention",
                 False,
-                detail=_clean(problem.message, token),
-                next_step=_clean(problem.next_step, token),
-                error=_problem_dict(problem, token),
+                detail=_clean(problem.message, secrets),
+                next_step=_clean(problem.next_step, secrets),
+                error=_problem_dict(problem, secrets),
                 **base_extra,
             )
     if not fields_reported and not subscribe:
@@ -390,9 +393,9 @@ def _check_subscription(
         return _step(
             "attention",
             False,
-            detail=_clean(problem.message, token),
-            next_step=_clean(problem.next_step, token),
-            error=_problem_dict(problem, token),
+            detail=_clean(problem.message, secrets),
+            next_step=_clean(problem.next_step, secrets),
+            error=_problem_dict(problem, secrets),
             **base_extra,
         )
     detail = (
@@ -403,7 +406,7 @@ def _check_subscription(
             f"{', '.join(required)} and lists {len(apps)} subscribed app(s)."
         )
     )
-    return _step("ok", True, detail=_clean(detail, token), **base_extra)
+    return _step("ok", True, detail=_clean(detail, secrets), **base_extra)
 
 
 def verify_social_setup(
@@ -412,6 +415,7 @@ def verify_social_setup(
     token: str,
     *,
     app_id: str | None = None,
+    verify_token: str | None = None,
     subscribe: bool = True,
     version: str | None = None,
     base_url: str | None = None,
@@ -433,9 +437,16 @@ def verify_social_setup(
         transport=transport,
         sleep=sleep,
     )
-    asset_step = _check_asset(client, asset, kind, token)
+    secrets = tuple(
+        dict.fromkeys(
+            item.strip()
+            for item in (token, verify_token)
+            if isinstance(item, str) and item.strip()
+        )
+    )
+    asset_step = _check_asset(client, asset, kind, secrets)
     blocker = _blocking(asset_step)
-    permissions = _check_permissions(client, kind, token, blocker)
+    permissions = _check_permissions(client, kind, secrets, blocker)
     if blocker is None and permissions.get("state") == "failed":
         perm_error = permissions.get("error")
         if isinstance(perm_error, dict) and perm_error.get("kind") in (
@@ -454,7 +465,7 @@ def verify_social_setup(
         asset,
         app_id,
         subscribe=subscribe,
-        token=token,
+        secrets=secrets,
         blocker=blocker,
     )
     steps = {"asset": asset_step, "permissions": permissions, "subscription": subscription}

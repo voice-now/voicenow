@@ -124,17 +124,19 @@ Messenger threads are keyed by the tuple
 conversation id is `messenger:<page_id>:<psid>`. This keeps two Pages on one
 install separate and is the same shape Instagram DM will use.
 
-Inbound events are deduplicated by the platform `mid` (`message.mid`) in the
-adapter and by the Human Inbox's idempotency key. A webhook retry that repeats
-the same `mid` does not create a second message, AI reply or usage charge.
+Inbound events are deduplicated by the platform `mid` (`message.mid`),
+asset-scoped as `<asset_id>:<mid>`, in the adapter and by the Human Inbox's
+idempotency key. A webhook retry that repeats the same `mid` does not create a
+second message, AI reply or usage charge.
 
 ### Staff echoes
 
 Meta webhooks include echoes of messages sent by the Page itself and the app.
 Events with `message.is_echo == true`, or where the sender is the Page, are
-treated as staff echoes: they are recorded quietly and **never** enter the AI
-auto-reply path. The Human Inbox already stores the reply that Voice Now sent,
-so no duplicate customer message or AI loop is created.
+treated as staff echoes: the webhook notes them as an `unknown/echo` outcome
+and ignores them without creating a Human Inbox message, and they **never**
+enter the AI auto-reply path. The Human Inbox already stores the reply that
+Voice Now sent, so no duplicate customer bubble or AI loop is created.
 
 ### 24-hour messaging window
 
@@ -176,7 +178,7 @@ handoff reason.
 | Inbound message never appears | Page is not subscribed to `messages`; no binding is active; server cannot reach Meta | Press Verify connection, confirm subscription and test with a real Page message |
 | Staff reply returns `409 official_window_closed` | More than 24 hours passed since the customer's last message | Ask the customer to send a new message first |
 | No AI reply, thread appears in Inbox | AI is paused/handoff or the agent is not configured | Open the thread; staff can still reply inside the window |
-| `Graph rejected the message` | Meta rejected the send; the message shows a bounded sanitized error | Read the provider error in the thread; tokens are redacted |
+| `Graph rejected the message` | Meta rejected the send; the Inbox stores the sanitized Graph error code while the HTTP `502` response returns the bounded, redacted explanation | Read the provider error in the thread; tokens, app secret and verify token are redacted from the HTTP detail |
 
 ## 7. Owner checkpoint (real Meta Page required)
 

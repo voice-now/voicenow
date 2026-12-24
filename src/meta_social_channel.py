@@ -219,6 +219,16 @@ def save_binding(
     source = str(source or "manual")[:32]
     tid = meta_channel.tenant_uuid(tenant_id)
     encrypted = meta_channel.encrypt_secret(token)
+    # Conflict-first: a foreign owner must be refused before the caller's
+    # previous binding is touched (and before any verify-token rotation).
+    existing_owner = meta_channel.query(
+        "SELECT tenant_id FROM public.channel_bindings "
+        f"WHERE channel={meta_channel.literal(kind)} "
+        f"AND external_id={meta_channel.literal(asset)} LIMIT 1"
+    ).strip()
+    if existing_owner and existing_owner.lower() != tid:
+        label = "page" if kind == "messenger" else "account"
+        raise HTTPException(409, f"{label} already bound to another business")
     if explicit_verify:
         _register_handshake_token(tid, verify)
     # One asset per tenant and channel for the MVP; removing the old row first
@@ -311,6 +321,21 @@ def ensure_verify_token(tenant_id: str, channel: str = "messenger") -> str | Non
     return token
 
 
+def stored_verify_token(tenant_id: str, channel: str = "messenger") -> str | None:
+    """Read the per-tenant handshake token without mutating or provisioning."""
+    kind = _channel(channel)
+    row = _row(tenant_id, kind)
+    stored = str((row or {}).get("verify_token") or "").strip()
+    if stored:
+        return stored
+    try:
+        entry = meta_webhook_tokens.current(tenant_id)
+    except Exception:  # noqa: BLE001 — redaction fallback must never fail a send
+        return None
+    token = entry.get("token") if isinstance(entry, dict) else None
+    return str(token).strip() if token else None
+
+
 def tenant_for_asset(channel: str, asset_id: Any) -> str | None:
     """Resolve an inbound webhook Page/IG asset to its tenant."""
     try:
@@ -339,5 +364,6 @@ __all__ = [
     "mark_binding_verified",
     "public_status",
     "save_binding",
+    "stored_verify_token",
     "tenant_for_asset",
 ]

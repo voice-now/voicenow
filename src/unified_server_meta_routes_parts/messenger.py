@@ -133,12 +133,19 @@ def messenger_verify(request: Request) -> JSONResponse:
             actor.tenant_id, verified=False, channel="messenger"
         )
         raise
+    stored = status.get("verify_token")
+    if not stored:
+        try:
+            stored = meta_social_channel.ensure_verify_token(actor.tenant_id, "messenger")
+        except HTTPException:
+            stored = None
     try:
         report = meta_social_setup.verify_social_setup(
             "messenger",
             asset_id,
             token,
             app_id=status.get("app_id"),
+            verify_token=stored,
             subscribe=True,
             transport=_facade._graph_transport(),
         )
@@ -147,12 +154,6 @@ def messenger_verify(request: Request) -> JSONResponse:
             actor.tenant_id, verified=False, channel="messenger"
         )
         raise
-    stored = status.get("verify_token")
-    if not stored:
-        try:
-            stored = meta_social_channel.ensure_verify_token(actor.tenant_id, "messenger")
-        except HTTPException:
-            stored = None
     webhook = _webhook_info(request, actor.tenant_id, stored_token=stored)
     report["webhook"] = webhook
     report["webhook_ready"] = webhook["ready"]

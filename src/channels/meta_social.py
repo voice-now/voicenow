@@ -260,9 +260,9 @@ def is_echo_message(
 
 def _echo_event_id(channel: str, asset_id: str, peer_id: str, mid: str | None, timestamp: Any) -> str:
     if mid:
-        return f"echo:{mid}"
+        return f"{asset_id}:echo:{mid}"
     seed = f"{channel}:{asset_id}:{peer_id}:{timestamp or ''}"
-    return "echo:" + hashlib.sha256(seed.encode("utf-8")).hexdigest()[:40]
+    return f"{asset_id}:echo:" + hashlib.sha256(seed.encode("utf-8")).hexdigest()[:40]
 
 
 def _unsupported_key(item: Mapping[str, Any]) -> str:
@@ -378,11 +378,13 @@ def parse_webhook(
                 unsupported.append("message:missing_mid")
                 continue
             events.append(
-                ChannelInboundEvent(
-                    channel=kind,  # type: ignore[arg-type]
-                    tenant_id=tenant_id,
-                    event_id=mid,
-                    kind="message",
+                    ChannelInboundEvent(
+                        channel=kind,  # type: ignore[arg-type]
+                        tenant_id=tenant_id,
+                        # Asset-scoped so the same platform mid on another Page/
+                        # Instagram asset never collides in adapter/Inbox dedupe.
+                        event_id=f"{asset_id}:{mid}",
+                        kind="message",
                     sender=identity.peer_id,
                     recipient=asset_id,
                     occurred_at=occurred,
@@ -392,6 +394,7 @@ def parse_webhook(
                         "type": "text",
                         "message_type": "text",
                         "mid": mid,
+                        "provider_message_id": mid,
                         "asset_id": asset_id,
                         "peer_id": identity.peer_id,
                         "identity": identity.as_dict(),
@@ -485,6 +488,35 @@ def _resolve_token(
     return decrypted
 
 
+def _binding_secrets(
+    kind: str, binding: Mapping[str, Any], token: str
+) -> tuple[str, ...]:
+    """Exact secret values to scrub from provider errors.
+
+    The access token, the binding's stored per-tenant verify token (not only
+    the env fallback), and -- when the binding omitted it -- the stored
+    tenant webhook token are all supplied to the sanitizer.
+    """
+    values: list[str] = []
+    if isinstance(token, str) and token.strip():
+        values.append(token.strip())
+    verify = binding.get("verify_token")
+    if isinstance(verify, str) and verify.strip():
+        values.append(verify.strip())
+    if not (isinstance(verify, str) and verify.strip()):
+        tenant = binding.get("tenant_id")
+        if isinstance(tenant, str) and tenant.strip():
+            try:
+                from src import meta_social_channel
+
+                stored = meta_social_channel.stored_verify_token(tenant, kind)
+            except Exception:  # noqa: BLE001 — redaction fallback must not fail a send
+                stored = None
+            if isinstance(stored, str) and stored.strip():
+                values.append(stored.strip())
+    return tuple(dict.fromkeys(values))
+
+
 async def send_text(
     channel: str,
     binding: Mapping[str, Any],
@@ -550,16 +582,17 @@ async def send_text(
             )
         return ChannelSendResult.sent(provider_id)
     code, subcode, message = _graph_error(response)
+    secrets = _binding_secrets(kind, binding, token)
     clean = sanitize_provider_error(
         message or f"Graph rejected the message (HTTP {status})",
         limit=MAX_PROVIDER_ERROR_CHARS,
-        secrets=(token,),
+        secrets=secrets,
     ) or f"Graph rejected the message (HTTP {status})"
     if _is_window_error(code, subcode, message):
         detail = sanitize_provider_error(
             f"{_window_closed_detail(kind)} ({clean})",
             limit=MAX_PROVIDER_ERROR_CHARS,
-            secrets=(token,),
+            secrets=secrets,
         ) or _window_closed_detail(kind)
         return ChannelSendResult.template_required(detail, error_code="window_closed")
     retryable = status >= 500 or status == 429 or code in ("1", "2")

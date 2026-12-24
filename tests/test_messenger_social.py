@@ -37,6 +37,7 @@ OTHER_PAGE = "222333444555666"
 TOKEN = "EAG" + "a" * 150
 SECRET = "0123456789abcdef0123456789abcdef"
 VERIFY = "vn-verify-0123456789abcdef"
+PER_TENANT_VERIFY = "AbCdEfGhIjKlMnOpQrStUvWxYz012345"
 
 
 def _sign(secret: str, body: bytes) -> str:
@@ -157,7 +158,9 @@ def test_parse_text_normalizes_page_and_psid(meta_env):
     event = parsed.events[0]
     assert event.channel == "messenger"
     assert event.kind == "message"
-    assert event.event_id == "m_1"
+    assert event.event_id == f"{PAGE}:m_1"
+    assert event.raw["mid"] == "m_1"
+    assert event.raw["provider_message_id"] == "m_1"
     assert event.sender == PSID
     assert event.recipient == PAGE
     assert event.text == "hello team"
@@ -191,7 +194,31 @@ def test_parse_dedupes_repeated_mids_in_one_batch(meta_env):
         channel="messenger",
         tenant_id=TENANT,
     )
-    assert [event.event_id for event in parsed.events] == ["m_dup", "m_2"]
+    assert [event.event_id for event in parsed.events] == [f"{PAGE}:m_dup", f"{PAGE}:m_2"]
+
+
+def test_parse_dedupes_same_mid_per_asset_without_cross_asset_collision(meta_env):
+    payload = {
+        "object": "page",
+        "entry": [
+            {"id": PAGE, "time": 1_700_000_000_000, "messaging": [_message("m_same", "page one")]},
+            {
+                "id": OTHER_PAGE,
+                "time": 1_700_000_000_000,
+                "messaging": [_message("m_same", "page two")],
+            },
+        ],
+    }
+    parsed = parse_webhook(payload, channel="messenger", tenant_id=TENANT)
+    assert len(parsed.events) == 2
+    assert [event.event_id for event in parsed.events] == [
+        f"{PAGE}:m_same",
+        f"{OTHER_PAGE}:m_same",
+    ]
+    assert all(event.raw["mid"] == "m_same" for event in parsed.events)
+    assert meta_runtime.conversation_for_event(parsed.events[0]) != meta_runtime.conversation_for_event(
+        parsed.events[1]
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -206,7 +233,7 @@ def test_parse_staff_echoes_are_not_message_events(meta_env):
     parsed = parse_webhook(_payload(echo, page_sent, _message("m_in", "customer")), channel="messenger", tenant_id=TENANT)
     messages = [event for event in parsed.events if event.kind == "message"]
     echoes = [event for event in parsed.events if event.kind == "unknown"]
-    assert [event.event_id for event in messages] == ["m_in"]
+    assert [event.event_id for event in messages] == [f"{PAGE}:m_in"]
     assert len(echoes) == 2
     assert all(event.text == "echo" and event.raw["echo"] is True for event in echoes)
     assert {event.raw["staff_echo"] for event in echoes} == {True}
@@ -247,6 +274,7 @@ def _binding() -> dict:
         "page_id": PAGE,
         "external_id": PAGE,
         "access_token": TOKEN,
+        "verify_token": PER_TENANT_VERIFY,
     }
 
 
@@ -354,6 +382,77 @@ def test_send_text_error_sanitizes_token_secret_and_verify_token(meta_env, monke
     for secret in (TOKEN, SECRET, VERIFY):
         assert secret not in result.detail
         assert secret not in repr(result)
+
+
+def test_send_text_error_redacts_bare_per_tenant_verify_token_without_env(
+    meta_env, monkeypatch
+):
+    monkeypatch.delenv("META_WEBHOOK_VERIFY_TOKEN", raising=False)
+    monkeypatch.setattr(
+        meta_social,
+        "_post_json",
+        lambda *a, **k: (
+            400,
+            {
+                "error": {
+                    "code": 100,
+                    "message": (
+                        f"Invalid parameter token {TOKEN} secret {SECRET} "
+                        f"and bare tenant token {PER_TENANT_VERIFY}"
+                    ),
+                }
+            },
+        ),
+    )
+    result = asyncio.run(
+        messenger.send_text(
+            _binding(),
+            f"messenger:{PAGE}:{PSID}",
+            "hello",
+            last_inbound_at=_recent(),
+        )
+    )
+    assert result.ok is False and result.status == "failed"
+    assert len(result.detail) <= MAX_PROVIDER_ERROR_CHARS
+    for secret in (TOKEN, SECRET, PER_TENANT_VERIFY):
+        assert secret not in result.detail
+        assert secret not in repr(result)
+
+
+def test_send_text_error_resolves_stored_per_tenant_verify_token_when_binding_omits_it(
+    meta_env, monkeypatch
+):
+    monkeypatch.delenv("META_WEBHOOK_VERIFY_TOKEN", raising=False)
+    binding = _binding()
+    binding.pop("verify_token")
+    monkeypatch.setattr(
+        meta_social_channel,
+        "stored_verify_token",
+        lambda tenant, channel="messenger": PER_TENANT_VERIFY,
+    )
+    monkeypatch.setattr(
+        meta_social,
+        "_post_json",
+        lambda *a, **k: (
+            400,
+            {
+                "error": {
+                    "code": 100,
+                    "message": f"rejected bare {PER_TENANT_VERIFY} and {TOKEN}",
+                }
+            },
+        ),
+    )
+    result = asyncio.run(
+        messenger.send_text(
+            binding,
+            f"messenger:{PAGE}:{PSID}",
+            "hello",
+            last_inbound_at=_recent(),
+        )
+    )
+    assert PER_TENANT_VERIFY not in result.detail
+    assert TOKEN not in result.detail
 
 
 def test_send_text_rejects_other_asset_and_bad_recipient(meta_env):
@@ -507,6 +606,33 @@ def test_verify_social_setup_sanitizes_graph_errors(meta_env, monkeypatch):
     assert len(report["subscription"]["detail"]) <= MAX_PROVIDER_ERROR_CHARS
 
 
+def test_verify_social_setup_redacts_bare_per_tenant_verify_token_without_env(
+    meta_env, monkeypatch
+):
+    monkeypatch.delenv("META_WEBHOOK_VERIFY_TOKEN", raising=False)
+    leaky = {
+        "code": 100,
+        "message": (
+            f"Invalid parameter token {TOKEN} secret {SECRET} "
+            f"and bare tenant token {PER_TENANT_VERIFY}"
+        ),
+    }
+    transport, _ = _verify_handler(post_error=leaky)
+    report = verify_social_setup(
+        "messenger",
+        PAGE,
+        TOKEN,
+        verify_token=PER_TENANT_VERIFY,
+        transport=transport,
+        version="v21.0",
+    )
+    payload = json.dumps(report)
+    assert report["ok"] is False
+    for secret in (TOKEN, SECRET, PER_TENANT_VERIFY):
+        assert secret not in payload
+    assert len(report["subscription"]["detail"]) <= MAX_PROVIDER_ERROR_CHARS
+
+
 def test_verify_social_setup_reports_unreachable_graph(meta_env):
     def handler(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("network down", request=request)
@@ -568,6 +694,53 @@ def test_save_binding_encrypts_token_and_starts_pending(meta_env, monkeypatch):
         except Exception:  # noqa: BLE001 — the verify token is stored in clear text
             continue
     assert TOKEN in decrypted
+
+
+def test_save_binding_cross_tenant_conflict_leaves_existing_binding_intact(
+    meta_env, monkeypatch
+):
+    other_tenant = "22222222-2222-2222-2222-222222222222"
+    other_asset = "999999999999999"
+    rows = {
+        ("messenger", other_asset): TENANT,  # caller's current binding
+        ("messenger", PAGE): other_tenant,  # asset owned by another tenant
+    }
+    captured: list[str] = []
+
+    def fake_query(sql: str) -> str:
+        captured.append(sql)
+        if (
+            "SELECT tenant_id FROM public.channel_bindings" in sql
+            and "LIMIT 1" in sql
+        ):
+            for (channel, asset), owner in rows.items():
+                if (
+                    channel == "messenger"
+                    and asset == PAGE
+                    and meta_channel.literal(PAGE) in sql
+                ):
+                    return owner
+            return ""
+        if "DELETE FROM public.channel_bindings" in sql:
+            rows.pop(("messenger", other_asset), None)
+            return ""
+        if "INSERT INTO public.channel_bindings" in sql:
+            return ""
+        return ""
+
+    monkeypatch.setattr(meta_channel, "query", fake_query)
+    with pytest.raises(HTTPException) as exc:
+        meta_social_channel.save_binding(
+            TENANT,
+            channel="messenger",
+            asset_id=PAGE,
+            access_token=TOKEN,
+            verify_token=VERIFY,
+        )
+    assert exc.value.status_code == 409
+    assert "page already bound" in str(exc.value.detail)
+    assert not any("DELETE FROM public.channel_bindings" in sql for sql in captured)
+    assert rows[("messenger", other_asset)] == TENANT
 
 
 @pytest.mark.parametrize(

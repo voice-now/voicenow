@@ -35,6 +35,7 @@ PSID = "987654321098765"
 TOKEN = "EAG" + "a" * 150
 SECRET = "0123456789abcdef0123456789abcdef"
 VERIFY = "vn-verify-0123456789abcdef"
+PER_TENANT_VERIFY = "AbCdEfGhIjKlMnOpQrStUvWxYz012345"
 CONVERSATION = f"messenger:{PAGE}:{PSID}"
 
 
@@ -163,7 +164,7 @@ def test_runtime_stores_messenger_inbound_under_asset_scoped_identity(runtime):
     assert runtime["stored"][0]["sender"] == CONVERSATION
     assert runtime["stored"][0]["channel"] == "messenger"
     assert runtime["adapter"].sent[0]["to"] == CONVERSATION
-    assert runtime["adapter"].sent[0]["key"] == "m_1"
+    assert runtime["adapter"].sent[0]["key"] == f"{PAGE}:m_1"
     assert runtime["records"][0]["conversation"] == CONVERSATION
     assert runtime["records"][0]["channel"] == "messenger"
 
@@ -250,7 +251,7 @@ def test_webhook_route_accepts_signed_page_event_and_dispatches_to_runtime(monke
     event = called[0]["events"][0]
     assert event.channel == "messenger"
     assert event.kind == "message"
-    assert event.event_id == "m_route"
+    assert event.event_id == f"{PAGE}:m_route"
     assert event.raw["identity"] == {
         "channel": "messenger",
         "asset_id": PAGE,
@@ -391,6 +392,79 @@ def test_staff_reply_messenger_outside_window_is_typed_refusal(monkeypatch):
     assert result["reason"] == "Messenger 24-hour messaging window is closed"
     assert recorded[0]["channel"] == "messenger"
     assert recorded[0]["status"] == "template_required"
+
+
+def test_staff_reply_graph_error_redacts_per_tenant_verify_token(monkeypatch):
+    from src.channels import meta_social
+
+    monkeypatch.delenv("META_WEBHOOK_VERIFY_TOKEN", raising=False)
+    monkeypatch.setenv("META_APP_SECRET", SECRET)
+    recent = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
+    monkeypatch.setattr(
+        inbox_wa,
+        "thread",
+        lambda tenant, conversation, channel="whatsapp": {
+            "conversation_id": conversation,
+            "channel": channel,
+            "mode": "human",
+            "generation": 1,
+            "opted_out": False,
+            "last_inbound_at": recent,
+        },
+    )
+    monkeypatch.setattr(inbox_wa, "_existing_outbound", lambda *a, **k: None)
+    recorded: list[dict] = []
+    monkeypatch.setattr(
+        inbox_wa,
+        "record_outbound",
+        lambda tenant, **kwargs: recorded.append(kwargs) or {"id": "msg-3"},
+    )
+    monkeypatch.setattr(
+        meta_social_channel,
+        "binding_for_tenant",
+        lambda tenant, channel="messenger": {
+            "tenant_id": tenant,
+            "external_id": PAGE,
+            "verify_token": PER_TENANT_VERIFY,
+        },
+    )
+    monkeypatch.setattr(
+        meta_social_channel,
+        "channel_credentials",
+        lambda tenant, channel="messenger": (PAGE, TOKEN),
+    )
+    monkeypatch.setattr(
+        meta_social,
+        "_post_json",
+        lambda *a, **k: (
+            400,
+            {
+                "error": {
+                    "code": 100,
+                    "message": (
+                        f"Invalid parameter {TOKEN} app_secret={SECRET} "
+                        f"bare verify token {PER_TENANT_VERIFY}"
+                    ),
+                }
+            },
+        ),
+    )
+    result = asyncio.run(
+        inbox_wa.send_staff_reply(
+            TENANT,
+            CONVERSATION,
+            "hello",
+            actor_id="owner-1",
+            idempotency_key="staff-redact",
+            channel="messenger",
+        )
+    )
+    assert result["ok"] is False and result["status"] == "failed"
+    reason = result["reason"]
+    assert len(reason) <= 240
+    for secret in (TOKEN, SECRET, PER_TENANT_VERIFY):
+        assert secret not in reason
+    assert recorded[0]["provider_error"] == "100"
 
 
 def test_inbox_routes_render_messenger_thread_and_bound_provider_error(monkeypatch):
@@ -600,6 +674,7 @@ def test_messenger_save_route_rejects_bad_shape(monkeypatch, webhook_env):
 def test_messenger_verify_route_activates_only_when_ready(monkeypatch, webhook_env):
     client = _meta_client(monkeypatch)
     marks: list[dict] = []
+    verify_calls: list[dict] = []
     monkeypatch.setattr(
         meta_social_channel,
         "public_status",
@@ -615,10 +690,11 @@ def test_messenger_verify_route_activates_only_when_ready(monkeypatch, webhook_e
         "mark_binding_verified",
         lambda tenant, **kwargs: marks.append({"tenant": tenant, **kwargs}),
     )
-    monkeypatch.setattr(
-        "src.meta_social_setup.verify_social_setup",
-        lambda *a, **kwargs: _ok_report(),
-    )
+    def fake_verify(*args, **kwargs):
+        verify_calls.append({"args": args, **kwargs})
+        return _ok_report()
+
+    monkeypatch.setattr("src.meta_social_setup.verify_social_setup", fake_verify)
     response = client.post("/api/integrations/meta/messenger/verify")
     assert response.status_code == 200, response.text
     body = response.json()
@@ -627,6 +703,7 @@ def test_messenger_verify_route_activates_only_when_ready(monkeypatch, webhook_e
     assert body["webhook"]["ready"] is True
     assert body["webhook"]["callback_url"] == "https://voice.example.test/api/meta/webhook"
     assert TOKEN not in response.text
+    assert verify_calls[0]["verify_token"] == VERIFY
     assert marks == [
         {
             "tenant": TENANT,
