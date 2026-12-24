@@ -15,7 +15,7 @@ from src import inbox_wa, meta_voice
 from src.meta_runtime_parts.calls import _process_call
 from src.meta_runtime_parts.contracts import EventOutcome, log
 from src.meta_runtime_parts.dispatch import _dispatch_reply, _last_inbound
-from src.meta_runtime_parts.identity import LEDGER_HANDOFF, conversation_for
+from src.meta_runtime_parts.identity import LEDGER_HANDOFF, conversation_for_event
 from src.meta_runtime_parts.inbox import _handoff, _store_inbound
 
 async def process_event(tenant_id: str, event: ChannelInboundEvent) -> EventOutcome:
@@ -84,7 +84,7 @@ async def process_event(tenant_id: str, event: ChannelInboundEvent) -> EventOutc
             detail=decision.detail,
         )
 
-    conversation = conversation_for(event.sender, channel=event.channel)
+    conversation = conversation_for_event(event)
     try:
         allowed = inbox_wa.ai_allowed(
             tenant_id,

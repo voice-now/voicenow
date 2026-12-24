@@ -1,0 +1,475 @@
+"""Live Graph verification for manual Meta-social channels (Messenger first).
+
+Checks the asset, token ownership, required permissions and webhook
+subscription. The Page access token is only sent in the Authorization header
+by :class:`src.meta_graph_setup.MetaGraphClient`; every returned detail passes
+through :func:`src.provider_errors.sanitize_provider_error` with the token as an
+exact secret so it can never appear in a report or error.
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import datetime, timezone
+from typing import Any, Callable
+
+import httpx
+
+from src.channels.meta_social import (
+    REQUIRED_PERMISSIONS,
+    REQUIRED_SUBSCRIBED_FIELDS,
+    SOCIAL_CHANNELS,
+)
+from src.meta_graph_setup import (
+    GraphError,
+    GraphProblem,
+    MetaGraphClient,
+)
+from src.providers.base import ProviderUnavailable
+from src.provider_errors import sanitize_provider_error
+
+_ASSET_RE = re.compile(r"[0-9]{1,32}")
+
+
+def _clean(value: Any, token: str) -> str:
+    return sanitize_provider_error(value, secrets=(token,)) or ""
+
+
+def _checked_at(now: datetime | None) -> str:
+    moment = now or datetime.now(timezone.utc)
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def _step(
+    state: str,
+    ok: bool,
+    *,
+    detail: str = "",
+    next_step: str | None = None,
+    error: dict[str, Any] | None = None,
+    **extra: Any,
+) -> dict[str, Any]:
+    return {
+        "state": state,
+        "ok": ok,
+        "detail": detail,
+        "next_step": next_step,
+        "error": error,
+        **extra,
+    }
+
+
+def _problem_dict(problem: GraphProblem, token: str) -> dict[str, Any]:
+    return {
+        "kind": problem.kind,
+        "message": _clean(problem.message, token),
+        "next_step": _clean(problem.next_step, token),
+        "graph_code": problem.graph_code,
+        "http_status": problem.http_status,
+    }
+
+
+def _failed(problem: GraphProblem, token: str, **extra: Any) -> dict[str, Any]:
+    return _step(
+        "failed",
+        False,
+        detail=_clean(problem.message, token),
+        next_step=_clean(problem.next_step, token),
+        error=_problem_dict(problem, token),
+        **extra,
+    )
+
+
+def _skipped(problem: GraphProblem, token: str, **extra: Any) -> dict[str, Any]:
+    return _step(
+        "skipped",
+        False,
+        detail=_clean(f"Not checked: {problem.message}", token),
+        next_step=_clean(problem.next_step, token),
+        error=_problem_dict(problem, token),
+        **extra,
+    )
+
+
+def _provider_problem() -> GraphProblem:
+    return GraphProblem(
+        kind="provider_unavailable",
+        message="Meta Graph API could not be reached.",
+        next_step="Check that this server can reach graph.facebook.com over HTTPS, then try again.",
+    )
+
+
+def _blocking(step: dict[str, Any]) -> GraphProblem | None:
+    error = step.get("error")
+    if not isinstance(error, dict):
+        return None
+    kind = str(error.get("kind") or "")
+    return GraphProblem(
+        kind=kind or "verification_blocked",
+        message=str(error.get("message") or ""),
+        next_step=str(error.get("next_step") or ""),
+        graph_code=error.get("graph_code"),
+        http_status=error.get("http_status"),
+    )
+
+
+def _check_asset(client: MetaGraphClient, asset_id: str, kind: str, token: str) -> dict[str, Any]:
+    label = "Page" if kind == "messenger" else "Instagram account"
+    try:
+        payload = client.request(
+            "GET",
+            asset_id,
+            params={"fields": "id,name"},
+            permission="pages_show_list",
+        )
+        me = client.request(
+            "GET",
+            "me",
+            params={"fields": "id,name"},
+            permission="pages_show_list",
+        )
+    except GraphError as exc:
+        return _failed(exc.problem, token, asset_id=asset_id, name=None, token_asset_id=None)
+    except ProviderUnavailable:
+        return _failed(_provider_problem(), token, asset_id=asset_id, name=None, token_asset_id=None)
+
+    returned_id = str(payload.get("id") or "").strip()
+    token_id = str(me.get("id") or "").strip()
+    name = str(payload.get("name") or me.get("name") or "").strip() or None
+    if returned_id != asset_id:
+        problem = GraphProblem(
+            kind="invalid_parameter",
+            message=f"Meta returned {label} {returned_id or 'without an id'}, not {asset_id}.",
+            next_step="Compare the Page ID with Meta Business Suite and save the corrected value.",
+        )
+        return _failed(problem, token, asset_id=asset_id, name=name, token_asset_id=token_id)
+    if token_id != asset_id:
+        problem = GraphProblem(
+            kind="wrong_asset",
+            message=(
+                f"The access token belongs to asset {token_id or 'unknown'}, not {label} {asset_id}. "
+                "Use a Page access token for this Page."
+            ),
+            next_step=(
+                "Generate a Page access token for this Page with pages_show_list, "
+                "pages_manage_metadata and pages_messaging, then save it again."
+            ),
+        )
+        return _step(
+            "attention",
+            False,
+            detail=_clean(problem.message, token),
+            next_step=_clean(problem.next_step, token),
+            error=_problem_dict(problem, token),
+            asset_id=asset_id,
+            name=name,
+            token_asset_id=token_id,
+        )
+    return _step(
+        "ok",
+        True,
+        detail=_clean(f"Meta confirmed {label} {asset_id}" + (f" ({name})." if name else "."), token),
+        asset_id=asset_id,
+        name=name,
+        token_asset_id=token_id,
+    )
+
+
+def _check_permissions(
+    client: MetaGraphClient,
+    kind: str,
+    token: str,
+    blocker: GraphProblem | None,
+) -> dict[str, Any]:
+    required = list(REQUIRED_PERMISSIONS[kind])
+    if blocker is not None:
+        return _skipped(blocker, token, required=required, granted=[], missing=required)
+    try:
+        payload = client.request(
+            "GET",
+            "me/permissions",
+            permission=required[0] if required else "pages_show_list",
+        )
+    except GraphError as exc:
+        return _failed(exc.problem, token, required=required, granted=[], missing=required)
+    except ProviderUnavailable:
+        return _failed(_provider_problem(), token, required=required, granted=[], missing=required)
+    data = payload.get("data")
+    rows = [row for row in data if isinstance(row, dict)] if isinstance(data, list) else []
+    granted = [
+        str(row.get("permission") or "").strip()
+        for row in rows
+        if str(row.get("status") or "").lower() == "granted"
+        and str(row.get("permission") or "").strip()
+    ]
+    missing = [name for name in required if name not in granted]
+    if missing:
+        problem = GraphProblem(
+            kind="missing_permission",
+            message="The access token is missing required permissions: " + ", ".join(missing) + ".",
+            next_step=(
+                "Grant " + ", ".join(missing) + " to the app/Page token in Meta, generate a new "
+                "Page access token, then save and verify again."
+            ),
+        )
+        return _step(
+            "attention",
+            False,
+            detail=_clean(problem.message, token),
+            next_step=_clean(problem.next_step, token),
+            error=_problem_dict(problem, token),
+            required=required,
+            granted=granted,
+            missing=missing,
+        )
+    return _step(
+        "ok",
+        True,
+        detail=_clean(f"All required permissions are granted: {', '.join(required)}.", token),
+        required=required,
+        granted=granted,
+        missing=[],
+    )
+
+
+def _parse_apps(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    data = payload.get("data")
+    rows = [row for row in data if isinstance(row, dict)] if isinstance(data, list) else []
+    apps: list[dict[str, Any]] = []
+    for row in rows:
+        app_id = str(row.get("id") or "").strip()
+        raw_fields = row.get("subscribed_fields")
+        fields = (
+            [str(item).strip() for item in raw_fields if isinstance(item, str) and item.strip()]
+            if isinstance(raw_fields, list)
+            else []
+        )
+        apps.append(
+            {
+                "id": app_id,
+                "name": str(row.get("name") or "").strip(),
+                "subscribed_fields": fields,
+            }
+        )
+    return apps
+
+
+def _read_apps(client: MetaGraphClient, asset_id: str) -> dict[str, Any]:
+    try:
+        return client.request(
+            "GET",
+            f"{asset_id}/subscribed_apps",
+            params={"fields": "id,name,subscribed_fields"},
+            permission="pages_manage_metadata",
+        )
+    except GraphError as exc:
+        if exc.problem.kind != "invalid_parameter":
+            raise
+        return client.request(
+            "GET",
+            f"{asset_id}/subscribed_apps",
+            permission="pages_manage_metadata",
+        )
+
+
+def _check_subscription(
+    client: MetaGraphClient,
+    kind: str,
+    asset_id: str,
+    app_id: str | None,
+    *,
+    subscribe: bool,
+    token: str,
+    blocker: GraphProblem | None,
+) -> dict[str, Any]:
+    required = list(REQUIRED_SUBSCRIBED_FIELDS) if kind == "messenger" else ["messages"]
+    if blocker is not None:
+        return _skipped(
+            blocker, token, apps=[], subscribed_fields=[], required_fields=required, fields_reported=False
+        )
+    try:
+        if subscribe:
+            client.request(
+                "POST",
+                f"{asset_id}/subscribed_apps",
+                params={"subscribed_fields": ",".join(required)},
+                permission="pages_manage_metadata",
+            )
+        payload = _read_apps(client, asset_id)
+    except GraphError as exc:
+        return _failed(
+            exc.problem,
+            token,
+            apps=[],
+            subscribed_fields=[],
+            required_fields=required,
+            fields_reported=False,
+        )
+    except ProviderUnavailable:
+        return _failed(
+            _provider_problem(),
+            token,
+            apps=[],
+            subscribed_fields=[],
+            required_fields=required,
+            fields_reported=False,
+        )
+    apps = _parse_apps(payload)
+    fields = sorted({name for app in apps for name in app["subscribed_fields"]})
+    fields_reported = bool(fields)
+    base_extra = {
+        "apps": apps,
+        "subscribed_fields": fields,
+        "required_fields": required,
+        "fields_reported": fields_reported,
+    }
+    if not apps:
+        problem = GraphProblem(
+            kind="subscription_missing",
+            message="Meta lists no app subscribed to this Page, so no Messenger events are delivered.",
+            next_step=(
+                "Subscribe the Page to the app with messages and messaging_postbacks, "
+                "then run Verify connection again."
+            ),
+        )
+        return _step(
+            "attention",
+            False,
+            detail=_clean(problem.message, token),
+            next_step=_clean(problem.next_step, token),
+            error=_problem_dict(problem, token),
+            **base_extra,
+        )
+    if app_id and app_id not in {app["id"] for app in apps}:
+        problem = GraphProblem(
+            kind="subscription_mismatch",
+            message=(
+                f"Meta lists app {apps[0]['id'] or apps[0]['name'] or 'unknown'} as subscribed, "
+                f"not App ID {app_id}."
+            ),
+            next_step=(
+                "Save the App ID that owns this Page access token, or subscribe this app "
+                "in Meta App Dashboard, then verify again."
+            ),
+        )
+        return _step(
+            "attention",
+            False,
+            detail=_clean(problem.message, token),
+            next_step=_clean(problem.next_step, token),
+            error=_problem_dict(problem, token),
+            **base_extra,
+        )
+    if fields_reported:
+        missing = [name for name in required if name not in fields]
+        if missing:
+            problem = GraphProblem(
+                kind="subscription_missing_fields",
+                message="The Page subscription is missing required webhook fields: " + ", ".join(missing) + ".",
+                next_step="Subscribe messages and messaging_postbacks for the Page, then verify again.",
+            )
+            return _step(
+                "attention",
+                False,
+                detail=_clean(problem.message, token),
+                next_step=_clean(problem.next_step, token),
+                error=_problem_dict(problem, token),
+                **base_extra,
+            )
+    if not fields_reported and not subscribe:
+        problem = GraphProblem(
+            kind="subscription_unconfirmed",
+            message=(
+                f"Meta lists {len(apps)} subscribed app(s) but did not report subscribed fields; "
+                "run Verify connection to subscribe messages and messaging_postbacks."
+            ),
+            next_step="Press Verify connection.",
+        )
+        return _step(
+            "attention",
+            False,
+            detail=_clean(problem.message, token),
+            next_step=_clean(problem.next_step, token),
+            error=_problem_dict(problem, token),
+            **base_extra,
+        )
+    detail = (
+        f"Page subscribed for {', '.join(fields)}."
+        if fields_reported
+        else (
+            "Meta accepted the Page subscription for "
+            f"{', '.join(required)} and lists {len(apps)} subscribed app(s)."
+        )
+    )
+    return _step("ok", True, detail=_clean(detail, token), **base_extra)
+
+
+def verify_social_setup(
+    channel: str,
+    asset_id: str,
+    token: str,
+    *,
+    app_id: str | None = None,
+    subscribe: bool = True,
+    version: str | None = None,
+    base_url: str | None = None,
+    transport: httpx.BaseTransport | None = None,
+    sleep: Callable[[float], None] | None = None,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Run the live Graph checks and return one secret-free report."""
+    kind = str(channel or "").strip().lower()
+    if kind not in SOCIAL_CHANNELS:
+        raise ValueError("invalid social channel")
+    asset = str(asset_id or "").strip()
+    if not _ASSET_RE.fullmatch(asset):
+        raise ValueError("invalid asset_id")
+    client = MetaGraphClient(
+        token,
+        version=version,
+        base_url=base_url,
+        transport=transport,
+        sleep=sleep,
+    )
+    asset_step = _check_asset(client, asset, kind, token)
+    blocker = _blocking(asset_step)
+    permissions = _check_permissions(client, kind, token, blocker)
+    if blocker is None and permissions.get("state") == "failed":
+        perm_error = permissions.get("error")
+        if isinstance(perm_error, dict) and perm_error.get("kind") in (
+            "token_expired",
+            "invalid_token_format",
+            "provider_unavailable",
+        ):
+            blocker = GraphProblem(
+                kind=str(perm_error.get("kind")),
+                message=str(perm_error.get("message") or ""),
+                next_step=str(perm_error.get("next_step") or ""),
+            )
+    subscription = _check_subscription(
+        client,
+        kind,
+        asset,
+        app_id,
+        subscribe=subscribe,
+        token=token,
+        blocker=blocker,
+    )
+    steps = {"asset": asset_step, "permissions": permissions, "subscription": subscription}
+    return {
+        "ok": all(step["ok"] for step in steps.values()),
+        "checked_at": _checked_at(now),
+        "graph_version": client.version,
+        "channel": kind,
+        "asset_id": asset,
+        "required_permissions": list(REQUIRED_PERMISSIONS[kind]),
+        "required_subscribed_fields": list(
+            REQUIRED_SUBSCRIBED_FIELDS if kind == "messenger" else ["messages"]
+        ),
+        **steps,
+    }
+
+
+__all__ = ["verify_social_setup"]

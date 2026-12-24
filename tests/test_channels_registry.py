@@ -1,4 +1,4 @@
-"""Registry katalog kanal: WhatsApp aktif, tiga kanal lain "Segera Hadir"."""
+"""Registry katalog kanal: webchat/WhatsApp/Messenger aktif, sisanya "Segera Hadir"."""
 
 from __future__ import annotations
 
@@ -17,7 +17,10 @@ def test_catalog_marks_webchat_and_whatsapp_active():
     assert rows["webchat"]["send_supported"] is True
     assert rows["whatsapp"]["active"] is True
     assert rows["whatsapp"]["coming_soon"] is False
-    for kind in ("messenger", "instagram", "tiktok"):
+    assert rows["messenger"]["active"] is True
+    assert rows["messenger"]["coming_soon"] is False
+    assert rows["messenger"]["send_supported"] is True
+    for kind in ("instagram", "tiktok"):
         assert rows[kind]["active"] is False
         assert rows[kind]["coming_soon"] is True
         assert rows[kind]["send_supported"] is False
@@ -35,9 +38,14 @@ def test_catalog_order_starts_with_the_active_channel():
 
 
 def test_active_channels_are_webchat_and_whatsapp():
-    assert [adapter.kind for adapter in registry.active_channels()] == ["webchat", "whatsapp"]
+    assert [adapter.kind for adapter in registry.active_channels()] == [
+        "webchat",
+        "whatsapp",
+        "messenger",
+    ]
     assert registry.is_active("webchat") is True
     assert registry.is_active("whatsapp") is True
+    assert registry.is_active("messenger") is True
     assert registry.is_active("instagram") is False
     assert registry.is_active("tidak-ada") is False
 
@@ -48,7 +56,7 @@ def test_get_adapter_unknown_channel_raises_typed_error():
     assert registry.adapter_or_none("telegram") is None
 
 
-@pytest.mark.parametrize("kind", ["messenger", "instagram", "tiktok"])
+@pytest.mark.parametrize("kind", ["instagram", "tiktok"])
 def test_stub_adapters_do_not_claim_to_work(kind):
     adapter = registry.get_adapter(kind)
     assert adapter.capabilities().active is False

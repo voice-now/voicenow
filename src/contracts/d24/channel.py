@@ -125,10 +125,10 @@ CHANNEL_CAPABILITIES: Final = MappingProxyType(
         "messenger": ChannelCapability(
             kind="messenger",
             label="Messenger",
-            active=False,
+            active=True,
             voice=False,
             messaging=True,
-            notes="Segera Hadir — seam ChannelAdapter, belum diintegrasikan.",
+            notes="Manual Meta Page setup: text replies inside the 24-hour messaging window.",
         ),
         "instagram": ChannelCapability(
             kind="instagram",

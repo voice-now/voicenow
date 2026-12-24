@@ -13,6 +13,7 @@ import src.unified_server_inbox_routes as _facade  # late-bound patch seam
 from src import inbox_lifecycle as lifecycle
 from src import inbox_wa
 from src.contracts.d24 import normalize_handoff_reason
+from src.provider_errors import sanitize_provider_error
 
 from src.routes.inbox.common import _channel, router
 
@@ -31,6 +32,10 @@ def _contact_title(row: Mapping[str, Any], channel: str) -> str:
     if channel == "webchat":
         suffix = conversation.rsplit(":", 1)[-1][-6:] or conversation[-6:]
         return f"Web visitor {suffix}"
+    if channel in ("messenger", "instagram"):
+        peer = conversation.rsplit(":", 1)[-1] if ":" in conversation else conversation
+        label = "Messenger user" if channel == "messenger" else "Instagram user"
+        return f"{label} {peer[-6:]}"
     return conversation
 
 
@@ -154,7 +159,9 @@ def messages(
                 "kind": "message",
                 "dispatch_status": None if inbound else row.get("status"),
                 "provider_message_id": row.get("provider_message_id"),
-                "provider_error": None if inbound else row.get("provider_error"),
+                "provider_error": None
+                if inbound
+                else sanitize_provider_error(row.get("provider_error")),
                 "provider_receipt": None
                 if inbound
                 else (row.get("status") if row.get("status") in ("delivered", "read") else None),

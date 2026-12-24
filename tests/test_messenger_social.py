@@ -1,0 +1,640 @@
+"""Messenger shared Meta-social helpers: HMAC, identity, window, Graph verify/send."""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import hmac
+import json
+import os
+import re
+from datetime import datetime, timedelta, timezone
+
+import httpx
+import pytest
+from cryptography.fernet import Fernet
+from fastapi import HTTPException
+
+from src import meta_channel, meta_runtime, meta_social_channel
+from src.channels import meta_social
+from src.channels import messenger
+from src.channels.meta_social import (
+    MAX_TEXT_CHARS,
+    conversation_id,
+    normalize_identity,
+    parse_webhook,
+    service_window_open,
+    verify_meta_signature,
+    window_expires_at,
+)
+from src.meta_social_setup import verify_social_setup
+from src.provider_errors import MAX_PROVIDER_ERROR_CHARS, sanitize_provider_error
+
+TENANT = "11111111-1111-1111-1111-111111111111"
+PAGE = "123456789012345"
+PSID = "987654321098765"
+OTHER_PAGE = "222333444555666"
+TOKEN = "EAG" + "a" * 150
+SECRET = "0123456789abcdef0123456789abcdef"
+VERIFY = "vn-verify-0123456789abcdef"
+
+
+def _sign(secret: str, body: bytes) -> str:
+    return "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+
+
+def _payload(
+    *messaging: dict,
+    page: str = PAGE,
+    timestamp: int = 1_700_000_000_000,
+) -> dict:
+    return {
+        "object": "page",
+        "entry": [
+            {
+                "id": page,
+                "time": timestamp,
+                "messaging": list(messaging),
+            }
+        ],
+    }
+
+
+def _message(
+    mid: str | None = "m_1",
+    text: str = "halo",
+    *,
+    sender: str = PSID,
+    recipient: str = PAGE,
+    timestamp: int = 1_700_000_000_000,
+) -> dict:
+    message: dict = {"text": text}
+    if mid is not None:
+        message["mid"] = mid
+    return {
+        "sender": {"id": sender},
+        "recipient": {"id": recipient},
+        "timestamp": timestamp,
+        "message": message,
+    }
+
+
+@pytest.fixture()
+def meta_env(monkeypatch):
+    monkeypatch.setenv("META_APP_SECRET", SECRET)
+    monkeypatch.setenv("META_WEBHOOK_VERIFY_TOKEN", VERIFY)
+    monkeypatch.setenv("META_TOKEN_ENCRYPTION_KEY", Fernet.generate_key().decode())
+    monkeypatch.setenv("META_GRAPH_BASE_URL", "https://graph.facebook.com")
+    monkeypatch.setenv("META_GRAPH_VERSION", "v21.0")
+
+
+# ---------------------------------------------------------------------------
+# Signature verification
+# ---------------------------------------------------------------------------
+
+
+def test_hmac_signature_accepts_exact_raw_body(meta_env):
+    body = json.dumps(_payload(_message())).encode()
+    assert verify_meta_signature({"X-Hub-Signature-256": _sign(SECRET, body)}, body) is True
+    assert messenger.verify_webhook({"x-hub-signature-256": _sign(SECRET, body)}, body) is True
+
+
+def test_hmac_signature_rejects_tampered_missing_and_malformed(meta_env):
+    body = json.dumps(_payload(_message())).encode()
+    signature = _sign(SECRET, body)
+    assert verify_meta_signature({"X-Hub-Signature-256": signature}, body + b" ") is False
+    assert verify_meta_signature({"X-Hub-Signature-256": "sha256=" + "0" * 64}, body) is False
+    assert verify_meta_signature({"X-Hub-Signature-256": "deadbeef"}, body) is False
+    assert verify_meta_signature({}, body) is False
+    assert verify_meta_signature({"X-Hub-Signature-256": signature}, "not-bytes") is False  # type: ignore[arg-type]
+
+
+def test_hmac_signature_fails_closed_without_secret(monkeypatch):
+    monkeypatch.delenv("META_APP_SECRET", raising=False)
+    body = b"{}"
+    assert verify_meta_signature({"X-Hub-Signature-256": _sign(SECRET, body)}, body) is False
+
+
+# ---------------------------------------------------------------------------
+# Token/secret redaction
+# ---------------------------------------------------------------------------
+
+
+def test_provider_error_redacts_ea_tokens_verify_tokens_and_app_secret(meta_env, monkeypatch):
+    monkeypatch.setenv("META_APP_SECRET", SECRET)
+    monkeypatch.setenv("META_WEBHOOK_VERIFY_TOKEN", VERIFY)
+    raw = (
+        f"190: rejected Bearer {TOKEN} app_secret={SECRET} verify_token={VERIFY} "
+        f"bare {SECRET} and {VERIFY} " + "x" * 400
+    )
+    clean = sanitize_provider_error(raw)
+    assert clean is not None
+    assert len(clean) <= MAX_PROVIDER_ERROR_CHARS
+    for secret in (TOKEN, SECRET, VERIFY):
+        assert secret not in clean
+    assert "[redacted]" in clean
+
+
+def test_identity_normalization_is_asset_scoped():
+    identity = normalize_identity("messenger", PAGE, PSID)
+    assert identity is not None
+    assert identity.as_dict() == {
+        "channel": "messenger",
+        "asset_id": PAGE,
+        "peer_id": PSID,
+    }
+    assert conversation_id("messenger", PAGE, PSID) == f"messenger:{PAGE}:{PSID}"
+    assert conversation_id("messenger", OTHER_PAGE, PSID) != conversation_id("messenger", PAGE, PSID)
+    assert normalize_identity("messenger", "not-digits", PSID) is None
+    assert normalize_identity("whatsapp", PAGE, PSID) is None
+    assert conversation_id("instagram", "17841400000000000", "17841499999999999").startswith("instagram:")
+
+
+def test_parse_text_normalizes_page_and_psid(meta_env):
+    parsed = parse_webhook(_payload(_message(text="  hello team  ")), channel="messenger", tenant_id=TENANT)
+    assert parsed.unsupported == ()
+    assert len(parsed.events) == 1
+    event = parsed.events[0]
+    assert event.channel == "messenger"
+    assert event.kind == "message"
+    assert event.event_id == "m_1"
+    assert event.sender == PSID
+    assert event.recipient == PAGE
+    assert event.text == "hello team"
+    assert event.raw["identity"] == {
+        "channel": "messenger",
+        "asset_id": PAGE,
+        "peer_id": PSID,
+    }
+    assert meta_runtime.conversation_for_event(event) == f"messenger:{PAGE}:{PSID}"
+
+
+def test_parse_caps_text_and_reports_non_text_without_crashing(meta_env):
+    long_text = "x" * (MAX_TEXT_CHARS + 300)
+    parsed = parse_webhook(_payload(_message(text=long_text)), channel="messenger", tenant_id=TENANT)
+    assert len(parsed.events[0].text or "") == MAX_TEXT_CHARS
+
+    attachment = _message(text="")
+    attachment["message"]["attachments"] = [{"type": "image", "payload": {"url": "https://example.test/x"}}]
+    parsed = parse_webhook(_payload(attachment), channel="messenger", tenant_id=TENANT)
+    assert parsed.events == ()
+    assert "message:attachment_not_supported" in parsed.unsupported
+
+    missing_mid = parse_webhook(_payload(_message(mid=None)), channel="messenger", tenant_id=TENANT)
+    assert missing_mid.events == ()
+    assert "message:missing_mid" in missing_mid.unsupported
+
+
+def test_parse_dedupes_repeated_mids_in_one_batch(meta_env):
+    parsed = parse_webhook(
+        _payload(_message("m_dup", "first"), _message("m_dup", "retry"), _message("m_2", "second")),
+        channel="messenger",
+        tenant_id=TENANT,
+    )
+    assert [event.event_id for event in parsed.events] == ["m_dup", "m_2"]
+
+
+# ---------------------------------------------------------------------------
+# Staff echo suppression
+# ---------------------------------------------------------------------------
+
+
+def test_parse_staff_echoes_are_not_message_events(meta_env):
+    echo = _message("m_echo", "page reply", sender=PAGE, recipient=PSID)
+    echo["message"]["is_echo"] = True
+    page_sent = _message("m_page", "page sent without flag", sender=PAGE, recipient=PSID)
+    parsed = parse_webhook(_payload(echo, page_sent, _message("m_in", "customer")), channel="messenger", tenant_id=TENANT)
+    messages = [event for event in parsed.events if event.kind == "message"]
+    echoes = [event for event in parsed.events if event.kind == "unknown"]
+    assert [event.event_id for event in messages] == ["m_in"]
+    assert len(echoes) == 2
+    assert all(event.text == "echo" and event.raw["echo"] is True for event in echoes)
+    assert {event.raw["staff_echo"] for event in echoes} == {True}
+    assert all(event.raw["identity"]["asset_id"] == PAGE for event in echoes)
+    assert all(event.raw["identity"]["peer_id"] == PSID for event in echoes)
+
+
+def test_non_message_webhook_items_are_reported_and_ignored(meta_env):
+    postback = {
+        "sender": {"id": PSID},
+        "recipient": {"id": PAGE},
+        "timestamp": 1_700_000_000_000,
+        "postback": {"title": "Start", "payload": "START"},
+    }
+    parsed = parse_webhook(_payload(postback), channel="messenger", tenant_id=TENANT)
+    assert parsed.events == ()
+    assert parsed.unsupported == ("messaging:postback",)
+
+
+# ---------------------------------------------------------------------------
+# 24-hour window and outbound
+# ---------------------------------------------------------------------------
+
+
+def test_24h_window_allows_recent_and_refuses_old_or_unknown():
+    now = datetime(2026, 12, 25, 12, 0, tzinfo=timezone.utc)
+    assert service_window_open(now - timedelta(hours=23, minutes=59), now=now) is True
+    assert service_window_open(now - timedelta(hours=24, minutes=1), now=now) is False
+    assert service_window_open(None) is False
+    assert window_expires_at(now) == now + timedelta(hours=24)
+    assert window_expires_at(None) is None
+
+
+def _binding() -> dict:
+    return {
+        "tenant_id": TENANT,
+        "channel": "messenger",
+        "page_id": PAGE,
+        "external_id": PAGE,
+        "access_token": TOKEN,
+    }
+
+
+def _recent(hours: float = 1.0) -> datetime:
+    return datetime.now(timezone.utc) - timedelta(hours=hours)
+
+
+def test_send_text_inside_window_posts_graph_payload(meta_env, monkeypatch):
+    calls: list[dict] = []
+
+    def fake_post(url, token, payload, *, timeout=7.0):
+        calls.append({"url": url, "token": token, "payload": dict(payload)})
+        return 200, {"recipient_id": PSID, "message_id": "m_out_1"}
+
+    monkeypatch.setattr(meta_social, "_post_json", fake_post)
+    result = asyncio.run(
+        messenger.send_text(
+            _binding(),
+            f"messenger:{PAGE}:{PSID}",
+            "Hi from the team",
+            last_inbound_at=_recent(),
+            idempotency_key="evt-1",
+        )
+    )
+    assert result.ok and result.provider_message_id == "m_out_1"
+    assert calls[0]["url"] == f"https://graph.facebook.com/v21.0/{PAGE}/messages"
+    assert calls[0]["token"] == TOKEN
+    assert calls[0]["payload"]["recipient"] == {"id": PSID}
+    assert calls[0]["payload"]["messaging_type"] == "RESPONSE"
+    assert calls[0]["payload"]["message"]["text"] == "Hi from the team"
+
+
+@pytest.mark.parametrize("last_inbound", [_recent(25), None])
+def test_send_text_outside_window_is_typed_refusal_without_network(meta_env, monkeypatch, last_inbound):
+    def explode(*args, **kwargs):  # pragma: no cover - must never be called
+        raise AssertionError("Graph must not be called outside the 24-hour window")
+
+    monkeypatch.setattr(meta_social, "_post_json", explode)
+    result = asyncio.run(
+        messenger.send_text(
+            _binding(),
+            f"messenger:{PAGE}:{PSID}",
+            "too late",
+            last_inbound_at=last_inbound,
+        )
+    )
+    assert result.ok is False
+    assert result.status == "template_required"
+    assert result.error_code == "window_closed"
+    assert "24-hour" in result.detail
+
+
+def test_send_text_maps_meta_window_error_to_typed_refusal(meta_env, monkeypatch):
+    monkeypatch.setattr(
+        meta_social,
+        "_post_json",
+        lambda *a, **k: (
+            400,
+            {
+                "error": {
+                    "code": 10,
+                    "error_subcode": 2018278,
+                    "message": "This message is sent outside of allowed window.",
+                }
+            },
+        ),
+    )
+    result = asyncio.run(
+        messenger.send_text(
+            _binding(),
+            f"messenger:{PAGE}:{PSID}",
+            "outside",
+            last_inbound_at=_recent(),
+        )
+    )
+    assert result.status == "template_required"
+    assert result.error_code == "window_closed"
+
+
+def test_send_text_error_sanitizes_token_secret_and_verify_token(meta_env, monkeypatch):
+    monkeypatch.setattr(
+        meta_social,
+        "_post_json",
+        lambda *a, **k: (
+            400,
+            {
+                "error": {
+                    "code": 190,
+                    "message": f"Invalid token {TOKEN} secret {SECRET} verify {VERIFY}",
+                }
+            },
+        ),
+    )
+    result = asyncio.run(
+        messenger.send_text(
+            _binding(),
+            f"messenger:{PAGE}:{PSID}",
+            "hello",
+            last_inbound_at=_recent(),
+        )
+    )
+    assert result.ok is False and result.status == "failed"
+    assert result.error_code == "190"
+    assert len(result.detail) <= MAX_PROVIDER_ERROR_CHARS
+    for secret in (TOKEN, SECRET, VERIFY):
+        assert secret not in result.detail
+        assert secret not in repr(result)
+
+
+def test_send_text_rejects_other_asset_and_bad_recipient(meta_env):
+    result = asyncio.run(
+        messenger.send_text(
+            _binding(),
+            f"messenger:{OTHER_PAGE}:{PSID}",
+            "hello",
+            last_inbound_at=_recent(),
+        )
+    )
+    assert result.error_code == "channel_changed"
+    invalid = asyncio.run(
+        messenger.send_text(_binding(), "bad:recipient:value", "hello", last_inbound_at=_recent())
+    )
+    assert invalid.error_code == "invalid_recipient"
+
+
+# ---------------------------------------------------------------------------
+# Graph verification (mocked transport, no real Meta calls)
+# ---------------------------------------------------------------------------
+
+
+def _verify_handler(
+    *,
+    me_id: str = PAGE,
+    permissions: list[dict] | None = None,
+    subscribed_fields: list[str] | None = None,
+    post_error: dict | None = None,
+):
+    seen: list[httpx.Request] = []
+    perms = permissions if permissions is not None else [
+        {"permission": "pages_show_list", "status": "granted"},
+        {"permission": "pages_manage_metadata", "status": "granted"},
+        {"permission": "pages_messaging", "status": "granted"},
+    ]
+    fields = subscribed_fields if subscribed_fields is not None else [
+        "messages",
+        "messaging_postbacks",
+    ]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        assert TOKEN not in str(request.url), "access token must never be in a URL"
+        assert request.headers.get("Authorization") == f"Bearer {TOKEN}"
+        path = request.url.path
+        if request.method == "GET" and path.endswith(f"/{PAGE}"):
+            return httpx.Response(200, json={"id": PAGE, "name": "VoiceNow Test Page"})
+        if request.method == "GET" and path.endswith("/me"):
+            return httpx.Response(200, json={"id": me_id, "name": "VoiceNow"})
+        if request.method == "GET" and path.endswith("/me/permissions"):
+            return httpx.Response(200, json={"data": perms})
+        if path.endswith(f"/{PAGE}/subscribed_apps"):
+            if request.method == "POST":
+                if post_error is not None:
+                    return httpx.Response(400, json={"error": post_error})
+                return httpx.Response(200, json={"success": True})
+            return httpx.Response(
+                200,
+                json={
+                    "data": [
+                        {
+                            "id": "999",
+                            "name": "VoiceNow Test App",
+                            "subscribed_fields": fields,
+                        }
+                    ]
+                },
+            )
+        return httpx.Response(404, json={"error": {"code": 100, "message": "unexpected path"}})
+
+    return httpx.MockTransport(handler), seen
+
+
+def test_verify_social_setup_passes_with_all_checks(meta_env):
+    transport, seen = _verify_handler()
+    report = verify_social_setup(
+        "messenger",
+        PAGE,
+        TOKEN,
+        transport=transport,
+        version="v21.0",
+        base_url="https://graph.facebook.com",
+    )
+    assert report["ok"] is True
+    assert report["asset"]["ok"] is True
+    assert report["permissions"]["ok"] is True
+    assert report["permissions"]["missing"] == []
+    assert report["subscription"]["ok"] is True
+    assert report["subscription"]["subscribed_fields"] == ["messages", "messaging_postbacks"]
+    assert report["asset"]["name"] == "VoiceNow Test Page"
+    assert TOKEN not in json.dumps(report)
+    assert SECRET not in json.dumps(report)
+    assert any(req.method == "POST" and req.url.path.endswith("/subscribed_apps") for req in seen)
+
+
+def test_verify_social_setup_reports_missing_permission_honestly(meta_env):
+    transport, _ = _verify_handler(
+        permissions=[
+            {"permission": "pages_show_list", "status": "granted"},
+            {"permission": "pages_manage_metadata", "status": "granted"},
+        ]
+    )
+    report = verify_social_setup(
+        "messenger", PAGE, TOKEN, transport=transport, version="v21.0"
+    )
+    assert report["ok"] is False
+    assert report["permissions"]["state"] == "attention"
+    assert report["permissions"]["missing"] == ["pages_messaging"]
+
+
+def test_verify_social_setup_rejects_token_for_another_asset(meta_env):
+    transport, seen = _verify_handler(me_id="555555555555")
+    report = verify_social_setup(
+        "messenger", PAGE, TOKEN, transport=transport, version="v21.0"
+    )
+    assert report["ok"] is False
+    assert report["asset"]["state"] == "attention"
+    assert report["asset"]["error"]["kind"] == "wrong_asset"
+    assert report["permissions"]["state"] == "skipped"
+    assert report["subscription"]["state"] == "skipped"
+    assert not any(req.url.path.endswith("/subscribed_apps") for req in seen)
+    assert TOKEN not in json.dumps(report)
+
+
+def test_verify_social_setup_sanitizes_graph_errors(meta_env, monkeypatch):
+    monkeypatch.setenv("META_APP_SECRET", SECRET)
+    monkeypatch.setenv("META_WEBHOOK_VERIFY_TOKEN", VERIFY)
+    leaky = {
+        "code": 190,
+        "message": f"Cannot parse access token {TOKEN} app_secret={SECRET} verify_token={VERIFY}",
+    }
+    transport, _ = _verify_handler(post_error=leaky)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            return httpx.Response(400, json={"error": leaky})
+        return transport.handle_request(request)
+
+    report = verify_social_setup(
+        "messenger",
+        PAGE,
+        TOKEN,
+        transport=httpx.MockTransport(handler),
+        version="v21.0",
+    )
+    payload = json.dumps(report)
+    assert report["ok"] is False
+    for secret in (TOKEN, SECRET, VERIFY):
+        assert secret not in payload
+    assert len(report["subscription"]["detail"]) <= MAX_PROVIDER_ERROR_CHARS
+
+
+def test_verify_social_setup_reports_unreachable_graph(meta_env):
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("network down", request=request)
+
+    report = verify_social_setup(
+        "messenger",
+        PAGE,
+        TOKEN,
+        transport=httpx.MockTransport(handler),
+        version="v21.0",
+    )
+    assert report["ok"] is False
+    assert report["asset"]["state"] == "failed"
+    assert report["asset"]["error"]["kind"] == "provider_unavailable"
+
+
+# ---------------------------------------------------------------------------
+# Store: encrypted token, pending→active transition
+# ---------------------------------------------------------------------------
+
+
+def test_save_binding_encrypts_token_and_starts_pending(meta_env, monkeypatch):
+    captured: list[str] = []
+
+    def fake_query(sql: str) -> str:
+        captured.append(sql)
+        if "INSERT INTO public.channel_bindings" in sql:
+            return TENANT
+        return ""
+
+    monkeypatch.setattr(meta_channel, "query", fake_query)
+    monkeypatch.setattr(
+        meta_social_channel,
+        "public_status",
+        lambda tenant, channel="messenger": {"connected": True, "verified": False},
+    )
+    status = meta_social_channel.save_binding(
+        TENANT,
+        channel="messenger",
+        asset_id=PAGE,
+        access_token=TOKEN,
+        verify_token=VERIFY,
+    )
+    assert status["connected"] is True
+    sql = "\n".join(captured)
+    assert TOKEN not in sql
+    assert "'pending'" in sql
+    assert "encrypted_token" in sql
+    assert meta_channel.literal(VERIFY) in sql
+    hex_literals = re.findall(
+        r"convert_from\(decode\('([0-9a-f]+)','hex'\),'UTF8'\)", sql
+    )
+    assert hex_literals
+    cipher = Fernet(os.environ["META_TOKEN_ENCRYPTION_KEY"].encode())
+    decrypted: list[str] = []
+    for value in hex_literals:
+        try:
+            decrypted.append(cipher.decrypt(bytes.fromhex(value)).decode())
+        except Exception:  # noqa: BLE001 — the verify token is stored in clear text
+            continue
+    assert TOKEN in decrypted
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"asset_id": "not-a-page"},
+        {"asset_id": ""},
+        {"access_token": "short"},
+        {"access_token": "EAA" + "a" * 96},
+        {"access_token": "deadbeef" * 20},
+        {"verify_token": "line\nbreak"},
+        {"verify_token": "x" * 300},
+        {"display_name": "x" * 300},
+        {"app_id": "abc"},
+    ],
+)
+def test_save_binding_rejects_invalid_input(meta_env, overrides):
+    kwargs = {
+        "channel": "messenger",
+        "asset_id": PAGE,
+        "access_token": TOKEN,
+        "verify_token": VERIFY,
+    }
+    kwargs.update(overrides)
+    with pytest.raises(HTTPException) as exc:
+        meta_social_channel.save_binding(TENANT, **kwargs)
+    assert exc.value.status_code == 422
+
+
+def test_save_binding_requires_encryption_key(monkeypatch):
+    monkeypatch.delenv("META_TOKEN_ENCRYPTION_KEY", raising=False)
+    with pytest.raises(HTTPException) as exc:
+        meta_social_channel.save_binding(
+            TENANT, channel="messenger", asset_id=PAGE, access_token=TOKEN, verify_token=VERIFY
+        )
+    assert exc.value.status_code == 503
+    assert "META_TOKEN_ENCRYPTION_KEY" in str(exc.value.detail)
+
+
+def test_mark_binding_verified_promotes_and_demotes(meta_env, monkeypatch):
+    captured: list[str] = []
+    monkeypatch.setattr(meta_channel, "query", lambda sql: captured.append(sql) or "")
+    meta_social_channel.mark_binding_verified(TENANT, verified=True, channel="messenger")
+    assert "status='active'" in captured[-1]
+    assert "verified_at=now()" in captured[-1]
+    meta_social_channel.mark_binding_verified(TENANT, verified=False, channel="messenger")
+    assert "status='pending'" in captured[-1]
+    assert "verified_at=NULL" in captured[-1]
+
+
+def test_channel_credentials_decrypts_stored_token_without_exposing_ciphertext(meta_env, monkeypatch):
+    encrypted = meta_channel.encrypt_secret(TOKEN)
+    monkeypatch.setattr(
+        meta_channel,
+        "query",
+        lambda sql: json.dumps([PAGE, encrypted]),
+    )
+    asset, token = meta_social_channel.channel_credentials(TENANT, "messenger")
+    assert asset == PAGE and token == TOKEN
+
+
+def test_tenant_for_asset_rejects_invalid_and_resolves_valid(meta_env, monkeypatch):
+    def explode(sql: str) -> str:
+        raise AssertionError(f"unexpected query: {sql}")
+
+    monkeypatch.setattr(meta_channel, "query", explode)
+    assert meta_social_channel.tenant_for_asset("messenger", "abc") is None
+    assert meta_social_channel.tenant_for_asset("unknown", PAGE) is None
+    monkeypatch.setattr(meta_channel, "query", lambda sql: TENANT)
+    assert meta_social_channel.tenant_for_asset("messenger", PAGE) == TENANT

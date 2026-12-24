@@ -1,0 +1,343 @@
+"""Encrypted binding store for manual Meta-social channels (Messenger first).
+
+The WhatsApp vault lives in ``public.meta_channels``; social channels reuse the
+existing ``public.channel_bindings`` registry with additive credential columns
+(``migrations/0017_messenger_social_channels.sql``). Tokens are encrypted with
+the same Fernet helper (``META_TOKEN_ENCRYPTION_KEY``) and are never returned
+outside :func:`channel_credentials`.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from typing import Any
+
+from fastapi import HTTPException
+
+from src import meta_channel, meta_webhook_tokens
+from src.channels.meta_social import SOCIAL_CHANNELS
+from src.meta_graph_setup.config import is_valid_access_token
+
+_ASSET_RE = re.compile(r"[0-9]{1,32}")
+_APP_ID_RE = re.compile(r"[0-9]{1,32}")
+_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
+
+
+def _channel(channel: str) -> str:
+    kind = str(channel or "").strip().lower()
+    if kind not in SOCIAL_CHANNELS:
+        raise HTTPException(422, "unsupported social channel")
+    return kind
+
+
+def _asset(value: Any, channel: str) -> str:
+    text = str(value or "").strip()
+    if not _ASSET_RE.fullmatch(text):
+        field = "page_id" if channel == "messenger" else "instagram_user_id"
+        raise HTTPException(422, f"invalid {field}")
+    return text
+
+
+def _verify_token(value: Any) -> str:
+    if not isinstance(value, str):
+        raise HTTPException(422, "invalid verify_token")
+    token = value.strip()
+    if not token or len(token) > 256 or _CONTROL_RE.search(token):
+        raise HTTPException(422, "invalid verify_token")
+    if not meta_webhook_tokens.valid_token_shape(token):
+        raise HTTPException(422, "invalid verify_token")
+    return token
+
+
+def _register_handshake_token(tenant_id: str, token: str) -> None:
+    """Make an explicit verify token match the shared webhook GET handshake."""
+    tid = meta_channel.tenant_uuid(tenant_id)
+    meta_channel.query(
+        "INSERT INTO public.meta_webhook_tokens AS t (tenant_id,token) "
+        f"VALUES ('{tid}',{meta_channel.literal(token)}) "
+        "ON CONFLICT (tenant_id) DO UPDATE "
+        "SET token=excluded.token, rotated_at=now()"
+    )
+
+
+def _row(tenant_id: str, channel: str) -> dict[str, Any] | None:
+    tid = meta_channel.tenant_uuid(tenant_id)
+    raw = meta_channel.query(
+        "SELECT coalesce(json_build_object("
+        "'channel',channel,'external_id',external_id,'display_name',display_name,"
+        "'status',status,'verify_token',to_jsonb(channel_bindings)->>'verify_token',"
+        "'app_id',to_jsonb(channel_bindings)->>'app_id',"
+        "'verified_at',to_jsonb(channel_bindings)->>'verified_at'"
+        ")::text,'null') "
+        f"FROM public.channel_bindings WHERE tenant_id='{tid}' "
+        f"AND channel={meta_channel.literal(channel)} "
+        "ORDER BY updated_at DESC LIMIT 1"
+    )
+    if not raw or raw == "null":
+        return None
+    row = json.loads(raw)
+    return row if isinstance(row, dict) and row.get("external_id") else None
+
+
+def public_status(tenant_id: str, channel: str = "messenger") -> dict[str, Any]:
+    """Owner-visible binding state without the access token."""
+    kind = _channel(channel)
+    row = _row(tenant_id, kind)
+    credentials_ready = meta_channel.credential_storage_ready()
+    if row is None:
+        return {
+            "connected": False,
+            "channel": kind,
+            "page_id": None,
+            "asset_id": None,
+            "display_name": None,
+            "verify_token": None,
+            "app_id": None,
+            "status": None,
+            "verified": False,
+            "verified_at": None,
+            "credentials_ready": credentials_ready,
+            "readiness": "channel_unbound",
+        }
+    asset_id = str(row.get("external_id") or "")
+    verified = str(row.get("status") or "") == "active"
+    if not credentials_ready:
+        readiness = "credential_storage_unavailable"
+    elif verified:
+        readiness = "ready"
+    else:
+        readiness = "verification_required"
+    payload: dict[str, Any] = {
+        "connected": True,
+        "channel": kind,
+        "page_id": asset_id if kind == "messenger" else None,
+        "asset_id": asset_id,
+        "display_name": row.get("display_name"),
+        "verify_token": row.get("verify_token"),
+        "app_id": row.get("app_id"),
+        "status": row.get("status"),
+        "verified": verified,
+        "verified_at": row.get("verified_at"),
+        "credentials_ready": credentials_ready,
+        "readiness": readiness,
+    }
+    if kind == "instagram":
+        payload["instagram_user_id"] = asset_id
+    return payload
+
+
+def binding_for_tenant(tenant_id: str, channel: str = "messenger") -> dict[str, Any] | None:
+    """Adapter-ready binding without the encrypted token."""
+    kind = _channel(channel)
+    row = _row(tenant_id, kind)
+    if row is None:
+        return None
+    asset_id = str(row.get("external_id") or "")
+    return {
+        "tenant_id": meta_channel.tenant_uuid(tenant_id),
+        "channel": kind,
+        "external_id": asset_id,
+        "asset_id": asset_id,
+        "page_id": asset_id if kind == "messenger" else None,
+        "display_name": row.get("display_name"),
+        "verify_token": row.get("verify_token"),
+        "app_id": row.get("app_id"),
+        "status": row.get("status"),
+    }
+
+
+def channel_credentials(tenant_id: str, channel: str = "messenger") -> tuple[str, str]:
+    """Return ``(asset_id, decrypted_access_token)``; caller must not log it."""
+    kind = _channel(channel)
+    tid = meta_channel.tenant_uuid(tenant_id)
+    raw = meta_channel.query(
+        "SELECT coalesce(json_build_array("
+        "external_id,to_jsonb(channel_bindings)->>'encrypted_token'"
+        ")::text,'null') "
+        f"FROM public.channel_bindings WHERE tenant_id='{tid}' "
+        f"AND channel={meta_channel.literal(kind)} "
+        "ORDER BY updated_at DESC LIMIT 1"
+    )
+    if not raw or raw == "null":
+        raise HTTPException(404, f"{kind} channel unavailable")
+    asset_id, encrypted = json.loads(raw)
+    if not asset_id or not encrypted:
+        raise HTTPException(503, f"{kind} credential unavailable")
+    try:
+        token = meta_channel.decrypt_secret(str(encrypted))
+    except Exception as exc:  # noqa: BLE001 — never leak ciphertext/key details
+        raise HTTPException(503, f"{kind} credential unavailable") from exc
+    return str(asset_id), token
+
+
+def _provision_verify_token(tenant_id: str) -> str:
+    entry = meta_webhook_tokens.provision(tenant_id)
+    token = entry.get("token") if isinstance(entry, dict) else None
+    if not token:
+        raise HTTPException(503, "webhook verify token unavailable")
+    return str(token)
+
+
+def save_binding(
+    tenant_id: str,
+    *,
+    channel: str = "messenger",
+    asset_id: Any,
+    access_token: Any,
+    verify_token: Any = None,
+    display_name: Any = None,
+    app_id: Any = None,
+    source: str = "manual",
+) -> dict[str, Any]:
+    """Validate, encrypt and upsert one manual social channel binding.
+
+    A saved binding starts ``pending`` (never connected). Verification promotes
+    it only after the live Graph checks and webhook readiness pass.
+    """
+    kind = _channel(channel)
+    asset = _asset(asset_id, kind)
+    token = access_token.strip() if isinstance(access_token, str) else ""
+    if not token or len(token) > 4096 or not is_valid_access_token(token):
+        raise HTTPException(422, "invalid access_token")
+    if verify_token is None:
+        verify = _provision_verify_token(tenant_id)
+        explicit_verify = False
+    else:
+        verify = _verify_token(verify_token)
+        explicit_verify = True
+    name = None
+    if display_name is not None:
+        if not isinstance(display_name, str) or len(display_name) > 200:
+            raise HTTPException(422, "invalid display_name")
+        name = display_name.strip() or None
+    app = None
+    if app_id not in (None, ""):
+        app = str(app_id).strip()
+        if not _APP_ID_RE.fullmatch(app):
+            raise HTTPException(422, "invalid app_id")
+    source = str(source or "manual")[:32]
+    tid = meta_channel.tenant_uuid(tenant_id)
+    encrypted = meta_channel.encrypt_secret(token)
+    if explicit_verify:
+        _register_handshake_token(tid, verify)
+    # One asset per tenant and channel for the MVP; removing the old row first
+    # keeps the (tenant, channel) lookup deterministic.
+    meta_channel.query(
+        "DELETE FROM public.channel_bindings "
+        f"WHERE tenant_id='{tid}' AND channel={meta_channel.literal(kind)} "
+        f"AND external_id<>{meta_channel.literal(asset)}"
+    )
+    app_value = meta_channel.literal(app) if app else "NULL"
+    result = meta_channel.query(
+        f"""INSERT INTO public.channel_bindings AS b
+        (tenant_id,channel,external_id,display_name,mode,status,capabilities,
+         credentials_ref,encrypted_token,verify_token,app_id,verified_at)
+        VALUES ('{tid}',{meta_channel.literal(kind)},{meta_channel.literal(asset)},
+                {meta_channel.literal(name)},'standard','pending',
+                '{{"voice": false, "messaging": true}}'::jsonb,{meta_channel.literal(source)},
+                {meta_channel.literal(encrypted)},{meta_channel.literal(verify)},
+                {app_value},NULL)
+        ON CONFLICT (channel,external_id) DO UPDATE SET
+          tenant_id=excluded.tenant_id,
+          display_name=coalesce(excluded.display_name, b.display_name),
+          mode='standard',
+          status='pending',
+          capabilities=excluded.capabilities,
+          credentials_ref=excluded.credentials_ref,
+          encrypted_token=excluded.encrypted_token,
+          verify_token=coalesce(excluded.verify_token, b.verify_token),
+          app_id=coalesce(excluded.app_id, b.app_id),
+          verified_at=NULL,
+          updated_at=now()
+        WHERE b.tenant_id = excluded.tenant_id
+        RETURNING tenant_id"""
+    )
+    if not (result or "").strip():
+        quoted_tid = "'" + tid + "'"
+        conflict = meta_channel.query(
+            "SELECT 1 FROM public.channel_bindings "
+            f"WHERE channel={meta_channel.literal(kind)} "
+            f"AND external_id={meta_channel.literal(asset)} "
+            f"AND tenant_id<>{quoted_tid}"
+        )
+        if (conflict or "").strip():
+            label = "page" if kind == "messenger" else "account"
+            raise HTTPException(409, f"{label} already bound to another business")
+        raise HTTPException(409, f"{kind} binding not saved")
+    return public_status(tenant_id, kind)
+
+
+def mark_binding_verified(
+    tenant_id: str,
+    *,
+    verified: bool,
+    channel: str = "messenger",
+    display_name: str | None = None,
+) -> None:
+    """Promote to ``active`` only after verification; otherwise return to pending."""
+    kind = _channel(channel)
+    tid = meta_channel.tenant_uuid(tenant_id)
+    sets = (
+        ["status='active'", "verified_at=now()"]
+        if verified
+        else ["status='pending'", "verified_at=NULL"]
+    )
+    if isinstance(display_name, str) and display_name.strip():
+        sets.append(f"display_name={meta_channel.literal(display_name.strip()[:200])}")
+    sets.append("updated_at=now()")
+    meta_channel.query(
+        "UPDATE public.channel_bindings SET "
+        + ", ".join(sets)
+        + f" WHERE tenant_id='{tid}' AND channel={meta_channel.literal(kind)}"
+    )
+
+
+def ensure_verify_token(tenant_id: str, channel: str = "messenger") -> str | None:
+    """Return the stored handshake token, provisioning and persisting if absent."""
+    kind = _channel(channel)
+    row = _row(tenant_id, kind)
+    stored = str((row or {}).get("verify_token") or "").strip()
+    if stored:
+        return stored
+    token = _provision_verify_token(tenant_id)
+    if row is not None:
+        tid = meta_channel.tenant_uuid(tenant_id)
+        meta_channel.query(
+            "UPDATE public.channel_bindings SET "
+            f"verify_token={meta_channel.literal(token)}, updated_at=now() "
+            f"WHERE tenant_id='{tid}' AND channel={meta_channel.literal(kind)}"
+        )
+    return token
+
+
+def tenant_for_asset(channel: str, asset_id: Any) -> str | None:
+    """Resolve an inbound webhook Page/IG asset to its tenant."""
+    try:
+        kind = _channel(channel)
+    except HTTPException:
+        return None
+    asset = str(asset_id or "").strip()
+    if not _ASSET_RE.fullmatch(asset):
+        return None
+    try:
+        raw = meta_channel.query(
+            "SELECT tenant_id FROM public.channel_bindings "
+            f"WHERE channel={meta_channel.literal(kind)} "
+            f"AND external_id={meta_channel.literal(asset)} LIMIT 1"
+        )
+        value = (raw or "").strip()
+        return meta_channel.tenant_uuid(value) if value else None
+    except Exception:  # noqa: BLE001 — an unknown asset is simply not routed
+        return None
+
+
+__all__ = [
+    "binding_for_tenant",
+    "channel_credentials",
+    "ensure_verify_token",
+    "mark_binding_verified",
+    "public_status",
+    "save_binding",
+    "tenant_for_asset",
+]
