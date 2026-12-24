@@ -8,8 +8,9 @@ Isi:
 * :mod:`src.channels.meta_social` — helper bersama Meta-social (signature,
   dedup, echo, jendela 24 jam, Send API) untuk Messenger dan Instagram DM.
 * :mod:`src.channels.messenger` — adapter aktif setup manual Meta Page.
-* :mod:`src.channels.instagram` / :mod:`src.channels.tiktok` — seam non-aktif
-  ("Segera Hadir").
+* :mod:`src.channels.instagram` — adapter aktif Instagram DM (akun Professional
+  yang tertaut ke Meta Page).
+* :mod:`src.channels.tiktok` — seam non-aktif ("Segera Hadir").
 * :mod:`src.channels.registry` — lookup adapter + katalog kanal untuk UI.
 * :mod:`src.channels.gate` — usage gate + concurrency cap (fail-closed).
 

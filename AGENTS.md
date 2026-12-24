@@ -9,7 +9,7 @@ Before creating, editing, or reviewing any UI/UX file under `web/`:
    - **Typography:** `Instrument Sans` (local `.woff2`) + `JetBrains Mono`, `tabular-nums`, body `>= 14px`, controls `>= 12px`.
    - **Navigation & Tabs:** Clean Underline Tabs (`border-b` + `2px` `#0F766E` active line); `58px` slim icon rail + `240px–260px` contextual pane + detail workspace (`<= 900px` sheet + bottom bar).
    - **Illustrations:** Local Blush Doodles (`web/public/images/blush-*.png`, zero card-in-card).
-   - **Channel honesty:** Keep UI copy honest (WhatsApp + built-in webchat are active; Messenger/Instagram/TikTok adapters are disabled and live voice calls are not implemented yet).
+   - **Channel honesty:** Keep UI copy honest (WhatsApp, built-in webchat, manual Messenger via Meta Page, and manual Instagram DM for Page-linked Professional accounts are active; Instagram Login without a Page, TikTok, and live voice calls are not implemented yet).
 3. **Mandatory Verification Gates:**
    - `node web/scripts/ui-gate.mjs` (4 viewports: `390x844`, `604x900`, `1024x768`, `1440x900`)
    - `impeccable detect` & Hallmark `sloplint.mjs`
