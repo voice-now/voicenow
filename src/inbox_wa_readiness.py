@@ -18,16 +18,16 @@ def readiness(tenant_id: str, *, channel: str = CHANNEL) -> tuple[bool, str]:
             return webchat.channel_ready(tenant_id)
         except Exception:  # noqa: BLE001 — status dibaca UI, jangan 500
             return False, "store_unavailable"
-    if channel == "messenger":
+    if channel in ("messenger", "instagram"):
         try:
             from src import meta_social_channel
             from src.meta_channel import credential_storage_ready
 
             if not credential_storage_ready():
                 return False, "credential_storage_unavailable"
-            if meta_social_channel.binding_for_tenant(tenant_id, "messenger") is None:
+            if meta_social_channel.binding_for_tenant(tenant_id, channel) is None:
                 return False, "channel_unbound"
-            status = meta_social_channel.public_status(tenant_id, "messenger")
+            status = meta_social_channel.public_status(tenant_id, channel)
             if not bool(status.get("verified")):
                 return False, "verification_required"
             return True, "ready"
@@ -51,7 +51,7 @@ def readiness(tenant_id: str, *, channel: str = CHANNEL) -> tuple[bool, str]:
         return False, "store_unavailable"
 
 
-FIRST_CLASS_CHANNELS: tuple[str, ...] = ("webchat", "whatsapp", "messenger")
+FIRST_CLASS_CHANNELS: tuple[str, ...] = ("webchat", "whatsapp", "messenger", "instagram")
 """Channels an install can use without a third-party gate. Web chat leads."""
 
 
@@ -79,7 +79,12 @@ def readiness_any(tenant_id: str) -> tuple[bool, str, tuple[str, ...]]:
 
 def channel_statuses(tenant_id: str) -> list[dict[str, Any]]:
     """Per-channel readiness for the Inbox filter bar (active channels only)."""
-    labels = {"webchat": "Web chat", "whatsapp": "WhatsApp", "messenger": "Messenger"}
+    labels = {
+        "webchat": "Web chat",
+        "whatsapp": "WhatsApp",
+        "messenger": "Messenger",
+        "instagram": "Instagram DM",
+    }
     rows: list[dict[str, Any]] = []
     for channel in FIRST_CLASS_CHANNELS:
         ready, reason = _pkg.readiness(tenant_id, channel=channel)

@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { SetupGuide } from '@/components/dashboard/setup-guide';
 import { GuidedMetaWizard } from '@/components/integrations/guided-meta-wizard';
+import { InstagramSetupPanel } from '@/components/integrations/instagram-setup-panel';
 import { MessengerSetupPanel } from '@/components/integrations/messenger-setup-panel';
 import { McpSetupPanel } from '@/components/integrations/mcp-setup-panel';
 import { useActivation } from '@/lib/dashboard/use-activation';
@@ -29,6 +30,9 @@ export default function SetupPage() {
       </section>
       <section id="messenger-setup" className="w-full scroll-mt-4">
         <MessengerSetupPanel />
+      </section>
+      <section id="instagram-setup" className="w-full scroll-mt-4">
+        <InstagramSetupPanel />
       </section>
       <section id="mcp-setup" className="w-full scroll-mt-4">
         <McpSetupPanel />

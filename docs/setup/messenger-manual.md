@@ -204,6 +204,7 @@ records the evidence; this repository never stores real Page credentials.
 
 ## Related
 
+- [Connect Instagram DM with your own Meta Page](instagram-manual.md)
 - [Finish the WhatsApp setup inside the app](whatsapp-manual.md)
 - [Manual Meta app checklist](meta-app-checklist.md)
 - [Privacy and data](privacy-and-data.md)

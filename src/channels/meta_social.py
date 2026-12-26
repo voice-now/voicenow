@@ -1,9 +1,9 @@
-"""Shared Meta-social helpers for manual Messenger (and Instagram DM next).
+"""Shared Meta-social helpers for manual Messenger and Instagram DM.
 
 Messenger and Instagram DM use the same Meta webhook signature, message
 deduplication, staff-echo suppression, 24-hour messaging window and Send API
-shape. Keeping that logic here means the Instagram adapter (#74) only has to
-declare its channel, asset id and permissions instead of copying protocol code.
+shape. Keeping that logic here means each adapter only declares its channel,
+asset id and permissions instead of copying protocol code.
 
 Nothing in this module logs or returns an access token. Error text that leaves
 the adapter passes through :func:`src.provider_errors.sanitize_provider_error`
@@ -40,7 +40,7 @@ SOCIAL_CHANNELS: tuple[str, ...] = ("messenger", "instagram")
 OBJECT_FOR_CHANNEL: dict[str, str] = {"messenger": "page", "instagram": "instagram"}
 #
 # Minimum permissions and Page webhook fields the manual setup checks. The
-# Instagram entries are prepared for #74 and are not advertised as active yet.
+# Instagram entries are the Page-linked Instagram Messaging requirements.
 REQUIRED_PERMISSIONS: dict[str, tuple[str, ...]] = {
     "messenger": ("pages_show_list", "pages_manage_metadata", "pages_messaging"),
     "instagram": (
@@ -415,13 +415,15 @@ def parse_webhook(
 
 
 def _asset_of_binding(binding: Mapping[str, Any], channel: str) -> str | None:
-    for key in (
-        "page_id",
-        "asset_id",
-        "external_id",
-        "ig_user_id",
-        "platform_id",
-    ):
+    # Instagram bindings store the linked Facebook Page ID in page_id and the
+    # Instagram Professional Account ID in external_id/asset_id. Never pick the
+    # Page ID as the Instagram send asset.
+    keys = (
+        ("ig_id", "instagram_user_id", "ig_user_id", "asset_id", "external_id")
+        if channel == "instagram"
+        else ("page_id", "asset_id", "external_id", "platform_id")
+    )
+    for key in keys:
         candidate = _asset_id(binding.get(key))
         if candidate:
             return candidate
@@ -462,8 +464,21 @@ def _graph_error(body: Mapping[str, Any]) -> tuple[str | None, str | None, str]:
     return code, subcode, message
 
 
+def _normalize_subcode(value: str | None) -> int | None:
+    """Normalize a Graph error subcode that may arrive as str or int."""
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    try:
+        return int(text)
+    except (TypeError, ValueError):
+        return None
+
+
 def _is_window_error(code: str | None, subcode: str | None, message: str) -> bool:
-    if subcode and subcode in _WINDOW_SUBCODES:
+    if _normalize_subcode(subcode) in _WINDOW_SUBCODES:
         return True
     lowered = message.lower()
     return any(phrase in lowered for phrase in _WINDOW_PHRASES)
@@ -641,11 +656,19 @@ class MetaSocialAdapter(ChannelAdapter):
             tenant = binding_hint.get("tenant_id")
             if tenant:
                 return str(tenant)
-            external = (
-                binding_hint.get("page_id")
-                or binding_hint.get("asset_id")
-                or binding_hint.get("external_id")
-            )
+            if self.kind == "instagram":
+                external = (
+                    binding_hint.get("ig_id")
+                    or binding_hint.get("instagram_user_id")
+                    or binding_hint.get("asset_id")
+                    or binding_hint.get("external_id")
+                )
+            else:
+                external = (
+                    binding_hint.get("page_id")
+                    or binding_hint.get("asset_id")
+                    or binding_hint.get("external_id")
+                )
         else:
             external = binding_hint
         asset = _asset_id(external)
