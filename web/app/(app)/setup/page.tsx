@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { SetupGuide } from '@/components/dashboard/setup-guide';
 import { GuidedMetaWizard } from '@/components/integrations/guided-meta-wizard';
+import { MessengerSetupPanel } from '@/components/integrations/messenger-setup-panel';
 import { McpSetupPanel } from '@/components/integrations/mcp-setup-panel';
 import { useActivation } from '@/lib/dashboard/use-activation';
 
@@ -25,6 +26,9 @@ export default function SetupPage() {
       </section>
       <section id="meta-wizard" className="w-full scroll-mt-4">
         <GuidedMetaWizard />
+      </section>
+      <section id="messenger-setup" className="w-full scroll-mt-4">
+        <MessengerSetupPanel />
       </section>
       <section id="mcp-setup" className="w-full scroll-mt-4">
         <McpSetupPanel />

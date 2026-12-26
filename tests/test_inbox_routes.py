@@ -217,7 +217,7 @@ def test_capabilities_reports_official_mode(patched, monkeypatch):
     assert out["calling"]["proven"] is False
     kinds = {row["kind"]: row for row in out["channels"]}
     assert kinds["whatsapp"]["active"] is True
-    assert kinds["messenger"]["active"] is False
+    assert kinds["messenger"]["active"] is True
 
 
 def test_reconcile_endpoint_is_gone(patched):

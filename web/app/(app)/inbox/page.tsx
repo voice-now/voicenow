@@ -25,6 +25,7 @@ import {
   leadTagLabel,
   leadTagTone,
   ownerLabel,
+  providerErrorForDisplay,
   stateAriaLabel,
   stateLabel,
   stateTone,
@@ -544,12 +545,12 @@ function ThreadMessages({
                     {message.dispatch_status && <span>({message.dispatch_status})</span>}
                   </p>
                 </article>
-                {outgoing && message.provider_error ? (
+                {outgoing && providerErrorForDisplay(message.provider_error) ? (
                   <p
                     className="mt-1 max-w-[82%] break-words text-xs text-destructive"
                     data-testid="inbox-provider-error"
                   >
-                    {message.provider_error}
+                    {providerErrorForDisplay(message.provider_error)}
                   </p>
                 ) : null}
               </li>

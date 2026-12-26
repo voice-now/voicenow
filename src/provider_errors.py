@@ -9,8 +9,9 @@ length ceiling and credential redaction.
 
 from __future__ import annotations
 
+import os
 import re
-from typing import Any, Mapping
+from typing import Any, Iterable, Mapping
 
 MAX_PROVIDER_ERROR_CHARS = 240
 # Meta access tokens are over 100 characters (usually ~200+). Requiring at
@@ -24,8 +25,9 @@ _SECRET_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"(?i)\b(bearer)\s+[A-Za-z0-9._~+/=-]+"), r"\1 [redacted]"),
     (
         re.compile(
-            r"(?i)\b(access_token|appsecret_proof|verify_token|hub[._%]?verify[._%]?token|"
-            r"token|secret|password|api_?key)\s*[=:]\s*[^\s,;&\"']+"
+            r"(?i)\b(access_token|appsecret_proof|app[._-]?secret|client[._-]?secret|"
+            r"verify_token|hub[._%]?verify[._%]?token|token|secret|password|api_?key)"
+            r"\s*[=:]\s*[^\s,;&\"']+"
         ),
         r"\1=[redacted]",
     ),
@@ -38,13 +40,51 @@ _SECRET_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
 )
 
 
+def _configured_secrets() -> tuple[str, ...]:
+    """Operator-configured Meta secrets that must never survive an error summary.
+
+    The App secret and webhook verify token are usually bare 32-character or
+    URL-safe strings, so a shape-only regex would either miss them or redact
+    ordinary words. Reading the configured values lets exact matches be
+    scrubbed regardless of how the provider phrased the error.
+    """
+    names = ("META_APP_SECRET", "META_WEBHOOK_VERIFY_TOKEN")
+    values = []
+    for name in names:
+        value = str(os.environ.get(name, "") or "").strip()
+        if len(value) >= 8:
+            values.append(value)
+    return tuple(values)
+
+
+def redact_secrets(value: Any, *, secrets: Iterable[str] = ()) -> str:
+    """Replace exact supplied/configured secrets then apply shape redaction.
+
+    Returned text is still single-line clean and bounded; callers that need
+    the full sanitizer should prefer :func:`sanitize_provider_error`.
+    """
+    text = str(value or "")
+    for secret in (*_configured_secrets(), *secrets):
+        if isinstance(secret, str) and len(secret) >= 4:
+            text = text.replace(secret, "[redacted]")
+    for pattern, replacement in _SECRET_PATTERNS:
+        text = pattern.sub(replacement, text)
+    return text
+
+
 def sanitize_provider_error(
-    value: Any, *, limit: int = MAX_PROVIDER_ERROR_CHARS
+    value: Any,
+    *,
+    limit: int = MAX_PROVIDER_ERROR_CHARS,
+    secrets: Iterable[str] = (),
 ) -> str | None:
     """Return a single-line, redacted, length-bounded error string or ``None``."""
     if value is None or isinstance(value, bool) or not isinstance(value, (str, int, float)):
         return None
     text = _CONTROL_RE.sub(" ", str(value))
+    for secret in (*_configured_secrets(), *secrets):
+        if isinstance(secret, str) and len(secret) >= 4:
+            text = text.replace(secret, "[redacted]")
     for pattern, replacement in _SECRET_PATTERNS:
         text = pattern.sub(replacement, text)
     text = _SPACE_RE.sub(" ", text).strip()
@@ -53,23 +93,24 @@ def sanitize_provider_error(
     return text[: max(1, int(limit))].strip() or None
 
 
-def _entry_summary(entry: Any, *, limit: int) -> str | None:
+def _entry_summary(entry: Any, *, limit: int, secrets: Iterable[str] = ()) -> str | None:
     if isinstance(entry, Mapping):
         code = sanitize_provider_error(
             entry.get("code") if entry.get("code") is not None else entry.get("subcode"),
             limit=32,
+            secrets=secrets,
         )
-        detail = sanitize_provider_error(entry.get("title"), limit=limit)
+        detail = sanitize_provider_error(entry.get("title"), limit=limit, secrets=secrets)
         if not detail:
-            detail = sanitize_provider_error(entry.get("message"), limit=limit)
+            detail = sanitize_provider_error(entry.get("message"), limit=limit, secrets=secrets)
         if not detail:
             data = entry.get("error_data")
             if isinstance(data, Mapping):
                 detail = sanitize_provider_error(
-                    data.get("details") or data.get("detail"), limit=limit
+                    data.get("details") or data.get("detail"), limit=limit, secrets=secrets
                 )
         if not detail:
-            detail = sanitize_provider_error(entry.get("description"), limit=limit)
+            detail = sanitize_provider_error(entry.get("description"), limit=limit, secrets=secrets)
         if code and detail:
             combined = f"{code}: {detail}"
         elif detail:
@@ -78,12 +119,15 @@ def _entry_summary(entry: Any, *, limit: int) -> str | None:
             combined = code
         else:
             return None
-        return sanitize_provider_error(combined, limit=limit)
-    return sanitize_provider_error(entry, limit=limit)
+        return sanitize_provider_error(combined, limit=limit, secrets=secrets)
+    return sanitize_provider_error(entry, limit=limit, secrets=secrets)
 
 
 def provider_error_summary(
-    errors: Any, *, limit: int = MAX_PROVIDER_ERROR_CHARS
+    errors: Any,
+    *,
+    limit: int = MAX_PROVIDER_ERROR_CHARS,
+    secrets: Iterable[str] = (),
 ) -> str | None:
     """Extract the first usable Meta ``errors[]`` entry as ``code: detail``."""
     if isinstance(errors, Mapping):
@@ -93,7 +137,7 @@ def provider_error_summary(
     else:
         entries = [errors] if errors is not None else []
     for entry in entries:
-        summary = _entry_summary(entry, limit=limit)
+        summary = _entry_summary(entry, limit=limit, secrets=secrets)
         if summary:
             return summary
     return None
@@ -103,5 +147,6 @@ __all__ = [
     "MAX_PROVIDER_ERROR_CHARS",
     "META_ACCESS_TOKEN_RE",
     "provider_error_summary",
+    "redact_secrets",
     "sanitize_provider_error",
 ]

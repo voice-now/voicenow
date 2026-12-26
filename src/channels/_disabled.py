@@ -1,7 +1,7 @@
 """Dasar adapter kanal yang **belum aktif** (Segera Hadir).
 
-Messenger, Instagram DM, dan TikTok memakai kelas ini sampai integrasinya
-dikerjakan. Tujuannya bukan "seolah jalan", melainkan memastikan seam
+Instagram DM dan TikTok memakai kelas ini sampai integrasinya dikerjakan.
+Tujuannya bukan "seolah jalan", melainkan memastikan seam
 `ChannelAdapter` tetap teruji: katalog menandai kanal non-aktif dan setiap upaya
 kirim/parse menaikkan :class:`ChannelNotEnabled` yang bertipe.
 """

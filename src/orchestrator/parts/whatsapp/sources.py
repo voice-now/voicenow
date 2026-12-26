@@ -51,17 +51,23 @@ def load_profile(tenant_id: str) -> TenantProfile:
     )
 
 
-def read_history(tenant_id: str, conversation: str) -> tuple[list[Mapping[str, Any]], int]:
+def read_history(
+    tenant_id: str, conversation: str, *, channel: str = "whatsapp"
+) -> tuple[list[Mapping[str, Any]], int]:
     """Human Inbox messages (old → new) plus the thread generation. Unreadable = empty history."""
     from src import inbox_wa
 
     try:
-        rows = inbox_wa.list_messages(tenant_id, conversation, limit=FLOW_TURNS).get("items") or []
+        rows = inbox_wa.list_messages(
+            tenant_id, conversation, limit=FLOW_TURNS, channel=channel
+        ).get("items") or []
     except Exception as exc:
         log.warning("chat history unavailable (%s)", type(exc).__name__)
         rows = []
     try:
-        generation = int((inbox_wa.thread(tenant_id, conversation) or {}).get("generation") or 0)
+        generation = int(
+            (inbox_wa.thread(tenant_id, conversation, channel=channel) or {}).get("generation") or 0
+        )
     except Exception:
         generation = 0
     return list(rows), generation

@@ -198,6 +198,10 @@ def _changes(body: Mapping[str, Any]):
 
 async def ingest_async(body: Mapping[str, Any]) -> dict[str, Any]:
     """Terima satu body webhook Meta (sudah lolos verifikasi tanda tangan)."""
+    if isinstance(body, Mapping) and body.get("object") == "page":
+        from src.meta_social_events import ingest_async as ingest_social_async
+
+        return await ingest_social_async(body)
     results: list[dict[str, Any]] = []
     for tenant, waba, field, value in _changes(body):
         try:

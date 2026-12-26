@@ -68,6 +68,13 @@ def _binding(tenant_id: str, channel: str = "whatsapp") -> Mapping[str, Any] | N
             return webchat.binding_for_tenant(tenant_id)
         except Exception:  # noqa: BLE001
             return None
+    if channel in ("messenger", "instagram"):
+        try:
+            from src import meta_social_channel
+
+            return meta_social_channel.binding_for_tenant(tenant_id, channel)
+        except Exception:  # noqa: BLE001
+            return None
     try:
         from src.meta_channel import binding_for_tenant
 

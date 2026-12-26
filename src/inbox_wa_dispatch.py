@@ -22,15 +22,22 @@ def ai_allowed(
     expected_generation: int | None = None,
 ) -> dict[str, Any]:
     """Periksa opt-out, mode, jendela 24 jam, dan generasi thread bila diberikan."""
-    from src.channels.whatsapp_meta import service_window_open
-
     data = _pkg.thread(tenant_id, conversation, channel=channel)
     if not data:
         return {"allowed": False, "reason": "thread_unknown", "window_open": False}
     inbound = _parse_ts(data.get("last_inbound_at"))
     # A web chat thread has no provider session window: the visitor is on the
     # page right now. WhatsApp keeps its 24-hour service window.
-    window_open = True if channel == "webchat" else service_window_open(inbound)
+    if channel == "webchat":
+        window_open = True
+    elif channel in ("messenger", "instagram"):
+        from src.channels.meta_social import service_window_open
+
+        window_open = service_window_open(inbound)
+    else:
+        from src.channels.whatsapp_meta import service_window_open
+
+        window_open = service_window_open(inbound)
     if data.get("opted_out"):
         return {"allowed": False, "reason": "opted_out", "window_open": window_open}
     if data.get("ai_disabled"):
@@ -125,6 +132,10 @@ async def send_staff_reply(
             binding = webchat.binding_for_tenant(tid)
             if binding is not None:
                 binding = {**binding, "sender": "human"}
+        elif channel in ("messenger", "instagram"):
+            from src import meta_social_channel
+
+            binding = meta_social_channel.binding_for_tenant(tid, channel)
         else:
             from src.meta_channel import binding_for_tenant
 
@@ -157,6 +168,14 @@ async def send_staff_reply(
         result = await webchat_send_text(
             binding, conversation, body, last_inbound_at=inbound, idempotency_key=key
         )
+    elif channel == "messenger":
+        from src.channels.messenger import send_text as messenger_send_text
+
+        result = await messenger_send_text(
+            binding, conversation, body, last_inbound_at=inbound, idempotency_key=key
+        )
+    elif channel == "instagram":
+        result = _unsupported_channel_result()
     else:
         from src.channels.whatsapp_meta import send_text
 
@@ -189,3 +208,9 @@ async def send_staff_reply(
         "message_id": record["id"],
         "duplicate": False,
     }
+
+
+def _unsupported_channel_result():
+    from src.channels.base import ChannelSendResult
+
+    return ChannelSendResult.not_enabled("Instagram DM is not available yet")
