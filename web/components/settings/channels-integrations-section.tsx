@@ -7,6 +7,7 @@ import { MessageCircle, Mic } from 'lucide-react';
 import { GuidedMetaWizard } from '@/components/integrations/guided-meta-wizard';
 import { InstagramSetupPanel } from '@/components/integrations/instagram-setup-panel';
 import { MessengerSetupPanel } from '@/components/integrations/messenger-setup-panel';
+import { MetaHubSocialPanel } from '@/components/integrations/meta-hub-connect';
 import { WebhookSettings } from '@/components/integrations/webhook-settings';
 import { ErrorState } from '@/components/ui/error-state';
 import { StatusBadge, type StatusBadgeVariant } from '@/components/vn/status-badge';
@@ -68,6 +69,7 @@ export function SettingsChannelsSection({ layout = 'settings' }: { layout?: 'set
   const i = t.account.integrations;
   const w = t.common.waStatus;
   const wa = useWaStatus();
+  const hubConfigured = wa.hubConfigured;
   const reconnect = wa.binding === 'reconnect';
   const metaLabel = (key: MetaSignupLabel) => metaSignupLabel(key, locale);
   const activeMode = !reconnect && wa.waStatus === 'logged_in' ? wa.mode : null;
@@ -128,9 +130,13 @@ export function SettingsChannelsSection({ layout = 'settings' }: { layout?: 'set
       />
 
       <p className="pt-3 text-xs text-muted-foreground">
-        {en
-          ? 'Messenger and Instagram DM (Page-linked Professional accounts) use manual Meta setup below. Instagram Login without a Page is not available yet.'
-          : 'Messenger dan Instagram DM (akun Professional yang tertaut ke Page) memakai setup manual Meta di bawah. Instagram Login tanpa Page belum tersedia.'}
+        {hubConfigured
+          ? en
+            ? 'Messenger and Instagram DM are managed through the configured Meta Hub below.'
+            : 'Messenger dan Instagram DM dikelola melalui Meta Hub yang terkonfigurasi di bawah.'
+          : en
+            ? 'Messenger and Instagram DM (Page-linked Professional accounts) use manual Meta setup below. Instagram Login without a Page is not available yet.'
+            : 'Messenger dan Instagram DM (akun Professional yang tertaut ke Page) memakai setup manual Meta di bawah. Instagram Login tanpa Page belum tersedia.'}
       </p>
     </div>
   );
@@ -138,6 +144,14 @@ export function SettingsChannelsSection({ layout = 'settings' }: { layout?: 'set
   const metaWizard = <GuidedMetaWizard compact />;
   const messengerPanel = <MessengerSetupPanel embedded />;
   const instagramPanel = <InstagramSetupPanel embedded />;
+  const socialPanels = hubConfigured ? (
+    <MetaHubSocialPanel embedded />
+  ) : (
+    <>
+      {messengerPanel}
+      {instagramPanel}
+    </>
+  );
 
   const webhookBlock = (
     <div className="border-t border-border pt-4">
@@ -155,8 +169,7 @@ export function SettingsChannelsSection({ layout = 'settings' }: { layout?: 'set
           </div>
           {channelList}
           {metaWizard}
-          {messengerPanel}
-          {instagramPanel}
+          {socialPanels}
           {webhookBlock}
         </section>
       </div>
@@ -167,8 +180,7 @@ export function SettingsChannelsSection({ layout = 'settings' }: { layout?: 'set
     <div className="space-y-4">
       {channelList}
       {metaWizard}
-      {messengerPanel}
-      {instagramPanel}
+      {socialPanels}
       {webhookBlock}
     </div>
   );
