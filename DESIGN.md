@@ -9,7 +9,7 @@
 ## 1. Product Truth & Design Character
 
 - **Product:** Self-hosted AI Receptionist for WhatsApp Business (chats, voice notes `STT → LLM → TTS`, built-in webchat, Human Inbox, RAG knowledge base, flows, and guided Meta BYO setup).
-- **Channel honesty:** WhatsApp and manually configured Messenger (Meta Page, text inside the 24-hour window) are active third-party channels alongside built-in webchat. Live voice calls and disabled channel stubs (Instagram DM, TikTok) must never be advertised as active in UI copy.
+- **Channel honesty:** WhatsApp, manually configured Messenger (Meta Page, text inside the 24-hour window), and manually configured Instagram DM (Instagram Professional account linked to a Meta Page, text inside the 24-hour window) are active third-party channels alongside built-in webchat. Instagram Login without a Page, TikTok, and live voice calls must never be advertised as active in UI copy.
 - **Character:** Modern minimalist B2B SaaS — crisp zinc neutrals, single VoiceNow Teal brand signal, hairline 1px borders, tabular numbers, zero decorative clutter, zero card-in-card nesting.
 - **Anti-patterns (Forbidden):**
   - Ant Design (`antd`) or mixed component libraries outside shadcn/ui

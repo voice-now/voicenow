@@ -155,24 +155,25 @@ def _webhook_tenant(payload: dict[str, Any]) -> str | None:
     signature must be checked with. Nothing in it is acted on until the HMAC
     matches, and an unknown number simply leaves the env-only path in place.
     """
-    if isinstance(payload, dict) and payload.get("object") == "page":
+    if isinstance(payload, dict) and payload.get("object") in ("page", "instagram"):
         from src import meta_social_channel
 
+        channel = "messenger" if payload.get("object") == "page" else "instagram"
         entries = payload.get("entry")
         for entry in entries if isinstance(entries, list) else []:
             if not isinstance(entry, dict):
                 continue
-            page_id = str(entry.get("id") or "").strip()
-            if not page_id:
+            asset_id = str(entry.get("id") or "").strip()
+            if not asset_id:
                 messaging = entry.get("messaging")
                 for item in messaging if isinstance(messaging, list) else []:
                     recipient = item.get("recipient") if isinstance(item, dict) else None
                     if isinstance(recipient, dict) and recipient.get("id"):
-                        page_id = str(recipient.get("id")).strip()
+                        asset_id = str(recipient.get("id")).strip()
                         break
-            if not page_id:
+            if not asset_id:
                 continue
-            tenant = meta_social_channel.tenant_for_asset("messenger", page_id)
+            tenant = meta_social_channel.tenant_for_asset(channel, asset_id)
             if tenant:
                 return tenant
         return None

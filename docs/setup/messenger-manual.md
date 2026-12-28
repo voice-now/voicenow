@@ -20,7 +20,22 @@ Attachments, broadcasts, message tags and voice notes are outside the MVP.
 4. In **Messenger → Messenger API settings**, connect the Facebook Page you
    want to answer. The Page must be one you manage in Meta Business Suite.
 5. Note the **Page ID** (Page settings → About / Page transparency, or the
-   Page profile URL). It is a 1–32 digit number.
+   Page profile URL or the OAuth asset picker). It must be the classic **Graph
+   Page ID** (a 1–32 digit number), not the New Pages Experience profile ID
+   that starts with `615…`. New Pages profile IDs are not Graph nodes.
+
+### Getting a Page access token
+
+The recommended path is **Meta App Dashboard → Messenger API Settings →
+Generate access tokens → select this Page → Generate**. Meta shows the token
+once; copy it directly into the Voice Now setup panel. This works for New
+Pages Experience Pages where **Graph API Explorer → Get Page Access Token**
+has no selectable Page (`GET /me/accounts` can return `[]`).
+
+If you use Graph API Explorer instead, select the Page and the permissions
+below, then exchange the user token for a Page token. Always confirm you are
+saving a **Page access token for this exact Page**, not a user token or a token
+for another Page.
 
 ### Required permissions
 
@@ -32,6 +47,40 @@ Generate a **Page access token** for that Page with these permissions:
 | `pages_manage_metadata` | Subscribe the Page to `messages` and `messaging_postbacks` |
 | `pages_messaging` | Read inbound messages and send standard replies |
 
+### `pages_read_engagement` on Graph `v27.0`
+
+On current Graph versions (`v19.0`–`v27.0`), reading the Page node
+(`GET /{page_id}?fields=id,name` and `GET /me?fields=id,name`) requires the
+`pages_read_engagement` permission (or the Page Public Content Access / Page
+Public Metadata Access feature). With only the three permissions above, Meta
+answers HTTP `400`, Graph code `100` and says `pages_read_engagement` is
+required. On a Development Mode app, `pages_read_engagement` may only be
+available through **Add to App Review**, not **Ready for testing**; in that
+case a test token cannot request it even if the rest of the setup is correct.
+
+Voice Now handles both cases:
+
+- If the token has `pages_read_engagement` (for example after App Review or on
+  an app where it is Ready for testing), verification uses the strict Page node
+  check and requires an exact Page ID and token ownership match.
+- If Meta returns that specific `400` / code `100` / `pages_read_engagement`
+  refusal, verification can fall back to Meta's **`debug_token`** endpoint
+  when `META_APP_ID` and `META_APP_SECRET` are configured on the server. The
+  fallback is fail-closed: it requires `is_valid=true`, `type="PAGE"`, a
+  matching App ID, all required scopes, and `granular_scopes` whose
+  `target_ids` equal exactly this Page ID. It still subscribes the Page and
+  checks webhook readiness before the binding becomes **Connected**.
+- Even when the strict Page node check passes, Meta can reject
+  `GET /me/permissions` for a Page access token with `(#100) Tried accessing
+  nonexisting field (permissions)`. In that case Voice Now confirms the
+  required scopes from app-authenticated `debug_token` (`is_valid=true`,
+  `type="PAGE"`, matching App ID) when `META_APP_ID` and `META_APP_SECRET` are
+  configured; without them it fails closed with `permissions_unverified`.
+- Without `pages_read_engagement` **and** without `META_APP_ID` /
+  `META_APP_SECRET`, verification fails closed with an actionable
+  `pages_read_engagement_required` error. It never marks the channel connected
+  on a guess.
+
 A valid Meta access token starts with `EA` followed by an uppercase letter
 (`EAA`, `EAG`, …), is over 100 characters, and uses only letters, digits, `_`
 or `-`. A 32-character value is usually an App secret or verify token, not a
@@ -41,11 +90,13 @@ token is a **Page token for this Page**, not a user token for another asset.
 ## 2. Set the server values
 
 Put these values in `.env` and recreate the containers
-(`docker compose up -d`; `restart` does not reload `.env`):
+(`docker compose up -d`; `restart` does not reload `.env`; `docker-compose.yml`
+passes `META_APP_ID` and `META_APP_SECRET` from `.env` into the `api` service):
 
 | Variable | Purpose |
 | --- | --- |
-| `META_APP_SECRET` | Validates `X-Hub-Signature-256` on every webhook POST (fail-closed) |
+| `META_APP_ID` | Meta App ID paired with `META_APP_SECRET` for the `debug_token` fallback when `pages_read_engagement` is not granted (not a secret) |
+| `META_APP_SECRET` | Validates `X-Hub-Signature-256` on every webhook POST (fail-closed) and authenticates the app-only `debug_token` fallback call |
 | `META_TOKEN_ENCRYPTION_KEY` | Fernet key that encrypts the Page access token at rest |
 | `PUBLIC_BASE_URL` | Public `https://` origin Meta can reach for the webhook callback |
 | `META_WEBHOOK_VERIFY_TOKEN` | Optional operator-wide handshake fallback; the dashboard also shows a per-business token |
@@ -75,10 +126,17 @@ error text is redacted):
 
 | Check | Graph call | What must pass |
 | --- | --- | --- |
-| Page & token | `GET /{page_id}?fields=id,name` and `GET /me?fields=id,name` | The Page resolves and the token belongs to that Page |
-| Permissions | `GET /me/permissions` | `pages_show_list`, `pages_manage_metadata`, `pages_messaging` are granted |
+| Page & token | Primary: `GET /{page_id}?fields=id,name` and `GET /me?fields=id,name`. Fallback after the `pages_read_engagement` error: `GET /debug_token?input_token=…` with app-only `app_id\|app_secret` auth | Primary: exact Page ID and token ownership match. Fallback: valid `PAGE` token for this App ID with every required scope and `granular_scopes.target_ids` equal to this Page ID |
+| Permissions | Primary: `GET /me/permissions`; if Meta rejects it on a Page token (`400` / code `100` nonexisting field), `debug_token` `scopes` when `META_APP_ID` + `META_APP_SECRET` are configured. Fallback: `debug_token` `scopes` | `pages_show_list`, `pages_manage_metadata`, `pages_messaging` are granted |
 | Webhook subscription | `POST /{page_id}/subscribed_apps` (`subscribed_fields=messages,messaging_postbacks`) then `GET /{page_id}/subscribed_apps` | Meta accepts the subscription and lists a subscribed app |
 | Webhook readiness | Local check | Public HTTPS callback, `META_APP_SECRET`, and verify token are configured |
+
+The report records `verification_mode` as `page_node` or
+`fallback_granular_and_subscription`, and `pages_read_engagement_absent` as a
+boolean. The fallback never accepts an empty or foreign `target_ids` list, a
+`USER` token, a different App ID, a missing scope, a failed subscription, or a
+failed `debug_token` call. Every secret in the report is redacted and every
+detail is bounded to 240 characters.
 
 Only when all four pass does the binding become **Connected**. A failed check
 stays **Verification needed** and shows the failing reason and next step.
@@ -170,9 +228,16 @@ handoff reason.
 | --- | --- | --- |
 | Save says the token is invalid | Not an `EA[A-Z]…` token over 100 characters, or an App secret/verify token was pasted | Generate a Page access token and paste it again |
 | Save returns `409` page already bound | Another business already owns that Page ID | Use a different test Page or remove the old binding |
+| Verify reports `pages_read_engagement_required` | Graph `400` / code `100` says the token lacks `pages_read_engagement`, and `META_APP_ID`/`META_APP_SECRET` are missing or invalid | Grant `pages_read_engagement` to the app (Ready for testing or App Review), or set `META_APP_ID` and `META_APP_SECRET` and recreate containers |
+| Verify reports `debug_token_failed` | Wrong App secret, wrong App ID, or `debug_token` rejected the token | Set the App ID and App secret of the Meta app that issued this Page token, run `docker compose up -d`, and verify again |
+| Verify reports `permissions_unverified` | The Page token cannot call `GET /me/permissions`, and `META_APP_ID`/`META_APP_SECRET` are missing or invalid | Set `META_APP_ID` and `META_APP_SECRET`, run `docker compose up -d`, then verify again |
+| Verify reports `app_mismatch` | The saved App ID or token belongs to a different Meta app | Use a Page access token from the same app as `META_APP_ID` and `META_APP_SECRET` |
+| Verify rejects `granular_scopes` | The token is scoped to a different Page, or `target_ids` is empty | Generate a new Page access token for this exact Page only and verify again |
+| `GET /me/accounts` returns `[]` | New Pages Experience is not listed by Graph Explorer | Generate the Page token from **Messenger API Settings → Generate access tokens** instead |
+| Meta rejects the Page ID | A New Pages profile ID (`615…`) was pasted instead of the classic Graph Page ID | Copy the numeric Graph Page ID from the Page settings or OAuth asset picker |
 | Verify says the token belongs to another asset | A user token or another Page token was pasted | Generate a Page access token for this exact Page |
 | Verify says missing permissions | The token lacks `pages_show_list`, `pages_manage_metadata` or `pages_messaging` | Grant the permissions, regenerate the Page token, save and verify |
-| Verification never becomes Connected | `PUBLIC_BASE_URL` is not public HTTPS, or `META_APP_SECRET` is unset | Set both, run `docker compose up -d`, then verify again |
+| Verification never becomes Connected | `PUBLIC_BASE_URL` is not public HTTPS, `META_APP_SECRET` is unset, or the Page subscription failed | Set the values, run `docker compose up -d`, fix the subscription, then verify again |
 | Meta webhook verify fails | Verify token in Meta differs from the panel value (or env fallback) | Copy the panel value into Meta and click Verify and save |
 | Webhook POST always returns `403` | App secret missing or belongs to another Meta App | Put the real App secret in `META_APP_SECRET` and recreate containers |
 | Inbound message never appears | Page is not subscribed to `messages`; no binding is active; server cannot reach Meta | Press Verify connection, confirm subscription and test with a real Page message |
@@ -191,9 +256,11 @@ Connecting a **real Facebook Page** requires an owner checkpoint:
 1. the owner creates/owns the Meta App and Page (use a test Page separate from
    production WhatsApp assets);
 2. the owner generates the real Page access token with the three permissions
-   and approves the Page role/app access;
-3. the owner sets the real `META_APP_SECRET` and public HTTPS
-   `PUBLIC_BASE_URL` on a test install;
+   (preferably via **Messenger API Settings → Generate access tokens**) and
+   approves the Page role/app access;
+3. the owner sets the real `META_APP_ID`, `META_APP_SECRET` and public HTTPS
+   `PUBLIC_BASE_URL` on a test install (or grants `pages_read_engagement` to
+   the app so the primary Page node check can pass);
 4. the owner completes the Meta webhook Verify and save, then sends a real
    Messenger text message and a staff reply from the Human Inbox;
 5. publishing the Meta App, App Review, or any live cutover remains a separate
@@ -204,6 +271,7 @@ records the evidence; this repository never stores real Page credentials.
 
 ## Related
 
+- [Connect Instagram DM with your own Meta Page](instagram-manual.md)
 - [Finish the WhatsApp setup inside the app](whatsapp-manual.md)
 - [Manual Meta app checklist](meta-app-checklist.md)
 - [Privacy and data](privacy-and-data.md)

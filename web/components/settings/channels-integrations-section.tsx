@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Skeleton } from '@/components/ui/skeleton';
 import { MessageCircle, Mic } from 'lucide-react';
 import { GuidedMetaWizard } from '@/components/integrations/guided-meta-wizard';
+import { InstagramSetupPanel } from '@/components/integrations/instagram-setup-panel';
 import { MessengerSetupPanel } from '@/components/integrations/messenger-setup-panel';
 import { WebhookSettings } from '@/components/integrations/webhook-settings';
 import { ErrorState } from '@/components/ui/error-state';
@@ -128,14 +129,15 @@ export function SettingsChannelsSection({ layout = 'settings' }: { layout?: 'set
 
       <p className="pt-3 text-xs text-muted-foreground">
         {en
-          ? 'Instagram is not available yet. Messenger uses manual Page setup below.'
-          : 'Instagram belum tersedia. Messenger memakai setup manual halaman Meta di bawah.'}
+          ? 'Messenger and Instagram DM (Page-linked Professional accounts) use manual Meta setup below. Instagram Login without a Page is not available yet.'
+          : 'Messenger dan Instagram DM (akun Professional yang tertaut ke Page) memakai setup manual Meta di bawah. Instagram Login tanpa Page belum tersedia.'}
       </p>
     </div>
   );
 
   const metaWizard = <GuidedMetaWizard compact />;
   const messengerPanel = <MessengerSetupPanel embedded />;
+  const instagramPanel = <InstagramSetupPanel embedded />;
 
   const webhookBlock = (
     <div className="border-t border-border pt-4">
@@ -154,6 +156,7 @@ export function SettingsChannelsSection({ layout = 'settings' }: { layout?: 'set
           {channelList}
           {metaWizard}
           {messengerPanel}
+          {instagramPanel}
           {webhookBlock}
         </section>
       </div>
@@ -165,6 +168,7 @@ export function SettingsChannelsSection({ layout = 'settings' }: { layout?: 'set
       {channelList}
       {metaWizard}
       {messengerPanel}
+      {instagramPanel}
       {webhookBlock}
     </div>
   );

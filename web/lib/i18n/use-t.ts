@@ -35,6 +35,8 @@ import { graphEditorEn } from './dictionaries/graph-editor.en';
 import { d24Id, d24En } from './dictionaries/d24';
 import { messengerId } from './dictionaries/messenger.id';
 import { messengerEn } from './dictionaries/messenger.en';
+import { instagramId } from './dictionaries/instagram.id';
+import { instagramEn } from './dictionaries/instagram.en';
 
 // Namespace, bukan flat merge — tiap kamus tetap terpisah.
 // Digabung sekali di module scope, bukan tiap render.
@@ -56,6 +58,7 @@ const ID = {
   graphEditor: graphEditorId,
   d24: d24Id,
   messenger: messengerId,
+  instagram: instagramId,
 };
 
 const EN = {
@@ -76,6 +79,7 @@ const EN = {
   graphEditor: graphEditorEn,
   d24: d24En,
   messenger: messengerEn,
+  instagram: instagramEn,
 };
 
 export function useT() {

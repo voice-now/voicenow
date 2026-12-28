@@ -37,11 +37,12 @@ legal links in the UI point at the project site.
 > or published yet; the owner supplies the release date and hosted demo/video
 > links after release review.
 
-> **Channels and calls today:** WhatsApp and manually configured Messenger
-> (Meta Page, text replies inside the 24-hour window) are active third-party
-> channels alongside the built-in web chat. The Instagram DM and TikTok
-> adapters are present but disabled, and live voice calls are not implemented
-> yet. Both are on the roadmap.
+> **Channels and calls today:** WhatsApp, manually configured Messenger
+> (Meta Page, text replies inside the 24-hour window), and manually configured
+> Instagram DM (Instagram Professional account linked to a Meta Page, text
+> replies inside the 24-hour window) are active third-party channels alongside
+> the built-in web chat. Instagram Login without a Page, TikTok, and live voice
+> calls are not implemented yet; they are on the roadmap.
 
 ---
 

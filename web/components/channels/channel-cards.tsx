@@ -3,10 +3,10 @@
 /**
  * Kartu kanal D-24.
  *
- * WhatsApp Cloud API aktif, dan Messenger aktif lewat setup manual Meta Page.
- * Instagram DM dan TikTok disiapkan lewat `ChannelAdapter` tetapi **belum
- * bisa diaktifkan** — kartunya ditandai "Segera Hadir", `aria-disabled`, tanpa
- * tombol aksi, supaya tidak terbaca sebagai produk.
+ * WhatsApp Cloud API, Messenger (setup manual Meta Page), dan Instagram DM
+ * (akun Professional yang tertaut ke Page) aktif. TikTok disiapkan lewat
+ * `ChannelAdapter` tetapi **belum bisa diaktifkan** — kartunya ditandai
+ * "Segera Hadir", `aria-disabled`, tanpa tombol aksi.
  */
 
 import { Camera, Check, Clock, MessageCircle, Music2 } from 'lucide-react';
@@ -18,10 +18,7 @@ type Soon = { label: string; icon: typeof MessageCircle };
 export function ChannelCards({ connected, className }: { connected: boolean; className?: string }) {
   const { t } = useT();
   const c = t.d24.channels;
-  const soon: Soon[] = [
-    { label: c.instagram, icon: Camera },
-    { label: c.tiktok, icon: Music2 },
-  ];
+  const soon: Soon[] = [{ label: c.tiktok, icon: Music2 }];
   return (
     <section aria-labelledby="channel-cards-title" className={cn('space-y-2', className)}>
       <h2 id="channel-cards-title" className="text-[13px] font-semibold">{c.title}</h2>
@@ -50,6 +47,17 @@ export function ChannelCards({ connected, className }: { connected: boolean; cla
             {c.messenger}
           </p>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{c.messengerNote}</p>
+        </li>
+        <li
+          data-testid="channel-card-instagram"
+          data-state="ready"
+          className="rounded-xl border border-primary/30 bg-accent/60 p-3"
+        >
+          <p className="flex items-center gap-2 text-[13px] font-semibold">
+            <Camera aria-hidden className="size-4 shrink-0 text-primary" />
+            {c.instagram}
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{c.instagramNote}</p>
         </li>
         {soon.map((item) => (
           <li

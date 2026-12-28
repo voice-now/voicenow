@@ -1,10 +1,11 @@
-"""Encrypted binding store for manual Meta-social channels (Messenger first).
+"""Encrypted binding store for manual Meta-social channels (Messenger & Instagram DM).
 
 The WhatsApp vault lives in ``public.meta_channels``; social channels reuse the
 existing ``public.channel_bindings`` registry with additive credential columns
-(``migrations/0017_messenger_social_channels.sql``). Tokens are encrypted with
-the same Fernet helper (``META_TOKEN_ENCRYPTION_KEY``) and are never returned
-outside :func:`channel_credentials`.
+(``migrations/0017_messenger_social_channels.sql`` and the additive
+``page_id`` column from ``0018_instagram_dm_page_link.sql``). Tokens are
+encrypted with the same Fernet helper (``META_TOKEN_ENCRYPTION_KEY``) and are
+never returned outside :func:`channel_credentials`.
 """
 
 from __future__ import annotations
@@ -34,8 +35,15 @@ def _channel(channel: str) -> str:
 def _asset(value: Any, channel: str) -> str:
     text = str(value or "").strip()
     if not _ASSET_RE.fullmatch(text):
-        field = "page_id" if channel == "messenger" else "instagram_user_id"
+        field = "page_id" if channel == "messenger" else "ig_id"
         raise HTTPException(422, f"invalid {field}")
+    return text
+
+
+def _linked_page(value: Any) -> str:
+    text = str(value or "").strip()
+    if not _ASSET_RE.fullmatch(text):
+        raise HTTPException(422, "invalid page_id")
     return text
 
 
@@ -68,6 +76,7 @@ def _row(tenant_id: str, channel: str) -> dict[str, Any] | None:
         "'channel',channel,'external_id',external_id,'display_name',display_name,"
         "'status',status,'verify_token',to_jsonb(channel_bindings)->>'verify_token',"
         "'app_id',to_jsonb(channel_bindings)->>'app_id',"
+        "'page_id',to_jsonb(channel_bindings)->>'page_id',"
         "'verified_at',to_jsonb(channel_bindings)->>'verified_at'"
         ")::text,'null') "
         f"FROM public.channel_bindings WHERE tenant_id='{tid}' "
@@ -86,7 +95,7 @@ def public_status(tenant_id: str, channel: str = "messenger") -> dict[str, Any]:
     row = _row(tenant_id, kind)
     credentials_ready = meta_channel.credential_storage_ready()
     if row is None:
-        return {
+        payload: dict[str, Any] = {
             "connected": False,
             "channel": kind,
             "page_id": None,
@@ -100,6 +109,10 @@ def public_status(tenant_id: str, channel: str = "messenger") -> dict[str, Any]:
             "credentials_ready": credentials_ready,
             "readiness": "channel_unbound",
         }
+        if kind == "instagram":
+            payload["ig_id"] = None
+            payload["instagram_user_id"] = None
+        return payload
     asset_id = str(row.get("external_id") or "")
     verified = str(row.get("status") or "") == "active"
     if not credentials_ready:
@@ -111,7 +124,7 @@ def public_status(tenant_id: str, channel: str = "messenger") -> dict[str, Any]:
     payload: dict[str, Any] = {
         "connected": True,
         "channel": kind,
-        "page_id": asset_id if kind == "messenger" else None,
+        "page_id": asset_id if kind == "messenger" else row.get("page_id"),
         "asset_id": asset_id,
         "display_name": row.get("display_name"),
         "verify_token": row.get("verify_token"),
@@ -123,6 +136,7 @@ def public_status(tenant_id: str, channel: str = "messenger") -> dict[str, Any]:
         "readiness": readiness,
     }
     if kind == "instagram":
+        payload["ig_id"] = asset_id
         payload["instagram_user_id"] = asset_id
     return payload
 
@@ -139,11 +153,16 @@ def binding_for_tenant(tenant_id: str, channel: str = "messenger") -> dict[str, 
         "channel": kind,
         "external_id": asset_id,
         "asset_id": asset_id,
-        "page_id": asset_id if kind == "messenger" else None,
+        "page_id": asset_id if kind == "messenger" else row.get("page_id"),
         "display_name": row.get("display_name"),
         "verify_token": row.get("verify_token"),
         "app_id": row.get("app_id"),
         "status": row.get("status"),
+        **(
+            {"ig_id": asset_id, "instagram_user_id": asset_id}
+            if kind == "instagram"
+            else {}
+        ),
     }
 
 
@@ -185,6 +204,7 @@ def save_binding(
     channel: str = "messenger",
     asset_id: Any,
     access_token: Any,
+    page_id: Any = None,
     verify_token: Any = None,
     display_name: Any = None,
     app_id: Any = None,
@@ -197,6 +217,7 @@ def save_binding(
     """
     kind = _channel(channel)
     asset = _asset(asset_id, kind)
+    linked_page = _linked_page(page_id) if kind == "instagram" else None
     token = access_token.strip() if isinstance(access_token, str) else ""
     if not token or len(token) > 4096 or not is_valid_access_token(token):
         raise HTTPException(422, "invalid access_token")
@@ -239,15 +260,16 @@ def save_binding(
         f"AND external_id<>{meta_channel.literal(asset)}"
     )
     app_value = meta_channel.literal(app) if app else "NULL"
+    page_value = meta_channel.literal(linked_page) if linked_page else "NULL"
     result = meta_channel.query(
         f"""INSERT INTO public.channel_bindings AS b
         (tenant_id,channel,external_id,display_name,mode,status,capabilities,
-         credentials_ref,encrypted_token,verify_token,app_id,verified_at)
+         credentials_ref,encrypted_token,verify_token,app_id,page_id,verified_at)
         VALUES ('{tid}',{meta_channel.literal(kind)},{meta_channel.literal(asset)},
                 {meta_channel.literal(name)},'standard','pending',
                 '{{"voice": false, "messaging": true}}'::jsonb,{meta_channel.literal(source)},
                 {meta_channel.literal(encrypted)},{meta_channel.literal(verify)},
-                {app_value},NULL)
+                {app_value},{page_value},NULL)
         ON CONFLICT (channel,external_id) DO UPDATE SET
           tenant_id=excluded.tenant_id,
           display_name=coalesce(excluded.display_name, b.display_name),
@@ -258,6 +280,7 @@ def save_binding(
           encrypted_token=excluded.encrypted_token,
           verify_token=coalesce(excluded.verify_token, b.verify_token),
           app_id=coalesce(excluded.app_id, b.app_id),
+          page_id=coalesce(excluded.page_id, b.page_id),
           verified_at=NULL,
           updated_at=now()
         WHERE b.tenant_id = excluded.tenant_id

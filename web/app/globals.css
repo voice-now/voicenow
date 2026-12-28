@@ -3385,6 +3385,7 @@
 .vn-console .inbox-ai-channel-chip[data-channel='webchat'] { background: hsl(var(--info-soft)); color: hsl(var(--info)); }
 .vn-console .inbox-ai-channel-chip[data-channel='whatsapp'] { background: hsl(var(--success-soft)); color: hsl(var(--brand-strong)); }
 .vn-console .inbox-ai-channel-chip[data-channel='messenger'] { background: hsl(var(--accent)); color: hsl(var(--primary)); }
+.vn-console .inbox-ai-channel-chip[data-channel='instagram'] { background: hsl(var(--info-soft)); color: hsl(var(--info)); }
 .vn-console .inbox-ai-row-preview { font-size: var(--text-xs); color: hsl(var(--muted-foreground)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vn-console .inbox-ai-row-owner { display: flex; align-items: center; gap: 5px; font-size: var(--text-2xs); color: hsl(var(--muted-foreground)); }
 .vn-console .inbox-ai-owner-initials {

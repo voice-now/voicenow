@@ -19,6 +19,7 @@ never logged and the value never appears in a response or an error.
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import secrets
@@ -39,6 +40,16 @@ from src.meta_graph_setup import (
     problem_for_payload,
     redact_secrets,
 )
+
+
+def _silence_http_client_logs() -> None:
+    """Keep debug_token/handshake query strings out of INFO-level HTTP logs."""
+
+    for name in ("httpx", "httpcore"):
+        logging.getLogger(name).setLevel(logging.WARNING)
+
+
+_silence_http_client_logs()
 
 APP_SECRET_PATTERN = re.compile(r"[0-9a-fA-F]{32}")
 APP_ID_PATTERN = re.compile(r"[0-9]{1,32}")
@@ -169,6 +180,7 @@ def _debug_payload(
     }
     # The token is a query parameter because that is Meta's documented shape for
     # debug_token. This URL is never logged, stored or returned.
+    _silence_http_client_logs()
     with httpx.Client(timeout=timeout or HANDSHAKE_TIMEOUT, transport=transport) as client:
         response = client.get(url, params={"input_token": token}, headers=headers)
     try:

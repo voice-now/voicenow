@@ -1,4 +1,4 @@
-"""Registry adapter kanal + katalog UI ("Segera Hadir").
+"""Registry adapter kanal + katalog UI.
 
 Satu sumber kebenaran untuk pertanyaan "kanal apa yang aktif?" — router webhook,
 Human Inbox, dan kartu Integrasi di UI membaca dari sini, bukan dari flag lokal.

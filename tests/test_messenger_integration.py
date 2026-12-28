@@ -9,6 +9,7 @@ import json
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
+import httpx
 import pytest
 from cryptography.fernet import Fernet
 from fastapi import FastAPI
@@ -749,6 +750,105 @@ def test_messenger_verify_route_never_fakes_connected_on_failed_report(monkeypat
     body = response.json()
     assert body["ok"] is False and body["ready"] is False
     assert marks[-1]["verified"] is False
+
+
+def test_messenger_verify_route_activates_via_debug_token_fallback(
+    monkeypatch, webhook_env
+):
+    client = _meta_client(monkeypatch)
+    marks: list[dict] = []
+    seen: list[httpx.Request] = []
+    app_id = "30013707161549132"
+    monkeypatch.setenv("META_APP_ID", app_id)
+    monkeypatch.setattr(
+        meta_social_channel,
+        "public_status",
+        lambda tenant, channel="messenger": _pending_status(),
+    )
+    monkeypatch.setattr(
+        meta_social_channel,
+        "channel_credentials",
+        lambda tenant, channel="messenger": (PAGE, TOKEN),
+    )
+    monkeypatch.setattr(
+        meta_social_channel,
+        "mark_binding_verified",
+        lambda tenant, **kwargs: marks.append({"tenant": tenant, **kwargs}),
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        path = request.url.path
+        if request.method == "GET" and path.endswith("/debug_token"):
+            assert request.url.params.get("input_token") == TOKEN
+            assert request.headers.get("Authorization") == f"Bearer {app_id}|{SECRET}"
+            return httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "is_valid": True,
+                        "type": "PAGE",
+                        "app_id": app_id,
+                        "scopes": [
+                            "pages_show_list",
+                            "pages_manage_metadata",
+                            "pages_messaging",
+                        ],
+                        "granular_scopes": [
+                            {"scope": "pages_show_list", "target_ids": [PAGE]},
+                            {"scope": "pages_manage_metadata", "target_ids": [PAGE]},
+                            {"scope": "pages_messaging", "target_ids": [PAGE]},
+                        ],
+                    }
+                },
+            )
+        if request.method == "GET" and (
+            path.endswith(f"/{PAGE}") or path.endswith("/me")
+        ):
+            return httpx.Response(
+                400,
+                json={
+                    "error": {
+                        "code": 100,
+                        "message": (
+                            "(#100) This endpoint requires the 'pages_read_engagement' permission."
+                        ),
+                    }
+                },
+            )
+        if path.endswith(f"/{PAGE}/subscribed_apps"):
+            if request.method == "POST":
+                return httpx.Response(200, json={"success": True})
+            return httpx.Response(
+                200,
+                json={
+                    "data": [
+                        {
+                            "id": app_id,
+                            "name": "VoiceNow OSS Test",
+                            "subscribed_fields": ["messages", "messaging_postbacks"],
+                        }
+                    ]
+                },
+            )
+        return httpx.Response(404, json={"error": {"code": 100, "message": "unexpected"}})
+
+    monkeypatch.setattr(meta_routes, "_graph_transport", lambda: httpx.MockTransport(handler))
+    response = client.post("/api/integrations/meta/messenger/verify")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["ok"] is True
+    assert body["ready"] is True
+    assert body["verification_mode"] == "fallback_granular_and_subscription"
+    assert body["pages_read_engagement_absent"] is True
+    assert body["asset"]["ok"] is True
+    assert body["asset"]["name"] is None
+    assert TOKEN not in response.text
+    assert SECRET not in response.text
+    assert marks[-1]["verified"] is True
+    assert marks[-1]["channel"] == "messenger"
+    assert marks[-1]["display_name"] is None
+    assert any(req.url.path.endswith("/debug_token") for req in seen)
 
 
 def test_messenger_verify_route_404_without_binding(monkeypatch, webhook_env):

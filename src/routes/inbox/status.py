@@ -105,9 +105,11 @@ def _runtime_health(bound_channels: tuple[str, ...] = ()) -> dict:
     """Transport health for the bound channel(s); never claims an unbound one."""
     whatsapp = "whatsapp" in bound_channels
     messenger = "messenger" in bound_channels
+    instagram = "instagram" in bound_channels
     return {
         "whatsapp_status": "connected" if whatsapp else "unbound",
         "messenger_status": "connected" if messenger else "unbound",
+        "instagram_status": "connected" if instagram else "unbound",
         "listener_status": "official" if whatsapp else "first_party",
         "listener_seen_at": None,
     }

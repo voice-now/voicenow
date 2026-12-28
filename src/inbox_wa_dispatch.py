@@ -175,7 +175,11 @@ async def send_staff_reply(
             binding, conversation, body, last_inbound_at=inbound, idempotency_key=key
         )
     elif channel == "instagram":
-        result = _unsupported_channel_result()
+        from src.channels.instagram import send_text as instagram_send_text
+
+        result = await instagram_send_text(
+            binding, conversation, body, last_inbound_at=inbound, idempotency_key=key
+        )
     else:
         from src.channels.whatsapp_meta import send_text
 
@@ -208,9 +212,3 @@ async def send_staff_reply(
         "message_id": record["id"],
         "duplicate": False,
     }
-
-
-def _unsupported_channel_result():
-    from src.channels.base import ChannelSendResult
-
-    return ChannelSendResult.not_enabled("Instagram DM is not available yet")

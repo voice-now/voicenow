@@ -111,13 +111,13 @@ def test_base_adapter_defaults_and_call_hooks():
 
 
 def test_disabled_stub_raises_typed_error():
-    from src.channels.instagram import InstagramAdapter
+    from src.channels.tiktok import TikTokAdapter
 
-    adapter = InstagramAdapter()
+    adapter = TikTokAdapter()
     assert adapter.capabilities().active is False
     with pytest.raises(ChannelNotEnabled) as exc:
         adapter.parse_inbound({}, tenant_id="t")
-    assert exc.value.kind == "instagram"
+    assert exc.value.kind == "tiktok"
     with pytest.raises(ChannelNotEnabled):
         asyncio.run(adapter.send_text({"tenant_id": "t"}, "628111", "halo"))
     assert adapter.verify_signature({}, b"{}") is False

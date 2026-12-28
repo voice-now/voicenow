@@ -80,7 +80,7 @@ class _RedactUrlTokens(logging.Filter):
     """
 
     _RE = re.compile(
-        r"(?i)([?&](?:token|access_token|ticket|"
+        r"(?i)([?&](?:token|access_token|input_token|client_secret|ticket|"
         r"(?:hub(?:[._-]|%2e|%5f))?verify(?:[._-]|%2e|%5f)?token)=)[^&\s\"']+"
     )
 
@@ -106,6 +106,22 @@ class _RedactUrlTokens(logging.Filter):
         elif isinstance(record.args, str):
             record.args = scrub(record.args)
         return True
+
+
+def _silence_http_client_logs() -> None:
+    """Keep secret-bearing HTTP client URLs out of runtime logs.
+
+    ``httpx`` logs the full request URL at INFO (for example Meta
+    ``debug_token?input_token=...`` or a webhook ``hub.verify_token=...``
+    handshake). Uvicorn runs at INFO, so raise the HTTP client loggers to
+    WARNING while leaving uvicorn's own access/error logs enabled.
+    """
+
+    for name in ("httpx", "httpcore"):
+        logging.getLogger(name).setLevel(logging.WARNING)
+
+
+_silence_http_client_logs()
 
 
 for _log_name in ("uvicorn.access", "uvicorn.error"):
@@ -502,6 +518,7 @@ def main(argv: list[str] | None = None) -> int:
 
     import uvicorn
 
+    _silence_http_client_logs()
     uvicorn.run(
         "src.unified_server:app",
         host=args.host,

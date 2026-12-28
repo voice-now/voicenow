@@ -1,4 +1,4 @@
-"""Registry katalog kanal: webchat/WhatsApp/Messenger aktif, sisanya "Segera Hadir"."""
+"""Registry katalog kanal: webchat/WhatsApp/Messenger/Instagram DM aktif, TikTok "Segera Hadir"."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from src.channels import registry
 from src.channels.base import ChannelNotEnabled
 
 
-def test_catalog_marks_webchat_and_whatsapp_active():
+def test_catalog_marks_active_social_channels_and_tiktok_coming_soon():
     rows = {row["kind"]: row for row in registry.channel_catalog()}
     assert rows["webchat"]["active"] is True
     assert rows["webchat"]["coming_soon"] is False
@@ -20,11 +20,14 @@ def test_catalog_marks_webchat_and_whatsapp_active():
     assert rows["messenger"]["active"] is True
     assert rows["messenger"]["coming_soon"] is False
     assert rows["messenger"]["send_supported"] is True
-    for kind in ("instagram", "tiktok"):
-        assert rows[kind]["active"] is False
-        assert rows[kind]["coming_soon"] is True
-        assert rows[kind]["send_supported"] is False
-        assert "Segera Hadir" in rows[kind]["notes"]
+    assert rows["instagram"]["active"] is True
+    assert rows["instagram"]["coming_soon"] is False
+    assert rows["instagram"]["send_supported"] is True
+    assert "Segera Hadir" not in rows["instagram"]["notes"]
+    assert rows["tiktok"]["active"] is False
+    assert rows["tiktok"]["coming_soon"] is True
+    assert rows["tiktok"]["send_supported"] is False
+    assert "Segera Hadir" in rows["tiktok"]["notes"]
 
 
 def test_catalog_order_starts_with_the_active_channel():
@@ -37,16 +40,17 @@ def test_catalog_order_starts_with_the_active_channel():
     assert len(kinds) == 5
 
 
-def test_active_channels_are_webchat_and_whatsapp():
+def test_active_channels_include_messenger_and_instagram():
     assert [adapter.kind for adapter in registry.active_channels()] == [
         "webchat",
         "whatsapp",
         "messenger",
+        "instagram",
     ]
     assert registry.is_active("webchat") is True
     assert registry.is_active("whatsapp") is True
     assert registry.is_active("messenger") is True
-    assert registry.is_active("instagram") is False
+    assert registry.is_active("instagram") is True
     assert registry.is_active("tidak-ada") is False
 
 
@@ -56,7 +60,7 @@ def test_get_adapter_unknown_channel_raises_typed_error():
     assert registry.adapter_or_none("telegram") is None
 
 
-@pytest.mark.parametrize("kind", ["instagram", "tiktok"])
+@pytest.mark.parametrize("kind", ["tiktok"])
 def test_stub_adapters_do_not_claim_to_work(kind):
     adapter = registry.get_adapter(kind)
     assert adapter.capabilities().active is False
