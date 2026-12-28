@@ -38,6 +38,22 @@ TOKEN = "EAG" + "a" * 150
 SECRET = "0123456789abcdef0123456789abcdef"
 VERIFY = "vn-verify-0123456789abcdef"
 PER_TENANT_VERIFY = "AbCdEfGhIjKlMnOpQrStUvWxYz012345"
+APP_ID = "30013707161549132"
+
+PAGES_READ_ENGAGEMENT_ERROR = (
+    "(#100) Object does not exist, cannot be loaded due to missing permission or reviewable "
+    "feature, or does not support this operation. This endpoint requires the "
+    "'pages_read_engagement' permission or the 'Page Public Content Access' feature or the "
+    "'Page Public Metadata Access' feature."
+)
+WHATSAPP_COPY_MARKERS = (
+    "waba",
+    "phone number id",
+    "whatsapp manager",
+    "whatsapp",
+    "system user",
+    "system-user",
+)
 
 
 def _sign(secret: str, body: bytes) -> str:
@@ -479,6 +495,7 @@ def test_send_text_rejects_other_asset_and_bad_recipient(meta_env):
 def _verify_handler(
     *,
     me_id: str = PAGE,
+    page_id: str = PAGE,
     permissions: list[dict] | None = None,
     subscribed_fields: list[str] | None = None,
     post_error: dict | None = None,
@@ -500,7 +517,7 @@ def _verify_handler(
         assert request.headers.get("Authorization") == f"Bearer {TOKEN}"
         path = request.url.path
         if request.method == "GET" and path.endswith(f"/{PAGE}"):
-            return httpx.Response(200, json={"id": PAGE, "name": "VoiceNow Test Page"})
+            return httpx.Response(200, json={"id": page_id, "name": "VoiceNow Test Page"})
         if request.method == "GET" and path.endswith("/me"):
             return httpx.Response(200, json={"id": me_id, "name": "VoiceNow"})
         if request.method == "GET" and path.endswith("/me/permissions"):
@@ -544,6 +561,10 @@ def test_verify_social_setup_passes_with_all_checks(meta_env):
     assert report["subscription"]["ok"] is True
     assert report["subscription"]["subscribed_fields"] == ["messages", "messaging_postbacks"]
     assert report["asset"]["name"] == "VoiceNow Test Page"
+    assert report["verification_mode"] == "page_node"
+    assert report["pages_read_engagement_absent"] is False
+    assert report["asset"]["verification_mode"] == "page_node"
+    assert report["asset"]["pages_read_engagement_absent"] is False
     assert TOKEN not in json.dumps(report)
     assert SECRET not in json.dumps(report)
     assert any(req.method == "POST" and req.url.path.endswith("/subscribed_apps") for req in seen)
@@ -647,6 +668,411 @@ def test_verify_social_setup_reports_unreachable_graph(meta_env):
     assert report["ok"] is False
     assert report["asset"]["state"] == "failed"
     assert report["asset"]["error"]["kind"] == "provider_unavailable"
+
+
+def _fallback_debug_data(
+    *,
+    page_targets: list[str] | None = None,
+    granular: list[dict] | None = None,
+    scopes: list[str] | None = None,
+    **overrides,
+) -> dict:
+    targets = page_targets if page_targets is not None else [PAGE]
+    if granular is None:
+        granular = [
+            {"scope": "pages_show_list", "target_ids": list(targets)},
+            {"scope": "pages_manage_metadata", "target_ids": list(targets)},
+            {"scope": "pages_messaging", "target_ids": list(targets)},
+        ]
+    data = {
+        "is_valid": True,
+        "type": "PAGE",
+        "app_id": APP_ID,
+        "scopes": scopes
+        if scopes is not None
+        else ["pages_show_list", "pages_manage_metadata", "pages_messaging"],
+        "granular_scopes": granular,
+    }
+    data.update(overrides)
+    return data
+
+
+def _fallback_handler(
+    *,
+    debug_data: dict | None = None,
+    debug_error: dict | None = None,
+    debug_status: int = 400,
+    subscribed_fields: list[str] | None = None,
+    post_error: dict | None = None,
+    me_permissions_status: int = 400,
+):
+    seen: list[httpx.Request] = []
+    data = debug_data if debug_data is not None else _fallback_debug_data()
+    fields = (
+        subscribed_fields
+        if subscribed_fields is not None
+        else ["messages", "messaging_postbacks"]
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        path = request.url.path
+        if request.method == "GET" and path.endswith("/debug_token"):
+            assert request.url.params.get("input_token") == TOKEN
+            assert request.headers.get("Authorization", "").startswith(f"Bearer {APP_ID}|")
+            if debug_error is not None:
+                return httpx.Response(debug_status, json={"error": debug_error})
+            return httpx.Response(200, json={"data": data})
+        assert TOKEN not in str(request.url), "access token must never be in a URL"
+        assert request.headers.get("Authorization") == f"Bearer {TOKEN}"
+        if request.method == "GET" and path.endswith(f"/{PAGE}") and request.url.params.get("fields") == "id,name":
+            return httpx.Response(400, json={"error": {"code": 100, "message": PAGES_READ_ENGAGEMENT_ERROR}})
+        if request.method == "GET" and path.endswith("/me"):
+            return httpx.Response(400, json={"error": {"code": 100, "message": PAGES_READ_ENGAGEMENT_ERROR}})
+        if request.method == "GET" and path.endswith("/me/permissions"):
+            if me_permissions_status >= 400:
+                return httpx.Response(
+                    me_permissions_status,
+                    json={"error": {"code": 100, "message": PAGES_READ_ENGAGEMENT_ERROR}},
+                )
+            return httpx.Response(
+                200,
+                json={
+                    "data": [
+                        {"permission": "pages_show_list", "status": "granted"},
+                        {"permission": "pages_manage_metadata", "status": "granted"},
+                        {"permission": "pages_messaging", "status": "granted"},
+                    ]
+                },
+            )
+        if path.endswith(f"/{PAGE}/subscribed_apps"):
+            if request.method == "POST":
+                if post_error is not None:
+                    return httpx.Response(400, json={"error": post_error})
+                return httpx.Response(200, json={"success": True})
+            return httpx.Response(
+                200,
+                json={
+                    "data": [
+                        {"id": "999", "name": "VoiceNow Test App", "subscribed_fields": fields}
+                    ]
+                },
+            )
+        return httpx.Response(404, json={"error": {"code": 100, "message": "unexpected path"}})
+
+    return httpx.MockTransport(handler), seen
+
+
+def test_verify_social_setup_rejects_primary_page_id_mismatch(meta_env):
+    transport, seen = _verify_handler(page_id=OTHER_PAGE)
+    report = verify_social_setup(
+        "messenger", PAGE, TOKEN, transport=transport, version="v21.0"
+    )
+    assert report["ok"] is False
+    assert report["asset"]["state"] == "failed"
+    assert report["asset"]["error"]["kind"] == "invalid_parameter"
+    assert report["asset"]["verification_mode"] == "page_node"
+    assert report["permissions"]["state"] == "skipped"
+    assert report["subscription"]["state"] == "skipped"
+    assert not any(req.url.path.endswith("/subscribed_apps") for req in seen)
+
+
+def test_verify_social_setup_supports_granted_pages_read_engagement(meta_env):
+    transport, seen = _verify_handler(
+        permissions=[
+            {"permission": "pages_show_list", "status": "granted"},
+            {"permission": "pages_manage_metadata", "status": "granted"},
+            {"permission": "pages_messaging", "status": "granted"},
+            {"permission": "pages_read_engagement", "status": "granted"},
+        ]
+    )
+    report = verify_social_setup(
+        "messenger", PAGE, TOKEN, transport=transport, version="v21.0"
+    )
+    assert report["ok"] is True
+    assert report["verification_mode"] == "page_node"
+    assert report["pages_read_engagement_absent"] is False
+    assert report["permissions"]["ok"] is True
+    assert "pages_read_engagement" in report["permissions"]["granted"]
+    assert report["required_permissions"] == [
+        "pages_show_list",
+        "pages_manage_metadata",
+        "pages_messaging",
+    ]
+    assert not any(req.url.path.endswith("/debug_token") for req in seen)
+
+
+def test_verify_social_setup_fallback_passes_with_debug_token_granular_scopes(
+    meta_env, monkeypatch
+):
+    monkeypatch.setenv("META_APP_ID", APP_ID)
+    transport, seen = _fallback_handler()
+    report = verify_social_setup(
+        "messenger",
+        PAGE,
+        TOKEN,
+        transport=transport,
+        version="v21.0",
+        base_url="https://graph.facebook.com",
+    )
+    assert report["ok"] is True
+    assert report["verification_mode"] == "fallback_granular_and_subscription"
+    assert report["pages_read_engagement_absent"] is True
+    assert report["asset"]["ok"] is True
+    assert report["asset"]["verification_mode"] == "fallback_granular_and_subscription"
+    assert report["asset"]["pages_read_engagement_absent"] is True
+    assert report["asset"]["token_asset_id"] == PAGE
+    assert "pages_read_engagement" in report["asset"]["detail"]
+    assert report["permissions"]["ok"] is True
+    assert report["permissions"]["granted_source"] == "debug_token"
+    assert report["subscription"]["ok"] is True
+    assert report["subscription"]["required_fields"] == ["messages", "messaging_postbacks"]
+    debug_requests = [req for req in seen if req.url.path.endswith("/debug_token")]
+    assert len(debug_requests) == 1
+    assert debug_requests[0].url.params["input_token"] == TOKEN
+    assert not any(req.url.path.endswith("/me/permissions") for req in seen)
+    posts = [req for req in seen if req.method == "POST"]
+    assert [req.url.path for req in posts] == [f"/v21.0/{PAGE}/subscribed_apps"]
+    payload = json.dumps(report)
+    for secret in (TOKEN, SECRET, VERIFY):
+        assert secret not in payload
+    for marker in WHATSAPP_COPY_MARKERS:
+        assert marker not in payload.lower()
+
+
+@pytest.mark.parametrize("missing", ["META_APP_ID", "META_APP_SECRET"])
+def test_verify_social_setup_fallback_fails_closed_without_debug_credentials(
+    meta_env, monkeypatch, missing
+):
+    monkeypatch.setenv("META_APP_ID", APP_ID)
+    monkeypatch.delenv(missing, raising=False)
+    transport, seen = _fallback_handler()
+    report = verify_social_setup(
+        "messenger", PAGE, TOKEN, transport=transport, version="v21.0"
+    )
+    assert report["ok"] is False
+    assert report["verification_mode"] == "fallback_granular_and_subscription"
+    assert report["pages_read_engagement_absent"] is True
+    assert report["asset"]["state"] == "failed"
+    assert report["asset"]["error"]["kind"] == "pages_read_engagement_required"
+    detail = report["asset"]["detail"]
+    assert "pages_read_engagement" in detail
+    assert "META_APP_ID" in detail and "META_APP_SECRET" in detail
+    assert len(detail) <= MAX_PROVIDER_ERROR_CHARS
+    assert len(report["asset"]["next_step"]) <= MAX_PROVIDER_ERROR_CHARS
+    assert "pages_read_engagement" in report["asset"]["next_step"]
+    assert report["permissions"]["state"] == "skipped"
+    assert report["subscription"]["state"] == "skipped"
+    assert not any(req.url.path.endswith("/debug_token") for req in seen)
+    assert not any(req.method == "POST" for req in seen)
+    payload = json.dumps(report)
+    for marker in WHATSAPP_COPY_MARKERS:
+        assert marker not in payload.lower()
+
+
+@pytest.mark.parametrize("case", ["empty", "foreign", "extra_foreign", "missing_scope"])
+def test_verify_social_setup_fallback_granular_scope_fail_closed(
+    meta_env, monkeypatch, case
+):
+    monkeypatch.setenv("META_APP_ID", APP_ID)
+    granular = [
+        {"scope": "pages_show_list", "target_ids": [PAGE]},
+        {"scope": "pages_manage_metadata", "target_ids": [PAGE]},
+        {"scope": "pages_messaging", "target_ids": [PAGE]},
+    ]
+    if case == "empty":
+        granular[2]["target_ids"] = []
+    elif case == "foreign":
+        granular[0]["target_ids"] = [OTHER_PAGE]
+    elif case == "extra_foreign":
+        granular[2]["target_ids"] = [PAGE, OTHER_PAGE]
+    elif case == "missing_scope":
+        granular = granular[:2]
+    transport, seen = _fallback_handler(
+        debug_data=_fallback_debug_data(granular=granular)
+    )
+    report = verify_social_setup(
+        "messenger", PAGE, TOKEN, transport=transport, version="v21.0"
+    )
+    assert report["ok"] is False
+    assert report["asset"]["state"] == "attention"
+    assert report["asset"]["error"]["kind"] == "wrong_asset"
+    assert "granular_scopes" in report["asset"]["detail"]
+    assert report["permissions"]["state"] == "skipped"
+    assert report["subscription"]["state"] == "skipped"
+    assert not any(req.method == "POST" for req in seen)
+    assert not any(req.url.path.endswith("/me/permissions") for req in seen)
+    for secret in (TOKEN, SECRET, VERIFY):
+        assert secret not in json.dumps(report)
+
+
+@pytest.mark.parametrize(
+    ("overrides", "kind"),
+    [
+        ({"type": "USER"}, "wrong_asset"),
+        ({"is_valid": False}, "token_expired"),
+        ({"app_id": "11111111111111111"}, "app_mismatch"),
+        (
+            {"scopes": ["pages_show_list", "pages_manage_metadata"]},
+            "missing_permission",
+        ),
+    ],
+)
+def test_verify_social_setup_fallback_rejects_bad_debug_token_metadata(
+    meta_env, monkeypatch, overrides, kind
+):
+    monkeypatch.setenv("META_APP_ID", APP_ID)
+    transport, seen = _fallback_handler(
+        debug_data=_fallback_debug_data(**overrides)
+    )
+    report = verify_social_setup(
+        "messenger", PAGE, TOKEN, transport=transport, version="v21.0"
+    )
+    assert report["ok"] is False
+    assert report["asset"]["state"] == "attention"
+    assert report["asset"]["error"]["kind"] == kind
+    assert report["permissions"]["state"] == "skipped"
+    assert report["subscription"]["state"] == "skipped"
+    assert not any(req.method == "POST" for req in seen)
+    payload = json.dumps(report)
+    for secret in (TOKEN, SECRET, VERIFY):
+        assert secret not in payload
+    for marker in WHATSAPP_COPY_MARKERS:
+        assert marker not in payload.lower()
+
+
+def test_verify_social_setup_fallback_rejects_saved_app_id_mismatch(meta_env, monkeypatch):
+    monkeypatch.setenv("META_APP_ID", APP_ID)
+    transport, seen = _fallback_handler()
+    report = verify_social_setup(
+        "messenger", PAGE, TOKEN, app_id="11111111111111111", transport=transport, version="v21.0"
+    )
+    assert report["ok"] is False
+    assert report["asset"]["error"]["kind"] == "app_mismatch"
+    assert not any(req.url.path.endswith("/debug_token") for req in seen)
+
+
+def test_verify_social_setup_fallback_wrong_app_secret_fails_without_leak(
+    meta_env, monkeypatch
+):
+    wrong_secret = "fedcba9876543210fedcba9876543210"
+    monkeypatch.setenv("META_APP_ID", APP_ID)
+    monkeypatch.setenv("META_APP_SECRET", wrong_secret)
+    transport, seen = _fallback_handler(
+        debug_error={
+            "code": 190,
+            "message": (
+                f"Invalid OAuth access token {TOKEN} app_secret={wrong_secret} "
+                f"bare {SECRET} Bearer {APP_ID}|{wrong_secret}"
+            ),
+        }
+    )
+    report = verify_social_setup(
+        "messenger",
+        PAGE,
+        TOKEN,
+        verify_token=PER_TENANT_VERIFY,
+        transport=transport,
+        version="v21.0",
+    )
+    assert report["ok"] is False
+    assert report["asset"]["state"] == "failed"
+    assert report["asset"]["error"]["kind"] == "debug_token_failed"
+    assert report["asset"]["error"]["http_status"] == 400
+    assert report["permissions"]["state"] == "skipped"
+    assert report["subscription"]["state"] == "skipped"
+    assert not any(req.method == "POST" for req in seen)
+    payload = json.dumps(report)
+    for secret in (TOKEN, SECRET, wrong_secret, PER_TENANT_VERIFY):
+        assert secret not in payload
+    assert len(report["asset"]["detail"]) <= MAX_PROVIDER_ERROR_CHARS
+    assert len(report["asset"]["next_step"]) <= MAX_PROVIDER_ERROR_CHARS
+    for marker in WHATSAPP_COPY_MARKERS:
+        assert marker not in payload.lower()
+
+
+def test_verify_social_setup_fallback_subscription_failure_is_social_specific(
+    meta_env, monkeypatch
+):
+    monkeypatch.setenv("META_APP_ID", APP_ID)
+    transport, seen = _fallback_handler(
+        post_error={
+            "code": 100,
+            "message": "Invalid parameter for subscribed_fields on this Page",
+        }
+    )
+    report = verify_social_setup(
+        "messenger", PAGE, TOKEN, transport=transport, version="v21.0"
+    )
+    assert report["ok"] is False
+    assert report["asset"]["ok"] is True
+    assert report["asset"]["verification_mode"] == "fallback_granular_and_subscription"
+    assert report["permissions"]["ok"] is True
+    assert report["subscription"]["state"] == "failed"
+    assert any(req.method == "POST" for req in seen)
+    payload = json.dumps(report)
+    for marker in WHATSAPP_COPY_MARKERS:
+        assert marker not in payload.lower()
+    assert len(report["subscription"]["detail"]) <= MAX_PROVIDER_ERROR_CHARS
+    assert len(report["subscription"]["next_step"]) <= MAX_PROVIDER_ERROR_CHARS
+
+
+@pytest.mark.parametrize(
+    ("error", "kind", "expected_copy"),
+    [
+        (
+            {"code": 100, "message": "Invalid parameter: page id cannot be read"},
+            "invalid_parameter",
+            "classic Graph Page ID",
+        ),
+        (
+            {"code": 190, "message": "Error validating access token"},
+            "token_expired",
+            "Page access token",
+        ),
+        (
+            {"code": 190, "message": "Invalid token format"},
+            "invalid_token_format",
+            "Page access token",
+        ),
+        (
+            {"code": 10, "message": "Permission denied on this Page"},
+            "missing_permission",
+            "Page permissions",
+        ),
+    ],
+)
+def test_verify_social_setup_error_copy_is_social_specific(
+    meta_env, monkeypatch, error, kind, expected_copy
+):
+    monkeypatch.delenv("META_APP_ID", raising=False)
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(400, json={"error": error})
+
+    report = verify_social_setup(
+        "messenger",
+        PAGE,
+        TOKEN,
+        transport=httpx.MockTransport(handler),
+        version="v21.0",
+    )
+    assert report["ok"] is False
+    assert report["asset"]["state"] == "failed"
+    assert report["asset"]["error"]["kind"] == kind
+    assert expected_copy in (
+        report["asset"]["detail"] + " " + (report["asset"]["next_step"] or "")
+    )
+    payload = json.dumps(report)
+    for marker in WHATSAPP_COPY_MARKERS:
+        assert marker not in payload.lower()
+    assert len(report["asset"]["detail"]) <= MAX_PROVIDER_ERROR_CHARS
+    assert len(report["asset"]["next_step"]) <= MAX_PROVIDER_ERROR_CHARS
+    assert report["verification_mode"] == "page_node"
+    assert report["pages_read_engagement_absent"] is False
+    assert not any(req.url.path.endswith("/subscribed_apps") for req in seen)
 
 
 # ---------------------------------------------------------------------------

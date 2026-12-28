@@ -50,6 +50,10 @@ REQUIRED_PERMISSIONS: dict[str, tuple[str, ...]] = {
         "pages_manage_metadata",
     ),
 }
+# Page-object subscription fields shared by Messenger and Instagram DM. The
+# Instagram app-level ``instagram`` object still subscribes to ``messages``;
+# keeping ``messaging_postbacks`` on the Page avoids a later Instagram verify
+# replacing the Messenger subscription on a shared Page.
 REQUIRED_SUBSCRIBED_FIELDS: tuple[str, ...] = ("messages", "messaging_postbacks")
 
 SERVICE_WINDOW = timedelta(hours=24)

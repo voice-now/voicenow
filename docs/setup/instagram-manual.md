@@ -29,11 +29,23 @@ a later phase; only Page-linked Professional accounts are accepted here.
    linked accounts). A personal Instagram account or an unlinked account
    cannot receive Instagram DMs through this path.
 6. Note two numeric IDs:
-   - **Linked Page ID** — the Facebook Page (1–32 digits, from Page settings →
-     About / Page transparency or the Page profile URL);
-   - **Instagram Professional Account ID (`ig_id`)** — the linked Instagram
-     account (1–32 digits, from Meta Business Suite → Instagram account or the
-     Graph API `instagram_business_account.id`).
+   - **Linked Page ID** — the classic **Graph Page ID** of the Facebook Page
+     (1–32 digits; Page settings → About / Page transparency, the OAuth asset
+     picker, or the Page profile URL). New Pages Experience profile IDs starting
+     with `615…` are **not** Graph Page IDs and will be rejected.
+   - **Instagram Professional Account ID (`ig_id`)** — the numeric Graph
+     `instagram_business_account.id` (the Accounts Center ID for the account),
+     **not** the internal Meta Business Suite `instagram-account-v2` asset ID.
+     You can confirm the ID with `GET /{ig_id}?fields=id,username` using a Page
+     access token, or by copying the account ID shown in the OAuth asset picker.
+
+### Getting a Page access token
+
+The recommended path is **Meta App Dashboard → Messenger API Settings →
+Generate access tokens → select this Page → Generate**. Meta shows the token
+once; copy it directly into the Voice Now setup panel. This works for New
+Pages Experience Pages where **Graph API Explorer → Get Page Access Token** has
+no selectable Page (`GET /me/accounts` can return `[]`).
 
 ### Required permissions
 
@@ -45,6 +57,42 @@ Generate a **Page access token** for the Facebook Page with these permissions:
 | `instagram_manage_messages` | Read inbound Instagram DMs and send replies |
 | `pages_show_list` | Confirm the Page and the token belong to that Page |
 | `pages_manage_metadata` | Subscribe the Page to the `messages` webhook field |
+
+### `pages_read_engagement` on Graph `v27.0`
+
+On current Graph versions (`v19.0`–`v27.0`), reading the Page node
+(`GET /{page_id}?fields=instagram_business_account{id,username}` and
+`GET /me?fields=id,name`) requires the `pages_read_engagement` permission (or
+the Page Public Content Access / Page Public Metadata Access feature). With
+only the four permissions above, Meta answers HTTP `400`, Graph code `100` and
+says `pages_read_engagement` is required. On a Development Mode app,
+`pages_read_engagement` may only be available through **Add to App Review**,
+not **Ready for testing**, so a test token cannot request it.
+
+Voice Now handles both cases:
+
+- If the token has `pages_read_engagement` (for example after App Review or on
+  an app where it is Ready for testing), verification uses the strict Page
+  node check and requires the exact linked Page ID, token ownership, and
+  `instagram_business_account.id == ig_id`.
+- If Meta returns that specific `400` / code `100` / `pages_read_engagement`
+  refusal, verification can fall back to Meta's **`debug_token`** endpoint with
+  `META_APP_ID` and `META_APP_SECRET`. The fallback is fail-closed: it requires
+  `is_valid=true`, `type="PAGE"`, a matching App ID, all required scopes, and
+  `granular_scopes` whose `target_ids` equal exactly this Page ID for the Page
+  permissions and exactly this `ig_id` for the Instagram permissions. It also
+  reads `GET /{ig_id}?fields=id,username` (permitted with the Page token) and
+  requires the returned ID to equal the saved `ig_id`.
+- The fallback cannot read the Page's `instagram_business_account` link field
+  without `pages_read_engagement`; it proves both assets are granted to the
+  same Meta app and Page token, confirms the Instagram node identity, and still
+  requires the Page webhook subscription and webhook readiness before
+  **Connected**.
+- Without `pages_read_engagement` **and** without `META_APP_ID` /
+  `META_APP_SECRET`, verification fails closed with an actionable
+  `pages_read_engagement_required` error. It never marks the channel connected
+  on a guess, and a token for another Page or Instagram account fails
+  `granular_scopes` or `app_mismatch`.
 
 A valid Meta access token starts with `EA` followed by an uppercase letter
 (`EAA`, `EAG`, …), is over 100 characters, and uses only letters, digits, `_`
@@ -60,7 +108,8 @@ Put these values in `.env` and recreate the containers
 
 | Variable | Purpose |
 | --- | --- |
-| `META_APP_SECRET` | Validates `X-Hub-Signature-256` on every webhook POST (fail-closed) |
+| `META_APP_ID` | Meta App ID paired with `META_APP_SECRET` for the `debug_token` fallback when `pages_read_engagement` is not granted (not a secret) |
+| `META_APP_SECRET` | Validates `X-Hub-Signature-256` on every webhook POST (fail-closed) and authenticates the app-only `debug_token` fallback call |
 | `META_TOKEN_ENCRYPTION_KEY` | Fernet key that encrypts the Page access token at rest |
 | `PUBLIC_BASE_URL` | Public `https://` origin Meta can reach for the webhook callback |
 | `META_WEBHOOK_VERIFY_TOKEN` | Optional operator-wide handshake fallback; the dashboard also shows a per-business token |
@@ -97,10 +146,18 @@ and error text is redacted):
 
 | Check | Graph call | What must pass |
 | --- | --- | --- |
-| Page & Instagram link | `GET /{page_id}?fields=instagram_business_account{id,username}` and `GET /me?fields=id,name` | Meta returns the Page, the token belongs to that Page, and the Page's linked `instagram_business_account.id` equals the saved `ig_id` |
-| Permissions | `GET /me/permissions` | `instagram_basic`, `instagram_manage_messages`, `pages_show_list`, and `pages_manage_metadata` are granted |
-| Webhook subscription | `POST /{page_id}/subscribed_apps` (`subscribed_fields=messages`) then `GET /{page_id}/subscribed_apps` | Meta accepts the subscription and lists a subscribed app with `messages` |
+| Page & Instagram link | Primary: `GET /{page_id}?fields=instagram_business_account{id,username}` and `GET /me?fields=id,name`. Fallback after the `pages_read_engagement` error: `GET /debug_token?input_token=…` with app-only `app_id\|app_secret` auth, then `GET /{ig_id}?fields=id,username` | Primary: exact Page ID, token ownership, and linked `instagram_business_account.id == ig_id`. Fallback: valid `PAGE` token for this App ID with every required scope and `granular_scopes.target_ids` exactly matching this Page ID and this `ig_id`, and the Instagram node returning the exact `ig_id` |
+| Permissions | Primary: `GET /me/permissions`. Fallback: `debug_token` `scopes` | `instagram_basic`, `instagram_manage_messages`, `pages_show_list`, and `pages_manage_metadata` are granted |
+| Webhook subscription | `POST /{page_id}/subscribed_apps` (`subscribed_fields=messages,messaging_postbacks`) then `GET /{page_id}/subscribed_apps` | Meta accepts the Page subscription and lists a subscribed app with `messages` and `messaging_postbacks` (these are the Page-object fields shared with Messenger; the app-level `instagram` object subscribes to `messages`) |
 | Webhook readiness | Local check | Public HTTPS callback, `META_APP_SECRET`, and verify token are configured |
+
+The report records `verification_mode` as `page_node` or
+`fallback_granular_and_subscription`, and `pages_read_engagement_absent` as a
+boolean. Every fallback check is fail-closed: empty or foreign `target_ids`, a
+`USER` token, a different App ID, a missing scope, a mismatched Instagram node,
+a failed subscription or a failed `debug_token` call leave the binding
+**Verification needed**. Every secret in the report is redacted and every
+detail is bounded to 240 characters.
 
 Verification **fails closed** with a typed `asset` error when:
 
@@ -213,11 +270,17 @@ per-business verify token, or the App secret.
 | --- | --- | --- |
 | Save says the token is invalid | Not an `EA[A-Z]…` token over 100 characters, or an App secret/verify token was pasted | Generate a Page access token and paste it again |
 | Save returns `409` account already bound | Another business already owns that Instagram account ID | Use a different test Instagram Professional account or remove the old binding |
+| Verify reports `pages_read_engagement_required` | Graph `400` / code `100` says the token lacks `pages_read_engagement`, and `META_APP_ID`/`META_APP_SECRET` are missing or invalid | Grant `pages_read_engagement` to the app (Ready for testing or App Review), or set `META_APP_ID` and `META_APP_SECRET` and recreate containers |
+| Verify reports `debug_token_failed` | Wrong App secret, wrong App ID, or `debug_token` rejected the token | Set the App ID and App secret of the Meta app that issued this Page token, run `docker compose up -d`, and verify again |
+| Verify reports `app_mismatch` | The saved App ID or token belongs to a different Meta app | Use a Page access token from the same app as `META_APP_ID` and `META_APP_SECRET` |
+| Verify rejects `granular_scopes` or `instagram_mismatch` | The token targets a different Page or Instagram account, or `target_ids` is empty | Generate a new Page access token for this exact Page and Instagram account only, and check the saved `ig_id` is the Graph `instagram_business_account.id` |
+| `GET /me/accounts` returns `[]` | New Pages Experience is not listed by Graph Explorer | Generate the Page token from **Messenger API Settings → Generate access tokens** instead |
+| Meta rejects the Page ID or `ig_id` | A New Pages profile ID (`615…`) or Meta Business Suite `instagram-account-v2` asset ID was pasted | Use the classic Graph Page ID and the Graph `instagram_business_account.id` (`GET /{ig_id}?fields=id,username` can confirm the Instagram ID) |
 | Verify says `instagram_not_linked` | The Instagram account is personal or not linked to the saved Page | Convert it to a Professional account, link it to the Page in Meta Business Suite, save and verify again |
 | Verify says `instagram_mismatch` | The saved `ig_id` differs from the Instagram account linked to the Page | Copy the linked account ID from Meta Business Suite or link the correct account, then save and verify |
 | Verify says the token belongs to another asset | A user token or another Page token was pasted | Generate a Page access token for the linked Page |
 | Verify says missing permissions | The token lacks `instagram_basic`, `instagram_manage_messages`, `pages_show_list` or `pages_manage_metadata` | Grant the permissions, regenerate the Page token, save and verify |
-| Verification never becomes Connected | `PUBLIC_BASE_URL` is not public HTTPS, or `META_APP_SECRET` is unset | Set both, run `docker compose up -d`, then verify again |
+| Verification never becomes Connected | `PUBLIC_BASE_URL` is not public HTTPS, `META_APP_SECRET` is unset, or the Page subscription failed | Set the values, run `docker compose up -d`, fix the subscription, then verify again |
 | Meta webhook verify fails | Verify token in Meta differs from the panel value (or env fallback) | Copy the panel value into Meta and click Verify and save |
 | Webhook POST always returns `403` | App secret missing or belongs to another Meta App | Put the real App secret in `META_APP_SECRET` and recreate containers |
 | Inbound DM never appears | The Instagram object is not subscribed to `messages`, the Page subscription is missing, no binding is active, or the server cannot reach Meta | Press Verify connection, confirm both subscriptions, and send a real DM from a test account |
@@ -240,12 +303,15 @@ requires an owner checkpoint:
    production WhatsApp assets and the production Instagram account);
 2. the owner converts the test Instagram account to Professional, links it to
    the test Page in Meta Business Suite, and records the Page ID and
-   `instagram_business_account.id`;
+   `instagram_business_account.id` (classic Graph Page ID and Graph Instagram
+   ID, not the `615…` profile ID or the Meta Business Suite asset ID);
 3. the owner generates the real Page access token with `instagram_basic`,
    `instagram_manage_messages`, `pages_show_list` and `pages_manage_metadata`
-   and approves the Page role/app access;
-4. the owner sets the real `META_APP_SECRET` and public HTTPS
-   `PUBLIC_BASE_URL` on a test install;
+   (preferably via **Messenger API Settings → Generate access tokens**) and
+   approves the Page role/app access;
+4. the owner sets the real `META_APP_ID`, `META_APP_SECRET` and public HTTPS
+   `PUBLIC_BASE_URL` on a test install (or grants `pages_read_engagement` to
+   the app so the primary Page node check can pass);
 5. the owner saves and verifies the linked Page ID + `ig_id` + token in the
    Instagram DM panel, completes the Meta webhook Verify and save, then sends a
    real Instagram DM from a test customer account and a staff reply from the
