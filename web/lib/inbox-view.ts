@@ -48,6 +48,18 @@ export type InboxMessage = {
   provider_error?: string | null;
 };
 
+/** Provider errors are already sanitized by the backend; keep the bubble bounded too. */
+export const MAX_PROVIDER_ERROR_DISPLAY = 240;
+
+export function providerErrorForDisplay(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const text = String(value).replace(/\s+/g, ' ').trim();
+  if (!text) return null;
+  return text.length <= MAX_PROVIDER_ERROR_DISPLAY
+    ? text
+    : `${text.slice(0, MAX_PROVIDER_ERROR_DISPLAY - 1)}…`;
+}
+
 export const FILTERS: { key: InboxFilter; label: string }[] = [
   { key: 'all', label: 'All' },
   { key: 'needs_you', label: 'Needs you' },
@@ -204,6 +216,11 @@ export function contactLabel(conversation: InboxConversation): string {
       return `+62 ${digits.slice(2, 5)}-${digits.slice(5, 9)}-${digits.slice(9)}`;
     }
     return `+${digits}`;
+  }
+  if (conversation.channel === 'messenger' || conversation.channel === 'instagram') {
+    const peer = conversation.conversation_id.split(':').pop() || conversation.conversation_id;
+    const label = conversation.channel === 'messenger' ? 'Messenger user' : 'Instagram user';
+    return `${label} ${peer.slice(-6)}`;
   }
   return conversation.conversation_id;
 }

@@ -3,10 +3,10 @@
 /**
  * Kartu kanal D-24.
  *
- * WhatsApp Cloud API adalah satu-satunya kanal aktif (Meta Embedded Signup).
- * Messenger, Instagram DM, dan TikTok disiapkan lewat `ChannelAdapter` tetapi
- * **belum bisa dibeli atau diaktifkan** — kartunya ditandai "Segera Hadir",
- * `aria-disabled`, tanpa tombol aksi, supaya tidak terbaca sebagai produk.
+ * WhatsApp Cloud API aktif, dan Messenger aktif lewat setup manual Meta Page.
+ * Instagram DM dan TikTok disiapkan lewat `ChannelAdapter` tetapi **belum
+ * bisa diaktifkan** — kartunya ditandai "Segera Hadir", `aria-disabled`, tanpa
+ * tombol aksi, supaya tidak terbaca sebagai produk.
  */
 
 import { Camera, Check, Clock, MessageCircle, Music2 } from 'lucide-react';
@@ -19,7 +19,6 @@ export function ChannelCards({ connected, className }: { connected: boolean; cla
   const { t } = useT();
   const c = t.d24.channels;
   const soon: Soon[] = [
-    { label: c.messenger, icon: MessageCircle },
     { label: c.instagram, icon: Camera },
     { label: c.tiktok, icon: Music2 },
   ];
@@ -40,6 +39,17 @@ export function ChannelCards({ connected, className }: { connected: boolean; cla
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
             {c.activeNote}
           </p>
+        </li>
+        <li
+          data-testid="channel-card-messenger"
+          data-state="ready"
+          className="rounded-xl border border-primary/30 bg-accent/60 p-3"
+        >
+          <p className="flex items-center gap-2 text-[13px] font-semibold">
+            <MessageCircle aria-hidden className="size-4 shrink-0 text-primary" />
+            {c.messenger}
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{c.messengerNote}</p>
         </li>
         {soon.map((item) => (
           <li

@@ -81,6 +81,7 @@ from src.meta_runtime_parts.identity import (  # noqa: F401 - re-exported namesp
     _worker,
     calling_unproven,
     conversation_for,
+    conversation_for_event,
     managed,
     writer,
 )
@@ -96,6 +97,7 @@ __all__ = [
     "USAGE_HANDOFF",
     "calling_unproven",
     "conversation_for",
+    "conversation_for_event",
     "managed",
     "process_event",
     "process_events",

@@ -104,7 +104,17 @@ async def _conversation_turns(
     tenant_id: str, event: ChannelInboundEvent, text: str, conversation: str, reader: HistoryReader | None
 ) -> tuple[list[dict[str, str]], list[dict[str, str]], str]:
     """Model turns, the staff-epoch turns and the ticket key for this conversation."""
-    rows, generation = await asyncio.to_thread(reader or _facade.read_history, tenant_id, conversation)
+    if reader is None:
+        if event.channel == "whatsapp":
+            rows, generation = await asyncio.to_thread(
+                _facade.read_history, tenant_id, conversation
+            )
+        else:
+            rows, generation = await asyncio.to_thread(
+                _facade.read_history, tenant_id, conversation, channel=event.channel
+            )
+    else:
+        rows, generation = await asyncio.to_thread(reader, tenant_id, conversation)
     turns = _facade.history_turns(rows, text, exclude_event_id=event.event_id)
     epoch = _facade.history_turns(rows, text, exclude_event_id=event.event_id, epoch_only=True)
     return turns, epoch, _facade.chat_call_id(tenant_id, conversation, generation)
@@ -154,9 +164,9 @@ async def reply(
         if profile.reason == "profile_unavailable" and _facade.orchestrator_mode() == "auto":
             return await _pipeline_fallback(registry, tenant_id, event)
         return profile
-    from src.meta_runtime import conversation_for
+    from src.meta_runtime import conversation_for_event
 
-    conversation = conversation_for(event.sender, channel=event.channel)
+    conversation = conversation_for_event(event)
     voice_in = not text
     if voice_in:
         heard = await _facade._transcribe(registry, tenant_id, audio_ref, profile, media_fetcher or _facade.fetch_media)  # type: ignore[arg-type]

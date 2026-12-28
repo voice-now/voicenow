@@ -73,6 +73,11 @@ from src.unified_server_meta_routes_parts.byo import (  # noqa: F401 - re-export
     meta_graph_status,
     verify_meta_setup,
 )
+from src.unified_server_meta_routes_parts.messenger import (  # noqa: F401 - re-exported namespace
+    messenger_save,
+    messenger_status,
+    messenger_verify,
+)
 from src.unified_server_meta_routes_parts.panel import (  # noqa: F401 - re-exported namespace
     PlainTextResponse,
     channel_catalog,

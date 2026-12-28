@@ -37,8 +37,9 @@ legal links in the UI point at the project site.
 > or published yet; the owner supplies the release date and hosted demo/video
 > links after release review.
 
-> **Channels and calls today:** WhatsApp is the only active third-party channel
-> (alongside the built-in web chat). The Messenger, Instagram and TikTok
+> **Channels and calls today:** WhatsApp and manually configured Messenger
+> (Meta Page, text replies inside the 24-hour window) are active third-party
+> channels alongside the built-in web chat. The Instagram DM and TikTok
 > adapters are present but disabled, and live voice calls are not implemented
 > yet. Both are on the roadmap.
 

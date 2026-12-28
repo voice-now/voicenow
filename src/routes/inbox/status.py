@@ -78,7 +78,11 @@ def capabilities(request: Request):
         "reason": reason,
         **(_runtime_health(bound_channels)),
         "identity_configured": ready,
-        "identity_mode": "official" if "whatsapp" in bound_channels else "first_party",
+        "identity_mode": (
+            "official"
+            if any(channel in bound_channels for channel in ("whatsapp", "messenger", "instagram"))
+            else "first_party"
+        ),
         "media_policy": "handoff",
         "media_extraction": False,
         "history_complete": True,
@@ -100,8 +104,10 @@ def capabilities(request: Request):
 def _runtime_health(bound_channels: tuple[str, ...] = ()) -> dict:
     """Transport health for the bound channel(s); never claims an unbound one."""
     whatsapp = "whatsapp" in bound_channels
+    messenger = "messenger" in bound_channels
     return {
         "whatsapp_status": "connected" if whatsapp else "unbound",
+        "messenger_status": "connected" if messenger else "unbound",
         "listener_status": "official" if whatsapp else "first_party",
         "listener_seen_at": None,
     }

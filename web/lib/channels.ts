@@ -8,6 +8,6 @@ export type ChannelOption = { id: ChannelId; status: ChannelStatus; icon?: strin
 
 export const CHANNEL_OPTIONS: readonly ChannelOption[] = [
   { id: 'whatsapp', status: 'available' },
-  { id: 'messenger', status: 'planned' },
+  { id: 'messenger', status: 'available' },
   { id: 'instagram', status: 'planned' },
 ];

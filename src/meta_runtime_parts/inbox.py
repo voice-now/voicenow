@@ -9,10 +9,10 @@ from src.contracts.d24 import ChannelInboundEvent
 from src import inbox_wa
 
 from src.meta_runtime_parts.contracts import log
-from src.meta_runtime_parts.identity import conversation_for
+from src.meta_runtime_parts.identity import conversation_for_event
 
 def _store_inbound(event: ChannelInboundEvent) -> inbox_wa.InboundRecord:
-    conversation = conversation_for(event.sender, channel=event.channel)
+    conversation = conversation_for_event(event)
     record = inbox_wa.record_inbound(
         event.tenant_id,
         event_id=event.event_id,
@@ -51,7 +51,7 @@ def _handoff(tenant_id: str, event: ChannelInboundEvent, reason: str) -> None:
     """Simpan pesan terlihat staf + alasan handoff (AI tidak menjawab)."""
     try:
         inbox_wa.handoff(
-            tenant_id, conversation_for(event.sender, channel=event.channel), reason,
+            tenant_id, conversation_for_event(event), reason,
             channel=event.channel,
         )
     except Exception as exc:  # noqa: BLE001 — handoff gagal tidak boleh 500 di webhook

@@ -34,14 +34,34 @@ def conversation_for(peer: str, *, channel: str = "whatsapp") -> str:
 
     Web chat conversation ids are already canonical (``site:session``): the
     widget generates an opaque, site-scoped session id and the inbox keys on it.
+    Meta-social channels key on the asset id as well as the peer id so two
+    Pages/accounts on one install can never share a conversation.
     """
     value = str(peer or "").strip()
     if channel == "webchat":
         return value
+    if channel in ("messenger", "instagram"):
+        return f"{channel}:{value}"
     digits = re.sub(r"\D", "", value)
     if 8 <= len(digits) <= 15:
         return digits
     return "meta:" + value
+
+
+def conversation_for_event(event: Any) -> str:
+    """Conversation id for an inbound event, including the Meta-social asset."""
+    channel = str(getattr(event, "channel", "whatsapp") or "whatsapp")
+    if channel in ("messenger", "instagram"):
+        raw = getattr(event, "raw", None)
+        raw = raw if isinstance(raw, dict) or hasattr(raw, "get") else {}
+        asset_id = raw.get("asset_id") or getattr(event, "recipient", "")
+        peer_id = raw.get("peer_id") or getattr(event, "sender", "")
+        from src.channels.meta_social import normalize_identity
+
+        identity = normalize_identity(channel, asset_id, peer_id)
+        if identity is not None:
+            return identity.conversation_id
+    return conversation_for(getattr(event, "sender", ""), channel=channel)
 
 
 # ---------------------------------------------------------------------------
