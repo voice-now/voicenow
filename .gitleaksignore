@@ -1,0 +1,20 @@
+# gitleaks historical false-positive fingerprints.
+#
+# All six findings below are synthetic placeholder secrets used by the Meta
+# Messenger / Instagram test fixtures (a repeating hex placeholder and a
+# deliberately wrong HMAC signing secret), never real credentials. They are
+# scoped to the exact commit, file, rule and line where each was introduced;
+# everything else is scanned with the full default ruleset.
+
+# tests/test_messenger_integration.py: synthetic SECRET fixture
+2d88461524792cc10596858728250ccbedaf2dcb:tests/test_messenger_integration.py:generic-api-key:36
+# tests/test_messenger_social.py: synthetic SECRET fixture
+2d88461524792cc10596858728250ccbedaf2dcb:tests/test_messenger_social.py:generic-api-key:38
+# tests/test_instagram_social.py: synthetic SECRET fixture
+c791dcaedaa15be0b955afd50b48254f3c10a0b7:tests/test_instagram_social.py:generic-api-key:39
+# tests/test_instagram_integration.py: synthetic SECRET fixture
+c791dcaedaa15be0b955afd50b48254f3c10a0b7:tests/test_instagram_integration.py:generic-api-key:37
+# tests/test_messenger_social.py: synthetic wrong_secret fixture
+45369d0e147ee4bb398c4ac03b403dd282e78c46:tests/test_messenger_social.py:generic-api-key:958
+# tests/test_instagram_social.py: synthetic wrong_secret fixture
+45369d0e147ee4bb398c4ac03b403dd282e78c46:tests/test_instagram_social.py:generic-api-key:1099
