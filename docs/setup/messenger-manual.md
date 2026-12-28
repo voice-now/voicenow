@@ -70,6 +70,12 @@ Voice Now handles both cases:
   matching App ID, all required scopes, and `granular_scopes` whose
   `target_ids` equal exactly this Page ID. It still subscribes the Page and
   checks webhook readiness before the binding becomes **Connected**.
+- Even when the strict Page node check passes, Meta can reject
+  `GET /me/permissions` for a Page access token with `(#100) Tried accessing
+  nonexisting field (permissions)`. In that case Voice Now confirms the
+  required scopes from app-authenticated `debug_token` (`is_valid=true`,
+  `type="PAGE"`, matching App ID) when `META_APP_ID` and `META_APP_SECRET` are
+  configured; without them it fails closed with `permissions_unverified`.
 - Without `pages_read_engagement` **and** without `META_APP_ID` /
   `META_APP_SECRET`, verification fails closed with an actionable
   `pages_read_engagement_required` error. It never marks the channel connected
@@ -84,7 +90,8 @@ token is a **Page token for this Page**, not a user token for another asset.
 ## 2. Set the server values
 
 Put these values in `.env` and recreate the containers
-(`docker compose up -d`; `restart` does not reload `.env`):
+(`docker compose up -d`; `restart` does not reload `.env`; `docker-compose.yml`
+passes `META_APP_ID` and `META_APP_SECRET` from `.env` into the `api` service):
 
 | Variable | Purpose |
 | --- | --- |
@@ -120,7 +127,7 @@ error text is redacted):
 | Check | Graph call | What must pass |
 | --- | --- | --- |
 | Page & token | Primary: `GET /{page_id}?fields=id,name` and `GET /me?fields=id,name`. Fallback after the `pages_read_engagement` error: `GET /debug_token?input_token=…` with app-only `app_id\|app_secret` auth | Primary: exact Page ID and token ownership match. Fallback: valid `PAGE` token for this App ID with every required scope and `granular_scopes.target_ids` equal to this Page ID |
-| Permissions | Primary: `GET /me/permissions`. Fallback: `debug_token` `scopes` | `pages_show_list`, `pages_manage_metadata`, `pages_messaging` are granted |
+| Permissions | Primary: `GET /me/permissions`; if Meta rejects it on a Page token (`400` / code `100` nonexisting field), `debug_token` `scopes` when `META_APP_ID` + `META_APP_SECRET` are configured. Fallback: `debug_token` `scopes` | `pages_show_list`, `pages_manage_metadata`, `pages_messaging` are granted |
 | Webhook subscription | `POST /{page_id}/subscribed_apps` (`subscribed_fields=messages,messaging_postbacks`) then `GET /{page_id}/subscribed_apps` | Meta accepts the subscription and lists a subscribed app |
 | Webhook readiness | Local check | Public HTTPS callback, `META_APP_SECRET`, and verify token are configured |
 
@@ -223,6 +230,7 @@ handoff reason.
 | Save returns `409` page already bound | Another business already owns that Page ID | Use a different test Page or remove the old binding |
 | Verify reports `pages_read_engagement_required` | Graph `400` / code `100` says the token lacks `pages_read_engagement`, and `META_APP_ID`/`META_APP_SECRET` are missing or invalid | Grant `pages_read_engagement` to the app (Ready for testing or App Review), or set `META_APP_ID` and `META_APP_SECRET` and recreate containers |
 | Verify reports `debug_token_failed` | Wrong App secret, wrong App ID, or `debug_token` rejected the token | Set the App ID and App secret of the Meta app that issued this Page token, run `docker compose up -d`, and verify again |
+| Verify reports `permissions_unverified` | The Page token cannot call `GET /me/permissions`, and `META_APP_ID`/`META_APP_SECRET` are missing or invalid | Set `META_APP_ID` and `META_APP_SECRET`, run `docker compose up -d`, then verify again |
 | Verify reports `app_mismatch` | The saved App ID or token belongs to a different Meta app | Use a Page access token from the same app as `META_APP_ID` and `META_APP_SECRET` |
 | Verify rejects `granular_scopes` | The token is scoped to a different Page, or `target_ids` is empty | Generate a new Page access token for this exact Page only and verify again |
 | `GET /me/accounts` returns `[]` | New Pages Experience is not listed by Graph Explorer | Generate the Page token from **Messenger API Settings → Generate access tokens** instead |

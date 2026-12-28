@@ -47,6 +47,7 @@ PAGES_READ_ENGAGEMENT_ERROR = (
     "'pages_read_engagement' permission or the 'Page Public Content Access' feature or the "
     "'Page Public Metadata Access' feature."
 )
+PAGE_TOKEN_PERMISSIONS_ERROR = "(#100) Tried accessing nonexisting field (permissions)"
 WHATSAPP_COPY_MARKERS = (
     "waba",
     "phone number id",
@@ -898,6 +899,192 @@ def test_verify_instagram_supports_granted_pages_read_engagement(meta_env):
     assert report["pages_read_engagement_absent"] is False
     assert "pages_read_engagement" in report["permissions"]["granted"]
     assert report["required_subscribed_fields"] == ["messages", "messaging_postbacks"]
+    assert not any(req.url.path.endswith("/debug_token") for req in seen)
+
+
+def _ig_page_node_permissions_handler(
+    *,
+    debug_data: dict | None = None,
+    debug_error: dict | None = None,
+    debug_status: int = 400,
+):
+    seen: list[httpx.Request] = []
+    data = debug_data if debug_data is not None else _ig_fallback_debug_data()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        path = request.url.path
+        if request.method == "GET" and path.endswith("/debug_token"):
+            assert request.url.params.get("input_token") == TOKEN
+            assert request.headers.get("Authorization") == f"Bearer {APP_ID}|{SECRET}"
+            if debug_error is not None:
+                return httpx.Response(debug_status, json={"error": debug_error})
+            return httpx.Response(200, json={"data": data})
+        assert TOKEN not in str(request.url)
+        assert request.headers.get("Authorization") == f"Bearer {TOKEN}"
+        if request.method == "GET" and path.endswith(f"/{PAGE}"):
+            return httpx.Response(
+                200,
+                json={
+                    "id": PAGE,
+                    "name": "VoiceNow Test Page",
+                    "instagram_business_account": {
+                        "id": IG,
+                        "username": "voicesnow_test",
+                    },
+                },
+            )
+        if request.method == "GET" and path.endswith("/me"):
+            return httpx.Response(200, json={"id": PAGE, "name": "VoiceNow"})
+        if request.method == "GET" and path.endswith("/me/permissions"):
+            return httpx.Response(
+                400,
+                json={"error": {"code": 100, "message": PAGE_TOKEN_PERMISSIONS_ERROR}},
+            )
+        if path.endswith(f"/{PAGE}/subscribed_apps"):
+            if request.method == "POST":
+                return httpx.Response(200, json={"success": True})
+            return httpx.Response(
+                200,
+                json={
+                    "data": [
+                        {
+                            "id": APP_ID,
+                            "name": "VoiceNow Test App",
+                            "subscribed_fields": ["messages", "messaging_postbacks"],
+                        }
+                    ]
+                },
+            )
+        return httpx.Response(404, json={"error": {"code": 100, "message": "unexpected"}})
+
+    return httpx.MockTransport(handler), seen
+
+
+def test_verify_instagram_page_node_derives_permissions_from_debug_token(
+    meta_env, monkeypatch
+):
+    monkeypatch.setenv("META_APP_ID", APP_ID)
+    transport, seen = _ig_page_node_permissions_handler()
+    report = verify_social_setup(
+        "instagram", IG, TOKEN, page_id=PAGE, transport=transport, version="v21.0"
+    )
+    assert report["ok"] is True
+    assert report["verification_mode"] == "page_node"
+    assert report["pages_read_engagement_absent"] is False
+    assert report["asset"]["ok"] is True
+    assert report["permissions"]["ok"] is True
+    assert report["permissions"]["granted_source"] == "debug_token"
+    assert report["permissions"]["missing"] == []
+    assert report["subscription"]["ok"] is True
+    debug_requests = [req for req in seen if req.url.path.endswith("/debug_token")]
+    assert len(debug_requests) == 1
+    assert debug_requests[0].url.params["input_token"] == TOKEN
+    payload = json.dumps(report)
+    for secret in (TOKEN, SECRET, VERIFY):
+        assert secret not in payload
+    for marker in WHATSAPP_COPY_MARKERS:
+        assert marker not in payload.lower()
+
+
+@pytest.mark.parametrize("missing", ["META_APP_ID", "META_APP_SECRET"])
+def test_verify_instagram_page_node_permissions_fails_closed_without_debug_credentials(
+    meta_env, monkeypatch, missing
+):
+    monkeypatch.setenv("META_APP_ID", APP_ID)
+    monkeypatch.delenv(missing, raising=False)
+    transport, seen = _ig_page_node_permissions_handler()
+    report = verify_social_setup(
+        "instagram", IG, TOKEN, page_id=PAGE, transport=transport, version="v21.0"
+    )
+    assert report["ok"] is False
+    assert report["verification_mode"] == "page_node"
+    assert report["permissions"]["state"] == "failed"
+    assert report["permissions"]["error"]["kind"] == "permissions_unverified"
+    assert "META_APP_ID" in report["permissions"]["detail"]
+    assert "META_APP_SECRET" in report["permissions"]["detail"]
+    assert len(report["permissions"]["detail"]) <= MAX_PROVIDER_ERROR_CHARS
+    assert len(report["permissions"]["next_step"]) <= MAX_PROVIDER_ERROR_CHARS
+    assert not any(req.url.path.endswith("/debug_token") for req in seen)
+    payload = json.dumps(report)
+    assert "invalid_parameter" not in payload
+    for marker in WHATSAPP_COPY_MARKERS:
+        assert marker not in payload.lower()
+
+
+def test_verify_instagram_page_node_permissions_fails_closed_when_debug_token_fails(
+    meta_env, monkeypatch
+):
+    monkeypatch.setenv("META_APP_ID", APP_ID)
+    transport, seen = _ig_page_node_permissions_handler(
+        debug_error={
+            "code": 190,
+            "message": f"Invalid OAuth access token {TOKEN} app_secret={SECRET}",
+        }
+    )
+    report = verify_social_setup(
+        "instagram", IG, TOKEN, page_id=PAGE, transport=transport, version="v21.0"
+    )
+    assert report["ok"] is False
+    assert report["permissions"]["state"] == "failed"
+    assert report["permissions"]["error"]["kind"] == "debug_token_failed"
+    assert any(req.url.path.endswith("/debug_token") for req in seen)
+    payload = json.dumps(report)
+    for secret in (TOKEN, SECRET, VERIFY):
+        assert secret not in payload
+    for marker in WHATSAPP_COPY_MARKERS:
+        assert marker not in payload.lower()
+
+
+@pytest.mark.parametrize(
+    ("overrides", "kind"),
+    [
+        ({"is_valid": False}, "token_expired"),
+        ({"type": "USER"}, "wrong_asset"),
+        ({"app_id": "11111111111111111"}, "app_mismatch"),
+        (
+            {"scopes": ["instagram_basic", "pages_show_list"]},
+            "missing_permission",
+        ),
+    ],
+)
+def test_verify_instagram_page_node_permissions_rejects_bad_debug_token_metadata(
+    meta_env, monkeypatch, overrides, kind
+):
+    monkeypatch.setenv("META_APP_ID", APP_ID)
+    transport, _ = _ig_page_node_permissions_handler(
+        debug_data=_ig_fallback_debug_data(**overrides)
+    )
+    report = verify_social_setup(
+        "instagram", IG, TOKEN, page_id=PAGE, transport=transport, version="v21.0"
+    )
+    assert report["ok"] is False
+    assert report["permissions"]["state"] == "attention"
+    assert report["permissions"]["error"]["kind"] == kind
+    payload = json.dumps(report)
+    for secret in (TOKEN, SECRET, VERIFY):
+        assert secret not in payload
+    for marker in WHATSAPP_COPY_MARKERS:
+        assert marker not in payload.lower()
+
+
+def test_verify_instagram_page_node_permissions_rejects_saved_app_id_mismatch(
+    meta_env, monkeypatch
+):
+    monkeypatch.setenv("META_APP_ID", APP_ID)
+    transport, seen = _ig_page_node_permissions_handler()
+    report = verify_social_setup(
+        "instagram",
+        IG,
+        TOKEN,
+        page_id=PAGE,
+        app_id="11111111111111111",
+        transport=transport,
+        version="v21.0",
+    )
+    assert report["ok"] is False
+    assert report["permissions"]["state"] == "attention"
+    assert report["permissions"]["error"]["kind"] == "app_mismatch"
     assert not any(req.url.path.endswith("/debug_token") for req in seen)
 
 

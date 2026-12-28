@@ -13,6 +13,7 @@ report or error.
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 from datetime import datetime, timezone
@@ -35,6 +36,21 @@ from src.meta_graph_setup import (
 )
 from src.providers.base import ProviderUnavailable
 from src.provider_errors import sanitize_provider_error
+
+
+def _silence_http_client_logs() -> None:
+    """Keep ``debug_token`` query strings out of INFO-level HTTP logs.
+
+    httpx logs full request URLs at INFO; ``debug_token`` carries the Page
+    token as ``input_token`` and the app secret in the Authorization header.
+    Uvicorn runs at INFO, so raise both HTTP client loggers to WARNING.
+    """
+
+    for name in ("httpx", "httpcore"):
+        logging.getLogger(name).setLevel(logging.WARNING)
+
+
+_silence_http_client_logs()
 
 _ASSET_RE = re.compile(r"[0-9]{1,32}")
 _PAGE_NODE_MODE = "page_node"
@@ -144,6 +160,17 @@ def _is_pages_read_engagement(problem: GraphProblem) -> bool:
         problem.graph_code == 100
         and problem.http_status == 400
         and _PAGES_READ_ENGAGEMENT in (problem.message or "").lower()
+    )
+
+
+def _is_page_token_permissions_unsupported(problem: GraphProblem) -> bool:
+    """True for Meta's Page-token ``/me/permissions`` nonexisting-field error."""
+    message = (problem.message or "").lower()
+    return (
+        problem.graph_code == 100
+        and problem.http_status == 400
+        and "nonexisting field" in message
+        and "permissions" in message
     )
 
 
@@ -291,6 +318,7 @@ def _debug_token_request(
     secrets: tuple[str, ...],
 ) -> dict[str, Any]:
     base = (base_url or graph_base_url()).rstrip("/")
+    _silence_http_client_logs()
     url = f"{base}/{version}/debug_token"
     headers = {
         "Authorization": f"Bearer {app_id}|{app_secret}",
@@ -832,6 +860,10 @@ def _check_permissions(
     blocker: GraphProblem | None,
     *,
     granted_override: list[str] | None = None,
+    token: str = "",
+    app_id: str | None = None,
+    base_url: str | None = None,
+    transport: httpx.BaseTransport | None = None,
 ) -> dict[str, Any]:
     required = list(REQUIRED_PERMISSIONS[kind])
     if blocker is not None:
@@ -879,6 +911,16 @@ def _check_permissions(
             permission=required[0] if required else "pages_show_list",
         )
     except GraphError as exc:
+        if _is_page_token_permissions_unsupported(exc.problem):
+            return _permissions_from_debug_token(
+                client,
+                kind,
+                secrets,
+                token=token,
+                app_id=app_id,
+                base_url=base_url,
+                transport=transport,
+            )
         return _failed(
             _social_problem(exc.problem, kind),
             secrets,
@@ -919,6 +961,148 @@ def _check_permissions(
         granted=granted,
         missing=[],
         granted_source="me_permissions",
+    )
+
+
+def _permissions_from_debug_token(
+    client: MetaGraphClient,
+    kind: str,
+    secrets: tuple[str, ...],
+    *,
+    token: str,
+    app_id: str | None,
+    base_url: str | None,
+    transport: httpx.BaseTransport | None,
+) -> dict[str, Any]:
+    """Confirm scopes via app-authenticated ``debug_token`` on a Page token.
+
+    Meta rejects ``GET /me/permissions`` with code 100 "Tried accessing
+    nonexisting field (permissions)" when the caller is a Page token, because
+    ``/me`` resolves to the Page, not a User. Reuse ``_debug_token_request``
+    and fail closed unless the token is a valid PAGE token for the configured
+    app with every required scope granted.
+    """
+
+    required = list(REQUIRED_PERMISSIONS[kind])
+    extra: dict[str, Any] = {
+        "required": required,
+        "granted": [],
+        "missing": required,
+    }
+    env_app_id = os.environ.get("META_APP_ID", "").strip()
+    env_secret = os.environ.get("META_APP_SECRET", "").strip()
+    if not env_app_id or not _ASSET_RE.fullmatch(env_app_id) or not env_secret:
+        problem = GraphProblem(
+            kind="permissions_unverified",
+            message=(
+                "Meta rejects GET /me/permissions for a Page access token, and "
+                "META_APP_ID/META_APP_SECRET are not configured to confirm permissions "
+                "through debug_token."
+            ),
+            next_step=_debug_next_step(),
+            graph_code=100,
+            http_status=400,
+        )
+        return _failed(problem, secrets, **extra)
+    saved_app = str(app_id or "").strip()
+    if saved_app and saved_app != env_app_id:
+        problem = GraphProblem(
+            kind="app_mismatch",
+            message=(
+                f"The saved App ID {saved_app} does not match META_APP_ID {env_app_id}. "
+                "The Page access token must belong to the same Meta app used for debug_token."
+            ),
+            next_step=_debug_next_step(),
+        )
+        return _attention(problem, secrets, **extra)
+    try:
+        payload = _debug_token_request(
+            token,
+            app_id=env_app_id,
+            app_secret=env_secret,
+            base_url=base_url,
+            version=client.version,
+            transport=transport,
+            secrets=secrets,
+        )
+    except ProviderUnavailable:
+        return _failed(_provider_problem(), secrets, **extra)
+    except GraphError as exc:
+        problem = (
+            _provider_problem()
+            if exc.problem.kind == "provider_unavailable"
+            else _debug_token_problem(exc.problem)
+        )
+        return _failed(problem, secrets, **extra)
+    data = payload.get("data")
+    if not isinstance(data, Mapping):
+        problem = GraphProblem(
+            kind="debug_token_failed",
+            message=(
+                "Meta debug_token did not return token details. Check META_APP_ID and "
+                "META_APP_SECRET, then verify again."
+            ),
+            next_step=_debug_next_step(),
+        )
+        return _attention(problem, secrets, **extra)
+    if data.get("is_valid") is not True:
+        problem = GraphProblem(
+            kind="token_expired",
+            message="Meta debug_token reports this Page access token is invalid or expired.",
+            next_step=_page_token_next_step(kind),
+        )
+        return _attention(problem, secrets, **extra)
+    token_type = str(data.get("type") or "").strip()
+    if token_type != "PAGE":
+        problem = GraphProblem(
+            kind="wrong_asset",
+            message=(
+                f"Meta debug_token reports token type {token_type or 'unknown'}, not a PAGE "
+                "access token. Use a Page access token for this Page."
+            ),
+            next_step=_page_token_next_step(kind),
+        )
+        return _attention(problem, secrets, **extra)
+    token_app_id = str(data.get("app_id") or "").strip()
+    if token_app_id != env_app_id or (saved_app and token_app_id != saved_app):
+        problem = GraphProblem(
+            kind="app_mismatch",
+            message=(
+                f"This Page access token belongs to Meta App {token_app_id or 'unknown'}, not "
+                f"App {saved_app or env_app_id}. Use a token from the same Meta app."
+            ),
+            next_step=_debug_next_step(),
+        )
+        return _attention(problem, secrets, **extra)
+    raw_scopes = data.get("scopes")
+    scopes = (
+        [str(item).strip() for item in raw_scopes if isinstance(item, str) and item.strip()]
+        if isinstance(raw_scopes, list)
+        else []
+    )
+    missing = [name for name in required if name not in scopes]
+    extra = {
+        **extra,
+        "granted": scopes,
+        "missing": missing,
+        "granted_source": "debug_token",
+    }
+    if missing:
+        problem = GraphProblem(
+            kind="missing_permission",
+            message="The access token is missing required permissions: " + ", ".join(missing) + ".",
+            next_step=_permission_next_step(kind),
+        )
+        return _attention(problem, secrets, **extra)
+    return _step(
+        "ok",
+        True,
+        detail=_clean(
+            f"All required permissions are granted: {', '.join(required)} "
+            "(confirmed by debug_token scopes).",
+            secrets,
+        ),
+        **extra,
     )
 
 
@@ -1165,7 +1349,15 @@ def verify_social_setup(
             else []
         )
     permissions = _check_permissions(
-        client, kind, secrets, blocker, granted_override=granted_override
+        client,
+        kind,
+        secrets,
+        blocker,
+        granted_override=granted_override,
+        token=token,
+        app_id=app_id,
+        base_url=base_url,
+        transport=transport,
     )
     if blocker is None and permissions.get("state") == "failed":
         perm_error = permissions.get("error")

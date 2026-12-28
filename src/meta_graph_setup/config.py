@@ -42,7 +42,11 @@ def redact_secrets(text: str, token: str = "") -> str:
     value = str(text or "")
     if token:
         value = value.replace(token, "[redacted]")
-    value = re.sub(r"(?i)(appsecret_proof|access_token)=[^&\s\"']+", r"\1=[redacted]", value)
+    value = re.sub(
+        r"(?i)(appsecret_proof|access_token|input_token|client_secret)=[^&\s\"']+",
+        r"\1=[redacted]",
+        value,
+    )
     value = re.sub(r"(?i)bearer\s+[A-Za-z0-9._\-]+", "Bearer [redacted]", value)
     value = META_ACCESS_TOKEN_RE.sub("[redacted]", value)
     return value
