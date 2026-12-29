@@ -21,28 +21,22 @@ legal links in the UI point at the project site.
 - Privacy policy: <https://voicenow.id/privacy>
 - Terms: <https://voicenow.id/terms>
 
-> **Release status:** this repository is public. Tag `v1.0.0` and GitHub
-> Release `v1.0.0` were published on 2026-12-16 at commit `2f119ca`. Tag
-> `v1.0.1` (`3e26527`) and its GitHub Release are also published; `v1.0.1`
-> shipped the copy, documentation and commercial-cleanup corrections over
-> `v1.0.0`. Tag `v1.0.2` (`0b85975`) and its GitHub Release were published on
-> 2026-12-22: it removes the WhatsApp/AI Inbox consent feature and its records
-> (`migrations/0016_drop_consents.sql` irreversibly drops the legacy consent
-> tables, so back up first), fixes the intermittent first-owner signup claim
-> race, and ships the three live-E2E webhook fixes plus the `/console` 390px
-> overflow fix. The next release candidate, `v1.0.3`, is in this tree and ready
-> for release review: it accepts Meta access tokens that start with `EA`
-> followed by an uppercase letter (such as `EAA` or `EAG`) and redacts all
-> `EA[A-Z]` tokens from provider errors and logs. `v1.0.3` has not been tagged
-> or published yet; the owner supplies the release date and hosted demo/video
-> links after release review.
+> **Release status:** this repository is public and free to self-host under
+> **Apache-2.0**. Tag `v1.1.0` and its GitHub Release were published on
+> 2026-12-28 at commit `0eae6a6`, with self-hosted manual, text-only WhatsApp
+> Cloud API, Messenger (Meta Page), and Instagram DM (Instagram Professional
+> account linked to a Meta Page) alongside the built-in web chat. Earlier tags
+> and GitHub Releases `v1.0.0`–`v1.0.3` remain published unchanged. The Managed
+> Cloud Social offering remains pending Meta App Review / Advanced Access and
+> is not available yet.
 
 > **Channels and calls today:** WhatsApp, manually configured Messenger
 > (Meta Page, text replies inside the 24-hour window), and manually configured
 > Instagram DM (Instagram Professional account linked to a Meta Page, text
 > replies inside the 24-hour window) are active third-party channels alongside
-> the built-in web chat. Instagram Login without a Page, TikTok, and live voice
-> calls are not implemented yet; they are on the roadmap.
+> the built-in web chat. Instagram Login without a Page, TikTok, Telegram,
+> Email, Calendar, and live voice calls are not implemented yet; they are on
+> the roadmap.
 
 ---
 
