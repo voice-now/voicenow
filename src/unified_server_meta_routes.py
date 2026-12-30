@@ -104,4 +104,6 @@ from src.unified_server_meta_routes_parts.panel import (  # noqa: F401 - re-expo
 from src.unified_server_meta_routes_parts.hub import (  # noqa: F401 - re-exported namespace
     hub_bind,
     hub_handoff,
+    hub_social_disconnect,
+    hub_social_status,
 )

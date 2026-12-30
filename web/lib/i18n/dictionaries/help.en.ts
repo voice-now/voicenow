@@ -3,32 +3,32 @@ import type { HelpDict } from './help.id';
 // Translation of help.id.ts; the source of each FAQ answer is noted there.
 export const helpEn = {
   title: 'Help',
-  subtitle: 'Answers and documentation.',
+  subtitle: '',
   status: {
     title: 'Service status',
     sub: 'WhatsApp and agent.',
     wa: 'WhatsApp',
     agent: 'Agent',
     waHelp: {
-      logged_in: 'Your business WhatsApp number is linked to Voice Now.',
-      qr_pending: 'The number is linked; Meta is still activating the channel. Check again shortly.',
-      offline: 'The agent cannot answer messages until your business WhatsApp is connected.',
-      unknown: 'This page checks again automatically.',
+      logged_in: 'Business WhatsApp linked.',
+      qr_pending: 'Meta activation pending.',
+      offline: 'Connect WhatsApp to reply.',
+      unknown: 'Checking automatically.',
     },
     waLink: 'Open WhatsApp connection',
     agentState: {
-      published: { label: 'Published', help: 'Changes in Agent Studio take effect only after you publish them.' },
-      draft: { label: 'Not published yet', help: 'Publish the agent in Agent Studio so it can answer customers.' },
-      suspended: { label: 'Suspended', help: 'This workspace is suspended. Check with the operator of this install.' },
-      expired: { label: 'Inactive', help: 'This workspace is not active. Check with the operator of this install or review the usage limits.' },
+      published: { label: 'Published', help: 'Changes apply on publish.' },
+      draft: { label: 'Not published yet', help: 'Publish in Agent Studio.' },
+      suspended: { label: 'Suspended', help: 'Contact install operator.' },
+      expired: { label: 'Inactive', help: 'Contact operator or check limits.' },
     },
     agentLink: 'Open Agent Studio',
-    readiness: 'A connected WhatsApp does not always mean the agent is ready. Full readiness, including operator-set usage limits, is shown on the Dashboard.',
+    readiness: 'Full readiness is shown on Dashboard.',
     dashboardLink: 'Open Dashboard',
   },
   faq: {
     title: 'Common questions',
-    sub: 'Short answers.',
+    sub: '',
     items: {
       requests: {
         q: 'Does the agent confirm reservations or orders?',
@@ -91,12 +91,12 @@ export const helpEn = {
 
       recording: {
         q: 'Are conversations recorded?',
-        a: 'No audio is recorded or stored. Inbound voice notes are transcribed for the agent turn, and the transcript is not stored in the Inbox in this release. Live voice calls are not implemented in this build. Customer chat messages are stored in the Inbox so your team can read and answer them.',
+        a: 'No audio is recorded or stored. Voice notes are transcribed transiently; live calls are not implemented. Inbox keeps chat messages.',
         link: 'Open Inbox',
       },
       deletion: {
         q: 'How do I delete my account and data?',
-        a: 'This build has no automatic deletion job. Settings → Privacy & security → Delete account records an audit entry only; an operator must remove the Postgres and file data manually using the privacy and data guide. Audit entries stay until an operator removes them.',
+        a: 'Manual only: Settings → Privacy & security → Delete account records an audit entry for operator removal.',
         link: 'Read the privacy and data guide',
       },
     },

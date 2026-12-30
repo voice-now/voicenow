@@ -42,8 +42,8 @@ function statusBadge(status?: string): { variant: StatusBadgeVariant; key: 'conf
 
 const COPY = {
   id: {
-    eyebrow: 'Dari permintaan ke keputusan',
-    subtitle: 'Tinjau permintaan yang dicatat agen, lalu putuskan dan kabari pelanggan. Voice Now tidak memeriksa ketersediaan — tim Anda yang memutuskan.',
+    eyebrow: '',
+    subtitle: 'Tinjau permintaan dari agen. Tim Anda yang memastikan ketersediaan.',
     listTitle: 'Permintaan pelanggan',
     search: 'Cari nama, nomor, atau catatan',
     all: 'Semua status',
@@ -70,7 +70,7 @@ const COPY = {
     relativeNote: (said: string, at: string, tz: string) => `Pelanggan menyebut “${said}”; tanggal dihitung dari waktu permintaan dicatat (${at}, ${tz}).`,
     unclearNote: (said: string) => `Tanggal disebut “${said}” dan tidak dapat dipastikan. Minta klarifikasi sebelum mengonfirmasi.`,
     agentSummary: 'Ringkasan otomatis dari panggilan',
-    agentSummaryNote: 'Dicatat apa adanya oleh agen; bisa berisi pengulangan ucapan. Pesan ke pelanggan tidak menyalin teks ini.',
+    agentSummaryNote: 'Ringkasan otomatis; tidak pernah dikirim ke pelanggan.',
     noFollowup: 'Tindak lanjut WhatsApp hanya tersedia untuk permintaan yang dicatat agen.',
     statusTitle: 'Ubah status tanpa mengirim pesan',
     statusHelp: 'Gunakan setelah Anda menghubungi pelanggan sendiri. Tidak ada pesan yang dikirim.',
@@ -79,8 +79,8 @@ const COPY = {
     save: 'Simpan status', saving: 'Menyimpan…', saved: 'Status disimpan. Pelanggan tidak menerima pesan.',
   },
   en: {
-    eyebrow: 'From request to decision',
-    subtitle: 'Review requests recorded by the agent, then decide and let the customer know. Voice Now does not check availability — your team decides.',
+    eyebrow: '',
+    subtitle: 'Review agent-captured requests. Your team confirms availability.',
     listTitle: 'Customer requests',
     search: 'Search name, number, or notes',
     all: 'All statuses',
@@ -107,7 +107,7 @@ const COPY = {
     relativeNote: (said: string, at: string, tz: string) => `The customer said “${said}”; the date is counted from when the request was recorded (${at}, ${tz}).`,
     unclearNote: (said: string) => `The date was given as “${said}” and can't be determined. Ask to clarify before confirming.`,
     agentSummary: 'Automatic call summary',
-    agentSummaryNote: 'Recorded as-is by the agent; may repeat what was said. Messages to the customer never copy this text.',
+    agentSummaryNote: 'Auto-generated summary; never sent to customers.',
     noFollowup: 'WhatsApp follow-up is only available for requests recorded by the agent.',
     statusTitle: 'Change status without sending a message',
     statusHelp: 'Use this after contacting the customer yourself. No message is sent.',

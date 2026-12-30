@@ -25,7 +25,7 @@ from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 
 import src.unified_server_meta_routes as _facade  # late-bound patch seam
-from src import meta_social_channel, meta_social_setup
+from src import meta_hub, meta_social_channel, meta_social_setup
 
 from src.unified_server_meta_routes_parts.common import (
     _json_object,
@@ -47,6 +47,7 @@ def _status_payload(request: Request, tenant_id: str) -> dict[str, Any]:
     webhook = _webhook_info(request, tenant_id, stored_token=stored)
     return {
         **status,
+        "hub_configured": bool(meta_hub.hub_configured()),
         "webhook": webhook,
         "webhook_url": webhook["callback_url"],
         "webhook_ready": webhook["ready"],

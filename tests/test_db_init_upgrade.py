@@ -277,6 +277,8 @@ def test_legacy_volume_with_flow_checkpoints_does_not_replay_0011(
         "0017_messenger_social_channels",
         # 0018 only adds the linked Page ID column to channel_bindings.
         "0018_instagram_dm_page_link",
+        # 0019 only adds nullable Hub metadata columns to channel_bindings.
+        "0019_social_hub_binding_metadata",
     ]
     assert ledger["0011_flow_checkpoints"] == _checksum("0011_flow_checkpoints")
 
@@ -301,9 +303,10 @@ def test_legacy_volume_with_every_object_is_recorded_without_replay(
         "0016_drop_consents",
         "0017_messenger_social_channels",
         "0018_instagram_dm_page_link",
+        "0019_social_hub_binding_metadata",
     ]
     assert sorted(ledger) == _VERSIONS
-    assert "5 new migration(s)" in result.stdout
+    assert "6 new migration(s)" in result.stdout
 
 
 def test_second_run_is_a_no_op(tmp_path: Path) -> None:
@@ -360,6 +363,7 @@ def test_unknown_later_migration_is_never_pre_marked(tmp_path: Path) -> None:
         "0016_drop_consents",
         "0017_messenger_social_channels",
         "0018_instagram_dm_page_link",
+        "0019_social_hub_binding_metadata",
     ]
     assert ledger["0014_future_feature"] == hashlib.sha256(
         (migrations / "0014_future_feature.sql").read_bytes()

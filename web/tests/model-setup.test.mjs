@@ -9,7 +9,7 @@
  * Run: cd web && node --test tests/*.test.mjs
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import test from 'node:test';
@@ -30,7 +30,11 @@ function load(relative, imports = {}) {
   const evaluated = { exports: {} };
   Function('module', 'exports', 'require', outputText)(evaluated, evaluated.exports, (id) => {
     if (id in imports) return imports[id];
-    if (id.startsWith('.')) return load(path.relative(ROOT, path.resolve(path.dirname(filename), id)), imports);
+    if (id.startsWith('.')) {
+      const target = path.resolve(path.dirname(filename), id);
+      const resolved = existsSync(target) ? target : `${target}.ts`;
+      return load(path.relative(ROOT, resolved), imports);
+    }
     return require(id);
   });
   return evaluated.exports;
@@ -268,7 +272,7 @@ test('the legacy consent URL renders a neutral redirect state', () => {
   }).default;
   const markup = renderToStaticMarkup(React.createElement(Page));
   assert.match(markup, /Taking you to the next step/);
-  assert.match(markup, /Nothing is saved on this page/);
+  assert.match(markup, /Redirecting to next step\./);
   assert.match(markup, /role="status"/);
   assert.match(markup, /aria-live="polite"/);
   assert.match(markup, /data-step-label=""/, 'the redirect state must not show a step label');

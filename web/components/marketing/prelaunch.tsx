@@ -23,13 +23,12 @@ export function ComingSoon({ existingAccess, resume }: { existingAccess?: () => 
     <div className="mb-6 flex items-center justify-between gap-4"><Link href="/" aria-label={en ? 'Voice Now home' : 'Beranda Voice Now'}><Logo className="h-8 w-auto" /></Link><LocaleSwitcher launch /></div>
     <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
       <div className="border-b border-border bg-accent/50 px-6 py-7 sm:px-10 sm:py-9">
-        <p className="text-sm font-semibold text-primary">{en ? 'Not in this build yet' : 'Belum ada di build ini'}</p>
+        <p className="text-sm font-semibold text-primary">{en ? 'Not enabled' : 'Belum aktif'}</p>
         <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">{en ? 'This screen is not enabled here' : 'Layar ini belum diaktifkan'}</h1>
-        <p className="mt-4 max-w-lg leading-relaxed text-muted-foreground">{en ? 'This part of the setup is still being built for the self-hosted release. Everything that is ready — the inbox, the agent setup, channels and settings — is reachable from the dashboard.' : 'Bagian penyiapan ini masih dikerjakan untuk rilis self-hosted. Yang sudah siap — inbox, penyiapan agen, kanal, dan pengaturan — bisa dibuka dari dasbor.'}</p>
-        {resume && <p className="mt-3 max-w-lg leading-relaxed text-muted-foreground" data-testid="prelaunch-resume-note">{en ? 'Your draft stays saved; you can continue from your last step once this screen ships.' : 'Draf Anda tetap tersimpan dan bisa dilanjutkan dari langkah terakhir begitu layar ini tersedia.'}</p>}
+        {resume && <p className="mt-3 max-w-lg leading-relaxed text-muted-foreground" data-testid="prelaunch-resume-note">{en ? 'Your draft is saved.' : 'Draf Anda tersimpan.'}</p>}
       </div>
       <div className="space-y-5 px-6 py-7 sm:px-10 sm:py-8">
-        <div><h2 className="font-semibold">{en ? 'Where to go now' : 'Lanjut ke mana'}</h2><p className="mt-1 text-sm leading-relaxed text-muted-foreground">{en ? 'Open the dashboard to continue setting up, or read the setup guide in Help.' : 'Buka dasbor untuk melanjutkan penyiapan, atau baca panduan di Bantuan.'}</p></div>
+        <div><h2 className="font-semibold">{en ? 'Where to go' : 'Tujuan lain'}</h2></div>
         <div className="flex flex-col gap-2 sm:flex-row">
           <Button asChild className="min-h-11 w-full rounded-lg sm:w-auto"><Link href="/dashboard">{en ? 'Open the dashboard' : 'Buka dasbor'}</Link></Button>
           <Button asChild variant="outline" className="min-h-11 w-full rounded-lg sm:w-auto"><Link href="/help">{en ? 'Help' : 'Bantuan'}</Link></Button>

@@ -88,7 +88,7 @@ export const activityId: ActivityDict = {
   title: 'Log Aktivitas',
   subtitle: 'Catatan perubahan yang dilakukan di akun bisnis Anda.',
   listTitle: 'Riwayat perubahan',
-  listSub: 'Terbaru di atas. Waktu mengikuti zona waktu perangkat Anda.',
+  listSub: 'Terbaru di atas (waktu lokal).',
   filterLabel: 'Saring menurut kategori',
   categories: {
     all: 'Semua',
@@ -101,7 +101,7 @@ export const activityId: ActivityDict = {
   },
   loadingLabel: 'Memuat log aktivitas…',
   emptyTitle: 'Belum ada aktivitas tercatat',
-  emptyBody: 'Log ini mencatat perubahan sejak fitur Log Aktivitas aktif. Perubahan sebelum itu tidak tercatat di sini.',
+  emptyBody: 'Belum ada perubahan tercatat.',
   emptyFilteredTitle: 'Tidak ada aktivitas di kategori ini',
   emptyFilteredBody: 'Pilih kategori lain atau tampilkan semua aktivitas.',
   showAll: 'Tampilkan semua',

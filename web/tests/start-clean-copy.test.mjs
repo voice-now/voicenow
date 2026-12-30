@@ -9,7 +9,7 @@
  * Run: cd web && node --test web/tests/start-clean-copy.test.mjs
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import test from 'node:test';
@@ -30,7 +30,14 @@ function load(relative) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   });
   const evaluated = { exports: {} };
-  Function('module', 'exports', 'require', outputText)(evaluated, evaluated.exports, require);
+  Function('module', 'exports', 'require', outputText)(evaluated, evaluated.exports, (id) => {
+    if (id.startsWith('.')) {
+      const target = path.resolve(path.dirname(filename), id);
+      const resolved = existsSync(target) ? target : `${target}.ts`;
+      return load(path.relative(ROOT, resolved));
+    }
+    return require(id);
+  });
   return evaluated.exports;
 }
 

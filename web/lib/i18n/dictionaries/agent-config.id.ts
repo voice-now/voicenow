@@ -99,8 +99,8 @@ export const agentConfigId: AgentConfigDict = {
     discardConfirm: 'Buang perubahan yang belum disimpan?',
   },
   empty: {
-    noTenant: 'Belum ada bisnis di akun ini. Buat bisnis lewat onboarding sebelum mengatur agen.',
-    loadError: 'Konfigurasi agen tidak tersedia. Periksa koneksi API lalu muat ulang halaman.',
+    noTenant: 'Belum ada bisnis. Selesaikan onboarding dulu.',
+    loadError: 'Konfigurasi tidak tersedia. Cek API dan muat ulang.',
   },
   providers: {
     title: 'Penyedia model',
@@ -136,7 +136,7 @@ export const agentConfigId: AgentConfigDict = {
     adapterMissing: 'Konfigurasi adaptor belum lengkap',
     missingLegs: 'Leg yang hilang',
     setHint: 'Atur',
-    statusUnavailable: 'Status penyedia tidak tersedia. Periksa koneksi API dan sesi masuk Anda.',
+    statusUnavailable: 'Status penyedia tidak tersedia. Cek koneksi API.',
     liveCallsUnavailable: 'Diagnostik panggilan langsung tidak tersedia.',
   },
   prompt: {
@@ -155,7 +155,7 @@ export const agentConfigId: AgentConfigDict = {
     primary: 'Utama',
     chooseVoice: 'Pilih suara',
     voiceHint: 'Suara berasal dari penyedia suara instalasi ini.',
-    voiceEmpty: 'Penyedia tidak membuka katalog suara; suara agen diatur oleh instalasi ini.',
+    voiceEmpty: 'Suara diatur instalasi ini.',
     languageTitle: 'Bahasa',
     defaultBadge: 'Bawaan',
     languageOptions: { id: 'Bahasa Indonesia', en: 'Bahasa Inggris', auto: 'Otomatis' },
@@ -178,10 +178,10 @@ export const agentConfigId: AgentConfigDict = {
     businessTypeEmpty: 'Belum diatur',
     changeBusinessType: 'Ubah di Pengaturan',
     applyTitle: 'Terapkan template',
-    applyBody: 'Menerapkan template mengganti alur saat ini. Data bisnis dan Pengetahuan tidak tersentuh.',
+    applyBody: 'Hanya mengganti alur saat ini.',
     applyCta: 'Terapkan template',
     applyConfirmTitle: 'Ganti alur dengan template ini?',
-    applyConfirmBody: 'Alur saat ini akan diganti dan tidak bisa dikembalikan. Simpan dulu yang ingin dipertahankan.',
+    applyConfirmBody: 'Mengganti alur saat ini. Tidak bisa dikembalikan.',
     applyConfirmOk: 'Ya, terapkan',
     applyConfirmCancel: 'Batal',
   },
@@ -191,8 +191,8 @@ export const agentConfigId: AgentConfigDict = {
     instructionsEmpty: 'Belum ada instruksi yang bisa ditampilkan.',
   },
   toast: {
-    published: 'Perubahan terbit. Agen memakai konfigurasi terbaru.',
-    rejected422: 'Draf belum bisa disimpan. Periksa kolom yang ditandai lalu coba lagi.',
+    published: 'Perubahan diterbitkan.',
+    rejected422: 'Gagal menyimpan. Cek kolom yang ditandai.',
     publishFailed: 'Perubahan gagal diterbitkan.',
   },
 };

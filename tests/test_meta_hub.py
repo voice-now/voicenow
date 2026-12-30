@@ -368,7 +368,7 @@ def test_malformed_handoff_tokens_are_refused(token):
     "claims",
     [
         {"workspace_id": "Bad Workspace"},
-        {"mode": "social"},
+        {"mode": "whatsapp"},
         {"workspace_origin": "https://workspace.example.test/settings"},
         {"nonce": "short"},
     ],
@@ -453,7 +453,7 @@ def test_handoff_url_is_empty_without_hub_configuration(monkeypatch):
         {"workspace_id": "Not A Slug"},
         {"workspace_origin": "https://workspace.example.test/settings"},
         {"workspace_origin": "workspace.example.test"},
-        {"mode": "social"},
+        {"mode": "whatsapp"},
         {"nonce": "short"},
         {"expires_at": 1_800_000_030},  # shorter than the Hub's minimum (60 s)
         {"expires_at": 1_800_001_000},  # longer than the Hub's maximum (900 s)
@@ -974,7 +974,7 @@ def test_hub_handoff_accepts_a_validated_mode(hub_env, monkeypatch):
     assert claims["mode"] == "coexistence"
 
 
-@pytest.mark.parametrize("mode", ["social", "messenger", ""])
+@pytest.mark.parametrize("mode", ["messenger", "", "whatsapp"])
 def test_hub_handoff_rejects_an_unknown_mode(hub_env, monkeypatch, mode):
     client, _routes = _client(monkeypatch)
     monkeypatch.setenv("PUBLIC_BASE_URL", WORKSPACE_ORIGIN)

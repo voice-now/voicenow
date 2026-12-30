@@ -37,6 +37,8 @@ import { messengerId } from './dictionaries/messenger.id';
 import { messengerEn } from './dictionaries/messenger.en';
 import { instagramId } from './dictionaries/instagram.id';
 import { instagramEn } from './dictionaries/instagram.en';
+import { metaHubSocialId } from './dictionaries/meta-hub-social.id';
+import { metaHubSocialEn } from './dictionaries/meta-hub-social.en';
 
 // Namespace, bukan flat merge — tiap kamus tetap terpisah.
 // Digabung sekali di module scope, bukan tiap render.
@@ -59,6 +61,7 @@ const ID = {
   d24: d24Id,
   messenger: messengerId,
   instagram: instagramId,
+  metaHubSocial: metaHubSocialId,
 };
 
 const EN = {
@@ -80,6 +83,7 @@ const EN = {
   d24: d24En,
   messenger: messengerEn,
   instagram: instagramEn,
+  metaHubSocial: metaHubSocialEn,
 };
 
 export function useT() {

@@ -127,7 +127,7 @@ test('Instagram DM copy has EN and ID parity, EA token guidance, and both locale
     assert.ok(dict.callback.label.length > 0);
     assert.ok(dict.report.title.length > 0);
   }
-  assert.match(id.errors.accessToken, /bukan Page access token/i);
+  assert.match(id.errors.accessToken, /Wajib token EA/i);
   assert.equal(en.actions.verify, 'Verify connection');
   assert.equal(id.actions.verify, 'Verifikasi koneksi');
   const useT = read('lib/i18n/use-t.ts');

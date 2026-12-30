@@ -243,7 +243,7 @@ export function McpSetupPanel() {
               )}
             </div>
 
-            <div className="space-y-2 rounded-lg border border-border bg-muted/30 p-3">
+            <div className="space-y-2 border-t border-border pt-3">
               <p className="text-sm font-medium">What to ask your agent</p>
               <ol className="space-y-2">
                 {[promptOne(callbackUrl, token.data.verify_token), PROMPT_TWO, PROMPT_THREE].map(

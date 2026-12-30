@@ -82,13 +82,13 @@ export const instagramId: InstagramDict = {
     accessToken: 'Page access token',
     accessTokenPlaceholder: 'EAA... atau EAG...',
     accessTokenHint:
-      'Diawali EA (mis. EAA atau EAG), lebih dari 100 karakter. Disimpan terenkripsi dan tidak ditampilkan lagi.',
+      'Diawali EA (EAA/EAG), 100+ karakter. Disimpan terenkripsi.',
   },
   errors: {
     pageId: 'Page ID harus berupa angka.',
     igId: 'Instagram account ID harus berupa angka.',
     accessToken:
-      'Bukan Page access token. Token diawali EA (mis. EAA atau EAG), lebih dari 100 karakter, dan hanya berisi huruf, angka, _ atau -.',
+      'Wajib token EA… (EAA/EAG, 100+ karakter, huruf/angka/_/- saja).',
     save: 'Kredensial Instagram DM belum tersimpan.',
     verify: 'Verifikasi Instagram DM gagal.',
     load: 'Status Instagram DM tidak dapat dimuat.',

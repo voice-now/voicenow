@@ -27,9 +27,15 @@ function load(relative, imports = {}) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
   });
   const evaluated = { exports: {} };
-  Function('module', 'exports', 'require', outputText)(evaluated, evaluated.exports, (id) => (
-    id in imports ? imports[id] : require(id)
-  ));
+  Function('module', 'exports', 'require', outputText)(evaluated, evaluated.exports, (id) => {
+    if (id in imports) return imports[id];
+    if (id.startsWith('.')) {
+      const target = path.resolve(path.dirname(filename), id);
+      const resolved = fs.existsSync(target) ? target : `${target}.ts`;
+      return load(path.relative(ROOT, resolved), imports);
+    }
+    return require(id);
+  });
   return evaluated.exports;
 }
 

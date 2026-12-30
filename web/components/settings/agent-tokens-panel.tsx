@@ -270,7 +270,7 @@ export function AgentTokensPanel() {
                 </Button>
               ))}
             </div>
-            <pre className="max-h-56 overflow-auto rounded-md border border-border bg-muted/20 p-3 text-xs leading-relaxed">
+            <pre className="max-h-56 overflow-auto rounded-md bg-muted/40 p-3 text-xs leading-relaxed">
               <code className="break-all">{snippet}</code>
             </pre>
             <div className="flex flex-wrap items-center gap-3">
@@ -360,7 +360,7 @@ export function AgentTokensPanel() {
                 <legend className="text-xs font-medium">Scopes</legend>
                 <div className="grid gap-2 sm:grid-cols-3">
                   {(data?.available_scopes ?? ['read', 'channels:write', 'flows:publish']).map((scope) => (
-                    <label key={scope} className="flex min-h-10 items-start gap-2 rounded-md border border-border bg-card px-2.5 py-2 text-sm">
+                    <label key={scope} className="flex min-h-10 items-start gap-2 rounded-md bg-muted/40 px-2.5 py-2 text-sm">
                       <input
                         type="checkbox"
                         className="mt-1 size-4 shrink-0"

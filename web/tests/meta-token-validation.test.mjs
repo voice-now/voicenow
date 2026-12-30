@@ -4,7 +4,7 @@
  * Run: cd web && node --test tests/*.test.mjs
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import test from 'node:test';
@@ -32,7 +32,11 @@ function load(relative, imports = {}) {
   const evaluated = { exports: {} };
   Function('module', 'exports', 'require', outputText)(evaluated, evaluated.exports, (id) => {
     if (id in imports) return imports[id];
-    if (id.startsWith('.')) return load(path.relative(ROOT, path.resolve(path.dirname(filename), id)), imports);
+    if (id.startsWith('.')) {
+      const target = path.resolve(path.dirname(filename), id);
+      const resolved = existsSync(target) ? target : `${target}.ts`;
+      return load(path.relative(ROOT, resolved), imports);
+    }
     return require(id);
   });
   return evaluated.exports;
@@ -101,11 +105,11 @@ test('wizard and token-link copy match the EA[A-Z] rule in both languages', () =
     assert.doesNotMatch(values.invalidToken, /starts with EAA and/);
   }
   assert.match(id.wizard.values.tokenHint, /Diawali EA/);
-  assert.match(id.wizard.values.invalidToken, /bukan token akses WhatsApp/);
+  assert.match(id.wizard.values.invalidToken, /bukan token akses WhatsApp/i);
 
   const wizard = read('components/integrations/guided-meta-wizard.tsx');
-  assert.match(wizard, /starts with EA \(such as EAA or EAG\)/);
-  assert.match(wizard, /over 100 characters/);
+  assert.match(wizard, /EAA\/EAG/);
+  assert.match(wizard, /100\+ chars/);
   assert.match(wizard, /\^EA\[A-Z\]\[A-Za-z0-9_-\]\*\$/);
   assert.doesNotMatch(wizard, /starts with EAA/);
   assert.doesNotMatch(wizard, /EAAG/);

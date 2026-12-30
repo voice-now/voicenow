@@ -29,6 +29,7 @@ type MetaChannelStatus = {
   verified?: boolean | null;
   reconnect_required?: boolean | null;
   enabled?: boolean | null;
+  hub_configured?: boolean | null;
   mode?: 'standard' | 'coexistence' | null;
   phone_suffix?: string | null;
   inbox?: { ready?: boolean | null; reason?: string | null } | null;
@@ -73,5 +74,13 @@ export function useWaStatus() {
     : data.connected === true ? 'unknown'
     : data.connected === false ? 'unbound' : 'unknown';
 
-  return { waStatus, reconcileState, refresh, binding, mode: data?.mode ?? null, phoneSuffix: data?.phone_suffix ?? null };
+  return {
+    waStatus,
+    reconcileState,
+    refresh,
+    binding,
+    mode: data?.mode ?? null,
+    phoneSuffix: data?.phone_suffix ?? null,
+    hubConfigured: data?.hub_configured === true,
+  };
 }

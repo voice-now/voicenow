@@ -71,9 +71,9 @@ const DEFAULT_PATHS = [
 ] as const;
 
 const LOCKED_ROWS = [
-  { id: 'human', title: 'Ask to speak to a person', desc: 'The agent does not hold the customer back. Their name is recorded and the request is forwarded to staff.' },
-  { id: 'noPromise', title: 'No promises on availability or price', desc: 'The agent does not confirm slots, stock, or prices that are not in Knowledge. Your team confirms.' },
-  { id: 'privacy', title: 'Sensitive data', desc: 'The agent never asks for card numbers, OTP codes, or passwords.' },
+  { id: 'human', title: 'Ask to speak to a person', desc: 'Records the caller name and forwards to staff.' },
+  { id: 'noPromise', title: 'No promises on availability or price', desc: 'Never confirms unverified slots, stock, or prices.' },
+  { id: 'privacy', title: 'Sensitive data', desc: 'Never asks for cards, OTPs, or passwords.' },
 ];
 const LOCKED_IDS = new Set(LOCKED_ROWS.map((row) => row.id));
 const DEFAULT_IDS = new Set<string>(DEFAULT_PATHS.map((path) => path.id));

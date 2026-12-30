@@ -89,14 +89,14 @@ test('the setup reminder renders EN and ID copy with one primary link', () => {
   const html = renderReminder('en', 'setup', '/start/whatsapp');
   assert.match(html, /data-testid="finish-setup-reminder"/);
   assert.match(html, /Finish setup/);
-  assert.match(html, /Connect WhatsApp and finish agent setup/);
+  assert.match(html, /Finish setup and connect WhatsApp\./);
   assert.match(html, /href="\/start\/whatsapp"/);
   assert.match(html, /min-h-11/);
   assert.match(html, /aria-labelledby="finish-setup-title"/);
 
   const htmlId = renderReminder('id', 'connect', '/connect');
   assert.match(htmlId, /Selesaikan penyiapan/);
-  assert.match(htmlId, /Hubungkan WhatsApp agar agen bisa menerima pesan/);
+  assert.match(htmlId, /Hubungkan WhatsApp untuk menerima pesan\./);
   assert.match(htmlId, /Hubungkan WhatsApp/);
   assert.match(htmlId, /href="\/connect"/);
 });

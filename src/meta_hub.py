@@ -22,7 +22,15 @@ shared secret off the wire:
 * **Handoff** — ``vnh1.<payload>.<signature>``, a compact base64url token whose
   JSON claims (``workspace_id``, ``workspace_origin``, ``mode``, ``nonce``,
   ``iat``, ``exp``) are signed with HMAC-SHA256 over ``vnh1.<payload>``. It is
-  placed in ``GET /connect?handoff=...`` and is valid for a few minutes.
+  placed in ``GET /connect?handoff=...`` and is valid for a few minutes. The
+  ``mode`` is one of ``standard``, ``coexistence`` or ``social`` (Messenger /
+  Page-linked Instagram DM onboarding).
+* **Action token** — ``vna1.<payload>.<signature>``, a short-lived workspace
+  signed token used to call the Hub's ``POST /api/integrations/social/status``
+  and ``POST /api/integrations/social/disconnect`` endpoints. Its claims
+  (``workspace_id``, ``workspace_origin``, ``action``, ``nonce``, ``iat``,
+  ``exp``, plus ``channel`` / ``asset_id`` for disconnect) match the Hub's
+  ``verify_action_token`` byte for byte.
 * **Credential envelope** — a Fernet token keyed by a digest of the shared
   secret (``sha256(b"voicenow-hub-bind:v1:" + secret)``), so the Hub can hand a
   provider access token to this server without ever storing it in clear text.
@@ -41,6 +49,7 @@ import time
 from typing import Any
 from urllib.parse import urlencode, urlsplit
 
+import httpx
 from cryptography.fernet import Fernet, InvalidToken
 
 DIRECT_SIGNATURE_HEADER = "X-Hub-Signature-256"
@@ -57,7 +66,15 @@ HANDOFF_TTL_SECONDS = 600
 HANDOFF_MAX_TTL_SECONDS = 900
 
 HANDOFF_PREFIX = "vnh1"
-HANDOFF_MODES = ("standard", "coexistence")
+HANDOFF_MODES = ("standard", "coexistence", "social")
+
+# Workspace-signed action token used by the Hub's Social lifecycle endpoints.
+ACTION_TOKEN_PREFIX = "vna1"
+ACTION_TOKEN_ACTIONS = ("status", "disconnect")
+ACTION_TOKEN_MAX_TTL_SECONDS = 300
+ROUTE_CHANNELS = ("whatsapp", "messenger", "instagram")
+# Mirrors the Hub's ``ASSET_PATTERN`` for action-token claims.
+_ACTION_ASSET_PATTERN = re.compile(r"[0-9]{5,30}\Z")
 
 # A workspace id is either the tenant UUID (lowercase) or an operator-chosen
 # slug; both are lowercase ASCII with single dashes.
@@ -94,6 +111,10 @@ class HubCredentialsError(ValueError):
     """The Hub's encrypted credential envelope could not be opened."""
 
 
+class HubUnavailableError(RuntimeError):
+    """The Hub could not be reached or answered with an unusable payload."""
+
+
 def hub_base_url() -> str:
     """Validated ``META_HUB_URL`` without a trailing slash, or ``""``.
 
@@ -121,6 +142,18 @@ def hub_connect_url() -> str:
     if not base:
         return ""
     return base if base.endswith("/connect") else f"{base}/connect"
+
+
+def hub_social_status_url() -> str:
+    """``META_HUB_URL`` + ``/api/integrations/social/status``, or ``""``."""
+    base = hub_base_url()
+    return f"{base}/api/integrations/social/status" if base else ""
+
+
+def hub_social_disconnect_url() -> str:
+    """``META_HUB_URL`` + ``/api/integrations/social/disconnect``, or ``""``."""
+    base = hub_base_url()
+    return f"{base}/api/integrations/social/disconnect" if base else ""
 
 
 def hub_secret() -> str:
@@ -261,6 +294,9 @@ def workspace_origin(value: str | None) -> str:
     return f"{scheme}://{host.lower()}"
 
 
+_normalize_origin = workspace_origin
+
+
 def normalize_workspace_id(value: Any) -> str:
     """Lowercase workspace id/slug, validated against the Hub's pattern.
 
@@ -374,15 +410,21 @@ def handoff_token(
         ttl=ttl,
         now=now,
     )
-    payload = _b64url_encode(json.dumps(claims, sort_keys=True, separators=(",", ":")).encode("utf-8"))
+    return _mint_token(HANDOFF_PREFIX, key, claims)
+
+
+def _mint_token(prefix: str, secret: str, claims: dict[str, Any]) -> str:
+    payload = _b64url_encode(
+        json.dumps(claims, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    )
     signature = _b64url_encode(
         hmac.new(
-            key.encode("utf-8"),
-            f"{HANDOFF_PREFIX}.{payload}".encode("ascii"),
+            secret.encode("utf-8"),
+            f"{prefix}.{payload}".encode("ascii"),
             hashlib.sha256,
         ).digest()
     )
-    return f"{HANDOFF_PREFIX}.{payload}.{signature}"
+    return f"{prefix}.{payload}.{signature}"
 
 
 def _split_handoff_token(token: Any) -> tuple[str, str, str]:
@@ -410,6 +452,66 @@ def _handoff_claims_from_payload(payload: str) -> dict[str, Any]:
     if not isinstance(exp, int) or isinstance(exp, bool):
         raise HandoffTokenError("invalid_format")
     return claims
+
+
+def _split_token(token: Any, prefix: str) -> tuple[str, str, str]:
+    if not isinstance(token, str) or not token or len(token) > _TOKEN_LIMIT:
+        raise HandoffTokenError("invalid_format")
+    parts = token.split(".")
+    if len(parts) != 3 or parts[0] != prefix:
+        raise HandoffTokenError("invalid_format")
+    payload, signature = parts[1], parts[2]
+    if not payload or not signature:
+        raise HandoffTokenError("invalid_format")
+    if len(payload) > _TOKEN_PART_LIMIT or len(signature) > _TOKEN_PART_LIMIT:
+        raise HandoffTokenError("invalid_format")
+    return parts[0], payload, signature
+
+
+def _token_claims_from_payload(payload: str) -> dict[str, Any]:
+    try:
+        claims = json.loads(_b64url_decode(payload))
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise HandoffTokenError("invalid_format") from exc
+    if not isinstance(claims, dict):
+        raise HandoffTokenError("invalid_format")
+    exp = claims.get("exp")
+    if not isinstance(exp, int) or isinstance(exp, bool):
+        raise HandoffTokenError("invalid_format")
+    return claims
+
+
+def _verify_signed_token(
+    prefix: str,
+    token: str,
+    secret: str,
+    *,
+    now: int | None,
+    max_ttl: int,
+    skew: int,
+) -> tuple[dict[str, Any], str]:
+    key = str(secret or "")
+    if not key:
+        raise HandoffTokenError("invalid_signature")
+    _prefix, payload, encoded_signature = _split_token(token, prefix)
+    claims = _token_claims_from_payload(payload)
+    expected = hmac.new(
+        key.encode("utf-8"), f"{prefix}.{payload}".encode("ascii"), hashlib.sha256
+    ).digest()
+    if not hmac.compare_digest(_b64url_decode(encoded_signature), expected):
+        raise HandoffTokenError("invalid_signature")
+    current = int(time.time() if now is None else now)
+    exp = int(claims["exp"])
+    if exp <= current:
+        raise HandoffTokenError("expired")
+    if max_ttl and exp - current > int(max_ttl):
+        raise HandoffTokenError("ttl_too_long")
+    issued_at = claims.get("iat")
+    if not isinstance(issued_at, int) or isinstance(issued_at, bool):
+        raise HandoffTokenError("invalid_claims")
+    if issued_at > current + int(skew):
+        raise HandoffTokenError("not_yet_valid")
+    return claims, payload
 
 
 def verify_handoff_token(
@@ -468,6 +570,175 @@ def verify_handoff_token(
         "iat": issued_at,
         "exp": exp,
     }
+
+
+def mint_action_token(
+    secret: str,
+    *,
+    workspace_id: str,
+    workspace_origin: str,
+    action: str,
+    channel: str | None = None,
+    asset_id: str | None = None,
+    nonce: str | None = None,
+    ttl: int = ACTION_TOKEN_MAX_TTL_SECONDS,
+    now: int | None = None,
+) -> str:
+    """Mint ``vna1.<payload>.<signature>`` for the Hub's Social lifecycle.
+
+    This matches ``voicenow-meta-hub``'s ``crypto.mint_action_token`` byte for
+    byte: canonical JSON claims signed with HMAC-SHA256 over
+    ``vna1.<payload>`` using the workspace shared secret. A ``status`` action
+    carries no asset; a ``disconnect`` action requires ``channel`` and
+    ``asset_id``.
+    """
+    key = str(secret or "")
+    if not key:
+        raise ValueError("action secret is required")
+    workspace = normalize_workspace_id(workspace_id)
+    canonical_origin = _normalize_origin(workspace_origin)
+    if (
+        not _origin_is_valid(canonical_origin)
+        or canonical_origin != workspace_origin
+    ):
+        raise ValueError("workspace_origin is not a canonical origin")
+    if action not in ACTION_TOKEN_ACTIONS:
+        raise ValueError("action is invalid")
+    try:
+        lifetime = int(ttl)
+    except (TypeError, ValueError):
+        raise ValueError("ttl is out of range") from None
+    if not 30 <= lifetime <= ACTION_TOKEN_MAX_TTL_SECONDS:
+        raise ValueError("ttl is out of range")
+    issued_at = int(time.time() if now is None else now)
+    token_nonce = nonce if nonce is not None else secrets.token_urlsafe(24)
+    if not isinstance(token_nonce, str) or not _NONCE_PATTERN.fullmatch(token_nonce):
+        raise ValueError("nonce is invalid")
+    claims: dict[str, Any] = {
+        "workspace_id": workspace,
+        "workspace_origin": canonical_origin,
+        "action": action,
+        "nonce": token_nonce,
+        "iat": issued_at,
+        "exp": issued_at + lifetime,
+    }
+    if channel is not None:
+        if not isinstance(channel, str) or channel not in ROUTE_CHANNELS:
+            raise ValueError("channel is invalid")
+        claims["channel"] = channel
+    if asset_id is not None:
+        if (
+            not isinstance(asset_id, str)
+            or not _ACTION_ASSET_PATTERN.fullmatch(asset_id)
+        ):
+            raise ValueError("asset_id is invalid")
+        claims["asset_id"] = asset_id
+    if action == "disconnect":
+        if "channel" not in claims or "asset_id" not in claims:
+            raise ValueError("disconnect action requires channel and asset_id")
+    elif "channel" in claims or "asset_id" in claims:
+        raise ValueError("status action must not carry channel or asset_id")
+    return _mint_token(ACTION_TOKEN_PREFIX, key, claims)
+
+
+def verify_action_token(
+    token: str,
+    secret: str,
+    *,
+    now: int | None = None,
+    max_ttl: int = ACTION_TOKEN_MAX_TTL_SECONDS,
+    skew: int = 60,
+) -> dict[str, Any]:
+    """Verify a ``vna1`` token exactly like the Hub's ``verify_action_token``."""
+    claims, _payload = _verify_signed_token(
+        ACTION_TOKEN_PREFIX,
+        token,
+        secret,
+        now=now,
+        max_ttl=max_ttl,
+        skew=skew,
+    )
+    try:
+        workspace = normalize_workspace_id(claims.get("workspace_id"))
+    except ValueError:
+        raise HandoffTokenError("invalid_claims") from None
+    origin = claims.get("workspace_origin")
+    action = claims.get("action")
+    nonce = claims.get("nonce")
+    if (
+        not isinstance(origin, str)
+        or not _origin_is_valid(origin)
+        or not isinstance(action, str)
+        or action not in ACTION_TOKEN_ACTIONS
+        or not isinstance(nonce, str)
+        or not _NONCE_PATTERN.fullmatch(nonce)
+    ):
+        raise HandoffTokenError("invalid_claims")
+    channel = claims.get("channel")
+    asset_id = claims.get("asset_id")
+    if channel is not None and (
+        not isinstance(channel, str) or channel not in ROUTE_CHANNELS
+    ):
+        raise HandoffTokenError("invalid_claims")
+    if asset_id is not None and (
+        not isinstance(asset_id, str)
+        or not _ACTION_ASSET_PATTERN.fullmatch(asset_id)
+    ):
+        raise HandoffTokenError("invalid_claims")
+    if action == "disconnect" and (channel is None or asset_id is None):
+        raise HandoffTokenError("invalid_claims")
+    if action == "status" and (channel is not None or asset_id is not None):
+        raise HandoffTokenError("invalid_claims")
+    result: dict[str, Any] = {
+        "workspace_id": workspace,
+        "workspace_origin": origin,
+        "action": action,
+        "nonce": nonce,
+        "exp": claims["exp"],
+        "iat": claims.get("iat"),
+    }
+    if channel is not None:
+        result["channel"] = channel
+    if asset_id is not None:
+        result["asset_id"] = asset_id
+    return result
+
+
+async def social_action_request(
+    action: str,
+    token: str,
+    *,
+    timeout: float = 10.0,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> tuple[int, dict[str, Any]]:
+    """POST a ``vna1`` token to the Hub's Social lifecycle endpoint.
+
+    Network/transport failures raise :class:`HubUnavailableError` with a fixed
+    message; the token is never included in an exception, log line or response.
+    """
+    if action not in ACTION_TOKEN_ACTIONS:
+        raise HubUnavailableError("unsupported social action")
+    url = (
+        hub_social_status_url()
+        if action == "status"
+        else hub_social_disconnect_url()
+    )
+    if not url:
+        raise HubUnavailableError("hub is not configured")
+    try:
+        async with httpx.AsyncClient(
+            timeout=httpx.Timeout(timeout),
+            follow_redirects=False,
+            transport=transport,
+        ) as client:
+            response = await client.post(url, json={"token": token})
+    except httpx.HTTPError:
+        raise HubUnavailableError("hub request failed") from None
+    try:
+        body = response.json()
+    except ValueError:
+        body = {}
+    return int(response.status_code), body if isinstance(body, dict) else {}
 
 
 def handoff_url(
@@ -549,6 +820,9 @@ def decrypt_hub_credentials(ciphertext: str, secret: str | None = None) -> dict[
 
 
 __all__ = [
+    "ACTION_TOKEN_ACTIONS",
+    "ACTION_TOKEN_MAX_TTL_SECONDS",
+    "ACTION_TOKEN_PREFIX",
     "DIRECT_SIGNATURE_HEADER",
     "HANDOFF_MAX_TTL_SECONDS",
     "HANDOFF_MODES",
@@ -558,7 +832,9 @@ __all__ = [
     "HUB_SIGNATURE_HEADER",
     "HandoffTokenError",
     "HubCredentialsError",
+    "HubUnavailableError",
     "REPLAY_WINDOW_SECONDS",
+    "ROUTE_CHANNELS",
     "WORKSPACE_ID_PATTERN",
     "decrypt_hub_credentials",
     "direct_signature",
@@ -570,9 +846,14 @@ __all__ = [
     "hub_credentials_cipher",
     "hub_secret",
     "hub_signature",
+    "hub_social_disconnect_url",
+    "hub_social_status_url",
     "normalize_workspace_id",
     "parse_hub_signature",
+    "mint_action_token",
+    "social_action_request",
     "verify_direct_signature",
+    "verify_action_token",
     "verify_handoff_token",
     "verify_hub_signature",
     "workspace_origin",

@@ -77,12 +77,12 @@ export const messengerId: MessengerDict = {
     accessToken: 'Page access token',
     accessTokenPlaceholder: 'EAA... atau EAG...',
     accessTokenHint:
-      'Diawali EA (mis. EAA atau EAG), lebih dari 100 karakter. Disimpan terenkripsi dan tidak ditampilkan lagi.',
+      'Diawali EA (EAA/EAG), 100+ karakter. Disimpan terenkripsi.',
   },
   errors: {
     pageId: 'Page ID harus berupa angka.',
     accessToken:
-      'Bukan Page access token. Token diawali EA (mis. EAA atau EAG), lebih dari 100 karakter, dan hanya berisi huruf, angka, _ atau -.',
+      'Wajib token EA… (EAA/EAG, 100+ karakter, huruf/angka/_/- saja).',
     save: 'Kredensial Messenger belum tersimpan.',
     verify: 'Verifikasi Messenger gagal.',
     load: 'Status Messenger tidak dapat dimuat.',

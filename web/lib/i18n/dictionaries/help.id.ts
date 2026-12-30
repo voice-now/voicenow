@@ -52,32 +52,32 @@ export type HelpDict = {
 
 export const helpId: HelpDict = {
   title: 'Bantuan',
-  subtitle: 'Jawaban dan dokumentasi.',
+  subtitle: '',
   status: {
     title: 'Status layanan',
     sub: 'WhatsApp dan agen.',
     wa: 'WhatsApp',
     agent: 'Agen',
     waHelp: {
-      logged_in: 'Nomor WhatsApp bisnis Anda tertaut ke Voice Now.',
-      qr_pending: 'Nomor sudah tertaut; aktivasi kanal dari Meta masih diproses. Periksa lagi beberapa saat.',
-      offline: 'Agen tidak dapat menjawab pesan sampai WhatsApp bisnis tersambung.',
-      unknown: 'Halaman ini mencoba memeriksa lagi secara otomatis.',
+      logged_in: 'WhatsApp bisnis tertaut.',
+      qr_pending: 'Menunggu aktivasi Meta.',
+      offline: 'Hubungkan WhatsApp untuk membalas.',
+      unknown: 'Memeriksa otomatis.',
     },
     waLink: 'Buka Koneksi WhatsApp',
     agentState: {
-      published: { label: 'Sudah diterbitkan', help: 'Perubahan di Agent Studio baru aktif setelah Anda menerbitkannya.' },
-      draft: { label: 'Belum diterbitkan', help: 'Terbitkan agen di Agent Studio agar dapat menjawab pelanggan.' },
-      suspended: { label: 'Ditangguhkan', help: 'Workspace ini ditangguhkan. Hubungi operator instalasi ini.' },
-      expired: { label: 'Tidak aktif', help: 'Workspace ini tidak aktif. Hubungi operator instalasi ini atau tinjau batas pemakaian.' },
+      published: { label: 'Sudah diterbitkan', help: 'Perubahan aktif setelah diterbitkan.' },
+      draft: { label: 'Belum diterbitkan', help: 'Terbitkan di Agent Studio.' },
+      suspended: { label: 'Ditangguhkan', help: 'Hubungi operator instalasi.' },
+      expired: { label: 'Tidak aktif', help: 'Hubungi operator atau cek batas.' },
     },
     agentLink: 'Buka Agent Studio',
-    readiness: 'WhatsApp terhubung belum tentu berarti agen siap. Kesiapan lengkap, termasuk batas pemakaian dari operator, tampil di Dashboard.',
+    readiness: 'Kesiapan lengkap tampil di Dashboard.',
     dashboardLink: 'Buka Dashboard',
   },
   faq: {
     title: 'Pertanyaan umum',
-    sub: 'Jawaban singkat.',
+    sub: '',
     items: {
       // Sumber: src/prompts/templates.py:300-306 (PERMINTAAN & RESERVASI); src/tools.py:1033 (create_ticket);
       // docs/04-pipeline-spec.md:61-65; src/storage.py:701,721 (tiket open = menunggu konfirmasi staf).
@@ -160,14 +160,14 @@ export const helpId: HelpDict = {
       // src/metrics.py:126 (metrik tanpa audio/teks); web/app/(app)/calls/page.tsx:142 (ekspor CSV).
       recording: {
         q: 'Apakah percakapan direkam?',
-        a: 'Tidak ada audio yang direkam atau disimpan. Voice note masuk ditranskripsi untuk giliran agen, dan transkripnya tidak disimpan di Inbox pada rilis ini. Panggilan suara langsung belum diimplementasikan di build ini. Pesan chat pelanggan disimpan di Inbox agar tim Anda dapat membaca dan menjawabnya.',
+        a: 'Audio tidak direkam. Transkrip voice note tidak disimpan; panggilan langsung belum tersedia. Inbox menyimpan pesan chat.',
         link: 'Buka Inbox',
       },
       // Sumber: web/app/(marketing)/privacy/page.tsx:257 (Pasal 5), 293 (Pasal 6);
       // web/app/(marketing)/terms/page.tsx:183,288.
       deletion: {
         q: 'Bagaimana cara menghapus akun dan data saya?',
-        a: 'Build ini tidak memiliki penghapusan otomatis. Pengaturan → Privasi & keamanan → Hapus akun hanya mencatat entri audit; operator harus menghapus data Postgres dan file secara manual mengikuti panduan privasi dan data. Entri audit tetap ada sampai operator menghapusnya.',
+        a: 'Manual saja: Pengaturan → Privasi & keamanan → Hapus akun mencatat audit untuk penghapusan operator.',
         link: 'Baca panduan privasi dan data',
       },
     },

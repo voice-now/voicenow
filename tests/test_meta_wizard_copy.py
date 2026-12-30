@@ -72,14 +72,14 @@ def test_wizard_page_names_and_order_match_the_checklist():
 def test_wizard_keeps_the_documents_warnings():
     source = _wizard()
     assert "no separate WhatsApp menu" in source
-    assert "32-character value is an app secret or a verify token" in source
+    assert "not a 32-char secret" in source
     assert "docker compose restart" in source and "does not" in source
     assert "CONNECTED" in source
-    assert "EAA" in source and "EAG" in source and "about 200 characters" in source
-    assert "starts with EA (such as EAA or EAG)" in source
-    assert "over 100 characters" in source
+    assert "EAA" in source and "EAG" in source
+    assert "Starts with EA (EAA/EAG)" in source
+    assert "100+ chars" in source
     assert "message_template_status_update" in source
-    assert "unpublished app still receives real messages" in source
+    assert "Unpublished apps still receive messages" in source
 
 
 def test_wizard_does_not_reintroduce_removed_console_copy():
