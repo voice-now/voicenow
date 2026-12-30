@@ -1,3 +1,5 @@
+import { MCP_PROMPT_BROWSER_NOTE, MCP_PROMPT_RESTART_NOTE } from '../../mcp/prompts';
+
 /** Kamus onboarding — ID adalah sumber copy; tipe di file ini yang dijaga parity-nya oleh onboarding.en.ts. */
 /** Copy for the one-paste WhatsApp wizard and the first-run banner. */
 export type OnboardingWizardDict = {
@@ -812,7 +814,7 @@ export const onboardingId: OnboardingDict = {
     step1: 'Langkah 1',
     stepTemplate: 'Langkah 2',
     businessTitle: 'Profil bisnis',
-    changeLater: 'Bisa diubah kapan saja di Pengaturan.',
+    changeLater: '',
     next: 'Lanjut',
     saving: 'Menyimpan…',
     error: 'Belum bisa menyimpan. Periksa koneksi lalu coba lagi — draf Anda tidak hilang.',
@@ -1027,18 +1029,10 @@ export const onboardingId: OnboardingDict = {
         promptLocalHint: 'Untuk agent CLI lokal; Meta MCP terhubung di klien tepercaya Meta seperti Claude Code, Claude Desktop, ChatGPT, Codex, dan Cursor (chat web cloud tidak bisa menjalankan tool lokal).',
         promptSetupIntro: 'Pertama tambahkan VoiceNow MCP (serta kedua server Meta MCP jika Anda memakai klien yang dipercaya Meta seperti Claude Code, Claude Desktop, ChatGPT, Codex, atau Cursor) ke konfigurasi agent/harness Anda, lalu selesaikan setup WhatsApp Business & flow di bawah:',
         promptServersHeading: '1. Tambahkan server MCP ke harness Anda (Meta MCP hanya otomatis berjalan di Claude Code, Claude Desktop, Codex, dan Cursor/ChatGPT):',
-        promptRestartNote: [
-          'Alur eksekusi sesuai harness (baca baik-baik sebelum menjalankan langkah 2):',
-          '- Codex CLI / Codex App: Pertama tambahkan ketiga entri [mcp_servers.*] di atas ke ~/.codex/config.toml (minta izin write/sandbox bila diminta). Lalu picu OAuth Meta browser secara berurutan di shell: jalankan `codex mcp login whatsapp_business_tools`, tunggu saya verifikasi di browser sampai selesai, lalu jalankan `codex mcp login meta_social_technologies` (pantau di background/log atau pakai `--no-browser` dan tampilkan URL auth ke saya bila perlu). Karena sesi Codex aktif tidak otomatis memuat MCP baru di tengah jalan, jalankan satu child process read-only lewat `codex exec` untuk membaca `voicenow_webhook_settings`, `voicenow_channel_status`, serta daftar App / WABA / phone number ID lewat `meta_social_technologies` dan `whatsapp_business_tools`. Laporkan hasil bacaan read-only itu dan minta izin eksplisit saya sebelum mengubah apa pun. Baru setelah saya setujui, jalankan child `codex exec` untuk menulis perubahan. Fallback: jika aturan sandbox memblokir penulisan `~/.codex/config.toml`, `codex mcp login`, atau `codex exec` bersarang, berhenti dengan jelas dan beri tahu perintah yang perlu saya jalankan atau minta saya me-restart Codex setelah OAuth selesai.',
-          '- Claude Code CLI: Pertama tambahkan ketiga server HTTP MCP memakai perintah `claude mcp add --transport http ...`. Lalu picu OAuth Meta lewat `claude mcp login whatsapp_business_tools` dan `claude mcp login meta_social_technologies` secara berurutan (bila OAuth terminal interaktif tersedia). Jika `claude mcp login` gagal karena shell non-interaktif (non-TTY) atau sesi yang berjalan belum memuat tool MCP yang baru didaftarkan, berhenti dengan bersih tanpa melewati guard sesi dan minta saya melakukan autentikasi lewat menu `/mcp` -> Authenticate (atau menjalankan kedua perintah `claude mcp login` di terminal saya) lalu memulai ulang/resume sesi Claude Code. Setelah ketiga server aktif di Claude Code, lakukan pemeriksaan read-only dulu (`voicenow_webhook_settings`, `voicenow_channel_status`, dan temuan App/WABA Meta), tampilkan hasilnya dan minta izin eksplisit saya sebelum menulis perubahan apa pun.',
-          '- Harness selain Claude / Codex (Gemini CLI, OpenCode, OpenClaw, Hermes, atau klien `.mcp.json` di luar daftar): OAuth Meta menolak registrasi otomatis klien di luar daftar tepercaya. Cukup daftarkan `voicenow` MCP saja, lewati pemanggilan tool Meta MCP di bawah, dan gunakan langkah 3 (tawarkan browser control atau panduan manual) untuk sisi Meta sambil tetap memakai tool `voicenow` MCP.',
-        ].join('\n'),
+        promptRestartNote: MCP_PROMPT_RESTART_NOTE.id,
         promptActionsHeading: '2. Hanya setelah server MCP aktif (atau via child `codex exec` / sesi baru yang disetujui) dan saya menyetujui eksekusi tulis setelah pemeriksaan read-only Anda, jalankan setup WhatsApp & flow secara berurutan:',
         promptBrowserHeading: '3. Tawarkan bantuan browser control / computer use (khusus agent lokal):',
-        promptBrowserNote: [
-          '- Jika Anda berjalan di mesin lokal saya (Claude Code, Codex CLI, OpenCode/OpenClaw, Gemini CLI) dan ada langkah yang memerlukan UI browser (login OAuth Meta MCP, membuka Meta Developers / Business Settings untuk App ID / App Secret / System User Access Token, membuka /connect/whatsapp-token, atau melengkapi /start/whatsapp), tawarkan dulu apakah saya ingin Anda memakai browser control atau computer use (memakai profil browser saya yang sudah login bila tersedia), atau memasang MCP/harness browser control yang kompatibel setelah saya menyetujuinya. Jangan menginstall tool atau melewati login/2FA tanpa izin, dan biarkan saya menangani login, 2FA, serta menempelkan token/secret langsung di browser.',
-          '- Jika Anda berjalan di sesi web/cloud (seperti chatgpt.com atau claude.ai) tanpa akses ke terminal lokal atau browser lokal saya, beri tahu dengan jelas bahwa setup CLI MCP dan kontrol browser lokal tidak bisa dijalankan dari chat cloud, lalu pandu saya langkah manualnya satu per satu.',
-        ].join('\n'),
+        promptBrowserNote: MCP_PROMPT_BROWSER_NOTE.id,
       },
     },
     mcp: {
@@ -1147,7 +1141,7 @@ export const onboardingId: OnboardingDict = {
       properti: { label: 'Properti & Agen', desc: 'Jadwal survei unit & kisaran harga' },
       logistik: { label: 'Logistik & Kurir', desc: 'Status kiriman & catat keluhan' },
     },
-    flowNote: 'Alur panggilan mengikuti jenis bisnis yang Anda pilih — bisa diubah kapan saja di konfigurasi agen.',
+    flowNote: '',
     cityLabel: 'Kota / wilayah',
     cityPlaceholder: 'Contoh: Jimbaran, Bali',
     cityHint: 'Membantu agen menjawab pertanyaan lokasi & arah.',
@@ -1340,7 +1334,7 @@ export const onboardingId: OnboardingDict = {
     publishedRest: ' Hubungkan nomor WhatsApp bisnis untuk menuntaskan pengaturan.',
     title: 'Hubungkan nomor WhatsApp Anda',
     lead:
-      'Anda akan diarahkan ke jendela resmi Meta untuk memilih akun WhatsApp Business, nomor, dan memberi izin yang diperlukan. Tidak ada QR dan tidak ada aplikasi tambahan — setelah Anda menekan Selesai di Meta, kami memeriksa izin dan status nomor dari Meta.',
+      'Meta akan membuka jendela resmi untuk menautkan akun WhatsApp Business dan memverifikasi izin.',
     statusLabel: 'Status:',
     statusChecking: 'Memeriksa kesiapan pendaftaran Meta…',
     statusWaiting: 'Siap dimulai — pilih cara menghubungkan di bawah.',
@@ -1353,7 +1347,7 @@ export const onboardingId: OnboardingDict = {
     whyTitle: 'Yang perlu Anda tahu',
     why1: 'Ini jalur resmi WhatsApp Business Platform (Cloud API) lewat pendaftaran Meta — bukan WhatsApp Web.',
     why2: 'Pada mode Coexistence, aplikasi WhatsApp Business di HP tetap bisa dipakai, tetapi panggilan telepon AI tidak tersedia.',
-    why3: 'Anda dapat memutus sambungan kapan saja dari kartu status WhatsApp di Dashboard atau halaman Integrasi (/integrations), atau lewat pengaturan Business Platform di aplikasi WhatsApp.',
+    why3: 'Putuskan kapan saja dari Dashboard, Integrasi, atau aplikasi WhatsApp.',
   },
   // TODO(id): translate the wizard copy (English in both locales).
   wizard: {
@@ -1426,14 +1420,14 @@ export const onboardingId: OnboardingDict = {
       appSecretHint: '32 characters. Press Show, then copy.',
       appSecretLink: 'Open app settings',
       token: 'Access token',
-      tokenHint: 'Diawali EA (misalnya EAA atau EAG), lebih dari 100 karakter (sekitar 200), dan hanya berisi huruf, angka, _ atau -.',
+      tokenHint: 'Diawali EA (EAA/EAG), 100+ karakter, huruf/angka/_/- saja.',
       tokenLink: 'Open System users',
       submit: 'Save the token',
       saving: 'Checking with Meta…',
       success: 'Saved. The token is encrypted and works right away.',
       invalidAppId: 'The App ID must be all digits. Copy it from App settings, Basic, then paste it again.',
       invalidSecret: 'The App secret must be 32 hexadecimal characters. Press Show, copy the secret, then paste it again.',
-      invalidToken: 'Ini bukan token akses WhatsApp. Token diawali EA (misalnya EAA atau EAG), lebih dari 100 karakter (sekitar 200), dan hanya berisi huruf, angka, _ atau -. Nilai 32 karakter adalah app secret atau verify token.',
+      invalidToken: 'Bukan token akses WhatsApp. Wajib token EA… (EAA/EAG, 100+ karakter, bukan secret 32 karakter).',
       failed: 'Meta did not accept these values. Read the message below and correct that field.',
       expiringTitle: 'The token expires in {hours} hours',
       expiringBody: 'A temporary token works for a short test. Create a System User token in Meta Business settings for one that does not expire.',

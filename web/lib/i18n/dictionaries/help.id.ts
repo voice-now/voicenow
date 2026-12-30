@@ -52,7 +52,7 @@ export type HelpDict = {
 
 export const helpId: HelpDict = {
   title: 'Bantuan',
-  subtitle: 'Jawaban dan dokumentasi.',
+  subtitle: '',
   status: {
     title: 'Status layanan',
     sub: 'WhatsApp dan agen.',
@@ -77,7 +77,7 @@ export const helpId: HelpDict = {
   },
   faq: {
     title: 'Pertanyaan umum',
-    sub: 'Jawaban singkat.',
+    sub: '',
     items: {
       // Sumber: src/prompts/templates.py:300-306 (PERMINTAAN & RESERVASI); src/tools.py:1033 (create_ticket);
       // docs/04-pipeline-spec.md:61-65; src/storage.py:701,721 (tiket open = menunggu konfirmasi staf).

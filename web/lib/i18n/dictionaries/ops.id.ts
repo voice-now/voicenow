@@ -194,7 +194,7 @@ export const opsId: OpsDict = {
     },
     testCall: {
       title: 'Uji suara browser',
-      desc: 'Uji suara browser belum tersedia di build ini. Gunakan Uji agen untuk mencoba jawaban agen lewat teks.',
+      desc: 'Tes suara belum tersedia di build ini — pakai tes teks.',
       startLabel: 'Uji suara belum tersedia',
       micPlaceholder: 'Pilih mikrofon',
       micDefault: 'Default',
@@ -202,7 +202,7 @@ export const opsId: OpsDict = {
       micNotDetected: 'Mikrofon belum terdeteksi',
       unmute: 'Aktifkan mic',
       mute: 'Senyapkan',
-      noCharge: 'Belum ada panggilan suara langsung yang dilakukan dari halaman ini di build ini.',
+      noCharge: '',
     },
     booking: {
       detected: 'Permintaan dicatat untuk tim',
@@ -273,7 +273,7 @@ export const opsId: OpsDict = {
   },
   analytics: {
     title: 'Analitik',
-    subtitle: 'Pahami performa agen dan perilaku pelanggan Anda.',
+    subtitle: '',
     rangeLabel: 'Rentang waktu',
     range7: '7 hari terakhir',
     range30: '30 hari terakhir',
@@ -326,7 +326,7 @@ export const opsId: OpsDict = {
   },
   calls: {
     title: 'Panggilan',
-    subtitle: 'Panggilan yang masuk ke agen Anda beserta hasilnya.',
+    subtitle: '',
     kpi: {
       total: 'Total panggilan',
       answered: 'Berhasil dijawab agen',

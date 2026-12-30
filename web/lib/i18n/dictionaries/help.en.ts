@@ -3,7 +3,7 @@ import type { HelpDict } from './help.id';
 // Translation of help.id.ts; the source of each FAQ answer is noted there.
 export const helpEn = {
   title: 'Help',
-  subtitle: 'Answers and documentation.',
+  subtitle: '',
   status: {
     title: 'Service status',
     sub: 'WhatsApp and agent.',
@@ -28,7 +28,7 @@ export const helpEn = {
   },
   faq: {
     title: 'Common questions',
-    sub: 'Short answers.',
+    sub: '',
     items: {
       requests: {
         q: 'Does the agent confirm reservations or orders?',

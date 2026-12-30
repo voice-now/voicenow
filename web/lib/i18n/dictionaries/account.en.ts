@@ -12,7 +12,7 @@ export const accountEn = {
     profile: {
       title: 'Profile',
       email: 'Email',
-      emailHelper: 'Sign-in email, managed by authentication, it cannot be changed here.',
+      emailHelper: 'Managed by auth; read-only.',
     },
     business: {
       title: 'Business',
@@ -136,7 +136,7 @@ export const accountEn = {
   },
   integrations: {
     title: 'Integrations',
-    sub: 'The channel your agent answers, and how to test it.',
+    sub: '',
     aside: 'Supporting panel',
     loadError: 'Could not load integration status.',
     wa: {

@@ -128,7 +128,7 @@ export const knowledgeId: KnowledgeDict = {
   },
   ask: {
     title: 'Coba tanya',
-    desc: 'Lihat bagian dokumen yang paling sesuai dengan pertanyaan pelanggan. Ini bukan jawaban akhir agen.',
+    desc: 'Menampilkan bagian dokumen yang cocok (bukan jawaban akhir agen).',
     label: 'Pertanyaan pelanggan',
     placeholder: 'Contoh: Jam berapa buka hari Minggu?',
     submit: 'Cari di dokumen',

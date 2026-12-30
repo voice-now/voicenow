@@ -129,7 +129,7 @@ export const chatsEn = {
     knowledge_unavailable: "The answer isn't in your published business information.",
   },
   reasonOther: 'AI handed this conversation to your team.',
-  handoffStep: 'Reply below or from the phone, or hand back to AI if it may continue. AI only answers new messages, messages received while waiting for your team are not answered again.',
+  handoffStep: 'Reply here or hand back to AI (AI only answers new messages).',
   related: 'Related reservation requests',
   composer: {
     label: 'Reply to the customer',
@@ -142,7 +142,7 @@ export const chatsEn = {
     tabNote: 'Internal note',
     noteLabel: 'Note for the team',
     notePlaceholder: 'Write a note for your team…',
-    noteUnavailable: 'Internal notes aren\'t available as Inbox messages yet. Notes are stored with the customer request; open the request from the detail panel to read or add one.',
+    noteUnavailable: 'Internal notes live on the linked request in the detail panel.',
     noteOpenRequest: 'Open request',
     promiseRecorded: 'The promise is saved. Select Send to reply to the customer.',
     errors: {

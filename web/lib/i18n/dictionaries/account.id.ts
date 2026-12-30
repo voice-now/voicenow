@@ -176,7 +176,7 @@ export const accountId: AccountDict = {
     profile: {
       title: 'Profil',
       email: 'Email',
-      emailHelper: 'Email login, dikelola via autentikasi, tidak bisa diubah di sini.',
+      emailHelper: 'Dikelola autentikasi; hanya baca.',
     },
     business: {
       title: 'Bisnis',
@@ -302,7 +302,7 @@ export const accountId: AccountDict = {
   },
   integrations: {
     title: 'Integrasi',
-    sub: 'Kanal yang dijawab agen dan cara mengujinya.',
+    sub: '',
     aside: 'Panel pendukung',
     loadError: 'Gagal memuat status integrasi.',
     wa: {

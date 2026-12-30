@@ -42,6 +42,8 @@ function load(relative, imports = {}) {
 }
 
 const metaSignupDict = load('lib/i18n/dictionaries/meta-signup.ts');
+const metaHubSocialEn = load('lib/i18n/dictionaries/meta-hub-social.en.ts').metaHubSocialEn;
+const metaHubSocialId = load('lib/i18n/dictionaries/meta-hub-social.id.ts').metaHubSocialId;
 const icon = () => null;
 const icons = new Proxy({}, { get: () => icon });
 
@@ -51,6 +53,8 @@ function loadHubComponent(locale = 'en', { apiFetchImpl } = {}) {
     sonner: { toast: { success() {}, error() {} } },
     'next/link': { default: ({ children, ...props }) => React.createElement('a', props, children) },
     '@/lib/i18n/use-t': { useT: () => ({ locale }) },
+    '@/lib/i18n/dictionaries/meta-hub-social.en': { metaHubSocialEn },
+    '@/lib/i18n/dictionaries/meta-hub-social.id': { metaHubSocialId },
     '@/lib/i18n/dictionaries/meta-signup': metaSignupDict,
     '@/components/ui/alert': {
       Alert: ({ children, ...props }) => React.createElement('div', { role: 'alert', ...props }, children),

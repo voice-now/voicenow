@@ -5,7 +5,7 @@
  * Run: cd web && node --test tests/*.test.mjs
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import test from 'node:test';
@@ -26,7 +26,11 @@ function load(relative, imports = {}) {
   const evaluated = { exports: {} };
   Function('module', 'exports', 'require', outputText)(evaluated, evaluated.exports, (id) => {
     if (id in imports) return imports[id];
-    if (id.startsWith('.')) return load(path.relative(ROOT, path.resolve(path.dirname(filename), id)));
+    if (id.startsWith('.')) {
+      const target = path.resolve(path.dirname(filename), id);
+      const resolved = existsSync(target) ? target : `${target}.ts`;
+      return load(path.relative(ROOT, resolved));
+    }
     return require(id);
   });
   return evaluated.exports;
@@ -377,8 +381,8 @@ test('the status card renders connected, not connected and expiring', () => {
   assert.ok(cardMarkup('connected').includes(wizard.status.connect));
 });
 
-test('the status card is mounted on the dashboard and in Integrations', () => {
-  for (const file of ['app/(app)/dashboard/page.tsx', 'app/(app)/integrations/page.tsx']) {
-    assert.match(readFileSync(path.join(ROOT, file), 'utf8'), /WhatsappStatusCard/);
-  }
+test('the status card is mounted on the dashboard and /integrations uses SettingsChannelsSection', () => {
+  assert.match(readFileSync(path.join(ROOT, 'app/(app)/dashboard/page.tsx'), 'utf8'), /WhatsappStatusCard/);
+  assert.match(readFileSync(path.join(ROOT, 'app/(app)/integrations/page.tsx'), 'utf8'), /SettingsChannelsSection/);
+  assert.doesNotMatch(readFileSync(path.join(ROOT, 'app/(app)/integrations/page.tsx'), 'utf8'), /WhatsappStatusCard/);
 });

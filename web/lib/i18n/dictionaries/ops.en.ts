@@ -20,7 +20,7 @@ export const opsEn = {
     },
     testCall: {
       title: 'Browser voice test',
-      desc: 'Browser voice testing is not available in this build yet. Use Test agent to try the agent’s replies as text.',
+      desc: 'Voice testing unavailable in this build — use text test.',
       startLabel: 'Voice test unavailable',
       micPlaceholder: 'Pick a microphone',
       micDefault: 'Default',
@@ -28,7 +28,7 @@ export const opsEn = {
       micNotDetected: 'No microphone detected yet',
       unmute: 'Unmute mic',
       mute: 'Mute',
-      noCharge: 'No live voice call is placed from this page in this build yet.',
+      noCharge: '',
     },
     booking: {
       detected: 'Request recorded for your team',
@@ -99,7 +99,7 @@ export const opsEn = {
   },
   analytics: {
     title: 'Analytics',
-    subtitle: 'Understand how your agent performs and how customers behave.',
+    subtitle: '',
     rangeLabel: 'Time range',
     range7: 'Last 7 days',
     range30: 'Last 30 days',
@@ -152,7 +152,7 @@ export const opsEn = {
   },
   calls: {
     title: 'Calls',
-    subtitle: 'Calls that reached your agent, with their outcome.',
+    subtitle: '',
     kpi: {
       total: 'Total calls · 30 days',
       answered: 'Answered by the agent',

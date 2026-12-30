@@ -131,8 +131,7 @@ export const toolsId: ToolsDict = {
   notBuilt: {
     badge: 'Belum dibuat',
     mcpTitle: 'Server MCP belum ada di halaman ini',
-    mcpBody:
-      'Build ini menyajikan endpoint MCP untuk token agen, tetapi belum punya daftar server MCP yang bisa diatur dari sini.',
+    mcpBody: 'Belum ada daftar server MCP di build ini.',
     mcpLink: 'Atur token agen di Pengaturan',
     systemTitle: 'Alat sistem belum ada di halaman ini',
     systemBody:

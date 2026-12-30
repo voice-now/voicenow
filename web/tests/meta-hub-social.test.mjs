@@ -56,6 +56,8 @@ function loadSocialComponent(locale = 'en') {
     sonner: { toast: { success() {}, error() {} } },
     'next/link': { default: ({ children, ...props }) => React.createElement('a', props, children) },
     '@/lib/i18n/use-t': { useT: () => ({ locale }) },
+    '@/lib/i18n/dictionaries/meta-hub-social.en': { metaHubSocialEn: socialEn },
+    '@/lib/i18n/dictionaries/meta-hub-social.id': { metaHubSocialId: socialId },
     '@/lib/i18n/dictionaries/meta-signup': metaSignupDict,
     '@/components/ui/alert': {
       Alert: ({ children, ...props }) => React.createElement('div', { role: 'alert', ...props }, children),

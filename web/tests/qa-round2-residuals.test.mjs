@@ -41,7 +41,8 @@ test('disconnect and channel-management copy matches the real status card and ro
   const statusCard = read('components/integrations/whatsapp-status-card.tsx');
   assert.match(statusCard, /await disconnectChannel\(\)/);
   assert.match(read('app/(app)/dashboard/page.tsx'), /<WhatsappStatusCard/);
-  assert.match(read('app/(app)/integrations/page.tsx'), /<WhatsappStatusCard/);
+  assert.doesNotMatch(read('app/(app)/integrations/page.tsx'), /<WhatsappStatusCard/);
+  assert.match(read('app/(app)/integrations/page.tsx'), /<SettingsChannelsSection/);
 
   const helpEn = read('lib/i18n/dictionaries/help.en.ts');
   const helpId = read('lib/i18n/dictionaries/help.id.ts');
@@ -54,9 +55,9 @@ test('disconnect and channel-management copy matches the real status card and ro
 
   const onboardingEn = read('lib/i18n/dictionaries/onboarding.en.ts');
   const onboardingId = read('lib/i18n/dictionaries/onboarding.id.ts');
-  assert.match(onboardingEn, /WhatsApp status card on the Dashboard or the Integrations page \(\/integrations\)/);
+  assert.match(onboardingEn, /Dashboard, Integrations, or the WhatsApp app/);
   assert.doesNotMatch(onboardingEn, /disconnect at any time from Settings → Channels/);
-  assert.match(onboardingId, /kartu status WhatsApp di Dashboard atau halaman Integrasi \(\/integrations\)/);
+  assert.match(onboardingId, /Dashboard, Integrasi, atau aplikasi WhatsApp/);
   assert.doesNotMatch(onboardingId, /dari Pengaturan → Kanal/);
 
   const meta = read('lib/i18n/dictionaries/meta-signup.ts');

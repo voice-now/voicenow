@@ -61,7 +61,7 @@ export const knowledgeEn = {
   },
   ask: {
     title: 'Try a question',
-    desc: "See the document passages that best match a customer question. This is not the agent's final answer.",
+    desc: 'Shows matching passages (not the final agent reply).',
     label: 'Customer question',
     placeholder: 'Example: What time do you open on Sunday?',
     submit: 'Search documents',

@@ -213,7 +213,7 @@ export const chatsId: ChatsDict = {
     knowledge_unavailable: 'Jawabannya tidak ada di informasi bisnis yang diterbitkan.',
   },
   reasonOther: 'AI meneruskan percakapan ini ke tim.',
-  handoffStep: 'Balas di bawah atau dari HP, atau kembalikan ke AI bila AI boleh melanjutkan. AI hanya menjawab pesan baru, pesan yang masuk selama menunggu tim tidak dijawab ulang.',
+  handoffStep: 'Balas di sini atau kembalikan ke AI (AI hanya menjawab pesan baru).',
   related: 'Permintaan reservasi terkait',
   composer: {
     label: 'Balasan untuk pelanggan',
@@ -227,7 +227,7 @@ export const chatsId: ChatsDict = {
     tabNote: 'Catatan internal',
     noteLabel: 'Catatan untuk tim',
     notePlaceholder: 'Tulis catatan untuk tim Anda…',
-    noteUnavailable: 'Catatan internal belum tersedia sebagai pesan Inbox. Catatan tersimpan pada permintaan pelanggan; buka permintaan dari panel detail untuk menambah atau membacanya.',
+    noteUnavailable: 'Catatan internal ada di permintaan terkait pada panel detail.',
     noteOpenRequest: 'Buka permintaan',
     errors: {
       alreadyQueued: 'Balasan untuk janji ini sudah diproses. Periksa riwayat chat.',

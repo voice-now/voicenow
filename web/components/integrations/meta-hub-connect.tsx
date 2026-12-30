@@ -28,7 +28,8 @@ import {
   type MetaSignupMode,
 } from '@/components/integrations/meta-channel-mode';
 import { ApiError, apiFetch } from '@/lib/api';
-import type { MetaHubSocialDict } from '@/lib/i18n/dictionaries/meta-hub-social.id';
+import { metaHubSocialEn } from '@/lib/i18n/dictionaries/meta-hub-social.en';
+import { metaHubSocialId, type MetaHubSocialDict } from '@/lib/i18n/dictionaries/meta-hub-social.id';
 import { metaSignupLabel } from '@/lib/i18n/dictionaries/meta-signup';
 import { useT } from '@/lib/i18n/use-t';
 import { disconnectChannel } from '@/lib/onboarding';
@@ -63,7 +64,7 @@ type HandoffResponse = {
 const COPY = {
   en: {
     title: 'Connect WhatsApp via Meta Hub',
-    lead: 'Authorize your WhatsApp Business Account through the configured Meta Hub without pasting system tokens manually.',
+    lead: 'Link WhatsApp Business via Meta Hub.',
     connectedBanner: 'WhatsApp connection completed through Meta Hub.',
     reconnectPrompt: 'Reconnection is required. Continue in Meta Hub with the same channel mode.',
     statusConnected: 'Connected',
@@ -73,7 +74,7 @@ const COPY = {
     wabaLabel: 'WABA ID',
     modeLabel: 'Connection mode',
     standardOnlyTitle: 'WhatsApp Cloud API (API-only number)',
-    standardOnlyBody: 'Connect a number managed directly through Meta Hub for automated chat and voice notes.',
+    standardOnlyBody: 'API-only number managed in Meta Hub.',
     continueMeta: 'Continue in Meta Hub',
     connecting: 'Opening Meta Hub…',
     reconnectAction: 'Reconnect / switch mode',
@@ -86,7 +87,7 @@ const COPY = {
   },
   id: {
     title: 'Hubungkan WhatsApp via Meta Hub',
-    lead: 'Tautkan akun WhatsApp Business melalui Meta Hub yang terkonfigurasi tanpa menempelkan token sistem secara manual.',
+    lead: 'Tautkan WhatsApp Business lewat Meta Hub.',
     connectedBanner: 'Koneksi WhatsApp selesai melalui Meta Hub.',
     reconnectPrompt: 'Diperlukan penautan ulang. Lanjutkan di Meta Hub dengan mode kanal yang sama.',
     statusConnected: 'Terhubung',
@@ -96,7 +97,7 @@ const COPY = {
     wabaLabel: 'WABA ID',
     modeLabel: 'Mode koneksi',
     standardOnlyTitle: 'WhatsApp Cloud API (nomor khusus API)',
-    standardOnlyBody: 'Hubungkan nomor yang dikelola lewat Meta Hub untuk balasan chat dan pesan suara otomatis.',
+    standardOnlyBody: 'Nomor khusus API yang dikelola di Meta Hub.',
     continueMeta: 'Lanjutkan di Meta Hub',
     connecting: 'Membuka Meta Hub…',
     reconnectAction: 'Hubungkan ulang / ganti mode',
@@ -428,53 +429,6 @@ export type HubSocialStatus = {
   count?: number;
 };
 
-const SOCIAL_COPY = {
-  en: {
-    title: 'Messenger & Instagram',
-    connect: 'Connect Messenger & Instagram',
-    connecting: 'Opening Meta Hub…',
-    reconnect: 'Reconnect',
-    reconnectAll: 'Add or reconnect',
-    disconnect: 'Disconnect',
-    disconnecting: 'Disconnecting…',
-    refresh: 'Refresh status',
-    status: {
-      connected: 'Connected',
-      reauthRequired: 'Reconnect required',
-      disabled: 'Disconnected',
-      pending: 'Activation pending',
-      unknown: 'Status unavailable',
-    },
-    channels: { messenger: 'Messenger', instagram: 'Instagram DM' },
-    handoffError: 'Could not start Meta Hub handoff.',
-    disconnectConfirm: 'Channel disconnected.',
-    disconnectError: 'Could not disconnect the channel.',
-    loadError: 'Messenger & Instagram status could not be loaded.',
-  },
-  id: {
-    title: 'Messenger & Instagram',
-    connect: 'Hubungkan Messenger & Instagram',
-    connecting: 'Membuka Meta Hub…',
-    reconnect: 'Hubungkan ulang',
-    reconnectAll: 'Tambah atau hubungkan ulang',
-    disconnect: 'Putuskan koneksi',
-    disconnecting: 'Memutuskan…',
-    refresh: 'Periksa status',
-    status: {
-      connected: 'Terhubung',
-      reauthRequired: 'Perlu penautan ulang',
-      disabled: 'Terputus',
-      pending: 'Menunggu aktivasi',
-      unknown: 'Status tidak diketahui',
-    },
-    channels: { messenger: 'Messenger', instagram: 'Instagram DM' },
-    handoffError: 'Tidak dapat memulai tautan Meta Hub.',
-    disconnectConfirm: 'Koneksi kanal diputuskan.',
-    disconnectError: 'Gagal memutuskan koneksi kanal.',
-    loadError: 'Status Messenger & Instagram tidak dapat dimuat.',
-  },
-} as const;
-
 function socialRouteBadge(
   route: HubSocialRoute,
   copy: MetaHubSocialDict,
@@ -539,7 +493,7 @@ export function MetaHubSocialConnect({
 }) {
   const { locale } = useT();
   const c: MetaHubSocialDict =
-    locale === 'id' ? SOCIAL_COPY.id : SOCIAL_COPY.en;
+    locale === 'id' ? metaHubSocialId : metaHubSocialEn;
   const [busy, setBusy] = useState(false);
   const [disconnecting, setDisconnecting] = useState('');
   const [actionError, setActionError] = useState('');
@@ -746,7 +700,7 @@ export function MetaHubSocialPanel({
 }) {
   const { locale } = useT();
   const c: MetaHubSocialDict =
-    locale === 'id' ? SOCIAL_COPY.id : SOCIAL_COPY.en;
+    locale === 'id' ? metaHubSocialId : metaHubSocialEn;
   const [status, setStatus] = useState<HubSocialStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');

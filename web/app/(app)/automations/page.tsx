@@ -113,8 +113,8 @@ export default function OtomasiPage() {
       const created = await createAutomation(template.id);
       toast.success(
         created.audience === 'customer'
-          ? 'Automation draft created. Customer-facing automations start as drafts; review it, then turn it on.'
-          : 'Automation draft created. Fill it in, then turn it on.',
+          ? 'Draft created. Review before turning on.'
+          : 'Draft created. Fill it in, then turn it on.',
       );
       window.location.href = `/automations/${created.id}`;
     } catch (e) {
@@ -150,8 +150,8 @@ export default function OtomasiPage() {
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
         {en
-          ? 'Rule-based actions triggered after calls, when requests change, or when called by the Agent flow.'
-          : 'Yang selalu berjalan pada pemicunya: setelah panggilan, saat permintaan berubah, atau saat dipanggil Alur agen.'}
+          ? 'Actions triggered by calls, requests, or agent flows.'
+          : 'Aksi yang dipicu panggilan, permintaan, atau alur agen.'}
       </p>
 
       <div className="studio-split--wide grid gap-4">

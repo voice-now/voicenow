@@ -1,4 +1,5 @@
 import type { OnboardingDict } from './onboarding.id';
+import { MCP_PROMPT_BROWSER_NOTE, MCP_PROMPT_RESTART_NOTE } from '../../mcp/prompts';
 
 export const onboardingEn = {
   connect: {
@@ -52,7 +53,7 @@ export const onboardingEn = {
     step1: 'Step 1',
     stepTemplate: 'Step 2',
     businessTitle: 'Tell us about your business',
-    changeLater: 'You can change this later in Settings.',
+    changeLater: '',
     next: 'Continue',
     saving: 'Saving…',
     error: 'Could not save yet. Check your connection and try again. Your draft is still here.',
@@ -267,18 +268,10 @@ export const onboardingEn = {
         promptLocalHint: 'For local CLI agents; Meta MCP connects in Meta-trusted clients such as Claude Code, Claude Desktop, ChatGPT, Codex, and Cursor (cloud web chats cannot run local tools).',
         promptSetupIntro: 'Add VoiceNow MCP (plus both Meta MCP servers if you are using a Meta-trusted client like Claude Code, Claude Desktop, ChatGPT, Codex, or Cursor) to your current agent/harness config first, then finish the WhatsApp Business & flow setup below:',
         promptServersHeading: '1. Register MCP servers in your harness (Meta MCP works out-of-the-box only in Claude Code, Claude Desktop, Codex, and Cursor/ChatGPT):',
-        promptRestartNote: [
-          'Execution flow by harness (read carefully before calling step 2):',
-          '- Codex CLI / Codex App: First add the three [mcp_servers.*] entries above to ~/.codex/config.toml (ask for sandbox/write approval if prompted). Next, trigger Meta browser OAuth sequentially in shell: run `codex mcp login whatsapp_business_tools`, wait for me to approve in the browser until it completes, then run `codex mcp login meta_social_technologies` (monitor/background cleanly or pass `--no-browser` and show me the auth URL if needed). Because the active Codex session cannot load newly added MCP servers mid-run, spawn one read-only child `codex exec` probe to read `voicenow_webhook_settings`, `voicenow_channel_status`, and list Meta App / WABA / phone number IDs via `meta_social_technologies` and `whatsapp_business_tools`. Report those read-only findings to me and ask my explicit permission before making any changes. Only after I approve, run a child `codex exec` to execute writes. Fallback: if sandbox rules block writing `~/.codex/config.toml`, running `codex mcp login`, or running nested `codex exec`, stop and give me the exact commands to run locally or ask me to restart Codex once OAuth finishes.',
-          '- Claude Code CLI: First add all 3 HTTP MCP servers with `claude mcp add --transport http ...`. Next, trigger Meta OAuth via `claude mcp login whatsapp_business_tools` and `claude mcp login meta_social_technologies` (sequentially if interactive terminal OAuth is available). If `claude mcp login` fails because shell stdin is non-interactive (non-TTY) or because the running session cannot load newly registered MCP tools mid-session, stop cleanly without trying to defeat session guards and ask me to authenticate in `/mcp` -> Authenticate (or run those two `claude mcp login` commands in my terminal) and restart/resume the Claude Code session. Once all 3 servers are loaded in Claude Code, run read-only checks first (`voicenow_webhook_settings`, `voicenow_channel_status`, and Meta App/WABA discovery), show the results and ask my explicit permission before any writes.',
-          '- Non-Claude / non-Codex harnesses (Gemini CLI, OpenCode, OpenClaw, Hermes, or unlisted `.mcp.json` clients): Meta OAuth rejects automatic client registration outside trusted clients. Only register `voicenow` MCP, skip the Meta MCP tool calls below, and use step 3 (offer browser control or manual guidance) for the Meta side while keeping `voicenow` MCP tools for VoiceNow.',
-        ].join('\n'),
+        promptRestartNote: MCP_PROMPT_RESTART_NOTE.en,
         promptActionsHeading: '2. Only after MCP servers are active (or via approved child `codex exec` / resumed session) and I approve writes after your read-only check, execute the WhatsApp & flow setup in order:',
         promptBrowserHeading: '3. Offer browser or computer-use help (local agents only):',
-        promptBrowserNote: [
-          '- If you are running on my local machine (Claude Code, Codex CLI, OpenCode/OpenClaw, Gemini CLI) and any step requires browser UI actions (Meta MCP OAuth login, checking Meta Developers / Business Settings for App ID / App Secret / System User Access Token, opening /connect/whatsapp-token, or finishing /start/whatsapp), ask me first whether I want you to use browser control or computer use (using my active logged-in browser profile when available), or install a compatible browser control MCP/harness after my approval. Do not install tools or bypass logins/2FA without permission, and let me handle sign-in, 2FA, and pasting secrets directly in the browser.',
-          '- If you are running inside a cloud/web session (such as chatgpt.com or claude.ai) without access to my local terminal or local browser, clearly tell me that local MCP CLI setup and browser automation cannot run from cloud chat, then walk me through the manual steps instead.',
-        ].join('\n'),
+        promptBrowserNote: MCP_PROMPT_BROWSER_NOTE.en,
       },
     },
     mcp: {
@@ -387,7 +380,7 @@ export const onboardingEn = {
       properti: { label: 'Property & Agents', desc: 'Viewing appointments & price ranges' },
       logistik: { label: 'Logistics & Couriers', desc: 'Shipment status & complaint logging' },
     },
-    flowNote: 'The call flow follows the business type you pick — you can change it any time in agent settings.',
+    flowNote: '',
     cityLabel: 'City / area',
     cityPlaceholder: 'Example: Jimbaran, Bali',
     cityHint: 'Helps the agent answer questions about location & directions.',
@@ -580,7 +573,7 @@ export const onboardingEn = {
     publishedRest: ' Connect your business WhatsApp number to finish setup.',
     title: 'Connect your WhatsApp number',
     lead:
-      'You will be taken to Meta’s official window to choose your WhatsApp Business account and number, and to grant the permissions we need. No QR code and no extra app — once you press Finish in Meta, we check permissions and number status with Meta.',
+      'Meta opens to link your WhatsApp Business account and verify permissions.',
     statusLabel: 'Status:',
     statusChecking: 'Checking Meta signup availability…',
     statusWaiting: 'Ready — choose how to connect below.',
@@ -593,7 +586,7 @@ export const onboardingEn = {
     whyTitle: 'What you should know',
     why1: 'This is the official WhatsApp Business Platform (Cloud API) path through Meta signup — not WhatsApp Web.',
     why2: 'In Coexistence mode the WhatsApp Business app on your phone keeps working, but AI phone calls are not available.',
-    why3: 'You can disconnect at any time from the WhatsApp status card on the Dashboard or the Integrations page (/integrations), or from the Business Platform settings in the WhatsApp app.',
+    why3: 'Disconnect anytime from Dashboard, Integrations, or the WhatsApp app.',
   },
   wizard: {
     title: 'Connect your WhatsApp number',
@@ -665,14 +658,14 @@ export const onboardingEn = {
       appSecretHint: '32 characters. Press Show, then copy.',
       appSecretLink: 'Open app settings',
       token: 'Access token',
-      tokenHint: 'Starts with EA (such as EAA or EAG), is over 100 characters (about 200), and uses only letters, digits, _ or -.',
+      tokenHint: 'Starts with EA (EAA/EAG), 100+ chars, letters/digits/_/- only.',
       tokenLink: 'Open System users',
       submit: 'Save the token',
       saving: 'Checking with Meta…',
       success: 'Saved. The token is encrypted and works right away.',
       invalidAppId: 'The App ID must be all digits. Copy it from App settings, Basic, then paste it again.',
       invalidSecret: 'The App secret must be 32 hexadecimal characters. Press Show, copy the secret, then paste it again.',
-      invalidToken: 'This is not a WhatsApp access token. A token starts with EA (such as EAA or EAG), is over 100 characters (about 200), and uses only letters, digits, _ or -. A 32-character value is an app secret or a verify token.',
+      invalidToken: 'Expected an EA… token (EAA/EAG, 100+ chars, letters/digits/_/- only, not a 32-char secret).',
       failed: 'Meta did not accept these values. Read the message below and correct that field.',
       expiringTitle: 'The token expires in {hours} hours',
       expiringBody: 'A temporary token works for a short test. Create a System User token in Meta Business settings for one that does not expire.',

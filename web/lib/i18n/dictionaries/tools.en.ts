@@ -62,8 +62,7 @@ export const toolsEn: ToolsDict = {
   notBuilt: {
     badge: 'Not built yet',
     mcpTitle: 'MCP servers are not on this page yet',
-    mcpBody:
-      'This build serves an MCP endpoint for agent tokens, but it has no MCP server registry to configure here.',
+    mcpBody: 'No MCP server registry in this build.',
     mcpLink: 'Manage agent tokens in Settings',
     systemTitle: 'System tools are not on this page yet',
     systemBody:

@@ -108,8 +108,8 @@ export function AgentStudioHeader() {
         <CardFooter className="flex-wrap justify-between gap-3 border-t border-border px-4 py-3">
           <p className="text-xs text-muted-foreground">
             {en
-              ? 'This agent has never been published, so it is not serving conversations yet. Finish Identity & greeting, then publish there.'
-              : 'Agen ini belum pernah terbit, jadi belum melayani percakapan. Lengkapi Identitas & sapaan lalu terbitkan di sana.'}
+              ? 'Unpublished. Finish Identity & greeting to go live.'
+              : 'Belum terbit. Lengkapi Identitas & sapaan untuk mulai.'}
           </p>
           <Button asChild variant="outline" size="sm" className="border-border bg-card text-foreground shadow-none focus-visible:ring-2">
             <Link href="/agents/config">{en ? 'Open identity' : 'Buka identitas'}</Link>

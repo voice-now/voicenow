@@ -16,13 +16,13 @@ export const instagramEn: InstagramDict = {
     accessToken: 'Page access token',
     accessTokenPlaceholder: 'EAA... or EAG...',
     accessTokenHint:
-      'Starts with EA (such as EAA or EAG), over 100 characters. Stored encrypted and never shown again.',
+      'Starts with EA (EAA/EAG), 100+ chars. Encrypted at rest.',
   },
   errors: {
     pageId: 'Page ID must be digits.',
     igId: 'Instagram account ID must be digits.',
     accessToken:
-      'This is not a Page access token. A token starts with EA (such as EAA or EAG), is over 100 characters, and uses only letters, digits, _ or -.',
+      'Expected an EA… token (EAA/EAG, 100+ chars, letters/digits/_/- only).',
     save: 'The Instagram DM credentials could not be saved.',
     verify: 'Instagram DM verification failed.',
     load: 'Instagram DM status could not be loaded.',

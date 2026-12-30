@@ -138,7 +138,7 @@ const PREPARE_STEPS: { title: string; body: string; href?: string; linkLabel?: s
   },
   {
     title: 'Get the access token',
-    body: 'Use Step 1. Try it out, or generate a System User token with whatsapp_business_messaging and whatsapp_business_management. A real token starts with EA (such as EAA or EAG), is over 100 characters (about 200 characters); a 32-character value is an app secret or a verify token, not a Cloud API token.',
+    body: 'Use Step 1. Try it out, or create a System User token (whatsapp_business_messaging, whatsapp_business_management). Expected: EA… token (EAA/EAG, 100+ chars, not a 32-char secret).',
     href: LINKS.systemUsers,
     linkLabel: 'Open Business Settings',
   },
@@ -164,7 +164,7 @@ const STEP_VARIANT: Record<StepState, 'default' | 'secondary' | 'destructive' | 
 };
 
 const INVALID_TOKEN_MESSAGE =
-  'This is not a WhatsApp access token. A token starts with EA (such as EAA or EAG), is over 100 characters (about 200), and uses only letters, digits, _ or -. A 32-character value is an app secret or a verify token.';
+  'Expected an EA… token (EAA/EAG, 100+ chars, letters/digits/_/- only, not a 32-char secret).';
 
 function stepLabel(step: Step, labels: Record<StepState, string>): string {
   return labels[step.state];
@@ -242,7 +242,7 @@ function ReportStep({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="rounded-lg border border-border p-4" data-step-state={step.state}>
+    <div className="py-3" data-step-state={step.state}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-medium">{title}</p>
         <Badge variant={STEP_VARIANT[step.state]}>{label}</Badge>
@@ -443,23 +443,23 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
       </CardHeader>
       <CardContent className={compact ? 'p-5 pt-0' : undefined}>
         <Tabs value={step} onValueChange={(value) => { setTabTouched(true); setStep(value); }}>
-          <TabsList className="grid h-auto w-full grid-cols-3">
-            <TabsTrigger value="prepare" className="gap-2 py-2">
-              <span className="grid size-5 place-items-center rounded-full bg-muted text-[11px] font-semibold">1</span>
+          <TabsList className="w-full justify-start gap-2">
+            <TabsTrigger value="prepare" className="gap-1.5">
+              <span className="text-xs font-normal tabular-nums text-muted-foreground">1</span>
               Prepare
             </TabsTrigger>
-            <TabsTrigger value="credentials" className="gap-2 py-2">
-              <span className="grid size-5 place-items-center rounded-full bg-muted text-[11px] font-semibold">2</span>
+            <TabsTrigger value="credentials" className="gap-1.5">
+              <span className="text-xs font-normal tabular-nums text-muted-foreground">2</span>
               Credentials
             </TabsTrigger>
-            <TabsTrigger value="verify" className="gap-2 py-2">
-              <span className="grid size-5 place-items-center rounded-full bg-muted text-[11px] font-semibold">3</span>
+            <TabsTrigger value="verify" className="gap-1.5">
+              <span className="text-xs font-normal tabular-nums text-muted-foreground">3</span>
               Verify
             </TabsTrigger>
           </TabsList>
 
           <TabsContent value="prepare" className="space-y-4 pt-4">
-            <Accordion type="single" collapsible className="rounded-lg border border-border px-3">
+            <Accordion type="single" collapsible className="border-y border-border">
               {PREPARE_STEPS.map((item, index) => (
                 <AccordionItem key={item.title} value={`prepare-${index}`} className="last:border-b-0">
                   <AccordionTrigger className="py-2.5 text-sm font-medium hover:no-underline">
@@ -485,9 +485,8 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
                 </AccordionItem>
               ))}
             </Accordion>
-            <p className="rounded-lg border border-border bg-muted/30 p-3 text-xs leading-relaxed text-muted-foreground">
-              Publishing is a separate decision: an unpublished app still receives real messages on its
-              own subscribed WABA, so do not publish just to make a test number work.
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Unpublished apps still receive messages on their own subscribed WABA; do not publish just to test a number.
             </p>
             <Button onClick={() => setStep('credentials')} className="min-h-11">
               Enter credentials
@@ -529,7 +528,7 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
             <Field
               id="meta-access-token"
               label="Access token"
-              hint="Starts with EA (such as EAA or EAG), over 100 characters (about 200). Stored encrypted and never shown again."
+              hint="Starts with EA (EAA/EAG), 100+ chars. Encrypted at rest."
               type="password"
               placeholder="EAA... or EAG..."
               value={accessToken}
@@ -644,12 +643,12 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
                   </div>
                 ) : null}
 
-                <details open={!report.ready} className="group rounded-lg border border-border">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-md px-3.5 py-2.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+                <details open={!report.ready} className="group border-t border-border pt-2">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-md py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
                     Connection details
                     <ChevronDown size={14} aria-hidden className="transition-transform group-open:rotate-180 motion-reduce:transition-none" />
                   </summary>
-                  <div className="space-y-3 border-t border-border p-3.5">
+                  <div className="mt-1 divide-y divide-border border-t border-border">
                 {report.network && (report.network.ipv4_retry || report.network.state === 'failed') ? (
                   <ReportStep
                     title="Network"
@@ -712,7 +711,7 @@ export function GuidedMetaWizard({ compact = false }: { compact?: boolean }) {
                   </dl>
                 </ReportStep>
 
-                <details className="group rounded-lg border border-border p-4" data-testid="meta-webhook-values">
+                <details className="group py-3" data-testid="meta-webhook-values">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
                     <span className="text-sm font-medium">Webhook values for Meta</span>
                     <span className="flex items-center gap-2">

@@ -66,8 +66,8 @@ export default function Broadcasts() {
                 </h3>
                 <p className="max-w-[44ch] text-xs leading-relaxed text-muted-foreground">
                   {en
-                    ? 'Your saved drafts will appear here. Prepare contacts, permission references, and audience size with zero WhatsApp dispatches.'
-                    : 'Draf yang Anda simpan akan muncul di sini. Uji kecocokan segmen dan izin promosi dengan pengiriman nol ke WhatsApp.'}
+                    ? 'Saved drafts appear here (simulation only, nothing sent).'
+                    : 'Draf tersimpan muncul di sini (simulasi saja, tidak terkirim).'}
                 </p>
               </div>
             ) : query.data ? (
@@ -113,16 +113,9 @@ export default function Broadcasts() {
         </section>
 
         <aside className="panel panel-pad space-y-4">
-          <div className="space-y-1">
-            <h2 className="panel-title">
-              {en ? 'Simulation and consent safeguards' : 'Aturan simulasi dan izin promosi'}
-            </h2>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              {en
-                ? 'Every broadcast draft is validated against opt-in records before reaching WhatsApp.'
-                : 'Setiap draf divalidasi terhadap izin promosi dan pencabutan sebelum menyentuh WhatsApp.'}
-            </p>
-          </div>
+          <h2 className="panel-title">
+            {en ? 'Simulation and consent safeguards' : 'Aturan simulasi dan izin promosi'}
+          </h2>
 
           <dl className="kv">
             <div>
