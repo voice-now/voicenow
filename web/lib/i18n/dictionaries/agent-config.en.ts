@@ -9,8 +9,8 @@ export const agentConfigEn: AgentConfigDict = {
     discardConfirm: 'Discard unsaved changes?',
   },
   empty: {
-    noTenant: 'No business on this account yet. Create one through onboarding before configuring the agent.',
-    loadError: 'Agent configuration is not available. Check the API connection and reload the page.',
+    noTenant: 'No business yet. Complete onboarding first.',
+    loadError: 'Config unavailable. Check API and reload.',
   },
   providers: {
     title: 'Model providers',
@@ -46,7 +46,7 @@ export const agentConfigEn: AgentConfigDict = {
     adapterMissing: 'Adapter configuration incomplete',
     missingLegs: 'Missing legs',
     setHint: 'Set',
-    statusUnavailable: 'Provider status is unavailable. Check that the API server is reachable and that you are signed in.',
+    statusUnavailable: 'Provider status unavailable. Check API connection.',
     liveCallsUnavailable: 'Live call diagnostics are unavailable.',
   },
   prompt: {
@@ -65,7 +65,7 @@ export const agentConfigEn: AgentConfigDict = {
     primary: 'Primary',
     chooseVoice: 'Choose a voice',
     voiceHint: 'The voice comes from this deployment’s speech provider.',
-    voiceEmpty: 'The provider exposes no voice catalogue; this deployment sets the agent voice.',
+    voiceEmpty: 'Voice set by this deployment.',
     languageTitle: 'Language',
     defaultBadge: 'Default',
     languageOptions: { id: 'Indonesian', en: 'English', auto: 'Automatic' },
@@ -88,10 +88,10 @@ export const agentConfigEn: AgentConfigDict = {
     businessTypeEmpty: 'Not set',
     changeBusinessType: 'Change in Settings',
     applyTitle: 'Apply template',
-    applyBody: 'Applying a template replaces the current flow. Business data and Knowledge are untouched.',
+    applyBody: 'Replaces current flow only.',
     applyCta: 'Apply template',
     applyConfirmTitle: 'Replace the flow with this template?',
-    applyConfirmBody: 'The current flow will be replaced and cannot be restored. Save anything you want to keep first.',
+    applyConfirmBody: 'Replaces current flow. Cannot be undone.',
     applyConfirmOk: 'Yes, apply',
     applyConfirmCancel: 'Cancel',
   },
@@ -101,8 +101,8 @@ export const agentConfigEn: AgentConfigDict = {
     instructionsEmpty: 'No instructions to show yet.',
   },
   toast: {
-    published: 'Changes published. Your agent now uses the latest configuration.',
-    rejected422: 'The draft could not be saved. Check the marked fields and try again.',
+    published: 'Changes published.',
+    rejected422: 'Save failed. Check marked fields.',
     publishFailed: 'Could not publish the changes.',
   },
 };

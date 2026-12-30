@@ -132,11 +132,11 @@ export function SettingsChannelsSection({ layout = 'settings' }: { layout?: 'set
       <p className="pt-3 text-xs text-muted-foreground">
         {hubConfigured
           ? en
-            ? 'Messenger and Instagram DM are managed through the configured Meta Hub below.'
-            : 'Messenger dan Instagram DM dikelola melalui Meta Hub yang terkonfigurasi di bawah.'
+            ? 'Messenger and Instagram DM via Meta Hub below.'
+            : 'Messenger dan Instagram DM via Meta Hub.'
           : en
-            ? 'Messenger and Instagram DM (Page-linked Professional accounts) use manual Meta setup below. Instagram Login without a Page is not available yet.'
-            : 'Messenger dan Instagram DM (akun Professional yang tertaut ke Page) memakai setup manual Meta di bawah. Instagram Login tanpa Page belum tersedia.'}
+            ? 'Manual Page-linked setup below. No IG Login without Page.'
+            : 'Setup manual tertaut Page. IG Login tanpa Page belum tersedia.'}
       </p>
     </div>
   );

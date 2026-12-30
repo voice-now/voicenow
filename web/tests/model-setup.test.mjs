@@ -272,7 +272,7 @@ test('the legacy consent URL renders a neutral redirect state', () => {
   }).default;
   const markup = renderToStaticMarkup(React.createElement(Page));
   assert.match(markup, /Taking you to the next step/);
-  assert.match(markup, /Nothing is saved on this page/);
+  assert.match(markup, /Redirecting to next step\./);
   assert.match(markup, /role="status"/);
   assert.match(markup, /aria-live="polite"/);
   assert.match(markup, /data-step-label=""/, 'the redirect state must not show a step label');

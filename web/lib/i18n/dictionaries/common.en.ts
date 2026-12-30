@@ -101,7 +101,7 @@ export const commonEn = {
     notConnected: 'Not connected',
     loading: 'Loading…',
     sessionExpired: 'Connection expired, link your number again',
-    qrUnavailable: 'WhatsApp connection is not available yet, repeat the Meta signup',
+    qrUnavailable: 'WhatsApp unavailable; repeat Meta signup.',
     preparing: 'Checking the WhatsApp connection, hang on a moment…',
   },
   vertical: {
@@ -148,10 +148,10 @@ export const commonEn = {
   units: { sec: 's', min: 'min', ms: 'ms', minute: 'minutes' },
   setupEmpty: {
     cta: 'Continue setup, {done} of {total}',
-    requests: { title: 'No requests yet', body: '{persona} starts recording requests once published and WhatsApp is connected.' },
-    calls: { title: 'No calls yet', body: '{persona} starts answering once published and WhatsApp is connected.' },
-    inbox: { title: 'No chats yet', body: '{persona} starts replying to chats once published and WhatsApp is connected.' },
-    analytics: { title: 'No numbers yet', body: 'Numbers appear after {persona} is published and takes its first call.' },
+    requests: { title: 'No requests yet', body: 'Publish and connect WhatsApp.' },
+    calls: { title: 'No calls yet', body: 'Publish and connect WhatsApp.' },
+    inbox: { title: 'No chats yet', body: 'Publish and connect WhatsApp.' },
+    analytics: { title: 'No numbers yet', body: 'Publish and connect WhatsApp.' },
   },
   support: {
     title: 'Voice Now assistant',
@@ -169,7 +169,7 @@ export const commonEn = {
     you: 'You',
     ai: 'Assistant',
     staff: 'Voice Now team',
-    closedNote: 'Conversations with the team are kept for 30 days.',
+    closedNote: 'Kept for 30 days.',
   },
   httpError: {
     network: 'Cannot reach the server. Check your connection and try again.',
@@ -184,8 +184,8 @@ export const commonEn = {
   },
   authError: {
     invalidCredentials: 'Wrong email or password.',
-    emailNotConfirmed: 'Email not confirmed yet. Check your inbox.',
-    userExists: 'That email is already registered. Please sign in.',
+    emailNotConfirmed: 'Confirm email first.',
+    userExists: 'Email already registered. Sign in.',
     weakPassword: 'Password too weak, use at least 8 characters.',
     rateLimited: 'Too many attempts. Wait a few minutes and try again.',
     samePassword: 'The new password must differ from the old one.',
@@ -202,7 +202,7 @@ export const commonEn = {
     preview_draft_required: 'Voice preview is available for draft businesses before WhatsApp is connected.',
     preview_publish_required: 'Save and publish the draft in Agent Studio before testing voice.',
     preview_active_mode: 'Active businesses can run automated tests on their published agent. This free browser preview is for initial setup.',
-    preview_callback_not_isolated: 'Voice preview requires an isolated callback setup. Use the manual test for now.',
+    preview_callback_not_isolated: 'Use manual test (callback required).',
     preview_limit: 'All three voice previews have been used. Manual testing is still available.',
     preview_unavailable: 'Voice testing is temporarily unavailable. Retry or use manual testing.',
     preview_try_again: 'The draft or agent status changed. Reload and try again.',

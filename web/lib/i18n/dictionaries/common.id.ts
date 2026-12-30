@@ -266,7 +266,7 @@ export const commonId: CommonDict = {
     notConnected: 'Belum terhubung',
     loading: 'Memuat…',
     sessionExpired: 'Koneksi kedaluwarsa, hubungkan ulang nomor Anda',
-    qrUnavailable: 'Koneksi WhatsApp belum tersedia, ulangi pendaftaran Meta',
+    qrUnavailable: 'WhatsApp belum tersedia; ulangi signup Meta.',
     preparing: 'Memeriksa koneksi WhatsApp, cukup tunggu sebentar…',
   },
   vertical: {
@@ -313,10 +313,10 @@ export const commonId: CommonDict = {
   units: { sec: 'dtk', min: 'mnt', ms: 'mdtk', minute: 'menit' },
   setupEmpty: {
     cta: 'Lanjutkan persiapan, {done} dari {total}',
-    requests: { title: 'Belum ada permintaan', body: '{persona} mulai mencatat setelah terbit dan WhatsApp terhubung.' },
-    calls: { title: 'Belum ada panggilan', body: '{persona} mulai menjawab setelah terbit dan WhatsApp terhubung.' },
-    inbox: { title: 'Belum ada chat', body: '{persona} mulai membalas chat setelah terbit dan WhatsApp terhubung.' },
-    analytics: { title: 'Belum ada angka', body: 'Angka muncul setelah {persona} terbit dan menerima panggilan pertama.' },
+    requests: { title: 'Belum ada permintaan', body: 'Terbitkan dan hubungkan WhatsApp.' },
+    calls: { title: 'Belum ada panggilan', body: 'Terbitkan dan hubungkan WhatsApp.' },
+    inbox: { title: 'Belum ada chat', body: 'Terbitkan dan hubungkan WhatsApp.' },
+    analytics: { title: 'Belum ada angka', body: 'Terbitkan dan hubungkan WhatsApp.' },
   },
   support: {
     title: 'Asisten Voice Now',
@@ -334,7 +334,7 @@ export const commonId: CommonDict = {
     you: 'Anda',
     ai: 'Asisten',
     staff: 'Tim Voice Now',
-    closedNote: 'Percakapan dengan tim disimpan 30 hari.',
+    closedNote: 'Disimpan 30 hari.',
   },
   httpError: {
     network: 'Tidak terhubung ke server. Periksa koneksi internet Anda lalu coba lagi.',
@@ -349,8 +349,8 @@ export const commonId: CommonDict = {
   },
   authError: {
     invalidCredentials: 'Email atau kata sandi salah.',
-    emailNotConfirmed: 'Email belum dikonfirmasi. Cek kotak masuk Anda.',
-    userExists: 'Email ini sudah terdaftar. Silakan masuk.',
+    emailNotConfirmed: 'Konfirmasi email dulu.',
+    userExists: 'Email sudah terdaftar. Silakan masuk.',
     weakPassword: 'Kata sandi terlalu lemah, minimal 8 karakter.',
     rateLimited: 'Terlalu banyak percobaan. Tunggu beberapa menit lalu coba lagi.',
     samePassword: 'Kata sandi baru harus berbeda dari yang lama.',
@@ -367,7 +367,7 @@ export const commonId: CommonDict = {
     preview_draft_required: 'Uji suara ini tersedia untuk bisnis draf sebelum WhatsApp terhubung.',
     preview_publish_required: 'Simpan dan terbitkan draf agen di Agent Studio sebelum menguji suara.',
     preview_active_mode: 'Bisnis aktif memakai Uji otomatis untuk simulasi agen yang terbit. Panggilan browser gratis ini khusus penyiapan awal.',
-    preview_callback_not_isolated: 'Uji suara menunggu pengaturan callback yang terisolasi. Gunakan Tes Manual dulu.',
+    preview_callback_not_isolated: 'Gunakan tes manual (butuh callback).',
     preview_limit: 'Tiga kesempatan uji suara sudah dipakai. Anda dapat melanjutkan dengan tes manual.',
     preview_unavailable: 'Layanan uji suara belum tersedia. Coba lagi atau gunakan tes manual.',
     preview_try_again: 'Draf atau status agen berubah. Muat ulang lalu coba lagi.',

@@ -4,7 +4,7 @@ export const activityEn = {
   title: 'Activity Log',
   subtitle: 'A record of changes made in your business account.',
   listTitle: 'Change history',
-  listSub: 'Newest first. Times follow your device time zone.',
+  listSub: 'Newest first (local time).',
   filterLabel: 'Filter by category',
   categories: {
     all: 'All',
@@ -17,7 +17,7 @@ export const activityEn = {
   },
   loadingLabel: 'Loading the activity log…',
   emptyTitle: 'No activity recorded yet',
-  emptyBody: 'This log records changes made since the Activity Log went live. Earlier changes are not recorded here.',
+  emptyBody: 'No changes recorded yet.',
   emptyFilteredTitle: 'No activity in this category',
   emptyFilteredBody: 'Choose another category or show all activity.',
   showAll: 'Show all',

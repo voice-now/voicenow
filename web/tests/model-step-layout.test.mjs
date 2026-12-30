@@ -245,7 +245,7 @@ test('the wizard renders the provider grid, the substep strip and the card foote
   // Native voice still reuses the Step 1 key inside the hidden (mounted) panel.
   assert.match(markup, /Reusing the OpenAI API key from Step 1/);
   assert.match(markup, /Realtime Speech-to-Speech \(S2S\)/);
-  assert.match(markup, /Live phone calls are not available in this build yet/);
+  assert.match(markup, /Voice notes only; live calls unavailable\./);
   assert.match(markup, /Next: Speech &amp; voice notes -&gt;/);
   assert.match(markup, /Skip to WhatsApp/);
   assert.match(markup, /&lt;- Back to Template/);
